@@ -1,0 +1,70 @@
+{
+  "id": "youngGreenDragon",
+  "name": "Young Green Dragon",
+  "level": 7,
+  "cost": 36,
+  "hitPoints": 65,
+  "defenses": {
+    "armorClass": 23,
+    "fortitude": 20,
+    "reflex": 20,
+    "will": 20
+  },
+  "movement": {
+    "speed": 10,
+    "canFly": true
+  },
+  "traits": {
+    "reach": 2
+  },
+  "attacks": [
+    {
+      "id": "bite",
+      "name": "Bite",
+      "kind": "Melee",
+      "isBasic": true,
+      "usage": "AtWill",
+      "attackHit": {
+        "attackModifier": 11,
+        "defense": "ArmorClass"
+      },
+      "results": [
+        {
+          "kind": "Damage",
+          "value": 10
+        },
+        {
+          "kind": "OngoingDamage",
+          "value": 10,
+          "damageKind": "Poison",
+          "endOn": "SavingThrow"
+        }
+      ]
+    },
+    {
+      "id": "poisonBreath",
+      "name": "Poison Breath",
+      "kind": "Close",
+      "closeAttackKind": "Blast",
+      "range": 5,
+      "usage": "Encounter",
+      "attackHit": {
+        "attackModifier": 9,
+        "defense": "Fortitude"
+      },
+      "results": [
+        {
+          "kind": "Damage",
+          "value": 15,
+          "damageKind": "Poison"
+        },
+        {
+          "kind": "OngoingDamage",
+          "value": 5,
+          "damageKind": "Poison",
+          "endOn": "SavingThrow"
+        }
+      ]
+    }
+  ]
+}

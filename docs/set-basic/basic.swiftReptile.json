@@ -1,0 +1,53 @@
+{
+  "id": "swiftReptile",
+  "name": "Swift Reptile",
+  "level": 7,
+  "cost": 22,
+  "hitPoints": 50,
+  "defenses": {
+    "armorClass": 22,
+    "fortitude": 18,
+    "reflex": 18,
+    "will": 18
+  },
+  "movement": {
+    "speed": 8
+  },
+  "attacks": [
+    {
+      "id": "longsword",
+      "name": "Longsword",
+      "kind": "Melee",
+      "isBasic": true,
+      "usage": "AtWill",
+      "attackHit": {
+        "attackModifier": 12,
+        "defense": "ArmorClass"
+      },
+      "results": [
+        {
+          "kind": "Damage",
+          "value": 15
+        }
+      ]
+    },
+    {
+      "id": "zephirTail",
+      "name": "Zephir Tail",
+      "kind": "Close",
+      "closeAttackKind": "Burst",
+      "range": 1,
+      "usage": "Encounter",
+      "attackHit": {
+        "attackModifier": 12,
+        "defense": "ArmorClass"
+      },
+      "results": [
+        {
+          "kind": "Damage",
+          "value": 20
+        }
+      ]
+    }
+  ]
+}

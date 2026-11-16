@@ -1,0 +1,270 @@
+# Blaze rules v0 (draft)
+
+Status: **draft for tuning**. Every number marked *(tunable)* is a starting value to be checked with the balance
+simulator, not a settled rule. Levels run **1–30**.
+
+## 1. How to read this document
+
+- A creature or hero of level **L** is compared against one reference curve, the **baseline** (section 3).
+  The baseline is the contract: creatures are built close to it, heroes are *assembled* from sources (section 5) and
+  then measured against it. The difference is called **drift**.
+- Drift of **±2** on a defense or attack value is normal. Real creatures wander about that much; do not fix it.
+- Values marked *(extrapolated)* have no supporting observations (levels 23–30) and are design choices; they stay as they
+  are until play or simulation shows a reason to change them.
+
+## 2. Terms
+
+| Term | Meaning |
+|---|---|
+| Defenses | Armor Class (AC), Fortitude (Fort), Reflex (Ref), Will |
+| Attack bonus | added to a d20 roll; a hit needs d20 + bonus ≥ target defense (natural 20 hits, natural 1 misses) |
+| Basic attack | at-will melee attack against AC; every creature and hero has one |
+| Usage | *at-will* or *encounter* (once per fight) |
+| Kind | Melee, Ranged, Close (blast or burst from the attacker), Area (burst placed within range) |
+| Ongoing damage | damage at the start of each turn until a save (d20 ≥ 10) ends it |
+
+## 3. Baseline: a typical creature of level L
+
+### 3.1 Formulas
+
+| Stat | Rule | Normal drift |
+|---|---|---|
+| Fort / Ref / Will | **12 + L** each | ±2 |
+| Armor Class | **13 + L** | ±2 |
+| Hit points, L = 1 | 15 | ±10 |
+| Hit points, L = 2–16 | **15 + 5 × L** | ±10 |
+| Hit points, L ≥ 17 | **15 × L − 145** | ±30 |
+| Attack bonus vs AC (Melee, Ranged) | **L + 5** | ±2 |
+| Attack bonus vs a save (Melee, Ranged) | **L + 4** | ±2 |
+| Attack bonus vs a save (Close, Area) | **L + 3** | ±2 |
+| Basic melee hit damage | **10** (L 1–5), **15** (6–10), **20** (11–14), **25** (15–19), **30** (20–24), **35** (25–30, *extrapolated*) | ±5 |
+| Speed | 6 squares | |
+| Cost (reference number, see 6) | median table below | ±13 |
+
+Hit points above level 16 grow about three times faster than before; that is two regimes, not a mistake.
+
+### 3.2 Reference values
+
+| L | 1 | 5 | 10 | 15 | 20 | 25 | 30 |
+|---|---|---|---|---|---|---|---|
+| Fort / Ref / Will | 13 | 17 | 22 | 27 | 32 | 37 | 42 |
+| AC | 14 | 18 | 23 | 28 | 33 | 38 | 43 |
+| HP | 15 | 40 | 65 | 90 | 155 | 230 | 305 |
+| Attack vs AC | 6 | 10 | 15 | 20 | 25 | 30 | 35 |
+| Attack vs save | 5 | 9 | 14 | 19 | 24 | 29 | 34 |
+| Basic damage | 10 | 10 | 15 | 25 | 30 | 35 | 35 |
+| Cost | 4 | 15 | 36 | 82 | 165 | 273 | 405 |
+
+Cost medians by level: 1: 4, 3: 8, 5: 15, 8: 28, 10: 36, 12: 50, 15: 82, 18: 130, 20: 165, 22: 198; between them interpolate
+linearly. From level 23 use 0.54 × L² − 3.2 × L + 15 *(extrapolated)*.
+
+### 3.3 Attack pricing
+
+Starting from the basic damage of the level, an attack is priced by what it adds:
+
+| Feature | Hit damage | Attack bonus |
+|---|---|---|
+| Ranged instead of Melee | −2 | |
+| Close or Area instead of Melee | −3 | |
+| Encounter usage instead of at-will | +2 | |
+| Adds a condition (dazed, slowed, pushed …) | −1 to −1.5 | |
+| Adds ongoing damage | −(3.5 + ongoing / 4), about −4 to −5 | +1 at-will, +2 encounter |
+| Ongoing-only attack (no hit damage) | | +3 to +4 over the rule |
+
+Typical ongoing value: **5** up to level 9, **10** from 10, **20** from 16.
+These are averages: an attack that adds a feature without paying for it in damage or accuracy is above the baseline.
+
+Close and Area attacks are normally made against a save; Melee and Ranged normally against AC.
+Encounter attacks are the main place for Close or Area shapes, statuses and "damage on a miss".
+
+### 3.4 Powers (flat packages)
+
+Powers are small, flat add-ons that do **not** scale with level; level only adds more of them.
+
+| Package | Typical size |
+|---|---|
+| Extra damage on some condition | +5, +10 from about level 7 |
+| Attack bonus | +2 (occasionally +4) |
+| AC or defense bonus | +2 or +4 |
+| Heal | 10 (5 at levels 1–3, 20 from about 13) |
+| Resist (typed) | 10 (5 below level 4; 15–20 from 13; 30–40 from 16) |
+| Aura size | 1–2 squares to level 3, then 3–5 |
+
+Number of non-basic powers a creature holds: about 2 at low levels, 3 around levels 10–15, 4 at 20 *(extrapolate +1 per ~8 levels)*.
+
+## 4. Role shifts (optional, creatures)
+
+A role is a tag that moves HP and AC but not the saves:
+
+| Role | HP | AC |
+|---|---|---|
+| Brute | +10 | −1.5 |
+| Caster | −10 | 0 |
+| Armored | 0 | +1 |
+
+## 5. Heroes
+
+A hero = **Attributes** (from race, class and level) + **Equipment**, plus **powers** from class and race.
+There is **no automatic +level**: everything comes from a spent budget or from gear.
+
+### 5.1 Attributes
+
+A hero has three attributes, each a **bonus** (a small number, not a 3–18 score):
+
+| Attribute | Defense | Typical attacks |
+|---|---|---|
+| Might | Fortitude = 10 + Might | Melee |
+| Agility | Reflex = 10 + Agility | Ranged, finesse melee |
+| Mind | Will = 10 + Mind | Implement attacks, Close and Area spells |
+
+**The class sets the attack attribute for each attack kind** (the table above is only the default).
+For example: fighter melee = Might; rogue melee and ranged = Agility; mage melee, ranged, Close and Area = Mind.
+A hero's basic attack may be Ranged instead of Melee (for example a mage); it is then priced like any Ranged attack (−2 damage).
+
+Race, class and equipment may add to a defense on top (see below).
+
+### 5.2 The point pool
+
+Total attribute points at level L (over a base of 0 each):
+
+> **pool(L) = 6 + 3 × L**, so the sum of the three saves is 30 + pool = 36 + 3 × L, the same as three baseline saves.
+
+How the pool is built:
+
+| Source | Points | Notes |
+|---|---|---|
+| Floor | **2 + ⌊L / 2⌋** in each attribute | everyone; 6 points at level 1 (a defense never below 12), 3 × (2 + ⌊L / 2⌋) at level L. A guard against dumping one attribute: floor points still count against the pool |
+| Race | 1 | the player picks the attribute from the race's listed choices |
+| Class | 2 | picked from the class's listed choices (its primary attribute) |
+| Each level | 3 free points | from level 2 up to level 30 |
+
+At level 1 that is 6 + 1 + 2 = 9 points (for example Might 5, Agility 2, Mind 2).
+
+**Soft cap.** The primary attribute should not exceed **L + 5** and a hero may respend (respec) points at some cost
+*(never free; possibly only when levelling up; exact cost not decided, v0 does not model it)*. The cap is a guideline: the simulator accepts any distribution and just
+reports drift. Equipment minimums (5.4) enforce spreading in practice.
+
+**Balanced build** (the reference distribution used for testing): primary **L + 3**, secondaries **L + 2** and **L + 1**
+(sum = 3L + 6). That gives defenses of about L + 13, L + 12 and L + 11, each within drift of the baseline 12 + L.
+
+### 5.3 Combat numbers
+
+| Stat | Rule |
+|---|---|
+| Fort / Ref / Will | 10 + attribute (+ race / class / gear extras, flat) |
+| Armor Class | **10 + armor + shield** (AC is pure gear: attributes do not add to it); armor value depends on its family (5.4) |
+| Hit points | baseline HP(L) + class adjustment (frail −10, standard 0, sturdy +10) |
+| Speed | 6 + race adjustment (−1 to +2) |
+| Attack bonus | **attack attribute + weapon accuracy** (the attribute is set by the attack kind, see 5.1) |
+| Hit damage, basic | the weapon's damage tier (5.5) |
+| Hit damage, other attacks | weapon damage tier + attack pricing of section 3.3, with the weapon tier replacing the level-based basic damage |
+
+### 5.4 Equipment
+
+One item per slot: **armor, shield, weapon**. Some slots can be class-provided (for example an implement, which follows
+the weapon rules but is free of requirements and always at the tier typical for the hero's level).
+Equipment gives numbers only; **powers come from class** (1–2 additional from race).
+
+Each item has a **tier** and **two required attributes**. The hero can use it only if *both* are at least the tier's
+requirement. Two attributes force a spread instead of stacking one.
+
+**Armor and shield** (AC = 10 + armor + shield):
+
+Armor comes in three **families**. Each has its own armor value for a tier (never below 0) and requires its own **pair** of
+attributes; each pair leaves one attribute out, so every family has a natural weak save.
+
+| Family | Armor value | Required pair | Weak save |
+|---|---|---|---|
+| Heavy | 3 × k | Might + Agility | Will |
+| Light | 3 × k − 3 | Agility + Mind | Fortitude |
+| Cloth | 3 × k − 6 | Mind + Might | Reflex |
+
+| Tier k | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Heavy | 3 | 6 | 9 | 12 | 15 | 18 | 21 | 24 | 27 | 30 |
+| Light | 0 | 3 | 6 | 9 | 12 | 15 | 18 | 21 | 24 | 27 |
+| Cloth | 0 | 0 | 3 | 6 | 9 | 12 | 15 | 18 | 21 | 24 |
+| Typical levels (3k − 2 … 3k) | 1–3 | 4–6 | 7–9 | 10–12 | 13–15 | 16–18 | 19–21 | 22–24 | 25–27 | 28–30 |
+| Both attributes of the pair ≥ (3k − 1) | 2 | 5 | 8 | 11 | 14 | 17 | 20 | 23 | 26 | 29 |
+
+The shield adds a flat **+2** and uses the same tier requirement as the armor of its level window *(tunable)*.
+Heavy armor puts gear AC at about L + 3 over each level window, matching the baseline AC of 13 + L.
+Light and cloth are intentionally lower: at level 10 AC is about 24 (heavy), 21 (light) and 18 (cloth) against a baseline of 23.
+The spread is deliberate: a party of 2–4 covers the weak armor with positioning, and class powers (for example a boostable
+shield power for a caster, evasion or a reaction for a rogue) fill part of the gap.
+
+**Weapon** (damage tier D1–D6 and accuracy):
+
+| Tier | D1 | D2 | D3 | D4 | D5 | D6 |
+|---|---|---|---|---|---|---|
+| Typical levels | 1–5 | 6–10 | 11–14 | 15–19 | 20–24 | 25–30 |
+| Basic hit damage | 10 | 15 | 20 | 25 | 30 | 35 |
+| Accuracy | +1 | +1 | +2 | +2 | +3 | +3 |
+| Attack attribute ≥ (typical first level + 3) | 4 | 9 | 14 | 18 | 23 | 28 |
+| One more attribute ≥ (typical first level + 1) | 2 | 7 | 12 | 16 | 21 | 26 |
+
+*(tunable)* Gear tiers are not gated by level; the attribute requirements are the throttle. The "typical levels" row shows
+where a balanced build qualifies.
+
+### 5.5 Powers
+
+- Class grants the attacks (at-will and encounter) and passive powers. Race grants 1–2 flat packages from 3.4.
+- Hero attacks use section 3.3 pricing; no power exceeds the packages of 3.4.
+- Provisional count of class attacks beyond the basic one: 2 at level 1, 3 at 5, 4 at 10, 5 at 20 *(tunable)*.
+
+### 5.6 Worked example: balanced level-10 hero
+
+| Item | Value | How |
+|---|---|---|
+| Attributes (pool 36) | Might 13, Agility 12, Mind 11 | primary L + 3, then L + 2, L + 1 |
+| Fort / Ref / Will | 23 / 22 / 21 | 10 + attribute (target 22 each) |
+| Armor tier 4 + shield | AC 10 + 12 + 2 = 24 | needs both attributes ≥ 11 (qualified); target 23 |
+| Weapon D2, accuracy +1 | basic attack +14 vs AC, 15 damage | Might 13 + 1; target 15 |
+| HP | 65 (standard class) | baseline |
+
+Every value is within ±2 of the baseline; the sum of saves is 66 against the 66 of the baseline.
+
+### 5.7 Drift check
+
+For any (race, class, level, distribution) the check compares the hero with the baseline of its level:
+
+| Measure | Compared with |
+|---|---|
+| Fort, Ref, Will, and their sum | 12 + L each (sum 36 + 3 × L) |
+| AC | 13 + L |
+| Basic attack bonus | L + 5 |
+| Basic damage | step table (3.1) |
+| HP | baseline HP(L) |
+
+The check is made for a single hero and for a **party of 2–4**. A single hero may sit outside the range (light and cloth
+armor are meant to); the **party average** of AC and of each save should stay within ±2.
+AC is reported twice: gear AC, and effective AC with always-available powers (at-will, or a reaction that reliably fires).
+Encounter-only boosts and single-attack reactions are listed but not added.
+
+Any measure outside ±2 (±5 damage, ±10 HP) is reported, not forbidden. Stacked or lopsided builds are expected to show drift;
+the balance simulator then shows whether it matters.
+
+**Stacked variants are tested regularly.** Creatures have 1–3 attacks (typically 1 or 2; the stronger ones add powers), so
+they rarely have a free choice of which save to target. Each time the baseline, floor, cap or gear tables change, run
+stacked builds (one attribute pushed to the cap, the others at the floor, and the two-attribute stack of one armor pair)
+against balanced builds of the same level, on creature mixes that include save-heavy ones, and compare HP lost and win rate.
+Stacked builds should do no better than balanced ones; if they do, tighten the floor or the cap.
+
+## 6. Cost
+
+Cost is a **reference number** for comparison, not a rule. A creature's cost is the level median (3.2) plus
+adjustments for rare extras: **Reach +8**, **a champion block +3**. Heroes have no cost in play; for statistics a hero is
+given the level median plus the same extras so heroes and creatures can be compared on one scale.
+
+## 7. Open points (to settle while tuning)
+
+1. Cost of a respec (never free; maybe only allowed on level-up).
+2. Shield and weapon-family requirement pairs: not decided, for the future (v0: the shield follows its armor tier).
+3. Number of class and race powers per level and the full class and race lists.
+4. AC-boosting class powers (a boostable shield, evasion): flat packages cover only about half of the cloth gap; decide
+   whether such a power may scale with Mind or level.
+5. Stacking the attributes of an armor pair reaches gear tiers early (found with the generic hero builder): a level-10
+   fighter with Might 15, Agility 14, Mind 7 qualifies for armor tier 5 and weapon tier 3, which a balanced fighter reaches
+   around levels 13 and 11. Result: AC +4 and damage +5 over the baseline, with Will −5. The requirement of 3k − 1 is close
+   to level + 1, so a stacked hero is about 3 levels ahead. Revisit the requirements (higher, or both attributes plus a
+   level-linked term) after simulating against creature mixes that are not trivially easy.

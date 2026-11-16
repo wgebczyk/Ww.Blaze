@@ -1,0 +1,71 @@
+{
+  "id": "elfSorcerer",
+  "name": "Elf Sorcerer",
+  "level": 4,
+  "cost": 11,
+  "hitPoints": 35,
+  "defenses": {
+    "armorClass": 17,
+    "fortitude": 16,
+    "reflex": 20,
+    "will": 16
+  },
+  "movement": {
+    "speed": 7
+  },
+  "attacks": [
+    {
+      "id": "soulBlast",
+      "name": "Soul Blast",
+      "kind": "Melee",
+      "isBasic": true,
+      "usage": "AtWill",
+      "attackHit": {
+        "attackModifier": 4,
+        "defense": "Fortitude"
+      },
+      "results": [
+        {
+          "kind": "Damage",
+          "value": 5
+        }
+      ]
+    },
+    {
+      "id": "bloodiedFang",
+      "name": "Bloodied Fang",
+      "kind": "Ranged",
+      "usage": "Encounter",
+      "range": 6,
+      "attackHit": {
+        "attackModifier": 6,
+        "defense": "Reflex"
+      },
+      "results": [
+        {
+          "kind": "OngoingDamage",
+          "value": 10,
+          "damageKind": "Necrotic",
+          "endOn": "SavingThrow"
+        }
+      ]
+    },
+    {
+      "id": "eldritchBlast",
+      "name": "Eldritch Blast",
+      "kind": "Ranged",
+      "usage": "AtWill",
+      "range": 10,
+      "attackHit": {
+        "attackModifier": 6,
+        "defense": "Reflex"
+      },
+      "results": [
+        {
+          "kind": "Damage",
+          "value": 10
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "id": "dwarfFighter",
+  "name": "Dwarf Fighter",
+  "level": 7,
+  "cost": 31,
+  "hitPoints": 60,
+  "defenses": {
+    "armorClass": 24,
+    "fortitude": 21,
+    "reflex": 17,
+    "will": 17
+  },
+  "movement": {
+    "speed": 5
+  },
+  "attacks": [
+    {
+      "id": "dwarvenBattleaxe",
+      "name": "Dwarven Battleaxe",
+      "kind": "Melee",
+      "isBasic": true,
+      "usage": "AtWill",
+      "attackHit": {
+        "attackModifier": 15,
+        "defense": "ArmorClass"
+      },
+      "results": [
+        {
+          "kind": "Damage",
+          "value": 15
+        }
+      ]
+    },
+    {
+      "id": "crushingSwing",
+      "name": "Crushing Swing",
+      "kind": "Melee",
+      "usage": "Encounter",
+      "attackHit": {
+        "attackModifier": 12,
+        "defense": "Fortitude"
+      },
+      "results": [
+        {
+          "kind": "Damage",
+          "value": 25
+        }
+      ]
+    }
+  ]
+}

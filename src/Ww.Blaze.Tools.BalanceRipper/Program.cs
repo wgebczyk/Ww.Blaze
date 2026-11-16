@@ -1,0 +1,170 @@
+using System.Diagnostics;
+using Ww.Blaze.Tools.BalanceRipper.Analysis;
+using Ww.Blaze.Tools.BalanceRipper.Model;
+using Ww.Blaze.Tools.BalanceRipper.Simulation;
+
+const string Usage = """
+    Ww.Blaze.Tools.BalanceRipper - encounter balance checker
+
+    Plays every matchup of 2 heroes vs 1, 2 or 3 opponents (all combinations, each creature type at most once per battle)
+    on a 16x16 grid with a greedy bot, many times, and reports win rates.
+
+    Options:
+      --data <dir>      creature json folder (default: auto-detected docs/set-basic)
+      --runs <n>        fights per matchup (default 1000)
+      --seed <n>        RNG seed, results are reproducible for a given seed (default 12345)
+      --threads <n>     max parallelism (default: all cores)
+      --csv <file>      also write every matchup to a CSV file
+      --heroes <a,b>    fixed hero ids (e.g. elfSorcerer,humanMercenary): instead of the full report, print
+                        histograms of the heroes' HP left vs every group of 1, 2 and 3 other creatures
+      --dungeon         dungeon-run mode (generated heroes and rooms, no json needed): the party plays a level of rooms
+                        plus a boss with HP and healing surges carried over; sweeps "how many rooms to clear before the boss"
+        --level <n>     hero and monster level (default 10)
+        --party <list>  classes, e.g. fighter,mage,rogue,fighter (default fighter,mage,rogue,fighter)
+        --dist <d>      balanced | stackedprimary | stackedpair (default balanced)
+        --rooms <n>     rooms before the boss (default 10)
+        --door <n>      rooms to clear before the boss door opens (default 6)
+        --free <n>      free surges per fight, party-wide (default 1)
+        --pool <x>      pool surges per hero per level (default 5)
+        --surge <x>     part of max HP a surge heals (default 0.25)
+        --boss <x>      boss encounter budget, x party cost (default 0.5)
+        --roomscale <x> multiplies the monsters per room (default 1)
+        --nowounds      switch the Wound rule off (a downed hero is just revived by a surge)
+        --wound <x>     max HP lost per Wound, part of base HP (default 0.10); cap is 3
+        --hardcap       a hero downed at 3 Wounds is out for the level until cured (default: a further down adds nothing)
+        --cure <x>     price to cure one Wound, x level-typical creature cost (default 0.5)
+      --campaign        like --dungeon, but the party plays --levels levels in a row (default 12; --runs = campaigns per row)
+                        with Wounds carried over, comparing town-visit rules (--cure sets the price)
+      --probe           like --dungeon, but only a calibration ladder: the party vs 1..6 monsters and the boss room, single fights
+      -h, --help        this text
+    """;
+
+string? dataDir = null, csv = null, heroes = null;
+int runs = 1000, seed = 12345;
+bool runsSet = false, dungeon = false, probe = false;
+int? threads = null;
+int level = 10, rooms = 10, door = 6, free = 1;
+double pool = 5.0, surge = 0.25, bossBudget = 0.5, roomScale = 1.0, woundPenalty = 0.10, woundCure = 0.5;
+bool noWounds = false, campaign = false, hardCap = false;
+int levels = 12;
+string party = "fighter,mage,rogue,fighter", dist = "balanced";
+
+try
+{
+    for (int i = 0; i < args.Length; i++)
+    {
+        string Next() => i + 1 < args.Length ? args[++i] : throw new ArgumentException($"Missing value for {args[i]}");
+        switch (args[i])
+        {
+            case "--data": dataDir = Next(); break;
+            case "--runs": runs = int.Parse(Next()); runsSet = true; break;
+            case "--dungeon": dungeon = true; break;
+            case "--campaign": dungeon = true; campaign = true; break;
+            case "--levels": levels = int.Parse(Next()); break;
+            case "--probe":dungeon = true; probe = true; break;
+            case "--level": level = int.Parse(Next()); break;
+            case "--party": party = Next(); break;
+            case "--dist": dist = Next(); break;
+            case "--rooms": rooms = int.Parse(Next()); break;
+            case "--door": door = int.Parse(Next()); break;
+            case "--free": free = int.Parse(Next()); break;
+            case "--pool": pool = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
+            case "--nowounds": noWounds = true; break;
+            case "--hardcap": hardCap = true; break;
+            case "--wound": woundPenalty = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
+            case "--cure": woundCure = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
+            case "--boss":bossBudget = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
+            case "--roomscale": roomScale = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
+            case "--surge":surge = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
+            case "--seed": seed = int.Parse(Next()); break;
+            case "--threads": threads = int.Parse(Next()); break;
+            case "--csv": csv = Next(); break;
+            case "--heroes": heroes = Next(); break;
+            case "-h" or "--help": Console.WriteLine(Usage); return 0;
+            default: throw new ArgumentException($"Unknown option {args[i]}");
+        }
+    }
+    if (runs < 1) throw new ArgumentException("--runs must be >= 1");
+}
+catch (Exception ex) when (ex is ArgumentException or FormatException)
+{
+    Console.Error.WriteLine(ex.Message);
+    Console.Error.WriteLine(Usage);
+    return 2;
+}
+
+if (dungeon)
+{
+    try
+    {
+        if (!runsSet) runs = 300; // a run is a whole level, much heavier than one fight
+        var distribution = Enum.Parse<Distribution>(dist, ignoreCase: true);
+        var builds = DungeonFactory.Party(level, party.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries), distribution);
+        var cfg = new DungeonConfig(level, rooms, Math.Min(door, rooms), surge, free, pool, BossBudgetFactor: bossBudget, RoomScale: roomScale,
+            WoundsEnabled: !noWounds, WoundPenalty: woundPenalty, WoundCureFactor: woundCure, OutAtCap: hardCap);
+        if (campaign)
+        {
+            DungeonReport.RunCampaign(cfg, builds, levels, runsSet ? runs : 200, seed, threads, Console.Out);
+            return 0;
+        }
+        if (probe)
+        {
+            DungeonReport.Probe(cfg, builds, runs, seed, maxMonsters: 6, Console.Out);
+            return 0;
+        }
+        var sw0 = Stopwatch.StartNew();
+        DungeonReport.Run(cfg, builds, DungeonReport.DefaultPolicies(cfg), runs, seed, threads, Console.Out);
+        Console.WriteLine($"Done in {sw0.Elapsed.TotalSeconds:F1}s");
+        return 0;
+    }
+    catch (Exception ex) when (ex is ArgumentException or FormatException)
+    {
+        Console.Error.WriteLine(ex.Message);
+        return 2;
+    }
+}
+
+dataDir ??= FindDataDir();
+if (dataDir is null || !Directory.Exists(dataDir))
+{
+    Console.Error.WriteLine("Could not find docs/set-basic; pass --data <dir>.");
+    return 2;
+}
+
+var creatures = CreatureLoader.LoadDirectory(dataDir);
+Console.WriteLine($"Loaded {creatures.Count} creatures from {dataDir}");
+Console.WriteLine(string.Join(", ", creatures.Select(c => $"{c.Name} (cost {c.Cost})")));
+
+if (heroes is not null)
+{
+    try { HpHistogram.Run(creatures, heroes.Split(',', StringSplitOptions.TrimEntries), runs, seed, threads, Console.Out); }
+    catch (ArgumentException ex) { Console.Error.WriteLine(ex.Message); return 2; }
+    return 0;
+}
+
+int matchupCount =MatchupRunner.BuildMatchups(creatures.Count).Count;
+Console.WriteLine($"{matchupCount} matchups x {runs} runs = {(long)matchupCount * runs:N0} fights on {threads ?? Environment.ProcessorCount} threads, seed {seed}");
+
+var sw = Stopwatch.StartNew();
+var results = MatchupRunner.RunAll(creatures, runs, seed, threads);
+sw.Stop();
+Console.WriteLine($"Done in {sw.Elapsed.TotalSeconds:F1}s");
+
+Report.Print(creatures, results, runs, Console.Out);
+if (csv is not null)
+{
+    Report.WriteCsv(creatures, results, csv);
+    Console.WriteLine($"\nWrote {csv}");
+}
+return 0;
+
+static string? FindDataDir()
+{
+    foreach (var start in new[] { Directory.GetCurrentDirectory(), AppContext.BaseDirectory })
+        for (var d = new DirectoryInfo(start); d is not null; d = d.Parent)
+        {
+            var candidate = Path.Combine(d.FullName, "docs", "set-basic");
+            if (Directory.Exists(candidate)) return candidate;
+        }
+    return null;
+}

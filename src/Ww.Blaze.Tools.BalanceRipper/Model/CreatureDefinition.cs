@@ -1,0 +1,90 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace Ww.Blaze.Tools.BalanceRipper.Model;
+
+public enum Defense { ArmorClass, Fortitude, Reflex, Will }
+public enum AttackKind { Melee, Ranged, Close, Area }
+public enum CloseShape { Blast, Burst }
+public enum AttackUsage { AtWill, Encounter }
+public enum ResultKind { Damage, OngoingDamage }
+
+public sealed record Defenses(int ArmorClass, int Fortitude, int Reflex, int Will)
+{
+    public int Get(Defense d) => d switch
+    {
+        Defense.ArmorClass => ArmorClass,
+        Defense.Fortitude => Fortitude,
+        Defense.Reflex => Reflex,
+        Defense.Will => Will,
+        _ => throw new ArgumentOutOfRangeException(nameof(d))
+    };
+}
+
+public sealed record Movement(int Speed, bool CanFly = false);
+public sealed record Traits(int Reach = 1);
+public sealed record AttackHit(int AttackModifier, Defense Defense);
+public sealed record AttackResult(ResultKind Kind, int Value, string? DamageKind = null, string? EndOn = null);
+
+public sealed record AttackDefinition(
+    string Id,
+    string Name,
+    AttackKind Kind,
+    AttackUsage Usage,
+    AttackHit AttackHit,
+    IReadOnlyList<AttackResult> Results,
+    bool IsBasic = false,
+    int? Range = null,
+    CloseShape? CloseAttackKind = null,
+    int? AreaRadius = null);
+
+public sealed record CreatureDefinition(
+    string Id,
+    string Name,
+    int Level,
+    int Cost,
+    int HitPoints,
+    Defenses Defenses,
+    Movement Movement,
+    IReadOnlyList<AttackDefinition> Attacks,
+    Traits? Traits = null)
+{
+    public int Reach => Traits?.Reach ?? 1;
+}
+
+public static class CreatureLoader
+{
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        ReadCommentHandling = JsonCommentHandling.Skip,
+        Converters = { new JsonStringEnumConverter() }
+    };
+
+    public static List<CreatureDefinition> LoadDirectory(string dir)
+    {
+        var list = new List<CreatureDefinition>();
+        foreach (var file in Directory.EnumerateFiles(dir, "*.json").Order())
+        {
+            var def = JsonSerializer.Deserialize<CreatureDefinition>(File.ReadAllText(file), Options)
+                      ?? throw new InvalidDataException($"Empty creature file: {file}");
+            Validate(def, file);
+            list.Add(def);
+        }
+        if (list.Count == 0) throw new InvalidDataException($"No creature json files in {dir}");
+        return list.OrderBy(c => c.Cost).ThenBy(c => c.Id, StringComparer.Ordinal).ToList();
+    }
+
+    private static void Validate(CreatureDefinition c, string file)
+    {
+        foreach (var a in c.Attacks)
+        {
+            if (a.Kind != AttackKind.Melee && a.Range is null)
+                throw new InvalidDataException($"{file}: attack '{a.Id}' needs a range");
+            if (a.Kind == AttackKind.Close && a.CloseAttackKind is null)
+                throw new InvalidDataException($"{file}: close attack '{a.Id}' needs closeAttackKind");
+            if (a.Kind == AttackKind.Area && a.AreaRadius is null)
+                throw new InvalidDataException($"{file}: area attack '{a.Id}' needs areaRadius");
+        }
+    }
+}

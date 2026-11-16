@@ -1,0 +1,51 @@
+{
+  "id": "humanMercenary",
+  "name": "Human Mercenary",
+  "level": 5,
+  "cost": 14,
+  "hitPoints": 50,
+  "defenses": {
+    "armorClass": 20,
+    "fortitude": 17,
+    "reflex": 17,
+    "will": 17
+  },
+  "movement": {
+    "speed": 6
+  },
+  "attacks": [
+    {
+      "id": "greatsword",
+      "name": "Greatsword",
+      "kind": "Melee",
+      "isBasic": true,
+      "usage": "AtWill",
+      "attackHit": {
+        "attackModifier": 11,
+        "defense": "ArmorClass"
+      },
+      "results": [
+        {
+          "kind": "Damage",
+          "value": 20
+        }
+      ]
+    },
+    {
+      "id": "killingSwing",
+      "name": "Killing Swing",
+      "kind": "Melee",
+      "usage": "Encounter",
+      "attackHit": {
+        "attackModifier": 13,
+        "defense": "ArmorClass"
+      },
+      "results": [
+        {
+          "kind": "Damage",
+          "value": 30
+        }
+      ]
+    }
+  ]
+}
