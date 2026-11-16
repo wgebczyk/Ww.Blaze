@@ -6,6 +6,9 @@ namespace Ww.Blaze.Tools.BalanceRipper.Analysis;
 /// <summary>Plays the same random dungeon levels under several party policies and prints one row per policy.</summary>
 public static class DungeonReport
 {
+    /// <summary>Deterministic seed for one run (string.GetHashCode and HashCode are randomized per process).</summary>
+    private static int Seed(int seed, int run, int stream) => unchecked((seed * 1_000_003 + run) * 7919 + stream);
+
     public static List<DungeonPolicy> DefaultPolicies(DungeonConfig cfg)
     {
         var list = new List<DungeonPolicy>();
@@ -39,7 +42,7 @@ public static class DungeonReport
             int wins = 0, downs = 0; long lost = 0, rounds = 0;
             for (int i = 0; i < runs; i++)
             {
-                var fight = new Encounter(party, room.Enemies, new Random(HashCode.Combine(seed, i, name))).Run();
+                var fight = new Encounter(party, room.Enemies, new Random(Seed(seed, i, name.Length * 31 + name[0]))).Run();
                 if (fight.Outcome == Outcome.HeroesWin) wins++;
                 rounds += fight.Rounds;
                 for (int h = 0; h < party.Length; h++)
@@ -80,7 +83,7 @@ public static class DungeonReport
             var opts = new ParallelOptions { MaxDegreeOfParallelism = threads ?? Environment.ProcessorCount };
             Parallel.For(0, campaigns, opts, i =>
                 results[i] = Campaign.Play(party, cfg, policy, t, levels,
-                    new Random(unchecked(seed * 7919 + i)), new Random(HashCode.Combine(seed, i, t, policy.Name))));
+                    new Random(unchecked(seed * 7919 + i)), new Random(Seed(seed, i, t * 101 + Array.IndexOf(policies, policy)))));
 
             double total = (double)levels * campaigns;
             double done = results.Sum(r => r.Completed) / total;
@@ -132,7 +135,7 @@ public static class DungeonReport
             // same dungeon for every policy (paired comparison); separate dice per policy
             var level = DungeonFactory.Level(cfg, party.Length, new Random(unchecked(seed * 7919 + i)));
             for (int p = 0; p < policies.Count; p++)
-                results[p][i] = DungeonRun.Play(party, cfg, level, policies[p], new Random(HashCode.Combine(seed, i, p)));
+                results[p][i] = DungeonRun.Play(party, cfg, level, policies[p], new Random(Seed(seed, i, p)));
         });
 
         w.WriteLine();

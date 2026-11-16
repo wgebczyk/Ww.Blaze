@@ -124,8 +124,78 @@ visit; level 20 gives 90 % / 75 % done and 1.2 / 4.1 levels per visit.
 - About **10–30 % of levels** still end in a wipe and a forced trip home, whatever the Wound rule (level 10: 16 %
   when curing every level, 29 % when staying out). This is the largest single driver of pacing and the first thing to lower.
 
+### 6.2 Stacked builds
+
+Stacking is the **prize** for players who tweak: a stacked build should beat a balanced one, but not make it pointless.
+Gear is gated by level (rules.md 5.4), so stacked builds get better attributes but no early armor or weapon.
+Builds at level 10 (fighter shown; the whole party is built the same way; balanced = primary L + 3, second L + 2, third L + 1):
+
+| Build | Attributes | AC | Fort / Ref / Will | Basic attack |
+|---|---|---|---|---|
+| Balanced | Might 13, Agility 12, Mind 11 | 24 | 23 / 22 / 21 | +14 for 15 |
+| Stacked primary (one attribute at L + 5) | Might 15, Agility 11, Mind 10 | 24 | 25 / 21 / 20 | +16 for 15 |
+| Stacked pair (both armor-pair attributes high) | Might 15, Agility 14, Mind 7 | 24 | 25 / 24 / 17 | +16 for 15 |
+
+Single level, short route (6 rooms + boss), clear 10, and wounds per level on the short route (800 runs per cell):
+
+| Level | Build | Short route | Clear 10 | Wounds per level |
+|---|---|---|---|---|
+| 5 | Balanced | 73 % | 32 % | 4.7 |
+| 5 | Stacked primary | 91 % | 61 % | 3.4 |
+| 5 | Stacked pair | 84 % | 48 % | 4.0 |
+| 10 | Balanced | 83 % | 45 % | 3.9 |
+| 10 | Stacked primary | 94 % | 73 % | 2.6 |
+| 10 | Stacked pair | 92 % | 73 % | 2.9 |
+| 15 | Balanced | 85 % | 41 % | 3.5 |
+| 15 | Stacked primary | 93 % | 66 % | 2.3 |
+| 15 | Stacked pair | 93 % | 74 % | 2.3 |
+| 20 | Balanced | 88 % | 58 % | 2.4 |
+| 20 | Stacked primary | 95 % | 82 % | 1.6 |
+| 20 | Stacked pair | 96 % | 91 % | 1.4 |
+
+Findings:
+
+- **Stacked primary** is +7 to +18 points of completion on the short route, about +25 points on a full clear, and about a
+  third fewer Wounds than balanced: a fair prize at every level.
+- **Stacked pair** sits next to the stacked primary at levels 5 to 15 (short route +8 to +11 points over balanced, full clear
+  +16 to +33), and pulls ahead at level 20, where attributes alone give +4 on Fortitude, Reflex and attack bonus.
+  At level 30 the full-clear rate is 98 % against 87 % for balanced, but that level is easy for every build (section 7).
+- **Without the gate** (`--nogate`) the stacked pair reaches armor tier 5 and weapon tier 3 at level 10 (AC 27, damage 20):
+  97 % short route, 94 % full clear and 1.2 Wounds per level, against 84 %, 47 % and 3.8 for balanced. That is the reason for
+  the gate.
+- **The weak save costs almost nothing.** Against a monster mix made only of Close and Area attacks against Reflex, Fortitude
+  and Will (`--mix save`, level 10), the stacked pair finishes 92 % of short routes, against 94 % for the stacked primary and
+  79 % for balanced. Such attacks are encounter powers (once per fight), while the basic attack against AC does most of the
+  work, so a dumped attribute is rarely punished.
+- A **uniform raise of every gear requirement** (`--reqshift`) is not a fix: balanced builds sit one point above the
+  requirement at the start of each tier window, so any raise takes their gear away first.
+
+### 6.3 Class mixes (to monitor)
+
+Single level at level 10, balanced builds, short route (6 rooms + boss), 800 runs per row:
+
+| Party | Short route | Clear 10 | Wounds per level |
+|---|---|---|---|
+| Mage, mage, mage, mage | 95 % | 84 % | 2.4 |
+| Fighter, fighter, mage, mage | 90 % | 54 % | 3.1 |
+| Fighter, mage, rogue, rogue | 84 % | 50 % | 3.5 |
+| Fighter, mage, rogue, fighter | 83 % | 45 % | 3.9 |
+| Fighter, rogue, rogue, mage | 73 % | 35 % | 4.0 |
+| Rogue, rogue, rogue, rogue | 68 % | 28 % | 3.6 |
+| Fighter, fighter, fighter, fighter | 57 % | 29 % | 3.3 |
+
+- **Mages dominate** and more mages is better; four fighters is the weakest party.
+- The likely cause is the simulation, not the class numbers: mages shoot from range and hit several monsters with an area
+  attack, and on the empty 16 × 16 grid (no line of sight, no obstacles) they kite for free, while monsters have to walk up
+  to them. See section 7.
+- **Monitor, do not tune yet.** No class number should change on this result. Rerun this table once the bot has positioning
+  and the map has obstacles or line of sight, and treat a mage advantage that remains as a real balance question
+  (ranged damage, the frail class adjustment, armor of cloth).
+
 ## 7. Known limits of the simulation
 
+- The map is an **empty 16 × 16 grid** (no obstacles, no line of sight), so ranged heroes kite freely. This probably inflates
+  mages (6.3).
 - The bot has **no positioning or protection** of weak heroes, no healing in combat, and the **boss has one attack per turn**.
   The boss design is rough: its ongoing damage in a Close burst hits several heroes at once, and this needs a separate check
   during boss design.
@@ -133,7 +203,9 @@ visit; level 20 gives 90 % / 75 % done and 1.2 / 4.1 levels per visit.
   with party size but the boss does not.
 - **Level 1** is too harsh for this model (15 HP, 10 damage per hit, so luck dominates); it stays as tutorial territory.
   **Levels 25–30** are too easy (full clear 69–80 %, against about 50 % at levels 10–20); they use extrapolated values.
-- Every number above is for **balanced builds**. Stacked builds and class mixes have not been run through the dungeon yet.
+- Sections 6 and 6.1 use balanced builds and the party fighter, mage, rogue, fighter. Sections 6.2 and 6.3 cover single
+  levels only, with every hero built the same way.
+- A run is reproducible for a given `--seed`; with 500 to 800 runs a rate has about ±1.5 to ±2 points of noise.
 
 ## 8. Open points
 
@@ -144,7 +216,13 @@ visit; level 20 gives 90 % / 75 % done and 1.2 / 4.1 levels per visit.
 4. Boss design: more actions per turn, area and ongoing attacks, and a way to make a boss a real event without a wipe.
 5. Level count and the size of the final dungeon boss; the loot rule on failure.
 6. Party sizes below 4: scale the boss and rooms, or require a full party.
-7. Stacked builds and class mixes through the campaign (rules.md 5.7 asks for this each time the tables change).
+7. Keep the stacked pair near the stacked primary at level 20 and above, where attributes alone still give a large edge
+   (tighten the floor or the cap from about level 20, rules.md 7.5).
+8. Make a dumped attribute cost something real: more at-will attacks against Fortitude, Reflex and Will, and the statuses
+   from powers-and-runes.md, which the simulator does not have yet.
+9. **Monitor class mixes** (6.3): add positioning to the bot and obstacles or line of sight to the map, then rerun; a
+   remaining mage advantage becomes a balance question.
+10. Stacked builds and other class mixes through the campaign (rules.md 5.7 asks for this each time the tables change).
 
 ## 9. How to run
 
@@ -155,4 +233,5 @@ Ww.Blaze.Tools.BalanceRipper --campaign --level 10 --levels 12
 ```
 
 Useful switches: `--rooms`, `--door`, `--pool`, `--free`, `--surge`, `--boss`, `--roomscale`, `--wound`, `--cure`,
-`--hardcap`, `--nowounds`, `--dist` (balanced, stackedprimary, stackedpair), `--runs`, `--seed`.
+`--hardcap`, `--nowounds`, `--dist` (balanced, stackedprimary, stackedpair), `--mix` (all, ac, save), `--nogate`,
+`--reqshift`, `--runs`, `--seed`.

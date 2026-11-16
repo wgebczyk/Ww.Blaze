@@ -22,7 +22,10 @@ const string Usage = """
         --level <n>     hero and monster level (default 10)
         --party <list>  classes, e.g. fighter,mage,rogue,fighter (default fighter,mage,rogue,fighter)
         --dist <d>      balanced | stackedprimary | stackedpair (default balanced)
-        --rooms <n>     rooms before the boss (default 10)
+        --mix <m>       monsters: all (default) | ac (attacks against AC only) | save (Close/Area against Reflex, Fortitude, Will)
+        --nogate        experiment: allow armor and weapon tiers above the one typical for the hero's level (rule: gated)
+        --reqshift <n> experiment: add n to every armor and weapon attribute requirement (rules value 0)
+        --rooms <n>   rooms before the boss (default 10)
         --door <n>      rooms to clear before the boss door opens (default 6)
         --free <n>      free surges per fight, party-wide (default 1)
         --pool <x>      pool surges per hero per level (default 5)
@@ -47,7 +50,7 @@ int level = 10, rooms = 10, door = 6, free = 1;
 double pool = 5.0, surge = 0.25, bossBudget = 0.5, roomScale = 1.0, woundPenalty = 0.10, woundCure = 0.5;
 bool noWounds = false, campaign = false, hardCap = false;
 int levels = 12;
-string party = "fighter,mage,rogue,fighter", dist = "balanced";
+string party = "fighter,mage,rogue,fighter", dist = "balanced", mix = "all";
 
 try
 {
@@ -71,6 +74,9 @@ try
             case "--pool": pool = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
             case "--nowounds": noWounds = true; break;
             case "--hardcap": hardCap = true; break;
+            case "--mix": mix = Next(); break;
+            case "--nogate": Baseline.LevelGateGear = false; break;
+            case "--reqshift":Baseline.GearRequirementShift = int.Parse(Next()); break;
             case "--wound": woundPenalty = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
             case "--cure": woundCure = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
             case "--boss":bossBudget = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
@@ -101,7 +107,7 @@ if (dungeon)
         var distribution = Enum.Parse<Distribution>(dist, ignoreCase: true);
         var builds = DungeonFactory.Party(level, party.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries), distribution);
         var cfg = new DungeonConfig(level, rooms, Math.Min(door, rooms), surge, free, pool, BossBudgetFactor: bossBudget, RoomScale: roomScale,
-            WoundsEnabled: !noWounds, WoundPenalty: woundPenalty, WoundCureFactor: woundCure, OutAtCap: hardCap);
+            WoundsEnabled: !noWounds, WoundPenalty: woundPenalty, WoundCureFactor: woundCure, OutAtCap: hardCap, Mix: mix);
         if (campaign)
         {
             DungeonReport.RunCampaign(cfg, builds, levels, runsSet ? runs : 200, seed, threads, Console.Out);

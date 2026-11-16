@@ -44,14 +44,28 @@ public static class DungeonFactory
             double v = (d < 3 ? EasyFactor : d < 5 ? NormalFactor : HardFactor) * partySize * cfg.RoomScale;
             int count = Math.Max(1, (int)v + (rng.NextDouble() < v - (int)v ? 1 : 0));
             var enemies = new List<CreatureDefinition>();
-            for (int i = 0; i < count; i++) enemies.Add(Monster(cfg.Level, rng.Next(4)));
+            for (int i = 0; i < count; i++) enemies.Add(Monster(cfg.Level, Templates(cfg.Mix)[rng.Next(Templates(cfg.Mix).Length)]));
             rooms.Add(new Room(enemies));
         }
         return new DungeonLevel(rooms, Boss(cfg, partySize));
     }
 
+    /// <summary>Monster templates by mix: "all" (default, brute, archer, Reflex spitter and caster), "ac" (attacks against AC only),
+    /// "save" (Close and Area attacks against Reflex, Fortitude and Will).</summary>
+    public static int[] Templates(string mix) => mix.ToLowerInvariant() switch
+    {
+        "all" => [0, 1, 2, 3],
+        "ac" => [0, 1],
+        "save" => [2, 3, 4, 5],
+        _ => throw new ArgumentException($"Unknown mix '{mix}' (all, ac, save).")
+    };
+
     public static CreatureDefinition Monster(int level, int template) => template switch
     {
+        4 => GenericCreature.AtLevel(level).Named($"Fort-spitter L{level}").Basic()
+                .Attack(AttackKind.Close, a => a.Blast(3).Versus(Defense.Fortitude).WithOngoing()).Build(),
+        5 => GenericCreature.AtLevel(level).Named($"Will-caster L{level}").Basic(AttackKind.Ranged)
+                .Attack(AttackKind.Area, a => a.Area(radius: 1, within: 10).Versus(Defense.Will)).Build(),
         0 => GenericCreature.AtLevel(level).Named($"Brute L{level}").Basic().Build(),
         1 => GenericCreature.AtLevel(level).Named($"Archer L{level}").Basic(AttackKind.Ranged).Build(),
         2 => GenericCreature.AtLevel(level).Named($"Spitter L{level}").Basic()
@@ -71,7 +85,8 @@ public static class DungeonFactory
         double budget = cfg.BossBudgetFactor * partySize * Baseline.Cost(cfg.Level);
         int minions = Math.Max(0, (int)Math.Round((budget - boss.Cost) / Baseline.Cost(cfg.Level), MidpointRounding.AwayFromZero));
         var enemies = new List<CreatureDefinition> { boss };
-        for (int i = 0; i < minions; i++) enemies.Add(Monster(cfg.Level, i % 4));
+        var templates = Templates(cfg.Mix);
+        for (int i = 0; i < minions; i++) enemies.Add(Monster(cfg.Level, templates[i % templates.Length]));
         return new Room(enemies);
     }
 }

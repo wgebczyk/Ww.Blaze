@@ -17,7 +17,8 @@ public sealed record DungeonConfig(
     double WoundPenalty = 0.10,       // each Wound lowers max HP by this part of the base HP
     int WoundCap = 3,                 // a hero with this many Wounds who goes down again is out until cured
     double WoundCureFactor = 0.5,     // price to cure one Wound = factor x the level-typical creature cost (reference currency)
-    bool OutAtCap = false);           // true: a hero downed at the cap is out for the level; false (default): further downs add nothing
+    bool OutAtCap = false,
+    string Mix = "all");              // monster mix: all, ac, save (see DungeonFactory.Templates)           // true: a hero downed at the cap is out for the level; false (default): further downs add nothing
 
 /// <summary>What the party does between rooms.</summary>
 /// <param name="ClearRooms">Rooms to clear before taking the boss door (at least <c>BossDoorAfter</c>).</param>

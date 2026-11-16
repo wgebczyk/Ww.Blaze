@@ -97,7 +97,7 @@ public sealed class GenericHero
         // armor: the best tier whose requirement both attributes of the family pair meet
         var (p1, p2) = HeroArchetype.ArmorPair(_archetype.Armor);
         int armorTier = 0;
-        for (int k = 10; k >= 1; k--)
+        for (int k = Baseline.LevelGateGear ? Baseline.ArmorTierForLevel(_level) : 10; k >= 1; k--)
             if (attrs.Get(p1) >= Baseline.ArmorRequirement(k) && attrs.Get(p2) >= Baseline.ArmorRequirement(k)) { armorTier = k; break; }
         int armor = armorTier == 0 ? 0 : Baseline.ArmorValue(_archetype.Armor, armorTier);
         int ac = 10 + armor + (_shield && armorTier > 0 ? Baseline.ShieldValue : 0);
@@ -110,7 +110,7 @@ public sealed class GenericHero
         {
             int main = attrs.Get(basicAttribute);
             int other = Enum.GetValues<Attribute>().Where(a => a != basicAttribute).Max(attrs.Get);
-            for (int t = 6; t >= 1; t--)
+            for (int t = Baseline.LevelGateGear ? Baseline.WeaponTierForLevel(_level) : 6; t >= 1; t--)
                 if (main >= Baseline.WeaponPrimaryRequirement(t) && other >= Baseline.WeaponSecondaryRequirement(t)) { weaponTier = t; break; }
         }
         int weaponDamage = Baseline.WeaponDamage(weaponTier);

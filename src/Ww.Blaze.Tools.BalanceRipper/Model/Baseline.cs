@@ -104,7 +104,13 @@ public static class Baseline
     public const int ShieldValue = 2;
 
     /// <summary>Both attributes of the armor family pair must be at least this for a tier: 3k - 1.</summary>
-    public static int ArmorRequirement(int tier) => 3 * tier - 1;
+    public static int ArmorRequirement(int tier) => 3 * tier - 1 + GearRequirementShift;
+
+    /// <summary>Rule (rules.md 5.4): a hero cannot use an armor or weapon tier above the one typical for his level. Tool switch <c>--nogate</c> turns it off.</summary>
+    public static bool LevelGateGear { get; set; } = true;
+
+    /// <summary>Experiment knob (tool only, <c>--reqshift</c>): added to every armor and weapon attribute requirement. Rules value: 0.</summary>
+    public static int GearRequirementShift { get; set; }
 
     /// <summary>Weapon damage tier 1..6 (levels 1-5, 6-10, 11-14, 15-19, 20-24, 25-30): 10, 15, 20, 25, 30, 35.</summary>
     public static int WeaponDamage(int tier) => 5 + 5 * tier;
@@ -119,10 +125,10 @@ public static class Baseline
     public static int WeaponTierFirstLevel(int tier) => tier switch { 1 => 1, 2 => 6, 3 => 11, 4 => 15, 5 => 20, _ => 25 };
 
     /// <summary>Attack attribute needed for a weapon tier: typical first level + 3.</summary>
-    public static int WeaponPrimaryRequirement(int tier) => WeaponTierFirstLevel(tier) + 3;
+    public static int WeaponPrimaryRequirement(int tier) => WeaponTierFirstLevel(tier) + 3 + GearRequirementShift;
 
     /// <summary>The other required attribute for a weapon tier: typical first level + 1.</summary>
-    public static int WeaponSecondaryRequirement(int tier) => WeaponTierFirstLevel(tier) + 1;
+    public static int WeaponSecondaryRequirement(int tier) => WeaponTierFirstLevel(tier) + 1 + GearRequirementShift;
 
     /// <summary>Balanced reference build: primary L + 3, secondaries L + 2 and L + 1 (sum = pool).</summary>
     public static (int Primary, int Second, int Third) BalancedAttributes(int level) => (level + 3, level + 2, level + 1);

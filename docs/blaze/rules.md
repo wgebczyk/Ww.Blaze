@@ -203,8 +203,9 @@ shield power for a caster, evasion or a reaction for a rogue) fill part of the g
 | Attack attribute ≥ (typical first level + 3) | 4 | 9 | 14 | 18 | 23 | 28 |
 | One more attribute ≥ (typical first level + 1) | 2 | 7 | 12 | 16 | 21 | 26 |
 
-*(tunable)* Gear tiers are not gated by level; the attribute requirements are the throttle. The "typical levels" row shows
-where a balanced build qualifies.
+**Level gate:** a hero cannot use an armor or weapon tier above the one typical for his level (the "typical levels" rows
+above); the attribute requirements apply on top. A balanced build qualifies for the typical tier of every level. Stacking
+attributes therefore gives better defenses and attack bonus, but not gear ahead of its level.
 
 ### 5.5 Powers
 
@@ -248,7 +249,9 @@ the balance simulator then shows whether it matters.
 they rarely have a free choice of which save to target. Each time the baseline, floor, cap or gear tables change, run
 stacked builds (one attribute pushed to the cap, the others at the floor, and the two-attribute stack of one armor pair)
 against balanced builds of the same level, on creature mixes that include save-heavy ones, and compare HP lost and win rate.
-Stacked builds should do no better than balanced ones; if they do, tighten the floor or the cap.
+Stacked builds are a prize for players who tweak: they may do somewhat better than balanced ones (about +10 points of level
+completion in the dungeon runs, see [dungeon-runs.md](dungeon-runs.md) 6.2), but must not dominate; if they do, tighten the floor,
+the cap or the gear gate.
 
 ## 6. Cost
 
@@ -263,8 +266,7 @@ given the level median plus the same extras so heroes and creatures can be compa
 3. Number of class and race powers per level and the full class and race lists.
 4. AC-boosting class powers (a boostable shield, evasion): flat packages cover only about half of the cloth gap; decide
    whether such a power may scale with Mind or level.
-5. Stacking the attributes of an armor pair reaches gear tiers early (found with the generic hero builder): a level-10
-   fighter with Might 15, Agility 14, Mind 7 qualifies for armor tier 5 and weapon tier 3, which a balanced fighter reaches
-   around levels 13 and 11. Result: AC +4 and damage +5 over the baseline, with Will −5. The requirement of 3k − 1 is close
-   to level + 1, so a stacked hero is about 3 levels ahead. Revisit the requirements (higher, or both attributes plus a
-   level-linked term) after simulating against creature mixes that are not trivially easy.
+5. Stacking an armor pair gives no early gear (level gate, 5.4), but at high levels attributes alone still give a large edge:
+   at level 20 a stacked fighter (Might 27, Agility 27, Mind 12) has Fortitude and Reflex 37 and attack +30 against 33, 32 and
+   +26 for the balanced build, and clears a 10-room dungeon level 91 % of the time against 58 %. Decide whether the floor or
+   the cap should tighten from about level 20 (see dungeon-runs.md 6.2).
