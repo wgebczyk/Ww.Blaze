@@ -20,7 +20,8 @@ const string Usage = """
       --dungeon         dungeon-run mode (generated heroes and rooms, no json needed): the party plays a level of rooms
                         plus a boss with HP and healing surges carried over; sweeps "how many rooms to clear before the boss"
         --level <n>     hero and monster level (default 10)
-        --party <list>  classes, e.g. fighter,mage,rogue,fighter (default fighter,mage,rogue,fighter)
+        --party <list>  classes, e.g. fighter,mage,rogue,fighter (default fighter,mage,rogue,fighter); optional race and aura side: fighter:dwarf:enemy
+                        (races: human, sylvaren, elf, gnome, dwarf, drakin)
         --dist <d>      balanced | stackedprimary | stackedpair (default balanced)
         --mix <m>       monsters: all (default) | ac (attacks against AC only) | save (Close/Area against Reflex, Fortitude, Will)
         --nogate        experiment: allow armor and weapon tiers above the one typical for the hero's level (rule: gated)
@@ -38,13 +39,22 @@ const string Usage = """
         --cure <x>     price to cure one Wound, x level-typical creature cost (default 0.5)
       --campaign        like --dungeon, but the party plays --levels levels in a row (default 12; --runs = campaigns per row)
                         with Wounds carried over, comparing town-visit rules (--cure sets the price)
+      --formation <w>   bot formation weight: heroes keep within their ally auras (score per square outside, default 3; 0 = ignore auras)
+      --races           value every race and aura option for one hero of --party (each class in turn) against the plain party,
+                        on the probe ladder (--runs default 400): speed, aura and total change in win rate and HP lost
+      --only <list>     with --races: only these races or race:side (e.g. human,sylvaren:enemy)
+      --auraval <list>  experiment: aura value overrides, name=value (e.g. thornbark=3,rally=1,befuddlinghaze=1; name without spaces;
+                        a value replaces the aura's number at every level; tuned values: see AuraEngine.Values)
+      --auraradius <n>  experiment: added to every aura radius (usual 2/3/4/5 by level band)
+      --noauras        race auras have no effect (heroes keep race speed): the baseline for comparing auras
       --probe           like --dungeon, but only a calibration ladder: the party vs 1..6 monsters and the boss room, single fights
       -h, --help        this text
     """;
 
 string? dataDir = null, csv = null, heroes = null;
 int runs = 1000, seed = 12345;
-bool runsSet = false, dungeon = false, probe = false;
+bool runsSet = false, dungeon = false, probe = false, races = false;
+string[]? only = null;
 int? threads = null;
 int level = 10, rooms = 10, door = 6, free = 1;
 double pool = 5.0, surge = 0.25, bossBudget = 0.5, roomScale = 1.0, woundPenalty = 0.10, woundCure = 0.5;
@@ -61,6 +71,19 @@ try
         {
             case "--data": dataDir = Next(); break;
             case "--runs": runs = int.Parse(Next()); runsSet = true; break;
+            case "--formation": AuraEngine.FormationWeight = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
+            case "--auraval":
+                foreach (var kv in Next().Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+                {
+                    var parts = kv.Split('=');
+                    if (parts.Length != 2) throw new ArgumentException($"--auraval expects name=value pairs, got '{kv}'.");
+                    AuraEngine.Values[AuraEngine.Key(parts[0])] = int.Parse(parts[1]);
+                }
+                break;
+            case "--auraradius": AuraEngine.RadiusBonus = int.Parse(Next()); break;
+            case "--only": only = Next().Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries); break;
+            case "--races": dungeon = true; races = true; break;
+            case "--noauras": AuraEngine.Enabled = false; break;
             case "--dungeon": dungeon = true; break;
             case "--campaign": dungeon = true; campaign = true; break;
             case "--levels": levels = int.Parse(Next()); break;
@@ -113,9 +136,15 @@ if (dungeon)
             DungeonReport.RunCampaign(cfg, builds, levels, runsSet ? runs : 200, seed, threads, Console.Out);
             return 0;
         }
+        if (races)
+        {
+            if (!runsSet) runs = 400;
+            RaceReport.Run(cfg, party.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries), distribution, runs, seed, threads, Console.Out, only);
+            return 0;
+        }
         if (probe)
         {
-            DungeonReport.Probe(cfg, builds, runs, seed, maxMonsters: 6, Console.Out);
+            DungeonReport.Probe(cfg, builds, runs, seed, maxMonsters: 6, threads, Console.Out);
             return 0;
         }
         var sw0 = Stopwatch.StartNew();

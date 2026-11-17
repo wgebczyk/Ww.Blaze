@@ -46,6 +46,38 @@ public sealed class Combatant
     public int DamageDealt { get; private set; }
     public int DamageTaken { get; private set; }
 
+    // ---------------------------------------------------------------- modifiers (auras, later statuses)
+
+    private readonly List<Modifier> _modifiers = new();
+    public IReadOnlyList<Modifier> Modifiers => _modifiers;
+    public void ClearModifiers() => _modifiers.Clear();
+    public void AddModifier(Modifier m) => _modifiers.Add(m);
+
+    public int MaxHp => Def.HitPoints;
+    public bool Bloodied => Hp * 2 <= MaxHp;
+    public int Speed => Math.Max(0, Def.Movement.Speed + _modifiers.Sum(m => m.Speed));
+    public int AttackBonus(AttackContext c) => _modifiers.Sum(m => m.Attack?.Invoke(c) ?? 0);
+    public int DefenseBonus(AttackContext c) => _modifiers.Sum(m => m.Defense?.Invoke(c) ?? 0);
+    public int ResistOngoing => _modifiers.Sum(m => m.ResistOngoing);
+    public int DamageReduction => _modifiers.Sum(m => m.DamageReduction);
+
+    /// <summary>Total attack roll bonus of an attack: the attack's own modifier plus the attacker's modifiers.</summary>
+    public static int AttackRoll(in AttackContext c) => c.Attack.AttackHit.AttackModifier + c.Attacker.AttackBonus(c);
+    /// <summary>Defense the attack is rolled against: the target's defense plus the target's modifiers.</summary>
+    public static int DefenseValue(in AttackContext c) => c.Target.Def.Defenses.Get(c.Attack.AttackHit.Defense) + c.Target.DefenseBonus(c);
+
+    /// <summary>Start of turn: regeneration, then damage from start-of-turn effects.</summary>
+    public void ApplyStartOfTurnEffects()
+    {
+        foreach (var m in _modifiers)
+            if (m.Heal > 0 && (!m.HealOnlyBloodied || Bloodied)) Hp = Math.Min(MaxHp, Hp + m.Heal);
+        foreach (var m in _modifiers)
+        {
+            if (!Alive) break;
+            if (m.StartDamage > 0) TakeDamage(m.StartDamage, null);
+        }
+    }
+
     public bool CanUse(AttackDefinition a) => a.Usage == AttackUsage.AtWill || !_usedEncounter.Contains(a.Id);
     public void MarkUsed(AttackDefinition a)
     {
@@ -75,7 +107,7 @@ public sealed class Combatant
         foreach (var (_, (value, source)) in _ongoing.ToArray())
         {
             if (!Alive) break;
-            TakeDamage(value, source);
+            TakeDamage(Math.Max(0, value - ResistOngoing), source);
         }
     }
 

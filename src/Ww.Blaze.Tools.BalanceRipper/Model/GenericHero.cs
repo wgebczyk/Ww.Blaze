@@ -21,7 +21,9 @@ public sealed record HeroBuild(
     ArmorFamily ArmorFamily,
     int ArmorTier,
     bool Shield,
-    int WeaponTier)
+    int WeaponTier,
+    Race? Race = null,
+    AuraOption? Aura = null)
 {
     public HeroDrift Drift => HeroDrift.For(this);
 }
@@ -43,6 +45,8 @@ public sealed class GenericHero
     private HeroAttributes? _custom;
     private bool _shield = true;
     private string? _name;
+    private Race? _race;
+    private AuraSide _auraSide = AuraSide.Ally;
 
     private GenericHero(int level)
     {
@@ -53,6 +57,8 @@ public sealed class GenericHero
     public static GenericHero AtLevel(int level) => new(level);
 
     public GenericHero As(HeroArchetype archetype) { _archetype = archetype; return this; }
+    /// <summary>Race: sets speed and records the chosen aura (not simulated yet). Attribute totals are unchanged: the race point is in the pool.</summary>
+    public GenericHero Race(Race race, AuraSide aura = AuraSide.Ally) { _race = race; _auraSide = aura; return this; }
     public GenericHero Named(string name) { _name = name; return this; }
     public GenericHero NoShield() { _shield = false; return this; }
 
@@ -131,16 +137,17 @@ public sealed class GenericHero
         }
 
         var def = new CreatureDefinition(
-            Id: $"{_archetype.Name}-L{_level}-{_distribution.ToString().ToLowerInvariant()}",
-            Name: _name ?? $"{char.ToUpperInvariant(_archetype.Name[0])}{_archetype.Name[1..]} L{_level} ({_distribution})",
+            Id: $"{(_race is null ? "" : _race.Name + "-")}{_archetype.Name}-L{_level}-{_distribution.ToString().ToLowerInvariant()}",
+            Name: _name ?? $"{(_race is null ? "" : char.ToUpperInvariant(_race.Name[0]) + _race.Name[1..] + " ")}{char.ToUpperInvariant(_archetype.Name[0])}{_archetype.Name[1..]} L{_level} ({_distribution})",
             Level: _level,
             Cost: Baseline.Cost(_level),
             HitPoints: Math.Max(1, Baseline.HitPoints(_level) + _archetype.HitPointAdjustment),
             Defenses: new Defenses(ac, 10 + attrs.Might, 10 + attrs.Agility, 10 + attrs.Mind),
-            Movement: new Movement(Baseline.DefaultSpeed),
-            Attacks: attacks);
+            Movement: new Movement(_race?.Speed ?? Baseline.DefaultSpeed),
+            Attacks: attacks,
+            Aura: _race?.Aura(_auraSide));
 
-        return new HeroBuild(def, _archetype, _distribution, attrs, _archetype.Armor, armorTier, _shield && armorTier > 0, weaponTier);
+        return new HeroBuild(def, _archetype, _distribution, attrs, _archetype.Armor, armorTier, _shield && armorTier > 0, weaponTier, _race, _race?.Aura(_auraSide));
     }
 
     private HeroAttributes ResolveAttributes()

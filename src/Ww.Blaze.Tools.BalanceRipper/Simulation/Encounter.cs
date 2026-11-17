@@ -15,6 +15,10 @@ public sealed class Encounter
     private readonly Random _rng;
     private readonly List<Combatant> _all = new();
 
+    /// <summary>Called before every turn (positions and who is alive change): sets the combatants' modifiers, e.g. from auras.
+    /// Null = no modifiers at all, the pre-race behavior.</summary>
+    public Action<IReadOnlyList<Combatant>>? RefreshModifiers { get; set; }
+
     /// <param name="heroHp">Optional starting hit points per hero (dungeon runs carry damage between fights; 0 = down).</param>
     public Encounter(IReadOnlyList<CreatureDefinition> heroes, IReadOnlyList<CreatureDefinition> enemies, Random rng,
         IReadOnlyList<int>? heroHp = null)
@@ -22,6 +26,7 @@ public sealed class Encounter
         _rng = rng;
         Place(heroes, isHero: true, column: 0, heroHp);
         Place(enemies, isHero: false, column: Rules.GridSize - 1, null);
+        if (_all.Any(c => c.Def.Aura is not null)) RefreshModifiers = AuraEngine.Refresh;
     }
 
     private void Place(IReadOnlyList<CreatureDefinition> defs, bool isHero, int column, IReadOnlyList<int>? startHp)
@@ -45,7 +50,9 @@ public sealed class Encounter
             foreach (var c in order)
             {
                 if (!c.Alive) continue;
-                c.TickOngoing();
+                RefreshModifiers?.Invoke(_all);
+                c.ApplyStartOfTurnEffects();
+                if (c.Alive) c.TickOngoing();
                 if (c.Alive) TakeTurn(c);
                 if (c.Alive) c.SaveAgainstOngoing(_rng);
 
@@ -79,9 +86,9 @@ public sealed class Encounter
         var value = new double[attacks.Length, foes.Length];
         for (int a = 0; a < attacks.Length; a++)
             for (int f = 0; f < foes.Length; f++)
-                value[a, f] = ExpectedValue(attacks[a], foes[f]);
+                value[a, f] = ExpectedValue(new AttackContext(self, foes[f], attacks[a], self.Pos.DistanceTo(foes[f].Pos)));
 
-        int speed = self.Def.Movement.Speed;
+        int speed = self.Speed;
         double bestScore = double.NegativeInfinity;
         Pos bestDest = self.Pos;
         int bestAttack = -1;
@@ -116,6 +123,8 @@ public sealed class Encounter
                 // any attack scores > 0 and beats "no attack" (score <= 0); among attacks take the best
                 if (atk < 0 || s + tie > score) { score = s + tie; atk = a; mask = m; }
             }
+
+            score -= AuraEngine.FormationPenalty(self, dest, _all);
 
             if (score > bestScore)
             {
@@ -203,9 +212,12 @@ public sealed class Encounter
         return (bestSum, bestMask);
     }
 
-    private static double ExpectedValue(AttackDefinition atk, Combatant target)
+    /// <summary>Value of an attack for the bot. Distance-dependent modifiers are judged from where the attacker stands now,
+    /// not from the square it will move to (an approximation; the roll in <see cref="Resolve"/> uses the real distance).</summary>
+    private static double ExpectedValue(AttackContext c)
     {
-        double p = Rules.HitChance(atk.AttackHit.AttackModifier, target.Def.Defenses.Get(atk.AttackHit.Defense));
+        var (atk, target) = (c.Attack, c.Target);
+        double p = Rules.HitChance(Combatant.AttackRoll(c), Combatant.DefenseValue(c));
         double direct = 0, ongoing = 0;
         foreach (var r in atk.Results)
         {
@@ -220,11 +232,12 @@ public sealed class Encounter
     private void Resolve(Combatant self, AttackDefinition atk, Combatant target)
     {
         int roll = _rng.Next(1, 21);
-        bool hit = roll == 20 || (roll != 1 && roll + atk.AttackHit.AttackModifier >= target.Def.Defenses.Get(atk.AttackHit.Defense));
+        var ctx = new AttackContext(self, target, atk, self.Pos.DistanceTo(target.Pos));
+        bool hit = roll == 20 || (roll != 1 && roll + Combatant.AttackRoll(ctx) >= Combatant.DefenseValue(ctx));
         if (!hit) return;
         foreach (var r in atk.Results)
         {
-            if (r.Kind == ResultKind.Damage) target.TakeDamage(r.Value, self);
+            if (r.Kind == ResultKind.Damage) target.TakeDamage(Math.Max(0, r.Value - target.DamageReduction), self);
             else target.ApplyOngoing(r.DamageKind ?? "", r.Value, self);
             if (!target.Alive) break;
         }

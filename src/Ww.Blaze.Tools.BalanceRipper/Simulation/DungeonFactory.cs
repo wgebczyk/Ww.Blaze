@@ -21,9 +21,13 @@ public static class DungeonFactory
     public static List<HeroBuild> Party(int level, IEnumerable<string> classes, Distribution dist)
     {
         var party = new List<HeroBuild>();
-        foreach (var name in classes)
+        foreach (var entry in classes)
         {
-            var hero = GenericHero.AtLevel(level).As(Archetype(name));
+            // "fighter" or "fighter:dwarf" or "fighter:dwarf:enemy" (class, race, aura side; default ally)
+            var parts = entry.Split(':', StringSplitOptions.TrimEntries);
+            var hero = GenericHero.AtLevel(level).As(Archetype(parts[0]));
+            if (parts.Length > 1)
+                hero = hero.Race(Race.Parse(parts[1]), parts.Length > 2 ? Enum.Parse<AuraSide>(parts[2], ignoreCase: true) : AuraSide.Ally);
             hero = dist switch
             {
                 Distribution.StackedPrimary => hero.StackedPrimary(),

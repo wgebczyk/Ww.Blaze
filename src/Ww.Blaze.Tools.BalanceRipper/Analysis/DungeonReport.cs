@@ -21,7 +21,7 @@ public static class DungeonReport
     }
 
     /// <summary>Calibration ladder: the full-HP party against 1..max level-typical monsters (and the boss room), single fights.</summary>
-    public static void Probe(DungeonConfig cfg, IReadOnlyList<HeroBuild> builds, int runs, int seed, int maxMonsters, TextWriter w)
+    public static void Probe(DungeonConfig cfg, IReadOnlyList<HeroBuild> builds, int runs, int seed, int maxMonsters, int? threads, TextWriter w)
     {
         var party = builds.Select(b => b.Definition).ToArray();
         int partyHp = party.Sum(p => p.HitPoints), partyCost = party.Sum(p => p.Cost);
@@ -29,31 +29,54 @@ public static class DungeonReport
         w.WriteLine($"Probe: party of {party.Length} at level {cfg.Level} (party HP {partyHp}, cost {partyCost}) vs level-typical monsters, full HP, {runs} fights each");
         w.WriteLine($"{"enemies",-10} {"cost",5} {"x party",8} {"win",5} {"HP lost",8} {"downs",6} {"rounds",7}");
 
+        foreach (var s in Ladder(party, LadderRooms(cfg, party.Length, seed, maxMonsters), runs, seed, threads))
+            w.WriteLine($"{s.Name,-10} {s.Cost,5} {s.Cost / (double)partyCost,8:F2} {s.Win,5:P0} {s.HpLost,8:P0} {s.Downs,6:F1} {s.Rounds,7:F1}");
+    }
+
+    public sealed record RoomStat(string Name, int Cost, double Win, double HpLost, double Downs, double Rounds);
+
+    /// <summary>The probe ladder rooms: 1..max level-typical monsters, then the boss room. The same for every party of a given seed.</summary>
+    public static List<(string Name, Room Room)> LadderRooms(DungeonConfig cfg, int partySize, int seed, int maxMonsters)
+    {
         var rooms = new List<(string Name, Room Room)>();
+        var templates = DungeonFactory.Templates(cfg.Mix);
         for (int k = 1; k <= maxMonsters; k++)
         {
             var rng0 = new Random(seed + k);
-            rooms.Add(($"{k} monsters", new Room(Enumerable.Range(0, k).Select(_ => DungeonFactory.Monster(cfg.Level, rng0.Next(4))).ToArray())));
+            rooms.Add(($"{k} monsters", new Room(Enumerable.Range(0, k).Select(_ => DungeonFactory.Monster(cfg.Level, templates[rng0.Next(templates.Length)])).ToArray())));
         }
-        rooms.Add(("boss room", DungeonFactory.Level(cfg, party.Length, new Random(seed)).Boss));
+        rooms.Add(("boss room", DungeonFactory.Level(cfg, partySize, new Random(seed)).Boss));
+        return rooms;
+    }
 
+    /// <summary>Plays the full-HP party <paramref name="runs"/> times against each room. Runs are independent (a seed per run) and play in
+    /// parallel; per-run results are summed in run order, so the output does not depend on the thread count. The seeds do not depend on
+    /// the party, so two parties meet the same dice (less noise when they are compared).</summary>
+    public static List<RoomStat> Ladder(CreatureDefinition[] party, IReadOnlyList<(string Name, Room Room)> rooms, int runs, int seed, int? threads)
+    {
+        int partyHp = party.Sum(p => p.HitPoints);
+        var stats = new List<RoomStat>();
         foreach (var (name, room) in rooms)
         {
-            int wins = 0, downs = 0; long lost = 0, rounds = 0;
-            for (int i = 0; i < runs; i++)
+            var win = new bool[runs];
+            var lostPer = new int[runs];
+            var downsPer = new int[runs];
+            var roundsPer = new int[runs];
+            Parallel.For(0, runs, new ParallelOptions { MaxDegreeOfParallelism = threads ?? Environment.ProcessorCount }, i =>
             {
                 var fight = new Encounter(party, room.Enemies, new Random(Seed(seed, i, name.Length * 31 + name[0]))).Run();
-                if (fight.Outcome == Outcome.HeroesWin) wins++;
-                rounds += fight.Rounds;
+                win[i] = fight.Outcome == Outcome.HeroesWin;
+                roundsPer[i] = fight.Rounds;
                 for (int h = 0; h < party.Length; h++)
                 {
-                    lost += party[h].HitPoints - fight.Combatants[h].Hp;
-                    if (fight.Combatants[h].Hp == 0) downs++;
+                    lostPer[i] += party[h].HitPoints - fight.Combatants[h].Hp;
+                    if (fight.Combatants[h].Hp == 0) downsPer[i]++;
                 }
-            }
-            w.WriteLine($"{name,-10} {room.Cost,5} {room.Cost / (double)partyCost,8:F2} {wins / (double)runs,5:P0} " +
-                        $"{lost / (double)runs / partyHp,8:P0} {downs / (double)runs,6:F1} {rounds / (double)runs,7:F1}");
+            });
+            stats.Add(new RoomStat(name, room.Cost, win.Count(x => x) / (double)runs, lostPer.Sum(x => (long)x) / (double)runs / partyHp,
+                downsPer.Sum() / (double)runs, roundsPer.Sum(x => (long)x) / (double)runs));
         }
+        return stats;
     }
 
     /// <summary>Several levels in a row with Wounds carried over; compares in-level policies and town-visit rules.</summary>

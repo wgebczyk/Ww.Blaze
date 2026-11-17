@@ -47,7 +47,8 @@ public sealed record CreatureDefinition(
     Defenses Defenses,
     Movement Movement,
     IReadOnlyList<AttackDefinition> Attacks,
-    Traits? Traits = null)
+    Traits? Traits = null,
+    AuraOption? Aura = null)
 {
     public int Reach => Traits?.Reach ?? 1;
 }
