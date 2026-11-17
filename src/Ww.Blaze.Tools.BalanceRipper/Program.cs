@@ -42,7 +42,21 @@ const string Usage = """
       --formation <w>   bot formation weight: heroes keep within their ally auras (score per square outside, default 3; 0 = ignore auras)
       --races           value every race and aura option for one hero of --party (each class in turn) against the plain party,
                         on the probe ladder (--runs default 400): speed, aura and total change in win rate and HP lost
-      --only <list>     with --races: only these races or race:side (e.g. human,sylvaren:enemy)
+      --classes         value every class (duelist, berserker, marshal, assassin, scout, bard, wizard, sorcerer, cleric) against the generic
+                        archetype party (--party, default fighter,mage,rogue,fighter), one slot at a time, on the probe ladder (--runs default 400)
+      --nobuffs         powers give their side no buffs, heals or ally attacks: the baseline for measuring them
+      --stackbuffs      experiment: bonuses of the same kind from different sources add up (default: the highest counts)
+      --nostatuses      powers apply no statuses (slowed, immobilized, dazed, weakened, stunned, blinded): the baseline for measuring them
+      --onceperturn     experiment: conditional damage passives (+5/+10 on a condition) apply once per turn, to the first hit only
+      --gate            experiment: Kindling, Exploit Snare and Exploit Weakness do not count a condition made by the hero's own at-will attack
+      --opening <m>     experiment: Marshal's Exploit Opening, flat (default, +5 at every level) | step (+5, +10 from level 9, the original) | bloodied | bloodiedflat | none
+      --combobot        experiment: the bot values an attack that creates the condition of its own passive (Exploit Snare, Kindling) for the bonus it earns later
+      --inspire <m>     experiment: Marshal's Inspire Greatness, default | flat (+5 at every level) | fight (once per fight) | flatfight
+      --nopassives      class passives are not built into heroes (the baseline for measuring them)
+      --parties         play every party of --size different classes (default 4: 126 parties) and rank them; also shows what each class adds
+                        and how the buff stacking rule (--stackbuffs) changes parties with several buffers (--runs default 300)
+        --size <n>      party size for --parties (default 4)
+      --only <list>     with --races or --classes: only these races or race:side (e.g. human,sylvaren:enemy)
       --auraval <list>  experiment: aura value overrides, name=value (e.g. thornbark=3,rally=1,befuddlinghaze=1; name without spaces;
                         a value replaces the aura's number at every level; tuned values: see AuraEngine.Values)
       --auraradius <n>  experiment: added to every aura radius (usual 2/3/4/5 by level band)
@@ -53,7 +67,8 @@ const string Usage = """
 
 string? dataDir = null, csv = null, heroes = null;
 int runs = 1000, seed = 12345;
-bool runsSet = false, dungeon = false, probe = false, races = false;
+bool runsSet = false, dungeon = false, probe = false, races = false, classes = false, parties = false;
+int partySize = 4;
 string[]? only = null;
 int? threads = null;
 int level = 10, rooms = 10, door = 6, free = 1;
@@ -83,6 +98,18 @@ try
             case "--auraradius": AuraEngine.RadiusBonus = int.Parse(Next()); break;
             case "--only": only = Next().Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries); break;
             case "--races": dungeon = true; races = true; break;
+            case "--classes": dungeon = true; classes = true; break;
+            case "--parties": dungeon = true; parties = true; break;
+            case "--size": partySize = int.Parse(Next()); break;
+            case "--nobuffs": AllyEffects.Enabled = false; break;
+            case "--stackbuffs": AllyEffects.Stack = true; break;
+            case "--nostatuses": Statuses.Enabled = false; break;
+            case "--onceperturn": Passives.OncePerTurn = true; break;
+            case "--gate": Passives.Gate = true; break;
+            case "--opening": Passives.Opening = Enum.Parse<Passives.OpeningMode>(Next(), ignoreCase: true); break;
+            case "--combobot": Passives.ComboBot = true; break;
+            case "--inspire": Passives.Inspire = Enum.Parse<Passives.InspireMode>(Next(), ignoreCase: true); break;
+            case "--nopassives": Passives.Enabled = false; break;
             case "--noauras": AuraEngine.Enabled = false; break;
             case "--dungeon": dungeon = true; break;
             case "--campaign": dungeon = true; campaign = true; break;
@@ -140,6 +167,18 @@ if (dungeon)
         {
             if (!runsSet) runs = 400;
             RaceReport.Run(cfg, party.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries), distribution, runs, seed, threads, Console.Out, only);
+            return 0;
+        }
+        if (parties)
+        {
+            if (!runsSet) runs = 300;
+            PartyReport.Run(cfg, partySize, distribution, runs, seed, threads, Console.Out);
+            return 0;
+        }
+        if (classes)
+        {
+            if (!runsSet) runs = 400;
+            ClassReport.Run(cfg, party.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries), distribution, runs, seed, threads, Console.Out, only);
             return 0;
         }
         if (probe)

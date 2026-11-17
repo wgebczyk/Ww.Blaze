@@ -104,3 +104,60 @@ Proposals: raise immobilized to −1.5 or −2; add a surcharge of about −1 fo
 2. A single healing budget per fight across race, class and surges.
 3. Whether two-handed weapons exclude the shield.
 4. Weak-save coverage for the Rogue classes.
+
+## 8. First simulation results and what to re-measure (added after the class simulation)
+
+The balance tool now simulates all nine classes (`--classes`, `--parties`; see `Ww.Blaze.Tools.BalanceRipper`): class powers, the level 1, 3
+and 15 passives, statuses, ally buffs, heals and ally attacks. Not yet simulated: marks (Duelist Steady Stance, Poise), shifts, Scout Evasive
+Roll, Wizard Spell Mastery. Status effects (what slowed, dazed, weakened and the rest do) are **simulator proposals**, because the docs only
+price them. Results below are one 16 x 16 grid with a greedy bot, level 5 to 20, noise 1 to 2 points of win rate.
+
+What the runs showed (win-rate change when a class replaces a generic hero, mean over slots, level 10 / 15 / 20):
+
+| Finding | Detail |
+|---|---|
+| Strongest | Marshal (before tuning: +16 / +16 / +19; after: +12 / +13 / +19), Wizard (+13 / +18 / +21), Sorcerer (+13 / +15 / +18), Scout (+11 / +15 / +18), Bard (+12 / +15 / +16) |
+| Weakest | Cleric (−3 / −1 / +2), Berserker (+5 / +7 / +6), Assassin (+7 / +3 / +11) |
+| Best parties of 4 | Wizard, Bard, Scout, Sorcerer in some mix; the worst are four melee classes with a Cleric |
+| Once per turn (section 1) | changes nothing (0.3 points or less): each hero attacks once a turn, so it never limits the passives |
+| Gating the at-will combo (section 1) | removes about 4 points of the Scout's lead when the bot plays the combo, almost nothing for the Sorcerer (Kindling is worth under 0.5 point) |
+| Narrowing Exploit Opening | flat +5: Marshal −4 points at level 10 and 15 (and about −1 at level 20); bloodied target only: −2 to −3. **Adopted: flat +5 (section 8.2)** |
+| Focus Fire +10 → +5 or removed | about −1 point or less: not what drives the Marshal |
+| Attack-bonus cap (section 2) | no measurable effect with class powers alone; Rally on top of class buffs was **not** tested |
+
+### 8.2 Marshal tuned: Exploit Opening flat +5
+
+What the Marshal's lead is made of (mean win change, level 10 / 15 / 20, 1000 fights per room): Exploit Opening about 7 / 4 / 1 points,
+the ally effects (Battle Cry, Coordinated Strike, Focus Fire, Banner of Victory) about 5 / 4 / 2, Inspire Greatness (level 15) about 5 at
+level 15, the rest is the class chassis. Note that the comparison hero has one power at every level while classes gain powers, so every
+class swing grows with level; compare classes with each other, not with zero.
+
+| Marshal variant | L10 | L15 | L20 |
+|---|---|---|---|
+| Exploit Opening +5/+10 step (before) | +15.8 | +16.6 | +19.2 |
+| **Exploit Opening flat +5 (adopted)** | **+12.0** | **+12.9** | **+18.9** |
+| flat +5 and Inspire Greatness flat +5 | +12.0 | +8.7 | +17.7 |
+| Exploit Opening bloodied target only | +13.7 | +15.6 | +18.9 |
+| no Exploit Opening | +8.8 | +12.3 | +17.8 |
+
+The other classes sit at about +8.5 (level 10), +10 (level 15) and +13 (level 20) on average, with Wizard, Sorcerer, Scout and Bard in front, so
+the Marshal is now inside that group, not above it. Inspire Greatness was not changed: with it also flat the Marshal falls below the median at
+level 15. Switches: `--opening <flat|step|bloodied|bloodiedflat|none>` (default `flat`), `--inspire <default|flat|fight|flatfight>`.
+The Marshal's level 20 value stays high (+19) with every variant; it comes from the chassis and the ally effects, and from the fact that
+the other classes' top group is also at +16 to +21, so it is for the map re-measure (8.1) to say whether it is a real outlier.
+
+### 8.1 Re-measure once the map has line of sight and obstacles
+
+The map is an **empty grid**: no walls, cover or line of sight, so ranged and area classes kite and reach everything, and melee classes
+(Duelist, Berserker, Assassin) are probably underrated while Wizard, Sorcerer and Scout are probably overrated (dungeon-runs.md 7). When
+obstacles and line of sight exist, **repeat these measurements before changing any rule**:
+
+1. The class swap table (`--classes`) and the party table (`--parties`) at levels 5, 10, 15 and 20.
+2. The Marshal's lead and the proposal that costs it points (Exploit Opening flat or bloodied, `--opening`). Focus Fire is not the driver (+10 → +5 or removed: about −1 point), so no switch is kept for it.
+3. The Scout combo gate (`--gate` with `--combobot`) and Kindling.
+4. Status strength (stun, daze, immobilize), which is probably inflated by rooms of only 1 to 2 monsters; try larger rooms too.
+5. The Cleric's healing budget against surges, and the Cleric's and Berserker's standing.
+6. The attack-bonus cap with Rally and a Marshal or Bard in the same party, and two-handed weapons without a shield (open point 3).
+
+Also still to build before the numbers are complete: marks, shifts, Scout Evasive Roll, Wizard Spell Mastery, and a smarter bot (it rarely
+chains an at-will into its own passive, and values buffs and heals with a rough rule).

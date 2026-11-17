@@ -199,6 +199,8 @@ Single level at level 10, balanced builds, short route (6 rooms + boss), 800 run
 - The bot has **no positioning or protection** of weak heroes, no healing in combat, and the **boss has one attack per turn**.
   The boss design is rough: its ongoing damage in a Close burst hits several heroes at once, and this needs a separate check
   during boss design.
+- **Class results to re-measure:** all class and party measurements (class-balance-review.md 8) were made on this empty map; repeat them once
+  obstacles and line of sight exist (class-balance-review.md 8.1).
 - Single party of 4. Parties of 2 and 3 are wiped (2 heroes finish 1–2 % of levels, 3 about 50 %) because room size scales
   with party size but the boss does not.
 - **Level 1** is too harsh for this model (15 HP, 10 damage per hit, so luck dominates); it stays as tutorial territory.

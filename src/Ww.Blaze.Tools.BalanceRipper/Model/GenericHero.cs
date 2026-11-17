@@ -56,7 +56,7 @@ public sealed class GenericHero
 
     public static GenericHero AtLevel(int level) => new(level);
 
-    public GenericHero As(HeroArchetype archetype) { _archetype = archetype; return this; }
+    public GenericHero As(HeroArchetype archetype) { _archetype = archetype; _shield = archetype.Shield; return this; }
     /// <summary>Race: sets speed and records the chosen aura (not simulated yet). Attribute totals are unchanged: the race point is in the pool.</summary>
     public GenericHero Race(Race race, AuraSide aura = AuraSide.Ally) { _race = race; _auraSide = aura; return this; }
     public GenericHero Named(string name) { _name = name; return this; }
@@ -83,10 +83,10 @@ public sealed class GenericHero
         return this;
     }
 
-    /// <summary>Adds the archetype's preset attacks.</summary>
+    /// <summary>Adds the archetype's preset attacks that the hero has at its level.</summary>
     public GenericHero DefaultPowers()
     {
-        foreach (var (kind, configure) in _archetype.DefaultPowers) Attack(kind, configure);
+        foreach (var slot in _archetype.DefaultPowers.Where(p => p.Level <= _level)) Attack(slot.Kind, slot.Configure);
         return this;
     }
 
@@ -145,7 +145,8 @@ public sealed class GenericHero
             Defenses: new Defenses(ac, 10 + attrs.Might, 10 + attrs.Agility, 10 + attrs.Mind),
             Movement: new Movement(_race?.Speed ?? Baseline.DefaultSpeed),
             Attacks: attacks,
-            Aura: _race?.Aura(_auraSide));
+            Aura: _race?.Aura(_auraSide),
+            Passives: Simulation.Passives.Enabled ? _archetype.Passives?.Where(p => p.Level <= _level).Select(p => p.Id).ToArray() : null);
 
         return new HeroBuild(def, _archetype, _distribution, attrs, _archetype.Armor, armorTier, _shield && armorTier > 0, weaponTier, _race, _race?.Aura(_auraSide));
     }

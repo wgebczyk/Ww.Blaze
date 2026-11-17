@@ -55,14 +55,17 @@ public static class DungeonReport
     public static List<RoomStat> Ladder(CreatureDefinition[] party, IReadOnlyList<(string Name, Room Room)> rooms, int runs, int seed, int? threads)
     {
         int partyHp = party.Sum(p => p.HitPoints);
-        var stats = new List<RoomStat>();
-        foreach (var (name, room) in rooms)
+        var roomStats = new RoomStat[rooms.Count];
+        var opts = new ParallelOptions { MaxDegreeOfParallelism = threads ?? Environment.ProcessorCount };
+        // rooms play in parallel too (nested with the runs), so a small number of runs still keeps every core busy
+        Parallel.For(0, rooms.Count, opts, ri =>
         {
+            var (name, room) = rooms[ri];
             var win = new bool[runs];
             var lostPer = new int[runs];
             var downsPer = new int[runs];
             var roundsPer = new int[runs];
-            Parallel.For(0, runs, new ParallelOptions { MaxDegreeOfParallelism = threads ?? Environment.ProcessorCount }, i =>
+            Parallel.For(0, runs, opts, i =>
             {
                 var fight = new Encounter(party, room.Enemies, new Random(Seed(seed, i, name.Length * 31 + name[0]))).Run();
                 win[i] = fight.Outcome == Outcome.HeroesWin;
@@ -73,10 +76,10 @@ public static class DungeonReport
                     if (fight.Combatants[h].Hp == 0) downsPer[i]++;
                 }
             });
-            stats.Add(new RoomStat(name, room.Cost, win.Count(x => x) / (double)runs, lostPer.Sum(x => (long)x) / (double)runs / partyHp,
-                downsPer.Sum() / (double)runs, roundsPer.Sum(x => (long)x) / (double)runs));
-        }
-        return stats;
+            roomStats[ri] = new RoomStat(name, room.Cost, win.Count(x => x) / (double)runs, lostPer.Sum(x => (long)x) / (double)runs / partyHp,
+                downsPer.Sum() / (double)runs, roundsPer.Sum(x => (long)x) / (double)runs);
+        });
+        return roomStats.ToList();
     }
 
     /// <summary>Several levels in a row with Wounds carried over; compares in-level policies and town-visit rules.</summary>

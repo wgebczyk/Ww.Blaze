@@ -25,7 +25,7 @@ public readonly record struct Pos(int X, int Y)
 
 public sealed class Combatant
 {
-    private readonly Dictionary<string, (int Value, Combatant Source)> _ongoing = new();
+    private readonly Dictionary<string, (int Value, Combatant Source, bool AtWill)> _ongoing = new();
     private readonly HashSet<string> _usedEncounter = new();
 
     /// <param name="startHp">Hit points at the start of the fight (default: full). 0 = already down, takes no part.</param>
@@ -38,6 +38,111 @@ public sealed class Combatant
     }
 
     public CreatureDefinition Def { get; }
+
+    // ---------------------------------------------------------------- passives (see Passives)
+
+    /// <summary>All combatants of the fight (set by the encounter) and the fight's counters.</summary>
+    public IReadOnlyList<Combatant> Field { get; set; } = [];
+    public FightClock Clock { get; set; } = new();
+    /// <summary>Clock sequence at the end of this combatant's previous turn.</summary>
+    public int LastTurnSeq { get; set; }
+    /// <summary>Clock sequence of the turn in which this combatant last used a conditional damage package (<see cref="Passives.OncePerTurn"/>).</summary>
+    public int ConditionalTurnSeq { get; set; } = -1;
+
+    private readonly Dictionary<Combatant, int> _hitBy = new();
+    private readonly Dictionary<string, int> _reactionRound = new();
+    private readonly HashSet<string> _usedInFight = new();
+
+    public bool Has(string passive) => Def.Passives is not null && Def.Passives.Contains(passive);
+    public IEnumerable<Combatant> Foes() => Field.Where(f => f.Alive && f.IsHero != IsHero);
+    /// <summary>Living side-mates other than this combatant.</summary>
+    public IEnumerable<Combatant> Allies() => Field.Where(f => f != this && f.Alive && f.IsHero == IsHero);
+
+    public void NoteHit(Combatant by) => _hitBy[by] = Clock.Seq;
+    /// <summary>True when a side-mate of <paramref name="viewer"/> (not the viewer) damaged this combatant since the viewer's previous turn.</summary>
+    public bool HitByAllySince(Combatant viewer) => _hitBy.Any(kv => kv.Key != viewer && kv.Key.IsHero == viewer.IsHero && kv.Value > viewer.LastTurnSeq);
+    /// <summary>Ongoing damage from <paramref name="source"/>; with <paramref name="countAtWill"/> false (--gate) ongoing applied by the source's own at-will attack does not count.</summary>
+    public bool HasOngoingFrom(Combatant source, bool countAtWill = true) => _ongoing.Values.Any(o => o.Source == source && (countAtWill || !o.AtWill));
+
+    /// <summary>Once per round: true and spent if the reaction is still free this round.</summary>
+    public bool TryUseReaction(string id)
+    {
+        if (_reactionRound.TryGetValue(id, out var r) && r == Clock.Round) return false;
+        _reactionRound[id] = Clock.Round;
+        return true;
+    }
+
+    public bool TryUseOncePerFight(string id) => _usedInFight.Add(id);
+
+    // ---------------------------------------------------------------- statuses (see Statuses)
+
+    private readonly Dictionary<Status, (Combatant Source, bool AtWill)> _status = new();
+    public bool HasStatus(Status s) => _status.ContainsKey(s);
+    public bool HasStatusFrom(Combatant source, bool countAtWill = true) => _status.Values.Any(v => v.Source == source && (countAtWill || !v.AtWill));
+    /// <summary>Slowed or immobilized from any source; with <paramref name="countAtWill"/> false, not when applied by <paramref name="viewer"/>'s own at-will attack.</summary>
+    public bool HasSlowOrImmobilize(Combatant viewer, bool countAtWill) =>
+        _status.Any(kv => kv.Key is Status.Slowed or Status.Immobilized && (countAtWill || kv.Value.Source != viewer || !kv.Value.AtWill));
+    public bool LosesTurn => HasStatus(Status.Stunned) || HasStatus(Status.Dominated);
+    public void ApplyStatus(Status s, Combatant source, bool atWill = false) { if (!_status.ContainsKey(s)) _status[s] = (source, atWill); }
+
+    /// <summary>End of turn: a saving throw against each status.</summary>
+    public void SaveAgainstStatuses(Random rng)
+    {
+        if (_status.Count == 0) return;
+        foreach (var key in _status.Keys.ToArray())
+            if (rng.Next(1, 21) >= Rules.SaveThreshold) _status.Remove(key);
+    }
+
+    // ---------------------------------------------------------------- ally buffs (see AllyEffects)
+
+    private readonly List<(AllyEffectKind Kind, int Value, int Turns, Combatant Source)> _buffs = new();
+    private readonly List<(int Value, Combatant Owner, int ExpireAtOwnTurns)> _focus = new();
+    public int TurnsTaken { get; private set; }
+
+    /// <summary>A bonus or resist until the end of this combatant's next <paramref name="turns"/> turn(s). The same source refreshes its own buff.</summary>
+    public void AddBuff(AllyEffectKind kind, int value, int turns, Combatant source)
+    {
+        _buffs.RemoveAll(b => b.Kind == kind && b.Source == source);
+        _buffs.Add((kind, value, turns, source));
+    }
+
+    /// <summary>The bonus of a kind: the highest one, or the sum with <see cref="AllyEffects.Stack"/>.</summary>
+    public int BuffValue(AllyEffectKind kind)
+    {
+        int best = 0, sum = 0;
+        foreach (var b in _buffs)
+            if (b.Kind == kind) { sum += b.Value; best = Math.Max(best, b.Value); }
+        return AllyEffects.Stack ? sum : best;
+    }
+
+    /// <summary>Allies of <paramref name="owner"/> deal extra damage to this combatant until the end of the owner's next turn.</summary>
+    public void AddFocus(Combatant owner, int value)
+    {
+        _focus.RemoveAll(f => f.Owner == owner);
+        _focus.Add((value, owner, owner.TurnsTaken + 2)); // set during the owner's turn n (TurnsTaken = n-1): ends with turn n+1
+    }
+
+    public int FocusDamageFor(Combatant attacker)
+    {
+        int best = 0, sum = 0;
+        foreach (var f in _focus)
+            if (f.Owner.Alive && f.Owner != attacker && f.Owner.IsHero == attacker.IsHero && f.Owner.TurnsTaken < f.ExpireAtOwnTurns)
+            { sum += f.Value; best = Math.Max(best, f.Value); }
+        return AllyEffects.Stack ? sum : best;
+    }
+
+    /// <summary>The end of this combatant's turn: buffs with this turn used up expire.</summary>
+    public void EndTurn()
+    {
+        TurnsTaken++;
+        for (int i = _buffs.Count - 1; i >= 0; i--)
+        {
+            var b = _buffs[i];
+            if (b.Turns <= 1) _buffs.RemoveAt(i); else _buffs[i] = b with { Turns = b.Turns - 1 };
+        }
+    }
+
+    public void Heal(int amount) => Hp = Math.Min(MaxHp, Hp + amount);
     public bool IsHero { get; }
     public Pos Pos { get; set; }
     public int Hp { get; private set; }
@@ -55,16 +160,17 @@ public sealed class Combatant
 
     public int MaxHp => Def.HitPoints;
     public bool Bloodied => Hp * 2 <= MaxHp;
-    public int Speed => Math.Max(0, Def.Movement.Speed + _modifiers.Sum(m => m.Speed));
+    public int Speed => HasStatus(Status.Immobilized) ? 0 : Math.Max(0, Def.Movement.Speed + _modifiers.Sum(m => m.Speed)) / (HasStatus(Status.Slowed) ? 2 : 1);
     public int AttackBonus(AttackContext c) => _modifiers.Sum(m => m.Attack?.Invoke(c) ?? 0);
     public int DefenseBonus(AttackContext c) => _modifiers.Sum(m => m.Defense?.Invoke(c) ?? 0);
     public int ResistOngoing => _modifiers.Sum(m => m.ResistOngoing);
-    public int DamageReduction => _modifiers.Sum(m => m.DamageReduction);
+    public int DamageReduction => _modifiers.Sum(m => m.DamageReduction) + Passives.Resist(this) + BuffValue(AllyEffectKind.Resist);
 
     /// <summary>Total attack roll bonus of an attack: the attack's own modifier plus the attacker's modifiers.</summary>
-    public static int AttackRoll(in AttackContext c) => c.Attack.AttackHit.AttackModifier + c.Attacker.AttackBonus(c);
+    public static int AttackRoll(in AttackContext c) => c.Attack.AttackHit.AttackModifier + c.Attacker.AttackBonus(c) + Passives.Attack(c) + c.Attacker.BuffValue(AllyEffectKind.AttackBonus) - (c.Attacker.HasStatus(Status.Blinded) ? Statuses.BlindedPenalty : 0);
     /// <summary>Defense the attack is rolled against: the target's defense plus the target's modifiers.</summary>
-    public static int DefenseValue(in AttackContext c) => c.Target.Def.Defenses.Get(c.Attack.AttackHit.Defense) + c.Target.DefenseBonus(c);
+    public static int DefenseValue(in AttackContext c) => c.Target.Def.Defenses.Get(c.Attack.AttackHit.Defense) + c.Target.DefenseBonus(c) + Passives.Defense(c) + c.Target.BuffValue(AllyEffectKind.AllDefensesBonus)
+        + (c.Attack.AttackHit.Defense == Defense.ArmorClass ? c.Target.BuffValue(AllyEffectKind.ArmorClassBonus) : 0);
 
     /// <summary>Start of turn: regeneration, then damage from start-of-turn effects.</summary>
     public void ApplyStartOfTurnEffects()
@@ -86,25 +192,39 @@ public sealed class Combatant
 
     public int OngoingValue(string kind) => _ongoing.TryGetValue(kind, out var o) ? o.Value : 0;
 
-    public void ApplyOngoing(string kind, int value, Combatant source)
+    public void ApplyOngoing(string kind, int value, Combatant source, bool atWill = false)
     {
-        if (OngoingValue(kind) < value) _ongoing[kind] = (value, source); // same-kind effects don't stack
+        if (OngoingValue(kind) < value) _ongoing[kind] = (value, source, atWill); // same-kind effects don't stack
     }
 
     public void TakeDamage(int amount, Combatant? source)
     {
+        bool wasBloodied = Bloodied;
         int real = Math.Min(amount, Hp);
         Hp -= real;
         DamageTaken += real;
         if (source is not null) source.DamageDealt += real;
-        if (!Alive) _ongoing.Clear();
+        if (!Alive && IsHero)
+        {
+            // Last Rite: once per fight a Cleric within 5 squares brings a downed ally back (the heal amount, 20 from level 13)
+            var cleric = Field.FirstOrDefault(m => m != this && m.IsHero == IsHero && m.Alive && m.Has(Passives.LastRite) && m.Pos.DistanceTo(Pos) <= Passives.AllyRange);
+            if (cleric is not null && cleric.TryUseOncePerFight(Passives.LastRite)) { Hp = Math.Min(MaxHp, Passives.HealAmount(cleric.Def.Level)); return; }
+        }
+        else if (Alive && !wasBloodied && Bloodied)
+        {
+            if (Has(Passives.AdrenalineRush) && TryUseOncePerFight(Passives.AdrenalineRush)) Heal(Passives.HealAmount(Def.Level));
+            // Encouraging Word: once per fight a Bard within 5 squares gives an ally that is first bloodied +2 to all defenses
+            var bard = Allies().FirstOrDefault(m => m.Has(Passives.EncouragingWord) && m.Pos.DistanceTo(Pos) <= Passives.AllyRange);
+            if (bard is not null && bard.TryUseOncePerFight(Passives.EncouragingWord)) AddBuff(AllyEffectKind.AllDefensesBonus, 2, 1, bard);
+        }
+        if (!Alive) { _ongoing.Clear(); _status.Clear(); }
     }
 
     /// <summary>Start of turn: all ongoing effects deal damage.</summary>
     public void TickOngoing()
     {
         if (_ongoing.Count == 0) return;
-        foreach (var (_, (value, source)) in _ongoing.ToArray())
+        foreach (var (_, (value, source, _)) in _ongoing.ToArray())
         {
             if (!Alive) break;
             TakeDamage(Math.Max(0, value - ResistOngoing), source);

@@ -14,6 +14,7 @@ public sealed class Encounter
 {
     private readonly Random _rng;
     private readonly List<Combatant> _all = new();
+    private readonly FightClock _clock = new();
 
     /// <summary>Called before every turn (positions and who is alive change): sets the combatants' modifiers, e.g. from auras.
     /// Null = no modifiers at all, the pre-race behavior.</summary>
@@ -34,7 +35,7 @@ public sealed class Encounter
         for (int i = 0; i < defs.Count; i++)
         {
             int row = (i + 1) * Rules.GridSize / (defs.Count + 1); // spread evenly over the column
-            _all.Add(new Combatant(defs[i], isHero, new Pos(column, row), startHp?[i]));
+            _all.Add(new Combatant(defs[i], isHero, new Pos(column, row), startHp?[i]) { Field = _all, Clock = _clock });
         }
     }
 
@@ -47,14 +48,18 @@ public sealed class Encounter
         while (round < Rules.MaxRounds)
         {
             round++;
+            _clock.Round = round;
             foreach (var c in order)
             {
                 if (!c.Alive) continue;
+                _clock.Seq++;
                 RefreshModifiers?.Invoke(_all);
                 c.ApplyStartOfTurnEffects();
                 if (c.Alive) c.TickOngoing();
-                if (c.Alive) TakeTurn(c);
-                if (c.Alive) c.SaveAgainstOngoing(_rng);
+                if (c.Alive && !c.LosesTurn) TakeTurn(c);
+                c.LastTurnSeq = _clock.Seq;
+                if (c.Alive) c.EndTurn();
+                if (c.Alive) { c.SaveAgainstOngoing(_rng); c.SaveAgainstStatuses(_rng); }
 
                 var outcome = Check();
                 if (outcome is not null) return new FightResult(outcome.Value, round, _all);
@@ -93,6 +98,7 @@ public sealed class Encounter
         Pos bestDest = self.Pos;
         int bestAttack = -1;
         int bestMask = 0;
+        bool dazed = self.HasStatus(Status.Dazed);
 
         for (int dx = -speed; dx <= speed; dx++)
         for (int dy = -speed; dy <= speed; dy++)
@@ -112,8 +118,9 @@ public sealed class Encounter
 
             double score = -nearest; // no attack possible from here: just get closer
             int atk = -1, mask = 0;
+            bool dazedMove = dazed && (dx != 0 || dy != 0); // dazed: move or attack, not both
 
-            for (int a = 0; a < attacks.Length; a++)
+            for (int a = 0; a < attacks.Length && !dazedMove; a++)
             {
                 var (s, m) = BestTargets(attacks[a], self.Def.Reach, dest, foes, value, a);
                 if (m == 0) continue;
@@ -137,8 +144,92 @@ public sealed class Encounter
 
         var attack = attacks[bestAttack];
         self.MarkUsed(attack);
+        Combatant? firstHit = null;
         for (int f = 0; f < foes.Length; f++)
-            if ((bestMask & (1 << f)) != 0) Resolve(self, attack, foes[f]);
+            if ((bestMask & (1 << f)) != 0 && Resolve(self, attack, foes[f])) firstHit ??= foes[f];
+        if (firstHit is not null && attack.AllyEffects is not null) ApplyAllyEffects(self, attack, firstHit);
+    }
+
+    // ---------------------------------------------------------------- ally effects (buffs, heals, ally attacks)
+
+    /// <summary>The allies an effect goes to, best first: the most hurt for heals and resist, the best attacker (or the one with the best
+    /// attack against the target) for the rest. Heals only go to hurt allies; ally attacks only to allies that can reach the target.</summary>
+    private static List<Combatant> AllyTargets(Combatant self, AllyEffect e, Combatant foe)
+    {
+        if (e.Scope == AllyScope.Self) return [self];
+        IEnumerable<Combatant> pool = self.Allies();
+        pool = e.Scope switch
+        {
+            AllyScope.Burst or AllyScope.OneAlly or AllyScope.TwoAllies => pool.Where(a => a.Pos.DistanceTo(self.Pos) <= e.Range),
+            _ => pool
+        };
+        Func<Combatant, double> score;
+        switch (e.Kind)
+        {
+            case AllyEffectKind.Heal:
+                pool = pool.Where(a => a.Hp < a.MaxHp);
+                score = a => a.MaxHp - a.Hp;
+                break;
+            case AllyEffectKind.Resist:
+                score = a => a.MaxHp - a.Hp;
+                break;
+            case AllyEffectKind.BasicAttack:
+                pool = pool.Where(a => !a.LosesTurn && BasicAttackOf(a) is { } b && a.Pos.DistanceTo(foe.Pos) <= (b.Kind == AttackKind.Melee ? a.Def.Reach : b.Range!.Value));
+                score = a => ExpectedValue(new AttackContext(a, foe, BasicAttackOf(a)!, a.Pos.DistanceTo(foe.Pos)));
+                break;
+            default:
+                score = a => a.Def.Attacks.Max(x => x.Results.Where(r => r.Kind == ResultKind.Damage).Sum(r => r.Value));
+                break;
+        }
+        var ordered = pool.OrderByDescending(score);
+        return (e.Scope switch { AllyScope.OneAlly => ordered.Take(1), AllyScope.TwoAllies => ordered.Take(2), _ => ordered }).ToList();
+    }
+
+    private static AttackDefinition? BasicAttackOf(Combatant c) => c.Def.Attacks.FirstOrDefault(a => a.IsBasic);
+
+    private static int HealOf(AllyEffect e, Combatant user) => e.Value > 0 ? e.Value : Passives.HealAmount(user.Def.Level);
+
+    /// <summary>Value of the ally effects of an attack for the bot, in damage: heals count what they restore, bonuses and resist what the power
+    /// paid for them (a +2 is worth 2 per ally, resist 10 is worth 2), a damage mark half its size per ally, an ally attack its expected damage.</summary>
+    private static double AllyValue(in AttackContext c)
+    {
+        if (c.Attack.AllyEffects is null) return 0;
+        var (user, foe) = (c.Attacker, c.Target); // locals: an 'in' parameter cannot be captured by the lambdas below
+        double v = 0;
+        foreach (var e in c.Attack.AllyEffects)
+        {
+            var ts = AllyTargets(user, e, foe);
+            v += e.Kind switch
+            {
+                AllyEffectKind.Heal => ts.Sum(t => Math.Min(HealOf(e, user), t.MaxHp - t.Hp)),
+                AllyEffectKind.AttackBonus or AllyEffectKind.ArmorClassBonus or AllyEffectKind.AllDefensesBonus => e.Value * ts.Count,
+                AllyEffectKind.Resist => e.Value / 5.0 * ts.Count,
+                AllyEffectKind.DamageOnTarget => (e.Value > 0 ? e.Value : Passives.Step(user.Def.Level)) * 0.5 * ts.Count,
+                _ => ts.Sum(t => ExpectedValue(new AttackContext(t, foe, BasicAttackOf(t)!, t.Pos.DistanceTo(foe.Pos))))
+            };
+        }
+        return v;
+    }
+
+    private void ApplyAllyEffects(Combatant self, AttackDefinition attack, Combatant foe)
+    {
+        foreach (var e in attack.AllyEffects!)
+        {
+            if (e.Kind == AllyEffectKind.DamageOnTarget) { foe.AddFocus(self, e.Value > 0 ? e.Value : Passives.Step(self.Def.Level)); continue; }
+            foreach (var t in AllyTargets(self, e, foe))
+                switch (e.Kind)
+                {
+                    case AllyEffectKind.Heal: t.Heal(HealOf(e, self)); break;
+                    case AllyEffectKind.BasicAttack:
+                        if (foe.Alive && BasicAttackOf(t) is { } basic) Resolve(t, basic, foe);
+                        break;
+                    default:
+                        // Lasting Refrain: a Bard's attack and defense bonuses last one more round
+                        bool bonus = e.Kind != AllyEffectKind.Resist;
+                        t.AddBuff(e.Kind, e.Value, bonus && self.Has(Passives.LastingRefrain) ? 2 : 1, self);
+                        break;
+                }
+        }
     }
 
     /// <summary>Best target set (bitmask over foes) and its summed value for an attack used from <paramref name="from"/>.</summary>
@@ -221,25 +312,41 @@ public sealed class Encounter
         double direct = 0, ongoing = 0;
         foreach (var r in atk.Results)
         {
-            if (r.Kind == ResultKind.Damage) direct += r.Value;
+            if (r.Kind == ResultKind.Damage) direct += r.Value + Passives.Damage(c, consume: false);
             else ongoing += Math.Max(0, r.Value - target.OngoingValue(r.DamageKind ?? "")) * Rules.OngoingTicks;
         }
         double expected = Math.Min(p * (direct + ongoing), target.Hp);
+        foreach (var r in atk.Results)
+            if (r.Kind == ResultKind.Status && Enum.Parse<Status>(r.DamageKind!) is var s && !target.HasStatus(s)) expected += p * Statuses.Price(s);
+        expected += p * AllyValue(c);
+        expected += p * Passives.ComboValue(c);
         if (direct >= target.Hp) expected += p * Rules.KillBonus;
         return expected;
     }
 
-    private void Resolve(Combatant self, AttackDefinition atk, Combatant target)
+    private bool Resolve(Combatant self, AttackDefinition atk, Combatant target)
     {
         int roll = _rng.Next(1, 21);
         var ctx = new AttackContext(self, target, atk, self.Pos.DistanceTo(target.Pos));
         bool hit = roll == 20 || (roll != 1 && roll + Combatant.AttackRoll(ctx) >= Combatant.DefenseValue(ctx));
-        if (!hit) return;
+        if (hit && roll != 20 && Passives.TryDeflect(ctx, Combatant.AttackRoll(ctx) + roll - Combatant.DefenseValue(ctx))) hit = false;
+        if (!hit) { Passives.OnMiss(ctx); return false; }
+        target.NoteHit(self);
+        int extra = Passives.Damage(ctx, consume: true);
         foreach (var r in atk.Results)
         {
-            if (r.Kind == ResultKind.Damage) target.TakeDamage(Math.Max(0, r.Value - target.DamageReduction), self);
-            else target.ApplyOngoing(r.DamageKind ?? "", r.Value, self);
+            if (r.Kind == ResultKind.Damage)
+            {
+                int hitDamage = r.Value + extra;
+                if (self.HasStatus(Status.Weakened)) hitDamage /= 2;
+                int dmg = Math.Max(0, hitDamage - target.DamageReduction);
+                target.TakeDamage(Passives.ReduceHit(target, dmg), self);
+                extra = 0; // the package is added once, to the attack's damage
+            }
+            else if (r.Kind == ResultKind.Status) target.ApplyStatus(Enum.Parse<Status>(r.DamageKind!), self, atk.Usage == AttackUsage.AtWill);
+            else target.ApplyOngoing(r.DamageKind ?? "", r.Value + Passives.OngoingBonus(self), self, atk.Usage == AttackUsage.AtWill);
             if (!target.Alive) break;
         }
+        return true;
     }
 }

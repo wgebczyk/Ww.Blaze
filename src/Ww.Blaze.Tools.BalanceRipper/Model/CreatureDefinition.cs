@@ -7,7 +7,7 @@ public enum Defense { ArmorClass, Fortitude, Reflex, Will }
 public enum AttackKind { Melee, Ranged, Close, Area }
 public enum CloseShape { Blast, Burst }
 public enum AttackUsage { AtWill, Encounter }
-public enum ResultKind { Damage, OngoingDamage }
+public enum ResultKind { Damage, OngoingDamage, Status }
 
 public sealed record Defenses(int ArmorClass, int Fortitude, int Reflex, int Will)
 {
@@ -36,7 +36,9 @@ public sealed record AttackDefinition(
     bool IsBasic = false,
     int? Range = null,
     CloseShape? CloseAttackKind = null,
-    int? AreaRadius = null);
+    int? AreaRadius = null,
+    int Hits = 1,
+    IReadOnlyList<Simulation.AllyEffect>? AllyEffects = null);
 
 public sealed record CreatureDefinition(
     string Id,
@@ -48,7 +50,8 @@ public sealed record CreatureDefinition(
     Movement Movement,
     IReadOnlyList<AttackDefinition> Attacks,
     Traits? Traits = null,
-    AuraOption? Aura = null)
+    AuraOption? Aura = null,
+    IReadOnlyList<string>? Passives = null)
 {
     public int Reach => Traits?.Reach ?? 1;
 }

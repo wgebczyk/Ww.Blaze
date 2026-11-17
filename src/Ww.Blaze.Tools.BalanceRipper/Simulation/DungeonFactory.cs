@@ -15,7 +15,8 @@ public static class DungeonFactory
         "fighter" => HeroArchetype.Fighter,
         "mage" => HeroArchetype.Mage,
         "rogue" => HeroArchetype.Rogue,
-        _ => throw new ArgumentException($"Unknown class '{name}' (fighter, mage, rogue).")
+        var n => HeroClasses.All.FirstOrDefault(c => c.Name == n)
+                 ?? throw new ArgumentException($"Unknown class '{name}' (fighter, mage, rogue, {string.Join(", ", HeroClasses.All.Select(c => c.Name))}).")
     };
 
     public static List<HeroBuild> Party(int level, IEnumerable<string> classes, Distribution dist)

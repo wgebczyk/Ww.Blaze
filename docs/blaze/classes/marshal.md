@@ -54,7 +54,7 @@ At levels **8, 12, 18 and 23** the player picks one of the class's powers (attac
 
 | Level | Passive | Effect | Notes |
 |---|---|---|---|
-| 1 | **Exploit Opening** | +5 damage (+10 from level 9) against a target that an ally damaged since your last turn | flat package, rules.md 3.4 |
+| 1 | **Exploit Opening** | +5 damage against a target that an ally damaged since your last turn | flat package, rules.md 3.4; **no step to +10** (tuned: with the step the Marshal led the class swap table by 3 to 7 points, see class-balance-review.md 8) |
 | 3 | **Commander's Calm** | +2 Will against Close and Area attacks | covers part of the Heavy-armor weak save (Will); conditional, so not counted in the always-on Will |
 | 15 | **Inspire Greatness** | reaction, once per round: when an ally within 5 squares hits an enemy, that ally deals +5 damage (+10 from level 9) | flat package; needs an ally-targeting rule |
 | 29 | **Leader's Presence** | allies within 5 squares have +2 Will | flat package, rules.md 3.4; counts against the aura cap of races.md 3.1 if it overlaps an aura |

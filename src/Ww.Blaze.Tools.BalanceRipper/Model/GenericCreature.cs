@@ -86,6 +86,11 @@ public sealed class AttackSpec
     private bool _ongoing;
     private string? _ongoingKind;
     private string? _name;
+    private int? _hitOffset;
+    private int _bonusAdjust;
+    private int _multi = 1;
+    private readonly List<Simulation.Status> _statuses = new();
+    private readonly List<Simulation.AllyEffect> _ally = new();
 
     internal AttackSpec(AttackKind kind, bool isBasic)
     {
@@ -115,6 +120,22 @@ public sealed class AttackSpec
 
     /// <summary>Adds ongoing damage (level-typical value); hit damage is reduced and the bonus raised to pay for it.</summary>
     public AttackSpec WithOngoing(string? damageKind = null) { _ongoing = true; _ongoingKind = damageKind; return this; }
+
+    /// <summary>Class-page pricing: the final hit damage as an offset from the base damage (W), replacing the automatic kind and usage
+    /// adjustments. Not used together with <see cref="WithOngoing"/>, whose pricing is automatic and matches the class pages.</summary>
+    public AttackSpec HitDamage(int offsetFromBase) { _hitOffset = offsetFromBase; return this; }
+
+    /// <summary>Added to the attack bonus (class pages: attack +1, -2 and so on).</summary>
+    public AttackSpec Bonus(int adjust) { _bonusAdjust = adjust; return this; }
+
+    /// <summary>The attack adds a status on a hit (save ends). Its price is already in <see cref="HitDamage"/>; ignored with <c>--nostatuses</c>.</summary>
+    public AttackSpec Status(Simulation.Status status) { _statuses.Add(status); return this; }
+
+    /// <summary>The attack does something for the user's side when it hits (buff, heal, ally attack). Its price is already in <see cref="HitDamage"/>; ignored with <c>--nobuffs</c>.</summary>
+    public AttackSpec Ally(Simulation.AllyEffectKind kind, int value, Simulation.AllyScope scope, int range = 5) { _ally.Add(new Simulation.AllyEffect(kind, value, scope, range)); return this; }
+
+    /// <summary>Multi-attack approximated as one attack with n times the damage (same expected damage, more variance).</summary>
+    public AttackSpec Multi(int attacks) { _multi = attacks; return this; }
 
     /// <param name="baseBonus">Attack bonus before pricing, by target defense. Default: the level baseline.</param>
     /// <param name="baseDamage">Hit damage before pricing. Default: the level's basic damage.</param>
@@ -146,6 +167,8 @@ public sealed class AttackSpec
         int damage = (baseDamage ?? Baseline.BasicDamage(level))
                      + Baseline.KindDamageAdjustment(Kind)
                      + Baseline.UsageDamageAdjustment(usage);
+        if (_hitOffset is not null) damage = (baseDamage ?? Baseline.BasicDamage(level)) + _hitOffset.Value;
+        bonus += _bonusAdjust;
 
         int ongoing = 0;
         if (_ongoing)
@@ -155,8 +178,10 @@ public sealed class AttackSpec
             bonus += Baseline.OngoingBonusAdjustment(usage);
         }
 
-        var results = new List<AttackResult> { new(ResultKind.Damage, Math.Max(5, damage)) };
+        var results = new List<AttackResult> { new(ResultKind.Damage, Math.Max(5, damage) * _multi) };
         if (_ongoing) results.Add(new AttackResult(ResultKind.OngoingDamage, ongoing, _ongoingKind, "SavingThrow"));
+        if (Simulation.Statuses.Enabled)
+            foreach (var s in _statuses) results.Add(new AttackResult(ResultKind.Status, 0, s.ToString(), "SavingThrow"));
 
         return new AttackDefinition(
             Id: id,
@@ -168,6 +193,8 @@ public sealed class AttackSpec
             IsBasic: IsBasic,
             Range: range,
             CloseAttackKind: shape,
-            AreaRadius: radius);
+            AreaRadius: radius,
+            Hits: _multi,
+            AllyEffects: Simulation.AllyEffects.Enabled && _ally.Count > 0 ? _ally.ToArray() : null);
     }
 }

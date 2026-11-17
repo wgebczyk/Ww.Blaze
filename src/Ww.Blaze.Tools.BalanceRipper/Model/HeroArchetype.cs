@@ -2,6 +2,9 @@ namespace Ww.Blaze.Tools.BalanceRipper.Model;
 
 public enum Attribute { Might, Agility, Mind }
 
+/// <summary>A class power: gained at <paramref name="Level"/> (classes.md / level-progression.md schedule), built by <paramref name="Configure"/>.</summary>
+public sealed record PowerSlot(int Level, AttackKind Kind, Action<AttackSpec>? Configure);
+
 public sealed record HeroAttributes(int Might, int Agility, int Mind)
 {
     public int Get(Attribute a) => a switch
@@ -30,7 +33,9 @@ public sealed record HeroArchetype(
     AttackKind BasicKind,
     IReadOnlyDictionary<AttackKind, Attribute> AttackAttribute,
     bool ImplementWeapon,
-    IReadOnlyList<(AttackKind Kind, Action<AttackSpec>? Configure)> DefaultPowers)
+    IReadOnlyList<PowerSlot> DefaultPowers,
+    bool Shield = true,
+    IReadOnlyList<(int Level, string Id)>? Passives = null)
 {
     public static (Attribute, Attribute) ArmorPair(ArmorFamily family) => family switch
     {
@@ -48,7 +53,7 @@ public sealed record HeroArchetype(
             [AttackKind.Close] = Attribute.Might, [AttackKind.Area] = Attribute.Might
         },
         ImplementWeapon: false,
-        DefaultPowers: [(AttackKind.Melee, null)]);
+        DefaultPowers: [new(1, AttackKind.Melee, null)]);
 
     /// <summary>Mage: Mind primary, cloth armor, frail, ranged basic attack through a class-provided implement.</summary>
     public static HeroArchetype Mage { get; } = new(
@@ -59,7 +64,7 @@ public sealed record HeroArchetype(
             [AttackKind.Close] = Attribute.Mind, [AttackKind.Area] = Attribute.Mind
         },
         ImplementWeapon: true,
-        DefaultPowers: [(AttackKind.Area, a => a.Area(radius: 1, within: 10))]);
+        DefaultPowers: [new(1, AttackKind.Area, a => a.Area(radius: 1, within: 10))]);
 
     /// <summary>Rogue: Agility primary, light armor, standard HP, finesse melee.</summary>
     public static HeroArchetype Rogue { get; } = new(
@@ -70,5 +75,5 @@ public sealed record HeroArchetype(
             [AttackKind.Close] = Attribute.Agility, [AttackKind.Area] = Attribute.Agility
         },
         ImplementWeapon: false,
-        DefaultPowers: [(AttackKind.Melee, a => a.WithOngoing())]);
+        DefaultPowers: [new(1, AttackKind.Melee, a => a.WithOngoing())]);
 }
