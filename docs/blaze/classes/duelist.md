@@ -1,0 +1,78 @@
+# Blaze: Duelist (draft)
+
+Status: **draft for tuning**, a class page for [classes.md](../classes.md). Pricing follows [rules.md](../rules.md) 3.3 and 5.5,
+sockets and runes follow [powers-and-runes.md](../powers-and-runes.md). **Every power below is a first proposal; the damage,
+levels, passives and effects need tweaking and tuning with the balance simulator.** Numbers marked *(tunable)* are starting values.
+
+## 1. Summary
+
+| Item | Value |
+|---|---|
+| Archetype | Fighter (Might + Agility, Heavy armor, weak save: Will) |
+| Role | defense by counter |
+| HP adjustment | sturdy (+10) |
+| Attack attributes | melee: Agility |
+| Weapon of choice | one-handed sword and shield (shield +2 AC, rules.md 5.4) |
+| Identity | parry and riposte: reactions that punish attackers, marks that pull attacks onto the Duelist, single-target lockdown |
+
+**W** below is the basic hit damage of the hero's weapon tier: 10 at levels 1–5, 15 at 6–10, 20 at 11–14, 25 at 15–19,
+30 at 20–24 (rules.md 5.4).
+
+**Marked** (status, definition pending, powers-and-runes.md 9.4): the target has −2 on attacks against anyone but the Duelist
+until the end of its next turn. Priced as −1 hit damage *(design price)*.
+
+## 2. Basic attack
+
+**Sword Strike**: Melee vs AC, hit damage W, at-will, no sockets (powers-and-runes.md 2).
+
+## 3. Attacks
+
+Count beyond the basic attack follows rules.md 5.5: 2 at level 1, 3 at level 5, 4 at level 10, 5 at level 20 *(tunable)*.
+Sockets equal the power's tier (levels 1–5 tier 1, 6–10 tier 2, 11–14 tier 3, 15–19 tier 4, 20–24 tier 5).
+
+| Level | Power | Usage | Kind and target | Hit damage | Effect | Pricing | Sockets |
+|---|---|---|---|---|---|---|---|
+| 1 | **Marking Strike** | at-will | Melee vs AC | **W − 1** (9) | target is marked | −1 mark | 1 (tier 1) |
+| 1 | **Pommel Bash** | encounter | Melee vs Fortitude | **W** (10) | dazed, save ends | +2 encounter, −2 dazed | 1 (tier 1) |
+| 5 | **Shield Bash** | encounter | Melee vs Fortitude | **W + 2** (12) | push 1 | +2 encounter, push costs 0 | 1 (tier 1) |
+| 10 | **Pinning Thrust** | encounter | Melee vs AC | **W** (15) | immobilized, save ends, and marked | +2 encounter, −1 immobilized, −1 mark | 2 (tier 2) |
+| 20 | **Crippling Blow** | encounter | Melee vs Fortitude | **W** (30); attack −2 | weakened, save ends | +2 encounter, −2 weakened | 5 (tier 5) |
+
+Notes:
+
+- **Rune categories:** every attack already holds a status or movement effect, so the rune of that category is blocked unless a rune
+  may replace a built-in effect (powers-and-runes.md 4 and 9.7, open). Damage, Healing and Usage runes stay available.
+- Numbers in brackets are the value at the level the power is gained.
+
+## 4. Passives
+
+| Level | Passive | Effect | Notes |
+|---|---|---|---|
+| 1 | **Riposte** | reaction, once per round: when a melee attack misses you, the attacker takes 5 damage (+10 from level 7) | flat package, rules.md 3.4; needs a hook "attack misses" |
+| 5 | **Steady Stance** | +2 Will against attacks from enemies you have marked | fills part of the Heavy-armor weak save (Will); conditional, so not counted in the always-on Will |
+| 15 | **Perfect Parry** | reaction, once per fight: reduce the damage of one hit against you by 20 | flat package, resist 20 as rules.md 3.4 gives from level 13; listed, not added to effective AC |
+
+## 5. Needs tweaking and tuning
+
+1. **No power is tested.** All damage values follow the pricing formulas, but whether the class lands within drift of the baseline
+   (rules.md 5.7) has not been measured.
+2. **Simulator support today:** only the plain parts. Marks, statuses, push and reactions are missing (powers-and-runes.md 7,
+   dungeon-runs.md 7). Riposte needs a hook on a missed attack.
+3. **Marked needs a targeting rule.** A creature in the simulator chooses its target by a fixed rule; "−2 on attacks against anyone
+   but the Duelist" is a soft mark, not a taunt. It is only worth something once creatures can pick a target.
+4. **Duelist and Marshal overlap** in armor family and the Fighter pair; the Duelist counters and marks, the Marshal commands and
+   boosts. Keep the power styles apart.
+5. **Duelist on Agility** is a proposal: its attack uses Agility and its armor requires Might and Agility. If it plays badly, the
+   fallback is a Might-based defender.
+6. **Weak Will** (Heavy armor) is covered only conditionally (Steady Stance). Check against Will-targeting creatures.
+7. **Sturdy HP and Heavy armor** both lean toward defense; check that the class is not too hard to kill relative to its damage
+   (basic damage is W, but the powers sit near W).
+8. **Level distribution** of powers (1, 1, 5, 10, 20) and the passive levels (1, 5, 15) are placeholders.
+
+## 6. Open points
+
+1. Whether a built-in effect can be replaced by a rune of the same category (powers-and-runes.md 9.7).
+2. Rune affinity: whether the Duelist has a discount or an extra socket for Status runes.
+3. The exact definition and duration of **marked**, and how creatures respond to it.
+4. Race interactions to check: Human's Provoke (−2 attacks against anyone but the bearer) and Marking Strike do almost the same;
+   Dwarf's Stout and Duelist's Perfect Parry both reduce damage.
