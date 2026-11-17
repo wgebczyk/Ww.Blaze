@@ -16,7 +16,7 @@ levels, passives and effects need tweaking and tuning with the balance simulator
 | Identity | parry and riposte: reactions that punish attackers, marks that pull attacks onto the Duelist, single-target lockdown |
 
 **W** below is the basic hit damage of the hero's weapon tier: 10 at levels 1–5, 15 at 6–10, 20 at 11–14, 25 at 15–19,
-30 at 20–24 (rules.md 5.4).
+30 at 20–24, 35 at 25–30 (rules.md 5.4).
 
 **Marked** (status, definition pending, powers-and-runes.md 9.4): the target has −2 on attacks against anyone but the Duelist
 until the end of its next turn. Priced as −1 hit damage *(design price)*.
@@ -27,8 +27,8 @@ until the end of its next turn. Priced as −1 hit damage *(design price)*.
 
 ## 3. Attacks
 
-Count beyond the basic attack follows rules.md 5.5: 2 at level 1, 3 at level 5, 4 at level 10, 5 at level 20 *(tunable)*.
-Sockets equal the power's tier (levels 1–5 tier 1, 6–10 tier 2, 11–14 tier 3, 15–19 tier 4, 20–24 tier 5).
+Count beyond the basic attack follows rules.md 5.5: 2 at level 1, 3 at level 5, 4 at level 10, 5 at level 20, 6 at level 26 *(tunable)*.
+Sockets equal the power's tier (levels 1–5 tier 1, 6–10 tier 2, 11–14 tier 3, 15–19 tier 4, 20–24 tier 5, 25–30 tier 6).
 
 | Level | Power | Usage | Kind and target | Hit damage | Effect | Pricing | Sockets |
 |---|---|---|---|---|---|---|---|
@@ -37,6 +37,7 @@ Sockets equal the power's tier (levels 1–5 tier 1, 6–10 tier 2, 11–14 tier
 | 5 | **Shield Bash** | encounter | Melee vs Fortitude | **W + 2** (12) | push 1 | +2 encounter, push costs 0 | 1 (tier 1) |
 | 10 | **Pinning Thrust** | encounter | Melee vs AC | **W** (15) | immobilized, save ends, and marked | +2 encounter, −1 immobilized, −1 mark | 2 (tier 2) |
 | 20 | **Crippling Blow** | encounter | Melee vs Fortitude | **W** (30); attack −2 | weakened, save ends | +2 encounter, −2 weakened | 5 (tier 5) |
+| 26 | **Iron Counter** | encounter | Melee vs AC | **W − 3** (32) | until the start of your next turn you make a basic attack against the first enemy that attacks you | +2 encounter, −5 reaction attack *(design price)* | 6 (tier 6) |
 
 Notes:
 
@@ -44,13 +45,18 @@ Notes:
   may replace a built-in effect (powers-and-runes.md 4 and 9.7, open). Damage, Healing and Usage runes stay available.
 - Numbers in brackets are the value at the level the power is gained.
 
+### 3.1 Upgrades
+
+At levels **8, 12, 18 and 23** the player picks one of the class's powers (attack or passive that has sockets); it gains **+1 socket**, up to 6 (level-progression.md 3.1). Class attack sockets are about 13 at level 20 and 20 at level 30.
+
 ## 4. Passives
 
 | Level | Passive | Effect | Notes |
 |---|---|---|---|
-| 1 | **Riposte** | reaction, once per round: when a melee attack misses you, the attacker takes 5 damage (+10 from level 7) | flat package, rules.md 3.4; needs a hook "attack misses" |
-| 5 | **Steady Stance** | +2 Will against attacks from enemies you have marked | fills part of the Heavy-armor weak save (Will); conditional, so not counted in the always-on Will |
+| 1 | **Riposte** | reaction, once per round: when a melee attack misses you, the attacker takes 5 damage (+10 from level 9) | flat package, rules.md 3.4; needs a hook "attack misses" |
+| 3 | **Steady Stance** | +2 Will against attacks from enemies you have marked | fills part of the Heavy-armor weak save (Will); conditional, so not counted in the always-on Will |
 | 15 | **Perfect Parry** | reaction, once per fight: reduce the damage of one hit against you by 20 | flat package, resist 20 as rules.md 3.4 gives from level 13; listed, not added to effective AC |
+| 29 | **Duelist's Poise** | +2 to all defenses against attacks from enemies you have marked | extends Steady Stance from Will to every defense; flat package, rules.md 3.4 |
 
 ## 5. Needs tweaking and tuning
 
@@ -67,7 +73,7 @@ Notes:
 6. **Weak Will** (Heavy armor) is covered only conditionally (Steady Stance). Check against Will-targeting creatures.
 7. **Sturdy HP and Heavy armor** both lean toward defense; check that the class is not too hard to kill relative to its damage
    (basic damage is W, but the powers sit near W).
-8. **Level distribution** of powers (1, 1, 5, 10, 20) and the passive levels (1, 5, 15) are placeholders.
+8. **Level distribution** of powers (1, 1, 5, 10, 20, 26), the passive levels (1, 3, 15, 29) and the upgrades (8, 12, 18, 23) are drafts, see [level-progression.md](../level-progression.md).
 
 ## 6. Open points
 

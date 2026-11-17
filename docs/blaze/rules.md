@@ -83,7 +83,7 @@ Powers are small, flat add-ons that do **not** scale with level; level only adds
 
 | Package | Typical size |
 |---|---|
-| Extra damage on some condition | +5, +10 from about level 7 |
+| Extra damage on some condition | +5, +10 from about level 9 |
 | Attack bonus | +2 (occasionally +4) |
 | AC or defense bonus | +2 or +4 |
 | Heal | 10 (5 at levels 1–3, 20 from about 13) |
@@ -211,7 +211,8 @@ attributes therefore gives better defenses and attack bonus, but not gear ahead 
 
 - Class grants the attacks (at-will and encounter) and passive powers. Race grants 1–2 flat packages from 3.4.
 - Hero attacks use section 3.3 pricing; no power exceeds the packages of 3.4.
-- Provisional count of class attacks beyond the basic one: 2 at level 1, 3 at 5, 4 at 10, 5 at 20 *(tunable)*.
+- Provisional count of class attacks beyond the basic one: 2 at level 1, 3 at 5, 4 at 10, 5 at 20, 6 at 26 *(tunable)*; passives at 1, 3, 15, 29; a power upgrade (+1 socket) at 8, 12, 18, 23
+  (level-progression.md).
 
 ### 5.6 Worked example: balanced level-10 hero
 

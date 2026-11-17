@@ -16,7 +16,7 @@ levels, passives and effects need tweaking and tuning with the balance simulator
 | Identity | commands: grants allies attacks, bonuses and movement; a front-line leader |
 
 **W** below is the basic hit damage of the hero's weapon tier: 10 at levels 1–5, 15 at 6–10, 20 at 11–14, 25 at 15–19,
-30 at 20–24 (rules.md 5.4). Encounter usage is +2, Close −3 (rules.md 3.3). **Ally riders** are priced as *design prices*:
+30 at 20–24, 35 at 25–30 (rules.md 5.4). Encounter usage is +2, Close −3 (rules.md 3.3). **Ally riders** are priced as *design prices*:
 an ally buff (a flat package of rules.md 3.4) costs −2 hit damage, an ally shift costs −2.5 (the shift price of
 powers-and-runes.md 3.1), and an ally basic attack is priced like a multi-attack, −4 hit damage and −1 attack.
 
@@ -26,16 +26,17 @@ powers-and-runes.md 3.1), and an ally basic attack is priced like a multi-attack
 
 ## 3. Attacks
 
-Count beyond the basic attack follows rules.md 5.5: 2 at level 1, 3 at level 5, 4 at level 10, 5 at level 20 *(tunable)*.
-Sockets equal the power's tier (levels 1–5 tier 1, 6–10 tier 2, 11–14 tier 3, 15–19 tier 4, 20–24 tier 5).
+Count beyond the basic attack follows rules.md 5.5: 2 at level 1, 3 at level 5, 4 at level 10, 5 at level 20, 6 at level 26 *(tunable)*.
+Sockets equal the power's tier (levels 1–5 tier 1, 6–10 tier 2, 11–14 tier 3, 15–19 tier 4, 20–24 tier 5, 25–30 tier 6).
 
 | Level | Power | Usage | Kind and target | Hit damage | Effect | Pricing | Sockets |
 |---|---|---|---|---|---|---|---|
 | 1 | **Directing Strike** | at-will | Melee vs AC | **W − 2.5** (about 8) | one ally within 5 squares may shift 2 | −2.5 ally shift | 1 (tier 1) |
 | 1 | **Battle Cry** | encounter | Close burst 2 vs Will | **W − 3** (7) | allies in the burst get +2 attack until the end of their next turn | +2 encounter, −3 Close, −2 ally buff | 1 (tier 1) |
 | 5 | **Coordinated Strike** | encounter | Melee vs AC | **W − 2** (8); attack −1 | one ally within 5 squares makes a basic attack against the same target | +2 encounter, −4 ally attack | 1 (tier 1) |
-| 10 | **Focus Fire** | encounter | Melee vs AC | **W** (15) | allies deal +10 damage (+5 below level 7) to the target until the end of your next turn | +2 encounter, −2 ally buff | 2 (tier 2) |
+| 10 | **Focus Fire** | encounter | Melee vs AC | **W** (15) | allies deal +10 damage (+5 below level 9) to the target until the end of your next turn | +2 encounter, −2 ally buff | 2 (tier 2) |
 | 20 | **Banner of Victory** | encounter | Close burst 4 vs Will | **W − 5** (25) | allies in the burst get +2 attack and +2 AC until the end of their next turn | +2 encounter, −3 Close, −4 two ally buffs | 5 (tier 5) |
+| 26 | **Decisive Command** | encounter | Melee vs AC | **W − 5** (30); attack −1 | two allies within 5 squares each make a basic attack against the same target | +2 encounter, −7 two ally attacks | 6 (tier 6) |
 
 Notes:
 
@@ -43,15 +44,20 @@ Notes:
   them except where a power already holds one (Coordinated Strike counts as multi). Whether a rune may replace a built-in effect is open
   (powers-and-runes.md 9.7).
 - Numbers in brackets are the value at the level the power is gained.
-- **Focus Fire** damage step follows rules.md 3.4 (+5, +10 from about level 7); at level 10 it is +10.
+- **Focus Fire** damage step follows rules.md 3.4 (+5, +10 from about level 9); at level 10 it is +10.
+
+### 3.1 Upgrades
+
+At levels **8, 12, 18 and 23** the player picks one of the class's powers (attack or passive that has sockets); it gains **+1 socket**, up to 6 (level-progression.md 3.1). Class attack sockets are about 13 at level 20 and 20 at level 30.
 
 ## 4. Passives
 
 | Level | Passive | Effect | Notes |
 |---|---|---|---|
-| 1 | **Exploit Opening** | +5 damage (+10 from level 7) against a target that an ally damaged since your last turn | flat package, rules.md 3.4 |
-| 5 | **Commander's Calm** | +2 Will against Close and Area attacks | covers part of the Heavy-armor weak save (Will); conditional, so not counted in the always-on Will |
-| 15 | **Inspire Greatness** | reaction, once per round: when an ally within 5 squares hits an enemy, that ally deals +5 damage (+10 from level 7) | flat package; needs an ally-targeting rule |
+| 1 | **Exploit Opening** | +5 damage (+10 from level 9) against a target that an ally damaged since your last turn | flat package, rules.md 3.4 |
+| 3 | **Commander's Calm** | +2 Will against Close and Area attacks | covers part of the Heavy-armor weak save (Will); conditional, so not counted in the always-on Will |
+| 15 | **Inspire Greatness** | reaction, once per round: when an ally within 5 squares hits an enemy, that ally deals +5 damage (+10 from level 9) | flat package; needs an ally-targeting rule |
+| 29 | **Leader's Presence** | allies within 5 squares have +2 Will | flat package, rules.md 3.4; counts against the aura cap of races.md 3.1 if it overlaps an aura |
 
 ## 5. Needs tweaking and tuning
 
@@ -70,7 +76,7 @@ Notes:
 6. **Weak Will** (Heavy armor) is covered only conditionally (Commander's Calm).
 7. **Duelist overlap:** Duelist and Marshal share the Fighter pair and Heavy armor; the Duelist counters and marks, the Marshal
    commands and boosts. Keep the power styles apart.
-8. **Level distribution** of powers (1, 1, 5, 10, 20) and the passive levels (1, 5, 15) are placeholders.
+8. **Level distribution** of powers (1, 1, 5, 10, 20, 26), the passive levels (1, 3, 15, 29) and the upgrades (8, 12, 18, 23) are drafts, see [level-progression.md](../level-progression.md).
 
 ## 6. Open points
 

@@ -16,7 +16,7 @@ levels, passives and effects need tweaking and tuning with the balance simulator
 | Identity | single-target blasts and ongoing damage; a glass cannon that burns one enemy at a time |
 
 **W** below is the basic hit damage of the hero's weapon tier: 10 at levels 1–5, 15 at 6–10, 20 at 11–14, 25 at 15–19,
-30 at 20–24 (rules.md 5.4). Ranged attacks are priced −2 against melee, encounter +2 (rules.md 3.3). Hit damage is never
+30 at 20–24, 35 at 25–30 (rules.md 5.4). Ranged attacks are priced −2 against melee, encounter +2 (rules.md 3.3). Hit damage is never
 below 5 (powers-and-runes.md 3).
 
 ## 2. Basic attack
@@ -26,8 +26,8 @@ The basic attack is Ranged instead of Melee, priced like any Ranged attack (rule
 
 ## 3. Attacks
 
-Count beyond the basic attack follows rules.md 5.5: 2 at level 1, 3 at level 5, 4 at level 10, 5 at level 20 *(tunable)*.
-Sockets equal the power's tier (levels 1–5 tier 1, 6–10 tier 2, 11–14 tier 3, 15–19 tier 4, 20–24 tier 5).
+Count beyond the basic attack follows rules.md 5.5: 2 at level 1, 3 at level 5, 4 at level 10, 5 at level 20, 6 at level 26 *(tunable)*.
+Sockets equal the power's tier (levels 1–5 tier 1, 6–10 tier 2, 11–14 tier 3, 15–19 tier 4, 20–24 tier 5, 25–30 tier 6).
 
 | Level | Power | Usage | Kind and target | Hit damage | Effect | Pricing | Sockets |
 |---|---|---|---|---|---|---|---|
@@ -36,6 +36,7 @@ Sockets equal the power's tier (levels 1–5 tier 1, 6–10 tier 2, 11–14 tier
 | 5 | **Frost Lance** | encounter | Ranged vs Fortitude, range 10 | **W − 1** (9) | slowed, save ends | +2 encounter, −2 Ranged, −1 slowed | 1 (tier 1) |
 | 10 | **Immolate** | encounter | Ranged vs Reflex, range 10 | **W − 6** (9); attack +2 | ongoing 10, save ends | +2 encounter, −2 Ranged, −6 ongoing | 2 (tier 2) |
 | 20 | **Twin Bolts** | encounter | Ranged vs AC, two attacks, range 10 | **W − 4 each** (26 + 26); attack −1 on each | multi-attack | +2 encounter, −2 Ranged, −4 multi | 5 (tier 5) |
+| 26 | **Disintegrate** | encounter | Ranged vs AC, range 10 | **W** (35) | none, a plain blast | +2 encounter, −2 Ranged | 6 (tier 6) |
 
 Notes:
 
@@ -46,13 +47,18 @@ Notes:
   rune may replace it (powers-and-runes.md 9.7, open).
 - Numbers in brackets are the value at the level the power is gained.
 
+### 3.1 Upgrades
+
+At levels **8, 12, 18 and 23** the player picks one of the class's powers (attack or passive that has sockets); it gains **+1 socket**, up to 6 (level-progression.md 3.1). Class attack sockets are about 13 at level 20 and 20 at level 30.
+
 ## 4. Passives
 
 | Level | Passive | Effect | Notes |
 |---|---|---|---|
-| 1 | **Kindling** | +5 damage (+10 from level 7) against a target that has ongoing damage from you | flat package, rules.md 3.4; ties damage to the class's own ongoing effects |
-| 5 | **Arcane Ward** | reaction, once per round: +2 AC against one attack (+4 from level 10) | fills part of the Cloth AC gap (rules.md 5.4, open point 7.4); a single-attack reaction is listed, not added to effective AC (rules.md 5.7) |
+| 1 | **Kindling** | +5 damage (+10 from level 9) against a target that has ongoing damage from you | flat package, rules.md 3.4; ties damage to the class's own ongoing effects |
+| 3 | **Arcane Ward** | reaction, once per round: +2 AC against one attack (+4 from level 10) | fills part of the Cloth AC gap (rules.md 5.4, open point 7.4); a single-attack reaction is listed, not added to effective AC (rules.md 5.7) |
 | 15 | **Overcharge** | once per fight, one hit deals +10 damage (+20 from level 20) | flat package, rules.md 3.4 |
+| 29 | **Smoldering Core** | ongoing damage from your powers deals 5 more per tick | flat package, rules.md 3.4; check against ongoing 20 at level 16 and up |
 
 ## 5. Needs tweaking and tuning
 
@@ -70,7 +76,7 @@ Notes:
 6. **Weak Reflex** (Cloth armor) against Area attacks; Arcane Ward is the only mitigation, and it is a single-attack reaction.
 7. **Kindling and ongoing** stack: an at-will ongoing target takes +5 (+10) on every other attack, so the class's sustained damage is
    high on a single target. Check against large groups (it is a single-target class) and bosses.
-8. **Level distribution** of powers (1, 1, 5, 10, 20) and the passive levels (1, 5, 15) are placeholders.
+8. **Level distribution** of powers (1, 1, 5, 10, 20, 26), the passive levels (1, 3, 15, 29) and the upgrades (8, 12, 18, 23) are drafts, see [level-progression.md](../level-progression.md).
 
 ## 6. Open points
 

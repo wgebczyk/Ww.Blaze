@@ -16,7 +16,7 @@ levels, passives and effects need tweaking and tuning with the balance simulator
 | Identity | heals and wards; Close and Ranged attacks that mend or protect allies |
 
 **W** below is the basic hit damage of the hero's weapon tier: 10 at levels 1–5, 15 at 6–10, 20 at 11–14, 25 at 15–19,
-30 at 20–24 (rules.md 5.4). Ranged attacks are priced −2 against melee, Close −3, encounter +2 (rules.md 3.3). A **heal** rider
+30 at 20–24, 35 at 25–30 (rules.md 5.4). Ranged attacks are priced −2 against melee, Close −3, encounter +2 (rules.md 3.3). A **heal** rider
 costs −2 hit damage and gives +1 attack (powers-and-runes.md 3.1); a **ward** rider (resist, a flat package of rules.md 3.4, given
 to an ally) is priced at −2 hit damage *(design price)*.
 
@@ -28,8 +28,8 @@ to an ally) is priced at −2 hit damage *(design price)*.
 
 ## 3. Attacks
 
-Count beyond the basic attack follows rules.md 5.5: 2 at level 1, 3 at level 5, 4 at level 10, 5 at level 20 *(tunable)*.
-Sockets equal the power's tier (levels 1–5 tier 1, 6–10 tier 2, 11–14 tier 3, 15–19 tier 4, 20–24 tier 5).
+Count beyond the basic attack follows rules.md 5.5: 2 at level 1, 3 at level 5, 4 at level 10, 5 at level 20, 6 at level 26 *(tunable)*.
+Sockets equal the power's tier (levels 1–5 tier 1, 6–10 tier 2, 11–14 tier 3, 15–19 tier 4, 20–24 tier 5, 25–30 tier 6).
 
 | Level | Power | Usage | Kind and target | Hit damage | Effect | Pricing | Sockets |
 |---|---|---|---|---|---|---|---|
@@ -38,6 +38,7 @@ Sockets equal the power's tier (levels 1–5 tier 1, 6–10 tier 2, 11–14 tier
 | 5 | **Radiant Burst** | encounter | Close burst 2 vs Will | **W − 1** (9) | none | +2 encounter, −3 Close | 1 (tier 1) |
 | 10 | **Shielding Prayer** | encounter | Ranged vs Will, range 6 | **W − 2** (13) | one ally within 5 squares gets resist 10 until the end of its next turn | +2 encounter, −2 Ranged, −2 ward | 2 (tier 2) |
 | 20 | **Mass Renewal** | encounter | Close burst 4 vs Will | **W − 3** (27); attack +1 | each ally in the burst regains 20 HP | +2 encounter, −3 Close, −2 heal | 5 (tier 5) |
+| 26 | **Sanctuary** | encounter | Close burst 4 vs Will | **W − 4** (31) | each ally in the burst gets resist 15 until the end of its next turn | +2 encounter, −3 Close, −3 ward on a burst | 6 (tier 6) |
 
 Notes:
 
@@ -48,13 +49,18 @@ Notes:
   5 to 10 at low and middle levels (about 10 to 15 % of a level-10 hero's HP) and 20 at levels 13 and above.
 - Numbers in brackets are the value at the level the power is gained.
 
+### 3.1 Upgrades
+
+At levels **8, 12, 18 and 23** the player picks one of the class's powers (attack or passive that has sockets); it gains **+1 socket**, up to 6 (level-progression.md 3.1). Class attack sockets are about 13 at level 20 and 20 at level 30.
+
 ## 4. Passives
 
 | Level | Passive | Effect | Notes |
 |---|---|---|---|
-| 1 | **Zeal** | +5 damage (+10 from level 7) on any attack while an ally within 5 squares is bloodied | flat package, rules.md 3.4; ties damage to the class's role |
-| 5 | **Warding Prayer** | reaction, once per round: an ally within 5 squares gets +2 AC against one attack | flat package; a single-attack reaction is listed, not added to effective AC (rules.md 5.7); partly fills the Cloth AC gap for the party |
+| 1 | **Zeal** | +5 damage (+10 from level 9) on any attack while an ally within 5 squares is bloodied | flat package, rules.md 3.4; ties damage to the class's role |
+| 3 | **Warding Prayer** | reaction, once per round: an ally within 5 squares gets +2 AC against one attack | flat package; a single-attack reaction is listed, not added to effective AC (rules.md 5.7); partly fills the Cloth AC gap for the party |
 | 15 | **Last Rite** | reaction, once per fight: when an ally within 5 squares drops to 0 HP, it regains 20 HP and stays up | flat package; strong, see needs tuning |
+| 29 | **Beacon of Faith** | Warding Prayer gives +4 AC instead of +2 | flat package, rules.md 3.4 (+2 or +4) |
 
 ## 5. Needs tweaking and tuning
 
@@ -71,7 +77,7 @@ Notes:
 6. **Frail-mage watch:** the Cleric is standard HP while Wizard and Sorcerer are frail. If Mage classes stay ahead once positioning
    exists (dungeon-runs.md 6.3), Cleric is the first class to examine, because it is also a durable mage.
 7. **Weak Reflex** (Cloth armor) against Area attacks; Warding Prayer helps allies, not the Cleric.
-8. **Level distribution** of powers (1, 1, 5, 10, 20) and the passive levels (1, 5, 15) are placeholders.
+8. **Level distribution** of powers (1, 1, 5, 10, 20, 26), the passive levels (1, 3, 15, 29) and the upgrades (8, 12, 18, 23) are drafts, see [level-progression.md](../level-progression.md).
 
 ## 6. Open points
 

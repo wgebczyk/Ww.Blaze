@@ -30,7 +30,7 @@ Each race lists **both** an ally aura and an enemy aura; the player picks **one*
 | Pair | Race | Speed | Ally aura (the bearer and allies in range) | Enemy aura (enemies in range) |
 |---|---|---|---|---|
 | **Might + Agility** | **Human** | 6 | **Rally**: +2 attack | **Provoke**: −2 on attacks against anyone but the bearer |
-| | **Sylvaren** | 6 | **Verdant Calm**: regain 3 HP (5 from level 7) at the start of the turn while bloodied | **Thornbark**: take 1 damage at the start of the turn (2 at levels 1–3, 4 from level 16) |
+| | **Sylvaren** | 6 | **Verdant Calm**: regain 3 HP (5 from level 9) at the start of the turn while bloodied | **Thornbark**: take 1 damage at the start of the turn (2 at levels 1–3, 4 from level 16) |
 | **Agility + Mind** | **Elf** | 7 | **Keen Aim**: +3 on Ranged and Area attacks | **Moonlit Veil**: −3 on Ranged and Area attacks |
 | | **Gnome** | 5 | **Trickery**: +3 to Fortitude, Reflex and Will | **Befuddling Haze**: −1 on all attacks |
 | **Mind + Might** | **Dwarf** | 5 | **Stout**: resist 1 to every hit and every ongoing tick | **Grind**: speed −1 |

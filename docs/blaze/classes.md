@@ -60,6 +60,8 @@ Every class has its own page with the basic attack, attacks, passives and tuning
 | **Rogue** | [Assassin](classes/assassin.md), [Scout](classes/scout.md), [Bard](classes/bard.md) |
 | **Mage** | [Wizard](classes/wizard.md), [Sorcerer](classes/sorcerer.md), [Cleric](classes/cleric.md) |
 
+The proposed replacement for the shared level schedule (attacks, passives, upgrades) is in [level-progression.md](level-progression.md).
+
 ## 4. What a class gives
 
 Following rules.md 5.2–5.5 (the numbers there stay as they are):
@@ -69,7 +71,7 @@ Following rules.md 5.2–5.5 (the numbers there stay as they are):
 - An **HP adjustment** (frail, standard, sturdy).
 - The **armor family** and weapon family (the weapon tier is gated by level, rules.md 5.4).
 - The **attacks and passive powers**: provisionally 2 beyond the basic attack at level 1, 3 at level 5, 4 at level 10 and
-  5 at level 20 *(tunable)*. Attacks are priced by rules.md 3.3, and can take runes (powers-and-runes.md).
+  5 at level 20 and 6 at level 26, passives at 1, 3, 15 and 29, and a power upgrade at 8, 12, 18 and 23 *(tunable)*. Attacks are priced by rules.md 3.3, and can take runes (powers-and-runes.md).
 
 ## 5. Needs tweaking and tuning
 
