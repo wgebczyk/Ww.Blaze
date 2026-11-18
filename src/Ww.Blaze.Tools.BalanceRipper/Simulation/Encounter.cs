@@ -7,12 +7,14 @@ public enum Outcome { HeroesWin, EnemiesWin, Draw }
 public sealed record FightResult(Outcome Outcome, int Rounds, IReadOnlyList<Combatant> Combatants);
 
 /// <summary>
-/// One fight on an empty 16x16 grid (no LOS, no obstacles). Heroes start in the first column,
-/// enemies in the last one. Every creature gets 1 move (up to speed, Chebyshev) and 1 attack per turn.
+/// One fight on a <see cref="BattleMap"/>. Rooms mode (default): a random layout with walls, rubble and line of sight; heroes enter on the
+/// west side, enemies start on random open squares of the east half. Empty mode (<c>--map empty</c>): the legacy empty grid, heroes in the
+/// first column, enemies in the last, no line of sight rules. Every creature gets 1 move (up to speed) and 1 attack per turn.
 /// </summary>
 public sealed class Encounter
 {
     private readonly Random _rng;
+    private readonly BattleMap _map;
     private readonly List<Combatant> _all = new();
     private readonly FightClock _clock = new();
 
@@ -25,18 +27,39 @@ public sealed class Encounter
         IReadOnlyList<int>? heroHp = null)
     {
         _rng = rng;
-        Place(heroes, isHero: true, column: 0, heroHp);
-        Place(enemies, isHero: false, column: Rules.GridSize - 1, null);
+        _map = BattleMap.Pick(rng);
+        if (_map.HasObstacles)
+        {
+            Place(heroes, isHero: true, Shuffled(_map.HeroSpawns(heroes.Count)), heroHp);
+            Place(enemies, isHero: false, Shuffled(_map.EnemySpawns()), null);
+        }
+        else
+        {
+            Place(heroes, isHero: true, Column(heroes.Count, 0), heroHp);
+            Place(enemies, isHero: false, Column(enemies.Count, _map.Size - 1), null);
+        }
         if (_all.Any(c => c.Def.Aura is not null)) RefreshModifiers = AuraEngine.Refresh;
     }
 
-    private void Place(IReadOnlyList<CreatureDefinition> defs, bool isHero, int column, IReadOnlyList<int>? startHp)
+    /// <summary>Legacy placement: spread evenly over one column.</summary>
+    private List<Pos> Column(int count, int column) =>
+        Enumerable.Range(0, count).Select(i => new Pos(column, (i + 1) * _map.Size / (count + 1))).ToList();
+
+    private List<Pos> Shuffled(List<Pos> squares)
     {
-        for (int i = 0; i < defs.Count; i++)
+        for (int i = squares.Count - 1; i > 0; i--)
         {
-            int row = (i + 1) * Rules.GridSize / (defs.Count + 1); // spread evenly over the column
-            _all.Add(new Combatant(defs[i], isHero, new Pos(column, row), startHp?[i]) { Field = _all, Clock = _clock });
+            int j = _rng.Next(i + 1);
+            (squares[i], squares[j]) = (squares[j], squares[i]);
         }
+        return squares;
+    }
+
+    private void Place(IReadOnlyList<CreatureDefinition> defs, bool isHero, List<Pos> squares, IReadOnlyList<int>? startHp)
+    {
+        if (squares.Count < defs.Count) throw new InvalidOperationException($"Map has room for {squares.Count} of {defs.Count} creatures.");
+        for (int i = 0; i < defs.Count; i++)
+            _all.Add(new Combatant(defs[i], isHero, squares[i], startHp?[i]) { Field = _all, Clock = _clock });
     }
 
     public FightResult Run()
@@ -100,11 +123,22 @@ public sealed class Encounter
         int bestMask = 0;
         bool dazed = self.HasStatus(Status.Dazed);
 
+        // rooms: walking cost to every square within speed (walls, rubble, living enemies in the way) and the walking distance to the enemy
+        int[]? costs = null, toFoe = null;
+        if (_map.HasObstacles)
+        {
+            var blocked = new bool[_map.Size * _map.Size];
+            foreach (var f in foes) blocked[_map.Index(f.Pos)] = true;
+            costs = _map.MoveCosts(self.Pos, speed, blocked);
+            toFoe = _map.DistanceField(foes.Select(f => f.Pos));
+        }
+
         for (int dx = -speed; dx <= speed; dx++)
         for (int dy = -speed; dy <= speed; dy++)
         {
             var dest = new Pos(self.Pos.X + dx, self.Pos.Y + dy);
-            if (dest.X < 0 || dest.Y < 0 || dest.X >= Rules.GridSize || dest.Y >= Rules.GridSize) continue;
+            if (!_map.InBounds(dest.X, dest.Y)) continue;
+            if (costs is not null && costs[_map.Index(dest)] == int.MaxValue) continue;
             if (dx != 0 || dy != 0)
             {
                 bool occupied = false;
@@ -116,13 +150,14 @@ public sealed class Encounter
             int nearest = int.MaxValue;
             foreach (var f in foes) nearest = Math.Min(nearest, dest.DistanceTo(f.Pos));
 
-            double score = -nearest; // no attack possible from here: just get closer
+            // no attack possible from here: just get closer (by walking distance around walls, in rooms)
+            double score = toFoe is null ? -nearest : -toFoe[_map.Index(dest)];
             int atk = -1, mask = 0;
             bool dazedMove = dazed && (dx != 0 || dy != 0); // dazed: move or attack, not both
 
             for (int a = 0; a < attacks.Length && !dazedMove; a++)
             {
-                var (s, m) = BestTargets(attacks[a], self.Def.Reach, dest, foes, value, a);
+                var (s, m) = BestTargets(_map, attacks[a], self.Def.Reach, dest, foes, value, a);
                 if (m == 0) continue;
                 double tie = attacks[a].Kind == AttackKind.Ranged
                     ? 0.01 * nearest                                   // ranged: kite, keep distance
@@ -233,7 +268,7 @@ public sealed class Encounter
     }
 
     /// <summary>Best target set (bitmask over foes) and its summed value for an attack used from <paramref name="from"/>.</summary>
-    private static (double Score, int Mask) BestTargets(AttackDefinition atk, int reach, Pos from, Combatant[] foes, double[,] value, int a)
+    private static (double Score, int Mask) BestTargets(BattleMap map, AttackDefinition atk, int reach, Pos from, Combatant[] foes, double[,] value, int a)
     {
         switch (atk.Kind)
         {
@@ -244,43 +279,45 @@ public sealed class Encounter
                 int range = atk.Kind == AttackKind.Melee ? reach : atk.Range!.Value;
                 double best = double.NegativeInfinity; int mask = 0;
                 for (int f = 0; f < foes.Length; f++)
-                    if (from.DistanceTo(foes[f].Pos) <= range && value[a, f] > best) { best = value[a, f]; mask = 1 << f; }
+                    if (from.DistanceTo(foes[f].Pos) <= range && value[a, f] > best && map.HasLos(from, foes[f].Pos)) { best = value[a, f]; mask = 1 << f; }
                 return mask == 0 ? (0, 0) : (best, mask);
             }
             case AttackKind.Area:
-                return BestArea(atk, from, foes, value, a);
+                return BestArea(map, atk, from, foes, value, a);
             default:
-                return atk.CloseAttackKind == CloseShape.Burst ? BestBurst(atk, from, foes, value, a) : BestBlast(atk, from, foes, value, a);
+                return atk.CloseAttackKind == CloseShape.Burst ? BestBurst(map, atk, from, foes, value, a) : BestBlast(map, atk, from, foes, value, a);
         }
     }
 
-    /// <summary>Area: a burst of radius <c>AreaRadius</c> centred on any square within <c>Range</c> of the attacker.</summary>
-    private static (double, int) BestArea(AttackDefinition atk, Pos from, Combatant[] foes, double[,] value, int a)
+    /// <summary>Area: a burst of radius <c>AreaRadius</c> centred on any open square within <c>Range</c> that the attacker can see;
+    /// it hits the enemies in the radius that the centre can see.</summary>
+    private static (double, int) BestArea(BattleMap map, AttackDefinition atk, Pos from, Combatant[] foes, double[,] value, int a)
     {
         int within = atk.Range!.Value, radius = atk.AreaRadius!.Value;
         double bestSum = 0; int bestMask = 0;
-        for (int cx = Math.Max(0, from.X - within); cx <= Math.Min(Rules.GridSize - 1, from.X + within); cx++)
-        for (int cy = Math.Max(0, from.Y - within); cy <= Math.Min(Rules.GridSize - 1, from.Y + within); cy++)
+        for (int cx = Math.Max(0, from.X - within); cx <= Math.Min(map.Size - 1, from.X + within); cx++)
+        for (int cy = Math.Max(0, from.Y - within); cy <= Math.Min(map.Size - 1, from.Y + within); cy++)
         {
             var center = new Pos(cx, cy);
+            if (!map.Walkable(center) || !map.HasLos(from, center)) continue;
             double sum = 0; int mask = 0;
             for (int f = 0; f < foes.Length; f++)
-                if (center.DistanceTo(foes[f].Pos) <= radius) { sum += value[a, f]; mask |= 1 << f; }
+                if (center.DistanceTo(foes[f].Pos) <= radius && map.HasLos(center, foes[f].Pos)) { sum += value[a, f]; mask |= 1 << f; }
             if (mask != 0 && sum > bestSum) { bestSum = sum; bestMask = mask; }
         }
         return (bestSum, bestMask);
     }
 
-    private static (double, int) BestBurst(AttackDefinition atk, Pos from, Combatant[] foes, double[,] value, int a)
+    private static (double, int) BestBurst(BattleMap map, AttackDefinition atk, Pos from, Combatant[] foes, double[,] value, int a)
     {
         int range = atk.Range!.Value;
         double sum = 0; int mask = 0;
         for (int f = 0; f < foes.Length; f++)
-            if (from.DistanceTo(foes[f].Pos) <= range) { sum += value[a, f]; mask |= 1 << f; }
+            if (from.DistanceTo(foes[f].Pos) <= range && map.HasLos(from, foes[f].Pos)) { sum += value[a, f]; mask |= 1 << f; }
         return (sum, mask);
     }
 
-    private static (double, int) BestBlast(AttackDefinition atk, Pos from, Combatant[] foes, double[,] value, int a)
+    private static (double, int) BestBlast(BattleMap map, AttackDefinition atk, Pos from, Combatant[] foes, double[,] value, int a)
     {
         int n = atk.Range!.Value;
         double bestSum = 0; int bestMask = 0;
@@ -296,7 +333,7 @@ public sealed class Encounter
             for (int f = 0; f < foes.Length; f++)
             {
                 var p = foes[f].Pos;
-                if (p.X >= x0 && p.X < x0 + n && p.Y >= y0 && p.Y < y0 + n) { sum += value[a, f]; mask |= 1 << f; }
+                if (p.X >= x0 && p.X < x0 + n && p.Y >= y0 && p.Y < y0 + n && map.HasLos(from, p)) { sum += value[a, f]; mask |= 1 << f; }
             }
             if (mask != 0 && sum > bestSum) { bestSum = sum; bestMask = mask; }
         }

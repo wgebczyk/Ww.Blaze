@@ -24,7 +24,8 @@ to the Duelist page, races.md and rules.md.
 
 ### 2.1 Measurement validity
 
-1. **The map is an empty grid**, so class and party results are provisional. Wizard, Sorcerer and Scout are probably overrated and
+1. **The map is now a rooms map** (walls, rubble, line of sight; `--map empty` keeps the old grid), but it is sparse and the bot is
+   greedy, so class and party results are still provisional. Wizard, Sorcerer and Scout are probably overrated and
    the melee classes underrated. Re-measure list: class-balance-review.md 8.1. Change no class rule before it is done.
 2. **Simulator gaps:** marks beyond Marked (Steady Stance, Duelist's Poise), shifts, Scout Evasive Roll, Wizard Spell Mastery,
    reactions, positioning. The bot is greedy and rarely chains an at-will into its own passive.
@@ -70,7 +71,9 @@ to the Duelist page, races.md and rules.md.
 2. **Implement the level-progression schedule in the simulator** (passive 2 at level 3, step at level 9, attack 6 at level 26,
    upgrades). Until then every class measurement is against a schedule the docs no longer use.
 3. **Add line of sight, obstacles and basic positioning to the map and bot**, then rerun `--classes`, `--parties` and the class-mix
-   table at levels 5, 10, 15 and 20 (class-balance-review.md 8.1).
+   table at levels 5, 10, 15 and 20 (class-balance-review.md 8.1). *Done for the first re-measure (2026-11-18):* rooms map with walls,
+   rubble and line of sight, bot walks around walls; results in class-balance-review.md 8.3. Scout and Sorcerer lose 3 to 8 points,
+   melee classes gain little, the ranking stays. Items 2 to 6 of 8.1 and a denser map remain.
 4. **Decide the small global rules** (items 4–7 and 11) while the simulator is built; they shape later tuning.
 5. **Finish the missing simulator pieces** in order of impact: marks, Spell Mastery, Evasive Roll, shifts, reactions. Re-test Rally
    with Marshal or Bard buffs.

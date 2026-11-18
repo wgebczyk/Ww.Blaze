@@ -161,3 +161,40 @@ obstacles and line of sight exist, **repeat these measurements before changing a
 
 Also still to build before the numbers are complete: marks, shifts, Scout Evasive Roll, Wizard Spell Mastery, and a smarter bot (it rarely
 chains an at-will into its own passive, and values buffs and heals with a rough rule).
+
+### 8.3 First re-measure on the rooms map (item 1 of 8.1 only)
+
+The simulator now has a rooms map (`--map rooms`, the default; `--map empty` reproduces the earlier numbers bit for bit): a 16 × 16 field
+(`--mapsize`) with random layouts from a pool of 32 per size: pillars, wall segments and rubble. Walls block movement and line of sight,
+rubble costs 2, creatures never block sight, enemies block movement, a diagonal step may not cut a wall corner. Single-target attacks and
+Close attacks need line of sight to each target; an Area attack needs sight to its centre and hits the targets the centre can see. Heroes
+enter on the west edge, enemies start on random open squares of the east half; the bot walks around walls toward the nearest enemy.
+Auras, ally effects and reactions still ignore walls (distance only). Same seed, 400 runs per class row (`--classes`), 150 per party.
+
+Base party win rate (mean over 2-4 monsters), empty → rooms: level 5 53 → 61, level 10 52 → 58, level 15 44 → 52, level 20 61 → 67. Rooms are
+easier for the generic party: enemies start closer than at the far edge, and walls give the heroes cover.
+
+Mean win change when the class replaces one hero (columns "mean" of `--classes`), empty → rooms:
+
+| class | level 5 | level 10 | level 15 | level 20 |
+|---|---|---|---|---|
+| duelist | +12.3 → +12.5 | +6.4 → +7.6 | +15.9 → +13.4 | −1.1 → +0.6 |
+| berserker | +5.9 → +3.3 | +4.4 → +4.2 | +6.1 → +4.4 | +8.0 → +6.9 |
+| marshal | +8.4 → +8.9 | +9.7 → +11.3 | +10.0 → +10.0 | +17.9 → +18.8 |
+| assassin | +3.3 → +2.8 | +5.1 → +5.3 | +2.2 → +2.9 | +9.6 → +9.9 |
+| scout | +9.1 → +2.8 | +9.9 → +6.1 | +15.9 → +10.3 | +14.5 → +12.4 |
+| bard | +4.5 → +2.1 | +7.4 → +7.6 | +9.8 → +10.5 | +13.3 → +12.6 |
+| wizard | −0.6 → −3.6 | +6.5 → +4.8 | +11.9 → +10.8 | +29.3 → +26.9 |
+| sorcerer | +2.9 → −2.4 | +12.3 → +7.4 | +14.4 → +8.1 | +27.1 → +22.1 |
+| cleric | +2.9 → +0.8 | +1.5 → +0.5 | +5.6 → +4.1 | +0.6 → +0.2 |
+
+What it says (noise 1 to 2 points; one seed):
+
+- **Scout and Sorcerer lose the most** (about 3 to 8 points at every level), as predicted for ranged and Area classes. Wizard loses 1 to 3.
+- **The melee classes do not gain much.** Duelist is about unchanged, Berserker loses a little. The "melee is underrated" half of the
+  prediction is not confirmed on this map; the layouts are sparse (cover is thin) and the bot still moves greedily.
+- **The ranking stays.** Sorcerer, Wizard, Marshal and Bard lead at level 20, and the best parties are still built around Wizard, Bard
+  and Sorcerer. Cleric stays at about zero at every level. No class rule is changed on this evidence.
+- Parties: the top 10 at level 10 and 20 is the same mix of Bard, Wizard, Sorcerer and Marshal; Scout drops out of the top 3.
+
+Not yet re-measured: items 2 to 6 of 8.1, and a denser map (more walls, narrower rooms) to see whether the ranged drop deepens.

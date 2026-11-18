@@ -7,7 +7,7 @@ const string Usage = """
     Ww.Blaze.Tools.BalanceRipper - encounter balance checker
 
     Plays every matchup of 2 heroes vs 1, 2 or 3 opponents (all combinations, each creature type at most once per battle)
-    on a 16x16 grid with a greedy bot, many times, and reports win rates.
+    on a square field (--map, --mapsize) with a greedy bot, many times, and reports win rates.
 
     Options:
       --data <dir>      creature json folder (default: auto-detected docs/set-basic)
@@ -39,6 +39,10 @@ const string Usage = """
         --cure <x>     price to cure one Wound, x level-typical creature cost (default 0.5)
       --campaign        like --dungeon, but the party plays --levels levels in a row (default 12; --runs = campaigns per row)
                         with Wounds carried over, comparing town-visit rules (--cure sets the price)
+      --map <m>         battle field: rooms (default: random layouts with walls, rubble and line of sight, 32 per size) | empty (the earlier
+                        empty grid: no obstacles, no line of sight, creatures do not block movement)
+      --mapsize <n>     side of the square field in squares (default 16)
+      --showmap <i>     print layout i (0-31) of the rooms pool for the current --mapsize and exit (# wall, r rubble)
       --formation <w>   bot formation weight: heroes keep within their ally auras (score per square outside, default 3; 0 = ignore auras)
       --races           value every race and aura option for one hero of --party (each class in turn) against the plain party,
                         on the probe ladder (--runs default 400): speed, aura and total change in win rate and HP lost
@@ -88,6 +92,26 @@ try
         {
             case "--data": dataDir = Next(); break;
             case "--runs": runs = int.Parse(Next()); runsSet = true; break;
+            case "--map":
+                BattleMap.Obstacles = Next().ToLowerInvariant() switch
+                {
+                    "rooms" => true,
+                    "empty" => false,
+                    var m => throw new ArgumentException($"--map expects rooms or empty, got '{m}'.")
+                };
+                break;
+            case "--mapsize":
+                BattleMap.DefaultSize = int.Parse(Next());
+                if (BattleMap.DefaultSize is < 8 or > 32) throw new ArgumentException("--mapsize must be 8 to 32.");
+                break;
+            case "--showmap":
+            {
+                int layout = int.Parse(Next());
+                var map = BattleMap.Pool(BattleMap.DefaultSize)[layout];
+                for (int y = 0; y < map.Size; y++)
+                    Console.WriteLine(string.Concat(Enumerable.Range(0, map.Size).Select(x => map.TileAt(x, y) switch { Tile.Wall => '#', Tile.Rubble => 'r', _ => '.' })));
+                return 0;
+            }
             case "--formation": AuraEngine.FormationWeight = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
             case "--auraval":
                 foreach (var kv in Next().Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))

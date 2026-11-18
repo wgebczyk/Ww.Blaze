@@ -1,0 +1,230 @@
+using System.Collections.Concurrent;
+
+namespace Ww.Blaze.Tools.BalanceRipper.Simulation;
+
+public enum Tile : byte
+{
+    Floor,
+    /// <summary>Wall or pillar: blocks movement and line of sight.</summary>
+    Wall,
+    /// <summary>Rubble: difficult terrain, entering it costs 2 squares of movement; does not block line of sight.</summary>
+    Rubble
+}
+
+/// <summary>
+/// The square battle field (<see cref="Size"/> x <see cref="Size"/>, all squares playable). Two modes:
+/// <list type="bullet">
+/// <item><b>Empty</b> (legacy, <c>--map empty</c>): no obstacles, line of sight everywhere, units do not block movement.</item>
+/// <item><b>Rooms</b> (default): generated layouts with pillars, wall segments and rubble. Walls block movement and line of sight,
+/// rubble costs 2, a diagonal step may not cut a wall corner, and living enemies block movement (allies may be passed, not stopped on).</item>
+/// </list>
+/// Line of sight is a ray from square centre to square centre, sampled four times per square; it is blocked by walls only (never by creatures)
+/// and the two end squares do not count. It is symmetric. The rules mirror the combat-grid mock in the high-level UI design.
+/// </summary>
+public sealed class BattleMap
+{
+    /// <summary>Side of the square field, in squares. Not tied to the 12 x 12 of the UI mock; 16 keeps the earlier calibration comparable.</summary>
+    public static int DefaultSize { get; set; } = 16;
+
+    /// <summary>False = the legacy empty field (<c>--map empty</c>).</summary>
+    public static bool Obstacles { get; set; } = true;
+
+    private const int LayoutsPerSize = 32;
+    private static readonly ConcurrentDictionary<int, BattleMap[]> Pools = new();
+    private static readonly ConcurrentDictionary<int, BattleMap> Empties = new();
+
+    private readonly Tile[] _tiles;
+    private readonly bool[]? _los;
+
+    public int Size { get; }
+    public bool HasObstacles { get; }
+
+    private BattleMap(int size, Tile[] tiles, bool obstacles)
+    {
+        Size = size;
+        _tiles = tiles;
+        HasObstacles = obstacles;
+        if (!obstacles) return;
+        int n = size * size;
+        _los = new bool[n * n];
+        for (int a = 0; a < n; a++)
+            for (int b = a; b < n; b++)
+                _los[a * n + b] = _los[b * n + a] = Trace(a, b);
+    }
+
+    public static BattleMap Empty(int size) => Empties.GetOrAdd(size, s => new BattleMap(s, new Tile[s * s], false));
+
+    /// <summary>A map for one fight: a random layout from the pool (consumes the RNG), or the empty field (does not).</summary>
+    public static BattleMap Pick(Random rng)
+    {
+        int size = DefaultSize;
+        return Obstacles ? Pool(size)[rng.Next(LayoutsPerSize)] : Empty(size);
+    }
+
+    public static BattleMap[] Pool(int size) => Pools.GetOrAdd(size, s =>
+    {
+        var maps = new BattleMap[LayoutsPerSize];
+        Parallel.For(0, LayoutsPerSize, i => maps[i] = Generate(s, i));
+        return maps;
+    });
+
+    // ---------------------------------------------------------------- queries
+
+    public int Index(Pos p) => p.Y * Size + p.X;
+    public Pos At(int index) => new(index % Size, index / Size);
+    public bool InBounds(int x, int y) => x >= 0 && y >= 0 && x < Size && y < Size;
+    public Tile TileAt(int x, int y) => _tiles[y * Size + x];
+    public bool Walkable(Pos p) => InBounds(p.X, p.Y) && _tiles[Index(p)] != Tile.Wall;
+    private int EnterCost(int index) => _tiles[index] == Tile.Rubble ? 2 : 1;
+
+    public bool HasLos(Pos a, Pos b) => _los is null || a == b || _los[Index(a) * Size * Size + Index(b)];
+
+    private bool Trace(int ia, int ib)
+    {
+        if (ia == ib) return true;
+        var (a, b) = (At(ia), At(ib));
+        int steps = Math.Max(Math.Abs(a.X - b.X), Math.Abs(a.Y - b.Y)) * 4;
+        for (int i = 1; i < steps; i++)
+        {
+            double t = i / (double)steps;
+            int cx = (int)Math.Floor(a.X + 0.5 + (b.X - a.X) * t);
+            int cy = (int)Math.Floor(a.Y + 0.5 + (b.Y - a.Y) * t);
+            if ((cx == a.X && cy == a.Y) || (cx == b.X && cy == b.Y)) continue;
+            if (_tiles[cy * Size + cx] == Tile.Wall) return false;
+        }
+        return true;
+    }
+
+    // ---------------------------------------------------------------- movement
+
+    private bool CanStep(int cx, int cy, int dx, int dy, out int next)
+    {
+        next = -1;
+        int nx = cx + dx, ny = cy + dy;
+        if (!InBounds(nx, ny) || _tiles[ny * Size + nx] == Tile.Wall) return false;
+        // no cutting a wall corner on a diagonal step
+        if (dx != 0 && dy != 0 && (_tiles[cy * Size + nx] == Tile.Wall || _tiles[ny * Size + cx] == Tile.Wall)) return false;
+        next = ny * Size + nx;
+        return true;
+    }
+
+    /// <summary>Movement cost to every square within <paramref name="budget"/> from <paramref name="from"/> (<see cref="int.MaxValue"/> = out of reach).
+    /// <paramref name="blocked"/> marks squares that cannot be entered (living enemies).</summary>
+    public int[] MoveCosts(Pos from, int budget, bool[] blocked)
+    {
+        var dist = new int[Size * Size];
+        Array.Fill(dist, int.MaxValue);
+        int start = Index(from);
+        dist[start] = 0;
+        var queue = new Queue<int>();
+        queue.Enqueue(start);
+        while (queue.Count > 0)
+        {
+            int cur = queue.Dequeue();
+            int cx = cur % Size, cy = cur / Size;
+            for (int dx = -1; dx <= 1; dx++)
+            for (int dy = -1; dy <= 1; dy++)
+            {
+                if ((dx == 0 && dy == 0) || !CanStep(cx, cy, dx, dy, out int next) || blocked[next]) continue;
+                int nd = dist[cur] + EnterCost(next);
+                if (nd <= budget && nd < dist[next]) { dist[next] = nd; queue.Enqueue(next); }
+            }
+        }
+        return dist;
+    }
+
+    /// <summary>Walking cost from the nearest of <paramref name="sources"/> to every square, ignoring creatures (the bot's "how far to the enemy").</summary>
+    public int[] DistanceField(IEnumerable<Pos> sources)
+    {
+        var dist = new int[Size * Size];
+        Array.Fill(dist, int.MaxValue);
+        var queue = new Queue<int>();
+        foreach (var s in sources) { int i = Index(s); dist[i] = 0; queue.Enqueue(i); }
+        while (queue.Count > 0)
+        {
+            int cur = queue.Dequeue();
+            int cx = cur % Size, cy = cur / Size;
+            for (int dx = -1; dx <= 1; dx++)
+            for (int dy = -1; dy <= 1; dy++)
+            {
+                if ((dx == 0 && dy == 0) || !CanStep(cx, cy, dx, dy, out int next)) continue;
+                int nd = dist[cur] + EnterCost(next);
+                if (nd < dist[next]) { dist[next] = nd; queue.Enqueue(next); }
+            }
+        }
+        return dist;
+    }
+
+    // ---------------------------------------------------------------- spawns
+
+    /// <summary>Heroes enter on the west side: the two first columns, nearest the middle row first.</summary>
+    public List<Pos> HeroSpawns(int count)
+    {
+        double mid = (Size - 1) / 2.0;
+        return Enumerable.Range(0, Size * Size).Select(At)
+            .Where(p => p.X <= 1 && Walkable(p))
+            .OrderBy(p => Math.Abs(p.Y - mid)).ThenBy(p => p.X)
+            .Take(count).ToList();
+    }
+
+    /// <summary>Squares an enemy may start on: the east half, not a wall.</summary>
+    public List<Pos> EnemySpawns() =>
+        Enumerable.Range(0, Size * Size).Select(At).Where(p => p.X >= Size / 2 && Walkable(p)).ToList();
+
+    // ---------------------------------------------------------------- generation
+
+    /// <summary>Layout <paramref name="layout"/> of a size: pillars, wall segments and rubble patches scaled to the area, the hero columns kept
+    /// clear, every open square reachable from the west edge. Deterministic for (size, layout).</summary>
+    private static BattleMap Generate(int size, int layout)
+    {
+        for (int attempt = 0; ; attempt++)
+        {
+            var rng = new Random(unchecked(size * 7919 + layout * 104729 + attempt * 31));
+            var t = new Tile[size * size];
+            void Set(int x, int y, Tile v) { if (x >= 2 && x < size && y >= 0 && y < size && (v != Tile.Rubble || t[y * size + x] == Tile.Floor)) t[y * size + x] = v; }
+
+            int area = size * size;
+            for (int i = 0; i < area / 32; i++) Set(rng.Next(2, size), rng.Next(size), Tile.Wall); // pillars
+            for (int i = 0; i < Math.Max(1, size / 6); i++)                                         // wall segments
+            {
+                int len = rng.Next(3, 6), x = rng.Next(2, size), y = rng.Next(size);
+                bool horizontal = rng.Next(2) == 0;
+                for (int k = 0; k < len; k++) Set(horizontal ? x + k : x, horizontal ? y : y + k, Tile.Wall);
+            }
+            for (int i = 0; i < Math.Max(1, size / 4); i++)                                         // rubble patches
+            {
+                int x = rng.Next(2, size), y = rng.Next(size);
+                for (int k = rng.Next(2, 6); k > 0; k--)
+                {
+                    Set(x, y, Tile.Rubble);
+                    x += rng.Next(-1, 2); y += rng.Next(-1, 2);
+                }
+            }
+
+            if (Connected(size, t)) return new BattleMap(size, t, true);
+        }
+    }
+
+    private static bool Connected(int size, Tile[] t)
+    {
+        int open = t.Count(x => x != Tile.Wall);
+        if (open < size * size * 3 / 4) return false;
+        var seen = new bool[t.Length];
+        var stack = new Stack<int>();
+        for (int y = 0; y < size; y++) { seen[y * size] = true; stack.Push(y * size); }
+        int reached = size;
+        while (stack.Count > 0)
+        {
+            int cur = stack.Pop(), cx = cur % size, cy = cur / size;
+            foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+            {
+                int nx = cx + dx, ny = cy + dy;
+                if (nx < 0 || ny < 0 || nx >= size || ny >= size) continue;
+                int ni = ny * size + nx;
+                if (seen[ni] || t[ni] == Tile.Wall) continue;
+                seen[ni] = true; reached++; stack.Push(ni);
+            }
+        }
+        return reached == open;
+    }
+}
