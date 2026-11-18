@@ -22,6 +22,48 @@ simulator, not a settled rule. Levels run **1–30**.
 | Usage | *at-will* or *encounter* (once per fight) |
 | Kind | Melee, Ranged, Close (blast or burst from the attacker), Area (burst placed within range) |
 | Ongoing damage | damage at the start of each turn until a save (d20 ≥ 10) ends it |
+| Status | a condition on a creature, defined in 2.1 |
+
+### 2.1 Statuses
+
+Status: **draft for tuning**. The effects below match what the balance simulator already uses (`Simulation/Statuses.cs`), except
+Marked and the full Dominated rule, which are new; every number is *(tunable)*. Rune prices are in
+[powers-and-runes.md](powers-and-runes.md) 3.1.
+
+**General rules**
+
+- **Applying.** A status is applied only when the attack that carries it hits (or a power says otherwise). An attack that deals no
+  damage on a hit still applies it.
+- **Duration.** *Save ends* means: at the end of the afflicted creature's own turn it rolls d20, and on 10 or more the status ends
+  (the same save as ongoing damage; no modifiers at v0). A status applied before the creature's next turn therefore always lasts
+  through that turn and, on average, 2 turns in all. *Until the end of its next turn* ends then, with no save.
+- **No stacking.** A creature has each status at most once. Applying a status it already has changes nothing, except that a new
+  *save ends* replaces a shorter *until the end of its next turn*. Different statuses are independent and may all apply together.
+- **Sources.** The source (who applied it) matters only for Marked and for class passives that look for "a status you applied".
+- **Acting under a status.** A status never changes a defense; it changes what the creature can do or how well it does it.
+
+| Status | Effect on the afflicted creature |
+|---|---|
+| **Slowed** | speed is halved (round down) |
+| **Immobilized** | speed is 0: it cannot move on its own, but it can still attack and can be pushed, pulled or slid by others |
+| **Dazed** | in its turn it may move **or** attack, not both (a minor action is still allowed) |
+| **Weakened** | the damage of its hits is halved (round down); ongoing damage and healing are not affected |
+| **Stunned** | it loses its whole turn: no move, attack or minor action, and no reactions; it still rolls its save at the end of the turn |
+| **Blinded** | −5 on its attack rolls |
+| **Dominated** | in its turn the dominator (the creature that applied it) chooses the move and the attack, as if it were the dominator's own, but it may not make the creature hurt itself; it still rolls its save at the end of its own turn. A dominated creature that cannot be steered (no target) loses the turn like a stunned one |
+| **Marked** | −2 on attack rolls against any target except the creature that marked it; ends at the end of its next turn |
+
+Combinations: slowed and immobilized together give speed 0. Weakened and blinded add up as written. Dazed and slowed apply together.
+
+**Marked** is a soft mark, not a taunt: the creature picks its target freely and may ignore the mark. The penalty is per target, so
+a Close or Area attack takes −2 against everyone it hits except the marker. A creature can be marked by one source at a time;
+a new mark from another creature replaces the old one.
+
+**Simulator note.** The simulator treats Dominated as Stunned (the dominator's use of the creature is not modelled) and does not
+yet support Marked.
+
+**Not covered at v0:** resistance of bosses and elites to Stunned and Dominated (open point 6 below), and effects that grant a
+save bonus.
 
 ## 3. Baseline: a typical creature of level L
 
@@ -271,3 +313,8 @@ given the level median plus the same extras so heroes and creatures can be compa
    at level 20 a stacked fighter (Might 27, Agility 27, Mind 12) has Fortitude and Reflex 37 and attack +30 against 33, 32 and
    +26 for the balanced build, and clears a 10-room dungeon level 91 % of the time against 58 %. Decide whether the floor or
    the cap should tighten from about level 20 (see dungeon-runs.md 6.2).
+6. Boss and elite resistance to Stunned and Dominated (a stunned boss loses about 2 turns on average, which may end the fight);
+   options: a save at the start and the end of its turn, a +5 save bonus, or immunity to Dominated. Needs boss design
+   (dungeon-runs.md 8.4).
+7. Whether dazed, slowed and immobilized stay priced separately once they are measured at larger room sizes
+   (class-balance-review.md 8.1, point 4).

@@ -50,7 +50,7 @@ not the value of the effect itself, which is why the strongest statuses carry a 
 | Multi-attack | Multi | −4 | −1 | not on Area powers |
 | Minor action | Usage | −7 | 0 | encounter powers only |
 
-Status runes list duration "save ends" unless noted; the definition of each status is part of the main rules (not yet written).
+Status runes list duration "save ends" unless noted; the definition of each status is in [rules.md](rules.md) 2.1.
 
 ### 3.2 Tiers are frozen
 
@@ -132,7 +132,7 @@ Measuring plan:
 1. Does a power gain sockets when it is upgraded to a higher tier by class progression, or is the tier fixed when it is gained?
 2. Which combinations are excluded beyond the ones above, and does class or race affinity discount the price?
 3. Number of sockets and the rune rules for race powers.
-4. Status definitions and durations (main rules).
+4. ~~Status definitions and durations~~ — defined in rules.md 2.1; what remains is checking the prices against measured cost.
 5. Elite and boss essence multipliers, and the refund fraction; needs play data.
 6. Whether rune prices for premium effects (damage on a miss, recharge) can be set; their measured values are premiums, not costs,
    so they are left out of v0.

@@ -117,7 +117,7 @@ the 2, 3 and 4 monster ladder. Noise is 1–2 win-rate points. The target was an
    whenever the target is not the bearer.
 5. **Stout and the other rewritten effects** were measured at level 10 and a few spot levels; re-run `--races` at levels 1, 4, 7, 10
    and 16 after any change.
-6. **Statuses are not defined** yet (powers-and-runes.md 9.4), which blocks status runes on auras.
+6. **Statuses are now defined** (rules.md 2.1); status runes on auras can be priced.
 7. **The formation rule is crude** (a flat penalty for standing outside the radius); real players will place heroes better, or worse.
 8. **Race and class pairing, other monster mixes and party sizes** are not tested; the party was always four heroes.
 

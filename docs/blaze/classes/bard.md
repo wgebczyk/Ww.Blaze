@@ -68,8 +68,9 @@ At levels **8, 12, 18 and 23** the player picks one of the class's powers (attac
    at-will; a +2 attack on an ally is worth more in a party of 4 than on one hero.
 4. **Low personal damage by design:** the at-will is W − 2 and the powers sit at W − 3 or below. Exploit Weakness is meant to buy back
    part of it; check the net damage against the baseline.
-5. **Dominating Aria** needs a rule for what a dominated creature does (powers-and-runes.md 9.4). It is the strongest status in
-   the rune table and appears at level 20 where the simulator is least reliable (dungeon-runs.md 7).
+5. **Dominating Aria**: the rule for a dominated creature is in rules.md 2.1 (the Bard chooses its move and attack, no self-harm),
+   but the simulator still treats it as stunned. It is the strongest status in the rune table and appears at level 20 where the
+   simulator is least reliable (dungeon-runs.md 7); bosses probably need resistance (rules.md 7, point 6).
 6. **Both attributes matter:** Agility for the rapier, Mind for the songs. The balanced build gives each, but a stacked pair
    (Agility + Mind) is the Rogue armor pair and could be too strong (rules.md 7.5); check it with the drift test.
 7. **Weak Fortitude** (Light armor) is not offset by any class power in v0.

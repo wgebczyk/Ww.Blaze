@@ -18,7 +18,7 @@ levels, passives and effects need tweaking and tuning with the balance simulator
 **W** below is the basic hit damage of the hero's weapon tier: 10 at levels 1–5, 15 at 6–10, 20 at 11–14, 25 at 15–19,
 30 at 20–24, 35 at 25–30 (rules.md 5.4).
 
-**Marked** (status, definition pending, powers-and-runes.md 9.4): the target has −2 on attacks against anyone but the Duelist
+**Marked** (status, defined in rules.md 2.1): the target has −2 on attacks against anyone but the Duelist
 until the end of its next turn. Priced as −1 hit damage *(design price)*.
 
 ## 2. Basic attack
@@ -79,6 +79,7 @@ At levels **8, 12, 18 and 23** the player picks one of the class's powers (attac
 
 1. Whether a built-in effect can be replaced by a rune of the same category (powers-and-runes.md 9.7).
 2. Rune affinity: whether the Duelist has a discount or an extra socket for Status runes.
-3. The exact definition and duration of **marked**, and how creatures respond to it.
+3. **Marked** is defined (rules.md 2.1: soft mark, −2 per target, until the end of its next turn); what remains is how creatures
+   respond to it in the simulator and whether −1 hit damage is the right price.
 4. Race interactions to check: Human's Provoke (−2 attacks against anyone but the bearer) and Marking Strike do almost the same;
    Dwarf's Stout and Duelist's Perfect Parry both reduce damage.
