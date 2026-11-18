@@ -46,7 +46,7 @@ const string Usage = """
                         archetype party (--party, default fighter,mage,rogue,fighter), one slot at a time, on the probe ladder (--runs default 400)
       --nobuffs         powers give their side no buffs, heals or ally attacks: the baseline for measuring them
       --stackbuffs      experiment: bonuses of the same kind from different sources add up (default: the highest counts)
-      --nostatuses      powers apply no statuses (slowed, immobilized, dazed, weakened, stunned, blinded): the baseline for measuring them
+      --nostatuses      powers apply no statuses (slowed, immobilized, dazed, weakened, stunned, blinded, marked): the baseline for measuring them
       --onceperturn     experiment: conditional damage passives (+5/+10 on a condition) apply once per turn, to the first hit only
       --gate            experiment: Kindling, Exploit Snare and Exploit Weakness do not count a condition made by the hero's own at-will attack
       --opening <m>     experiment: Marshal's Exploit Opening, flat (default, +5 at every level) | step (+5, +10 from level 9, the original) | bloodied | bloodiedflat | none
@@ -60,6 +60,8 @@ const string Usage = """
       --auraval <list>  experiment: aura value overrides, name=value (e.g. thornbark=3,rally=1,befuddlinghaze=1; name without spaces;
                         a value replaces the aura's number at every level; tuned values: see AuraEngine.Values)
       --auraradius <n>  experiment: added to every aura radius (usual 2/3/4/5 by level band)
+      --aurarune <s>    experiment: a status rune (slowed, immobilized, dazed, weakened, stunned, blinded) in every enemy aura: enemies in range have it while in range;
+                        combine with --auraval to cut the aura's own number and price the rune (races.md 4)
       --noauras        race auras have no effect (heroes keep race speed): the baseline for comparing auras
       --probe           like --dungeon, but only a calibration ladder: the party vs 1..6 monsters and the boss room, single fights
       -h, --help        this text
@@ -96,6 +98,10 @@ try
                 }
                 break;
             case "--auraradius": AuraEngine.RadiusBonus = int.Parse(Next()); break;
+            case "--aurarune":
+                AuraEngine.EnemyRune = Enum.Parse<Status>(Next(), ignoreCase: true);
+                if (AuraEngine.EnemyRune is Status.Marked or Status.Dominated) throw new ArgumentException("--aurarune: Marked and Dominated need a source and cannot sit in an aura.");
+                break;
             case "--only": only = Next().Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries); break;
             case "--races": dungeon = true; races = true; break;
             case "--classes": dungeon = true; classes = true; break;

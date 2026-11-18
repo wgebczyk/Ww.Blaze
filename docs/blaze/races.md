@@ -117,14 +117,44 @@ the 2, 3 and 4 monster ladder. Noise is 1–2 win-rate points. The target was an
    whenever the target is not the bearer.
 5. **Stout and the other rewritten effects** were measured at level 10 and a few spot levels; re-run `--races` at levels 1, 4, 7, 10
    and 16 after any change.
-6. **Statuses are now defined** (rules.md 2.1); status runes on auras can be priced.
+6. **Status runes on auras: measured (5.3).** A status in an aura lasts as long as the enemy stays in range, so it is far stronger than
+   the same status from a power (save ends); lowering the aura's base number cannot pay for it.
 7. **The formation rule is crude** (a flat penalty for standing outside the radius); real players will place heroes better, or worse.
 8. **Race and class pairing, other monster mixes and party sizes** are not tested; the party was always four heroes.
+
+### 5.3 Status runes on enemy auras (measured)
+
+Setup: `--races --only human:enemy,dwarf:enemy --aurarune <status> --auraval provoke=0,grind=0`, so the aura's own number is 0 and only
+the rune counts. Party fighter + mage + rogue + fighter, 400 fights per room, ladder of 2–4 monsters. The status applies to every
+enemy in range for as long as it is in range (no save). Win points added by the aura, mean of Human and Dwarf (noise 1–2):
+
+| Rune | Level 5 | Level 10 | Party HP lost (L10) |
+|---|---|---|---|
+| Slowed | +2.5 | +5.4 | −1.7 |
+| Immobilized | +9 | +11.8 | −4.0 |
+| Dazed | +7.7 | +10.1 | −3.9 |
+| Blinded | +9.4 | +8.4 | −5.0 |
+| Weakened | +13.6 | +13.1 | −7.9 |
+| Stunned | +23 | +23.9 | −23.9 |
+
+For comparison, the tuned aura numbers are worth about +3 (5.1). Findings:
+
+- **Every rune except Slowed is worth 3 to 8 times a whole aura**, so "lower the base number a little" (section 4) cannot pay for it;
+  the aura would have to be near 0 and the rune would still be too strong. Stunned in an aura nearly decides a fight by itself.
+- **Slowed is the only rune that fits the +3 budget**: about +2.5 at level 5 and +5.4 at level 10 on its own, so it can replace the
+  aura's effect, not add to it.
+- Heavily weighted by the bearer: the effect comes almost entirely from fighter and rogue bearers (the mage stays out of range).
+
+Proposal *(not decided)*: a status rune **replaces** the aura's effect instead of adding to it (a Human with a Slowed rune has Slowed
+instead of Provoke), only **Slowed** is allowed on an aura at v0, and Immobilized, Dazed, Blinded, Weakened and Stunned stay power-only
+(save ends). If stronger statuses are wanted in auras, they need a limit that is not a save: for example "once per enemy per fight" or
+"until the end of its next turn, 1 target at a time", and a new measurement.
 
 ## 6. Open points
 
 1. Final aura values and sizes (section 5.2): the current ones are a first tuning pass on a three-class party.
-2. Pricing of runes on auras (section 4): lower the base number, essence only, or a socket cap.
+2. Pricing of runes on auras (section 4): status runes are measured (5.3) and cannot be paid for by lowering the base number; decide
+   between "replace the effect, Slowed only" and a limited duration. Ongoing, Push, Pull, Heal and Size runes are not measured.
 3. Whether the Human offers a free choice of attribute instead of a pair (not in v0).
 4. Whether more races are wanted after the classes exist (each pair has two).
 5. Race and class interaction: which classes the races fit best, and whether any race gets an affinity bonus.

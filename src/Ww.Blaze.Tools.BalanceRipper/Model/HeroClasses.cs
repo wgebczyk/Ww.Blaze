@@ -32,10 +32,10 @@ public static class HeroClasses
 
     public static HeroArchetype Duelist { get; } = new("duelist", A, M, I, ArmorFamily.Heavy, +10, AttackKind.Melee, Same(A), false,
     [
-        Melee(1, a => a.AtWill().HitDamage(-1)),                        // Marking Strike (mark not modelled)
+        Melee(1, a => a.AtWill().HitDamage(-1).Status(Status.Marked)),  // Marking Strike (marked)
         Melee(1, a => a.Versus(Defense.Fortitude).HitDamage(0).Status(Status.Dazed)),        // Pommel Bash (dazed)
         Melee(5, a => a.Versus(Defense.Fortitude).HitDamage(+2)),       // Shield Bash (push)
-        Melee(10, a => a.HitDamage(0).Status(Status.Immobilized)),                                 // Pinning Thrust (immobilized, mark)
+        Melee(10, a => a.HitDamage(0).Status(Status.Immobilized).Status(Status.Marked)),        // Pinning Thrust (immobilized, marked)
         Melee(20, a => a.Versus(Defense.Fortitude).HitDamage(0).Bonus(-2).Status(Status.Weakened)), // Crippling Blow (weakened)
         Melee(26, a => a.HitDamage(-3)),                                // Iron Counter (reaction attack)
     ],

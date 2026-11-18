@@ -67,6 +67,10 @@ public static class AuraEngine
     /// Values: Rally, Provoke, Keen Aim, Moonlit Veil, Trickery 3; Befuddling Haze, Dread Presence, Scales 1; Stout 1; Grind 1; Verdant Calm 3 (levels 1-6), 5 (7+); Thornbark 2 (levels 1-3), 1 (4-15), 4 (16+).</summary>
     public static Dictionary<string, int> Values { get; } = new();
 
+    /// <summary>Experiment (<c>--aurarune</c>): a status rune socketed into every enemy aura (races.md 4): enemies in range have the status for as long as they
+    /// stay in range (no save). Null = no rune. Only statuses without a source make sense here (not Marked, not Dominated).</summary>
+    public static Status? EnemyRune { get; set; }
+
     public static string Key(string aura) => aura.Replace(" ", "").ToLowerInvariant();
 
     /// <summary>The effect of one aura on one target; null = unknown aura.</summary>
@@ -75,6 +79,15 @@ public static class AuraEngine
         int L = bearer.Def.Level;
         int thorn = L <= 3 ? 2 : L < 16 ? 1 : 4; // tuned for about +3 win points at every level (level 16 and level 1-3 values not yet checked)
         int V(int standard) => Values.TryGetValue(Key(aura), out var v) ? v : standard; // an override replaces the value at every level
+        var modifier = Plain(aura, bearer, L, thorn, V);
+        if (modifier is not null && EnemyRune is { } rune && Statuses.Enabled && IsEnemyAura(aura)) modifier = modifier with { Statuses = [rune] };
+        return modifier;
+    }
+
+    private static bool IsEnemyAura(string aura) => Model.Race.All.Any(r => r.Enemy.Name == aura);
+
+    private static Modifier? Plain(string aura, Combatant bearer, int L, int thorn, Func<int, int> V)
+    {
         return aura switch
         {
             "Rally" => new Modifier(aura) { Attack = _ => V(2) },

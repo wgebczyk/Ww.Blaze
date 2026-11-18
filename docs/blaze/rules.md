@@ -59,8 +59,11 @@ Combinations: slowed and immobilized together give speed 0. Weakened and blinded
 a Close or Area attack takes −2 against everyone it hits except the marker. A creature can be marked by one source at a time;
 a new mark from another creature replaces the old one.
 
-**Simulator note.** The simulator treats Dominated as Stunned (the dominator's use of the creature is not modelled) and does not
-yet support Marked.
+**Simulator note.** The simulator treats Dominated as Stunned (the dominator's use of the creature is not modelled). Marked is
+simulated as written: −2 on attack rolls against anyone but the marker (one marker at a time, a new mark replaces the old), ending
+at the end of the marked creature's next turn with no save. The creature's bot still picks the target with the best expected
+value, so the mark steers it toward the marker only as far as −2 changes the hit chance. At level 10 it makes the Duelist about
++0.4 points of win rate better (noise level), so it is a small effect at −1 hit damage.
 
 **Not covered at v0:** resistance of bosses and elites to Stunned and Dominated (open point 6 below), and effects that grant a
 save bonus.

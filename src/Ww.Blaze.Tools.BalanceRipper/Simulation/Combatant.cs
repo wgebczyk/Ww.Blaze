@@ -77,18 +77,27 @@ public sealed class Combatant
     // ---------------------------------------------------------------- statuses (see Statuses)
 
     private readonly Dictionary<Status, (Combatant Source, bool AtWill)> _status = new();
-    public bool HasStatus(Status s) => _status.ContainsKey(s);
+    public bool HasStatus(Status s) => _status.ContainsKey(s) || (_modifiers.Count > 0 && _modifiers.Any(m => m.Statuses is not null && m.Statuses.Contains(s)));
     public bool HasStatusFrom(Combatant source, bool countAtWill = true) => _status.Values.Any(v => v.Source == source && (countAtWill || !v.AtWill));
     /// <summary>Slowed or immobilized from any source; with <paramref name="countAtWill"/> false, not when applied by <paramref name="viewer"/>'s own at-will attack.</summary>
     public bool HasSlowOrImmobilize(Combatant viewer, bool countAtWill) =>
         _status.Any(kv => kv.Key is Status.Slowed or Status.Immobilized && (countAtWill || kv.Value.Source != viewer || !kv.Value.AtWill));
     public bool LosesTurn => HasStatus(Status.Stunned) || HasStatus(Status.Dominated);
-    public void ApplyStatus(Status s, Combatant source, bool atWill = false) { if (!_status.ContainsKey(s)) _status[s] = (source, atWill); }
+    public void ApplyStatus(Status s, Combatant source, bool atWill = false)
+    {
+        // a creature is marked by one source at a time: a new mark from another creature replaces the old one
+        if (s == Status.Marked) { if (!_status.TryGetValue(s, out var old) || old.Source != source) _status[s] = (source, atWill); return; }
+        if (!_status.ContainsKey(s)) _status[s] = (source, atWill);
+    }
 
-    /// <summary>End of turn: a saving throw against each status.</summary>
+    /// <summary>Penalty on this creature's attack roll against <paramref name="target"/> from being Marked: -2 against anyone but the marker.</summary>
+    public int MarkPenaltyAgainst(Combatant target) => _status.TryGetValue(Status.Marked, out var m) && m.Source != target ? Statuses.MarkedPenalty : 0;
+
+    /// <summary>End of turn: a saving throw against each status. Marked ends now without a save (until the end of its next turn).</summary>
     public void SaveAgainstStatuses(Random rng)
     {
         if (_status.Count == 0) return;
+        _status.Remove(Status.Marked);
         foreach (var key in _status.Keys.ToArray())
             if (rng.Next(1, 21) >= Rules.SaveThreshold) _status.Remove(key);
     }
@@ -167,7 +176,7 @@ public sealed class Combatant
     public int DamageReduction => _modifiers.Sum(m => m.DamageReduction) + Passives.Resist(this) + BuffValue(AllyEffectKind.Resist);
 
     /// <summary>Total attack roll bonus of an attack: the attack's own modifier plus the attacker's modifiers.</summary>
-    public static int AttackRoll(in AttackContext c) => c.Attack.AttackHit.AttackModifier + c.Attacker.AttackBonus(c) + Passives.Attack(c) + c.Attacker.BuffValue(AllyEffectKind.AttackBonus) - (c.Attacker.HasStatus(Status.Blinded) ? Statuses.BlindedPenalty : 0);
+    public static int AttackRoll(in AttackContext c) => c.Attack.AttackHit.AttackModifier + c.Attacker.AttackBonus(c) + Passives.Attack(c) + c.Attacker.BuffValue(AllyEffectKind.AttackBonus) - (c.Attacker.HasStatus(Status.Blinded) ? Statuses.BlindedPenalty : 0) - c.Attacker.MarkPenaltyAgainst(c.Target);
     /// <summary>Defense the attack is rolled against: the target's defense plus the target's modifiers.</summary>
     public static int DefenseValue(in AttackContext c) => c.Target.Def.Defenses.Get(c.Attack.AttackHit.Defense) + c.Target.DefenseBonus(c) + Passives.Defense(c) + c.Target.BuffValue(AllyEffectKind.AllDefensesBonus)
         + (c.Attack.AttackHit.Defense == Defense.ArmorClass ? c.Target.BuffValue(AllyEffectKind.ArmorClassBonus) : 0);

@@ -28,4 +28,6 @@ public sealed record Modifier(string Source)
     public bool HealOnlyBloodied { get; init; }
     /// <summary>Damage taken at the start of the turn.</summary>
     public int StartDamage { get; init; }
+    /// <summary>Statuses the combatant has while it carries this modifier (an aura's status rune, races.md 4): no save, no source, gone when it leaves the aura.</summary>
+    public IReadOnlyList<Status>? Statuses { get; init; }
 }

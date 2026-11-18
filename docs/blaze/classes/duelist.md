@@ -62,10 +62,11 @@ At levels **8, 12, 18 and 23** the player picks one of the class's powers (attac
 
 1. **No power is tested.** All damage values follow the pricing formulas, but whether the class lands within drift of the baseline
    (rules.md 5.7) has not been measured.
-2. **Simulator support today:** only the plain parts. Marks, statuses, push and reactions are missing (powers-and-runes.md 7,
-   dungeon-runs.md 7). Riposte needs a hook on a missed attack.
-3. **Marked needs a targeting rule.** A creature in the simulator chooses its target by a fixed rule; "−2 on attacks against anyone
-   but the Duelist" is a soft mark, not a taunt. It is only worth something once creatures can pick a target.
+2. **Simulator support today:** damage, statuses (Marking Strike and Pinning Thrust apply Marked, Pommel Bash Dazed, Pinning Thrust
+   Immobilized, Crippling Blow Weakened). Push and reactions are missing (powers-and-runes.md 7, dungeon-runs.md 7).
+3. **Marked is a soft mark.** A simulated creature picks the target with the best expected value, so −2 on attacks against anyone but
+   the Duelist changes its choice only when the hit chances are close. Measured at level 10: about +0.4 points of win rate (noise
+   level). Steady Stance and Duelist's Poise (conditional defense against marked enemies) are not simulated yet.
 4. **Duelist and Marshal overlap** in armor family and the Fighter pair; the Duelist counters and marks, the Marshal commands and
    boosts. Keep the power styles apart.
 5. **Duelist on Agility** is a proposal: its attack uses Agility and its armor requires Might and Agility. If it plays badly, the
