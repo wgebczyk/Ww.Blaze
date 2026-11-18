@@ -52,9 +52,9 @@ to the Duelist page, races.md and rules.md.
 
 ### 2.4 Dungeon design
 
-14. Boss design: more actions per turn, area and ongoing attacks, and boss resistance to Stunned and Dominated (rules.md 7.6).
-15. What makes a town rest costly; without it wounds are a tax, not attrition.
-16. Parties of 2–3 are wiped (room and boss scaling).
+14. ~~Boss design~~ **Decided 2026-11-18:** 2 actions, HP × 1.25, a save at the start of its turn, immune to Dominated, a Stun costs one action (boss-and-town.md 2 and 5).
+15. ~~What makes a town rest costly~~ **Decided 2026-11-18:** a fixed fee per visit of 1 to 2 × the creature cost (simulator 1.5 ×), on top of the cure price (boss-and-town.md 3 and 5).
+16. ~~Parties of 2–3 are wiped~~ **Decided 2026-11-18:** a party is always 4 heroes.
 17. Levels 25–30 are too easy; level 1 is too harsh; 10–30 % of levels still end in a wipe.
 18. Cost is not additive in the rules (dungeon-runs.md 3).
 19. Level count, the final dungeon boss, and the loot rule on failure.
@@ -82,7 +82,7 @@ to the Duelist page, races.md and rules.md.
 5. **Finish the missing simulator pieces** in order of impact: marks, Spell Mastery, Evasive Roll, shifts, reactions. Re-test Rally
    with Marshal or Bard buffs. *Done 2026-11-18* (Rally was re-tested in step 4); results in class-balance-review.md 8.5. Push and pull
    are not built; they need forced movement and are better done together with the movement runes (step 7).
-6. **Boss and town design** on paper, in parallel (items 14–15). It sets the pacing of the dungeon loop and should precede runes.
+6. **Boss and town design** on paper, in parallel (items 14–15). It sets the pacing of the dungeon loop and should precede runes. *Done 2026-11-18* (boss-and-town.md); still open from it: the number of levels and dungeons, the final boss, loot on failure.
 7. **Runes:** measure the shape runes the simulator can already model (Ongoing, Heal, Multi-attack), then movement and status
    runes. Hold package runes until the shape prices are measured.
 

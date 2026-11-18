@@ -89,7 +89,13 @@ public sealed class Encounter
                 RefreshModifiers?.Invoke(_all);
                 c.ApplyStartOfTurnEffects();
                 if (c.Alive) c.TickOngoing();
-                if (c.Alive && !c.LosesTurn) TakeTurn(c);
+                if (c.Alive && c.Def.SaveAtStart) c.SaveAgainstStatusesAtStart(_rng);
+                bool stunnedBoss = c.Def.Actions > 1 && c.HasStatus(Status.Stunned) && !c.HasStatus(Status.Dominated); // a Stun costs it one action, not the turn
+                if (c.Alive && (!c.LosesTurn || stunnedBoss))
+                {
+                    TakeTurn(c);
+                    for (int extra = 1; extra < c.Def.Actions && c.Alive && !c.LosesTurn && Check() is null; extra++) TakeTurn(c, extraAction: true);
+                }
                 c.LastTurnSeq = _clock.Seq;
                 if (c.Alive) c.EndTurn();
                 if (c.Alive) { c.SaveAgainstOngoing(_rng); c.SaveAgainstStatuses(_rng); }
@@ -113,7 +119,7 @@ public sealed class Encounter
 
     // ---------------------------------------------------------------- bot (greedy heuristic)
 
-    private void TakeTurn(Combatant self)
+    private void TakeTurn(Combatant self, bool extraAction = false)
     {
         var foes = _all.Where(c => c.Alive && c.IsHero != self.IsHero).ToArray();
         if (foes.Length == 0) return;
@@ -126,7 +132,7 @@ public sealed class Encounter
             for (int f = 0; f < foes.Length; f++)
                 value[a, f] = ExpectedValue(new AttackContext(self, foes[f], attacks[a], self.Pos.DistanceTo(foes[f].Pos)));
 
-        int speed = self.Speed;
+        int speed = extraAction ? 0 : self.Speed; // an extra action (a boss's second attack) does not move
         double bestScore = double.NegativeInfinity;
         Pos bestDest = self.Pos;
         int bestAttack = -1;

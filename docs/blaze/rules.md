@@ -319,7 +319,7 @@ given the level median plus the same extras so heroes and creatures can be compa
    at level 20 a stacked fighter (Might 27, Agility 27, Mind 12) has Fortitude and Reflex 37 and attack +30 against 33, 32 and
    +26 for the balanced build, and clears a 10-room dungeon level 91 % of the time against 58 %. Decide whether the floor or
    the cap should tighten from about level 20 (see dungeon-runs.md 6.2).
-6. Boss and elite resistance to Stunned and Dominated (a stunned boss loses about 2 turns on average, which may end the fight);
+6. ~~Boss and elite resistance to Stunned and Dominated~~ **Decided for level bosses 2026-11-18 (boss-and-town.md 5):** a save at the start and the end of its turn, immune to Dominated, a Stun costs one action. Elites are not covered. Earlier note: boss and elite resistance to Stunned and Dominated (a stunned boss loses about 2 turns on average, which may end the fight);
    options: a save at the start and the end of its turn, a +5 save bonus, or immunity to Dominated. Needs boss design
    (dungeon-runs.md 8.4).
 7. Whether dazed, slowed and immobilized stay priced separately once they are measured at larger room sizes

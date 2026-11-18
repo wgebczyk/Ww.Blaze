@@ -93,8 +93,8 @@ public static class DungeonFactory
     {
         int bossLevel = Math.Min(Baseline.MaxLevel, cfg.Level + 3);
         var boss = GenericCreature.AtLevel(bossLevel).Named($"Boss L{bossLevel}").Basic()
-            .Attack(AttackKind.Close, a => a.Burst(2).WithOngoing()).Build();
-        boss = boss with { HitPoints = boss.HitPoints * 2, Cost = boss.Cost + 3 };
+            .Attack(AttackKind.Close, a => { if (cfg.BossBurstAtWill) a.Burst(2).AtWill().WithOngoing(); else a.Burst(2).WithOngoing(); }).Build();
+        boss = boss with { HitPoints = (int)Math.Round(boss.HitPoints * cfg.BossHpFactor), Cost = boss.Cost + 3, Actions = cfg.BossActions, SaveAtStart = cfg.BossSaveAtStart, ImmuneDominated = cfg.BossImmuneDominated };
 
         double budget = cfg.BossBudgetFactor * partySize * Baseline.Cost(cfg.Level);
         int minions = Math.Max(0, (int)Math.Round((budget - boss.Cost) / Baseline.Cost(cfg.Level), MidpointRounding.AwayFromZero));

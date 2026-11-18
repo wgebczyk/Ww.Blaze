@@ -19,7 +19,7 @@ custom (tutorial, town) and are not covered by these numbers.
 | Rooms | **8–12** per level, simulated with 10 and 12 *(tunable)* |
 | Boss door | opens after **6** rooms are cleared *(tunable)*; the party may clear more rooms before using it |
 | Room content | level-typical creatures only, **1–2 monsters for a party of 4** (see 3) |
-| Boss room | a champion three levels above the party with double HP (+3 cost) plus a minion; total cost about **0.5 × party cost** *(tunable)* |
+| Boss room | a champion three levels above the party plus a minion; total cost about **0.5 × party cost** *(tunable)*. **Since 2026-11-18 the boss has 2 actions per turn and HP × 1.25 (it was double HP and one action), a start-of-turn save and immunity to Dominated** (boss-and-town.md); the tables below were measured with the old boss |
 | Reward | cost of every creature defeated; boss reward is 3 × the boss room cost *(tunable)*. Loot is lost if the level fails *(assumption)* |
 
 Room mix: easy, normal and hard rooms in the ratio 3 : 2 : 1, with about 0.25, 0.4 and 0.5 monsters per hero (randomly rounded,

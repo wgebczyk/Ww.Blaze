@@ -29,7 +29,7 @@ public static class Campaign
         {
             res.TownVisits++;
             if (forced) res.ForcedVisits++;
-            res.CureCost += DungeonRun.CureCost(cfg, wounds.Sum());
+            res.CureCost += DungeonRun.CureCost(cfg, wounds.Sum()) + cfg.VisitFeeFactor * Baseline.Cost(cfg.Level);
             Array.Clear(wounds);
         }
 

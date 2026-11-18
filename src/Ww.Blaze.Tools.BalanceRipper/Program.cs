@@ -46,6 +46,13 @@ const string Usage = """
       --resistmult <x>  experiment: power wards give x times the resist (default 1)
       --diag <class>    count what the heroes of one class do (attacks, hits, damage, heals, reactions) per fight; prints after the run
       --smartheals      experiment: the bot holds an encounter heal until it would restore a full heal's worth (or until round 5)
+      --visitfee <x>    campaign: every town visit costs x the level-typical creature cost on top of the cure price (default 1.5)
+      --bosshp <x>      boss HP = champion HP x this (default 1.25)
+      --bossactions <n> attacks per turn of the boss; the extra ones do not move (default 2)
+      --bosssave        the boss also rolls its saves against statuses at the start of its turn (default on; the boss is also immune to Dominated and a Stun costs it one action)
+      --nobosssave      switch that off (no start-of-turn save, Dominated works)
+      --oldboss         the boss of before 2026-11-18: HP x2, one action, no resistances
+      --bossburst       the boss's Close burst with ongoing damage is at-will, not once per fight
       --powerties       experiment: a class power wins a tie with the basic attack (default: the basic attack, first in the list, wins)
       --attackcap <n>   experiment: attack bonus from other creatures (aura bonuses such as Rally plus ally buffs) capped at +n in total
       --aurarunemode <m> with --aurarune: once (default, the rule: applied once per enemy per fight, save ends) | while (the earlier experiment: lasts while the enemy is in range, no save)
@@ -90,6 +97,9 @@ double pool = 5.0, surge = 0.25, bossBudget = 0.5, roomScale = 1.0, woundPenalty
 bool noWounds = false, campaign = false, hardCap = false;
 int levels = 12;
 string party = "fighter,mage,rogue,fighter", dist = "balanced", mix = "all";
+double visitFee = 1.5, bossHp = 1.25;
+int bossActions = 2;
+bool bossSave = true, bossImmune = true, bossBurst = false;
 
 try
 {
@@ -119,6 +129,13 @@ try
             case "--resistmult": AllyEffects.ResistMultiplier = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
             case "--diag": Diagnostics.Class = Next().ToLowerInvariant(); break;
             case "--smartheals": Encounter.SmartHeals = true; break;
+            case "--visitfee": visitFee = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
+            case "--bosshp": bossHp = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
+            case "--bossactions": bossActions = int.Parse(Next()); break;
+            case "--bosssave": bossSave = true; break;
+            case "--nobosssave": bossSave = false; bossImmune = false; break;
+            case "--oldboss": bossHp = 2.0; bossActions = 1; bossSave = false; bossImmune = false; break;
+            case "--bossburst": bossBurst = true; break;
             case "--powerties": Encounter.PreferPowers = true; break;
             case "--attackcap": AllyEffects.AttackCap = int.Parse(Next()); break;
             case "--aurarunemode":
@@ -216,7 +233,8 @@ if (dungeon)
         var distribution = Enum.Parse<Distribution>(dist, ignoreCase: true);
         var builds = DungeonFactory.Party(level, party.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries), distribution);
         var cfg = new DungeonConfig(level, rooms, Math.Min(door, rooms), surge, free, pool, BossBudgetFactor: bossBudget, RoomScale: roomScale,
-            WoundsEnabled: !noWounds, WoundPenalty: woundPenalty, WoundCureFactor: woundCure, OutAtCap: hardCap, Mix: mix);
+            WoundsEnabled: !noWounds, WoundPenalty: woundPenalty, WoundCureFactor: woundCure, OutAtCap: hardCap, Mix: mix,
+            VisitFeeFactor: visitFee, BossHpFactor: bossHp, BossActions: bossActions, BossSaveAtStart: bossSave, BossImmuneDominated: bossImmune, BossBurstAtWill: bossBurst);
         if (campaign)
         {
             DungeonReport.RunCampaign(cfg, builds, levels, runsSet ? runs : 200, seed, threads, Console.Out);

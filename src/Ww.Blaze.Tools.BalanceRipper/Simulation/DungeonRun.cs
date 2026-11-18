@@ -18,7 +18,13 @@ public sealed record DungeonConfig(
     int WoundCap = 3,                 // a hero with this many Wounds who goes down again is out until cured
     double WoundCureFactor = 0.5,     // price to cure one Wound = factor x the level-typical creature cost (reference currency)
     bool OutAtCap = false,
-    string Mix = "all");              // monster mix: all, ac, save (see DungeonFactory.Templates)           // true: a hero downed at the cap is out for the level; false (default): further downs add nothing
+    string Mix = "all",
+    double VisitFeeFactor = 1.5,      // a town visit costs this x the level-typical creature cost, on top of the cure price (campaign); decided 2026-11-18: 1 to 2
+    double BossHpFactor = 1.25,       // boss HP = champion HP x this (decided 2026-11-18; it was 2)
+    int BossActions = 2,              // attacks per turn of the boss, the extra ones do not move (decided 2026-11-18; it was 1)
+    bool BossSaveAtStart = true,      // the boss also rolls its saves against statuses at the start of its turn (decided 2026-11-18)
+    bool BossImmuneDominated = true,  // the boss cannot be Dominated; a Stun costs it at most one action (decided 2026-11-18)
+    bool BossBurstAtWill = false);    // the boss's Close burst with ongoing damage is at-will, not once per fight              // monster mix: all, ac, save (see DungeonFactory.Templates)           // true: a hero downed at the cap is out for the level; false (default): further downs add nothing
 
 /// <summary>What the party does between rooms.</summary>
 /// <param name="ClearRooms">Rooms to clear before taking the boss door (at least <c>BossDoorAfter</c>).</param>

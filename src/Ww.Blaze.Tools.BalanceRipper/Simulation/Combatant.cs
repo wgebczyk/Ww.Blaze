@@ -98,6 +98,7 @@ public sealed class Combatant
     public bool LosesTurn => HasStatus(Status.Stunned) || HasStatus(Status.Dominated);
     public void ApplyStatus(Status s, Combatant source, bool atWill = false)
     {
+        if (s == Status.Dominated && Def.ImmuneDominated) return; // bosses cannot be Dominated
         // a creature is marked by one source at a time: a new mark from another creature replaces the old one
         if (s == Status.Marked) { if (!_status.TryGetValue(s, out var old) || old.Source != source) _status[s] = (source, atWill); return; }
         if (!_status.ContainsKey(s)) _status[s] = (source, atWill);
@@ -105,6 +106,13 @@ public sealed class Combatant
 
     /// <summary>Penalty on this creature's attack roll against <paramref name="target"/> from being Marked: -2 against anyone but the marker.</summary>
     public int MarkPenaltyAgainst(Combatant target) => _status.TryGetValue(Status.Marked, out var m) && m.Source != target ? Statuses.MarkedPenalty : 0;
+
+    /// <summary>Start of turn (bosses with <see cref="CreatureDefinition.SaveAtStart"/>): a saving throw against each status except Marked, so Stunned and Dominated cost the boss less than a whole turn.</summary>
+    public void SaveAgainstStatusesAtStart(Random rng)
+    {
+        foreach (var key in _status.Keys.ToArray())
+            if (key != Status.Marked && rng.Next(1, 21) >= Rules.SaveThreshold) _status.Remove(key);
+    }
 
     /// <summary>End of turn: a saving throw against each status. Marked ends now without a save (until the end of its next turn).</summary>
     public void SaveAgainstStatuses(Random rng)

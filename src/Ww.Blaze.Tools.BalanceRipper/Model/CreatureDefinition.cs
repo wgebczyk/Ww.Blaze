@@ -54,7 +54,10 @@ public sealed record CreatureDefinition(
     IReadOnlyList<AttackDefinition> Attacks,
     Traits? Traits = null,
     AuraOption? Aura = null,
-    IReadOnlyList<string>? Passives = null)
+    IReadOnlyList<string>? Passives = null,
+    int Actions = 1,
+    bool SaveAtStart = false,
+    bool ImmuneDominated = false)
 {
     public int Reach => Traits?.Reach ?? 1;
 }
