@@ -1,0 +1,81 @@
+# Blaze: status, open items and next steps (draft)
+
+Status: **working document**, a review of [rules.md](rules.md), [races.md](races.md), [classes.md](classes.md),
+[level-progression.md](level-progression.md), [powers-and-runes.md](powers-and-runes.md), [dungeon-runs.md](dungeon-runs.md)
+and [class-balance-review.md](class-balance-review.md). The `docs/ddm` folder is initial-creation context and is not covered.
+Reviewed 2026-11-18.
+
+## 1. Where we are
+
+| Layer | State |
+|---|---|
+| **Core rules** ([rules.md](rules.md)) | Stable draft. Statuses are defined, baselines and gear tiers are set, the gear gate is in. |
+| **Dungeon loop** ([dungeon-runs.md](dungeon-runs.md)) | Calibrated on **generic heroes**: surges, wounds, room size, short route versus full clear, campaign cure rules. Results are noted as "accepted". |
+| **Races** ([races.md](races.md)) | Auras tuned on a 3-class party. Status runes on auras are measured; the proposal is to allow only Slowed. |
+| **Classes** ([classes.md](classes.md), [classes/](classes/)) | All power lists are written. The simulator covers all nine classes (powers, passives, statuses, ally buffs, heals). |
+| **Class balance** ([class-balance-review.md](class-balance-review.md)) | First simulation pass done. Marshal tuned (Exploit Opening flat +5). Wizard, Sorcerer, Scout and Bard lead; Cleric, Berserker and Assassin lag. |
+| **Level schedule** ([level-progression.md](level-progression.md)) | Accepted into the docs, but the simulator **still uses the old schedule**, including the old level 7 step. |
+| **Powers and runes** ([powers-and-runes.md](powers-and-runes.md)) | Design only. Shape runes are priced; the simulator cannot test most of them. |
+
+Uncommitted at the time of review: the Marked status in the simulator, status-rune measurements on auras, and the matching updates
+to the Duelist page, races.md and rules.md.
+
+## 2. Open items
+
+### 2.1 Measurement validity
+
+1. **The map is an empty grid**, so class and party results are provisional. Wizard, Sorcerer and Scout are probably overrated and
+   the melee classes underrated. Re-measure list: class-balance-review.md 8.1. Change no class rule before it is done.
+2. **Simulator gaps:** marks beyond Marked (Steady Stance, Duelist's Poise), shifts, Scout Evasive Roll, Wizard Spell Mastery,
+   reactions, positioning. The bot is greedy and rarely chains an at-will into its own passive.
+3. **Statuses are simulator proposals**; the docs only price them. Immobilized and Dazed look underpriced, Stunned is design-priced,
+   and Close and Area statuses cost the same as single-target ones (class-balance-review.md 3b). Rooms of 1–2 monsters probably
+   inflate status strength.
+
+### 2.2 Global rules not decided
+
+4. Attack-bonus cap (class-balance-review.md 2): no effect with class powers alone; Rally on top of Marshal or Bard buffs is untested.
+5. A single healing budget per fight across Verdant Calm, Cleric, Berserker and surges.
+6. Two-handed weapons versus a shield.
+7. Weak-save coverage for the Rogue classes (none covers Fortitude).
+8. Frail and sturdy as flat ±10 versus a percentage or minimum (rules.md 3.1).
+9. Stacked pair at level 20 and above (rules.md 7.5).
+10. Weapon types with different numbers; respec and multiclass; a fourth archetype (never decided).
+
+### 2.3 Races and auras
+
+11. Status runes on auras: "replace the effect, Slowed only" versus a limited duration (races.md 5.3).
+12. Verdant Calm and Thornbark flagged as outliers; Ongoing, Push, Pull, Heal and Size runes on auras are unmeasured.
+13. Race sockets and the race-event options at levels 14 and 24 (level-progression.md 5).
+
+### 2.4 Dungeon design
+
+14. Boss design: more actions per turn, area and ongoing attacks, and boss resistance to Stunned and Dominated (rules.md 7.6).
+15. What makes a town rest costly; without it wounds are a tax, not attrition.
+16. Parties of 2–3 are wiped (room and boss scaling).
+17. Levels 25–30 are too easy; level 1 is too harsh; 10–30 % of levels still end in a wipe.
+18. Cost is not additive in the rules (dungeon-runs.md 3).
+19. Level count, the final dungeon boss, and the loot rule on failure.
+
+### 2.5 Runes, essence and progression
+
+20. Measure each shape rune against its plain power (about ±15 %), then add package runes (powers-and-runes.md 8).
+21. Upgrade gives +1 socket: check essence income against four extra sockets (level-progression.md 8.1).
+22. Level-progression checks: passive 2 at level 3 must stay small, the level-26 attack and level-29 passive are first proposals,
+    and moving the +10 step to level 9 costs about 20 % hit damage at levels 7–8.
+
+## 3. Suggested next steps
+
+1. **Commit the current work.**
+2. **Implement the level-progression schedule in the simulator** (passive 2 at level 3, step at level 9, attack 6 at level 26,
+   upgrades). Until then every class measurement is against a schedule the docs no longer use.
+3. **Add line of sight, obstacles and basic positioning to the map and bot**, then rerun `--classes`, `--parties` and the class-mix
+   table at levels 5, 10, 15 and 20 (class-balance-review.md 8.1).
+4. **Decide the small global rules** (items 4–7 and 11) while the simulator is built; they shape later tuning.
+5. **Finish the missing simulator pieces** in order of impact: marks, Spell Mastery, Evasive Roll, shifts, reactions. Re-test Rally
+   with Marshal or Bard buffs.
+6. **Boss and town design** on paper, in parallel (items 14–15). It sets the pacing of the dungeon loop and should precede runes.
+7. **Runes:** measure the shape runes the simulator can already model (Ongoing, Heal, Multi-attack), then movement and status
+   runes. Hold package runes until the shape prices are measured.
+
+Critical path: steps 2 and 3.
