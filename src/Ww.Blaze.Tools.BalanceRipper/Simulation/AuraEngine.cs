@@ -64,7 +64,7 @@ public static class AuraEngine
     }
 
     /// <summary>Experiment: aura value overrides by name without spaces (e.g. "thornbark" = 3), the magnitude of the effect at every level.
-    /// Values: Rally, Provoke, Keen Aim, Moonlit Veil, Trickery 3; Befuddling Haze, Dread Presence, Scales 1; Stout 1; Grind 1; Verdant Calm 3 (levels 1-6), 5 (7+); Thornbark 2 (levels 1-3), 1 (4-15), 4 (16+).</summary>
+    /// Values: Rally, Provoke, Keen Aim, Moonlit Veil, Trickery 3; Befuddling Haze, Dread Presence, Scales 1; Stout 1; Grind 1; Verdant Calm 3 (levels 1-8), 5 (9+); Thornbark 2 (levels 1-3), 1 (4-15), 4 (16+).</summary>
     public static Dictionary<string, int> Values { get; } = new();
 
     /// <summary>Experiment (<c>--aurarune</c>): a status rune socketed into every enemy aura (races.md 4): enemies in range have the status for as long as they
@@ -92,7 +92,7 @@ public static class AuraEngine
         {
             "Rally" => new Modifier(aura) { Attack = _ => V(2) },
             "Provoke" => new Modifier(aura) { Attack = c => c.Target == bearer ? 0 : -V(2) },
-            "Verdant Calm" => new Modifier(aura) { Heal = V(L < 7 ? 3 : 5), HealOnlyBloodied = true },
+            "Verdant Calm" => new Modifier(aura) { Heal = V(L < 9 ? 3 : 5), HealOnlyBloodied = true }, // 3, 5 from level 9 (races.md 3; level-progression.md 4: the step moved from 7 to 9)
             "Thornbark" => new Modifier(aura) { StartDamage = V(thorn) },
             "Keen Aim" => new Modifier(aura) { Attack = c => c.Attack.Kind is AttackKind.Ranged or AttackKind.Area ? V(3) : 0 },
             "Moonlit Veil" => new Modifier(aura) { Attack = c => c.Attack.Kind is AttackKind.Ranged or AttackKind.Area ? -V(3) : 0 },

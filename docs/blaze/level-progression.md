@@ -82,8 +82,11 @@ Six dry levels, never two in a row, against 15 now (without the race options 14 
 ## 7. Status
 
 Accepted into the docs: the nine class pages, rules.md 3.4 and 5.5, classes.md 4 and races.md (Verdant Calm) follow this
-schedule. The level-26 attacks and level-29 passives are first proposals. The balance simulator may still use level 7 for the step
-and the old schedule; that code is not changed.
+schedule. The level-26 attacks and level-29 passives are first proposals. **The balance simulator follows this schedule** (checked
+2026-11-18): passives at 1, 3, 15 and 29, attacks at 1, 1, 5, 10, 20 and 26, the conditional-damage step and Verdant Calm at level 9
+(Verdant Calm was still at 7 and is fixed), and the gear, heal, ongoing and aura-radius steps of section 4. Not simulated: **upgrades**
+(they are rune sockets, and the simulator has no runes yet; see [powers-and-runes.md](powers-and-runes.md)), and the passives that need
+marks or positioning (Duelist Steady Stance and Poise, Scout Evasive Roll, Wizard Spell Mastery; roadmap step 5).
 
 ## 8. Needs checking
 

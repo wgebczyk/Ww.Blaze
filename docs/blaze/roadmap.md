@@ -14,7 +14,7 @@ Reviewed 2026-11-18.
 | **Races** ([races.md](races.md)) | Auras tuned on a 3-class party. Status runes on auras are measured; the proposal is to allow only Slowed. |
 | **Classes** ([classes.md](classes.md), [classes/](classes/)) | All power lists are written. The simulator covers all nine classes (powers, passives, statuses, ally buffs, heals). |
 | **Class balance** ([class-balance-review.md](class-balance-review.md)) | First simulation pass done. Marshal tuned (Exploit Opening flat +5). Wizard, Sorcerer, Scout and Bard lead; Cleric, Berserker and Assassin lag. |
-| **Level schedule** ([level-progression.md](level-progression.md)) | Accepted into the docs, but the simulator **still uses the old schedule**, including the old level 7 step. |
+| **Level schedule** ([level-progression.md](level-progression.md)) | Accepted into the docs and **in the simulator** (checked 2026-11-18; Verdant Calm was the one value still at level 7). Upgrades are not simulated: they are rune sockets. |
 | **Powers and runes** ([powers-and-runes.md](powers-and-runes.md)) | Design only. Shape runes are priced; the simulator cannot test most of them. |
 
 Uncommitted at the time of review: the Marked status in the simulator, status-rune measurements on auras, and the matching updates
@@ -69,7 +69,9 @@ to the Duelist page, races.md and rules.md.
 
 1. **Commit the current work.**
 2. **Implement the level-progression schedule in the simulator** (passive 2 at level 3, step at level 9, attack 6 at level 26,
-   upgrades). Until then every class measurement is against a schedule the docs no longer use.
+   upgrades). *Done (2026-11-18):* the simulator already followed the schedule except Verdant Calm, which stepped at level 7 and now
+   steps at 9. Upgrades stay out until runes are simulated (step 7), so class measurements use the docs' schedule without them.
+   Checked at levels 3, 8, 26 and 30 (all run; level 3 and 8 class tables look normal).
 3. **Add line of sight, obstacles and basic positioning to the map and bot**, then rerun `--classes`, `--parties` and the class-mix
    table at levels 5, 10, 15 and 20 (class-balance-review.md 8.1). *Done for the first re-measure (2026-11-18):* rooms map with walls,
    rubble and line of sight, bot walks around walls; results in class-balance-review.md 8.3. Scout and Sorcerer lose 3 to 8 points,
