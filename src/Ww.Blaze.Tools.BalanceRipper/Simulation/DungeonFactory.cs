@@ -62,7 +62,12 @@ public static class DungeonFactory
         "all" => [0, 1, 2, 3],
         "ac" => [0, 1],
         "save" => [2, 3, 4, 5],
-        _ => throw new ArgumentException($"Unknown mix '{mix}' (all, ac, save).")
+        "fort" => [4],
+        "will" => [5],
+        "areafort" => [6],
+        "areareflex" => [7],
+        "areawill" => [5],
+        _ => throw new ArgumentException($"Unknown mix '{mix}' (all, ac, save, fort, will, areafort, areareflex, areawill).")
     };
 
     public static CreatureDefinition Monster(int level, int template) => template switch
@@ -71,6 +76,10 @@ public static class DungeonFactory
                 .Attack(AttackKind.Close, a => a.Blast(3).Versus(Defense.Fortitude).WithOngoing()).Build(),
         5 => GenericCreature.AtLevel(level).Named($"Will-caster L{level}").Basic(AttackKind.Ranged)
                 .Attack(AttackKind.Area, a => a.Area(radius: 1, within: 10).Versus(Defense.Will)).Build(),
+        6 => GenericCreature.AtLevel(level).Named($"Fort-caster L{level}").Basic(AttackKind.Ranged)
+                .Attack(AttackKind.Area, a => a.Area(radius: 1, within: 10).Versus(Defense.Fortitude)).Build(),
+        7 => GenericCreature.AtLevel(level).Named($"Reflex-caster L{level}").Basic(AttackKind.Ranged)
+                .Attack(AttackKind.Area, a => a.Area(radius: 1, within: 10).Versus(Defense.Reflex)).Build(),
         0 => GenericCreature.AtLevel(level).Named($"Brute L{level}").Basic().Build(),
         1 => GenericCreature.AtLevel(level).Named($"Archer L{level}").Basic(AttackKind.Ranged).Build(),
         2 => GenericCreature.AtLevel(level).Named($"Spitter L{level}").Basic()

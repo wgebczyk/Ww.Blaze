@@ -89,6 +89,8 @@ public sealed class AttackSpec
     private int? _hitOffset;
     private int _bonusAdjust;
     private int _multi = 1;
+    private int _shiftBefore, _shiftAfter;
+    private bool _counter;
     private readonly List<Simulation.Status> _statuses = new();
     private readonly List<Simulation.AllyEffect> _ally = new();
 
@@ -132,7 +134,16 @@ public sealed class AttackSpec
     public AttackSpec Status(Simulation.Status status) { _statuses.Add(status); return this; }
 
     /// <summary>The attack does something for the user's side when it hits (buff, heal, ally attack). Its price is already in <see cref="HitDamage"/>; ignored with <c>--nobuffs</c>.</summary>
-    public AttackSpec Ally(Simulation.AllyEffectKind kind, int value, Simulation.AllyScope scope, int range = 5) { _ally.Add(new Simulation.AllyEffect(kind, value, scope, range)); return this; }
+    public AttackSpec Ally(Simulation.AllyEffectKind kind, int value, Simulation.AllyScope scope, int range = 5, double scale = 1) { _ally.Add(new Simulation.AllyEffect(kind, value, scope, range, scale)); return this; }
+
+    /// <summary>The user shifts up to <paramref name="squares"/> before the attack (a shift does not use up the move). Its price is already in <see cref="HitDamage"/>.</summary>
+    public AttackSpec ShiftBefore(int squares) { _shiftBefore = squares; return this; }
+
+    /// <summary>The user shifts up to <paramref name="squares"/> after the attack. Its price is already in <see cref="HitDamage"/>.</summary>
+    public AttackSpec ShiftAfter(int squares) { _shiftAfter = squares; return this; }
+
+    /// <summary>Until the start of the user's next turn it makes a basic attack against the first enemy that attacks it (Iron Counter). Priced in <see cref="HitDamage"/>.</summary>
+    public AttackSpec CounterAttack() { _counter = true; return this; }
 
     /// <summary>Multi-attack approximated as one attack with n times the damage (same expected damage, more variance).</summary>
     public AttackSpec Multi(int attacks) { _multi = attacks; return this; }
@@ -195,6 +206,9 @@ public sealed class AttackSpec
             CloseAttackKind: shape,
             AreaRadius: radius,
             Hits: _multi,
-            AllyEffects: Simulation.AllyEffects.Enabled && _ally.Count > 0 ? _ally.ToArray() : null);
+            AllyEffects: Simulation.AllyEffects.Enabled && _ally.Count > 0 ? _ally.ToArray() : null,
+            ShiftBefore: _shiftBefore,
+            ShiftAfter: _shiftAfter,
+            CounterBasic: _counter);
     }
 }

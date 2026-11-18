@@ -27,25 +27,26 @@ to the Duelist page, races.md and rules.md.
 1. **The map is now a rooms map** (walls, rubble, line of sight; `--map empty` keeps the old grid), but it is sparse and the bot is
    greedy, so class and party results are still provisional. Wizard, Sorcerer and Scout are probably overrated and
    the melee classes underrated. Re-measure list: class-balance-review.md 8.1. Change no class rule before it is done.
-2. **Simulator gaps:** marks beyond Marked (Steady Stance, Duelist's Poise), shifts, Scout Evasive Roll, Wizard Spell Mastery,
-   reactions, positioning. The bot is greedy and rarely chains an at-will into its own passive.
+2. **Simulator gaps:** marks, shifts, Evasive Roll, Spell Mastery and Iron Counter are now played (class-balance-review.md 8.5). Still missing:
+   push and pull (forced movement). The bot is greedy: it rarely chains an at-will into its own passive, and it never uses a status at-will
+   that ties with the basic attack (Marking Strike; `--powerties` shows the effect).
 3. **Statuses are simulator proposals**; the docs only price them. Immobilized and Dazed look underpriced, Stunned is design-priced,
    and Close and Area statuses cost the same as single-target ones (class-balance-review.md 3b). Rooms of 1–2 monsters probably
    inflate status strength.
 
 ### 2.2 Global rules not decided
 
-4. Attack-bonus cap (class-balance-review.md 2): no effect with class powers alone; Rally on top of Marshal or Bard buffs is untested.
-5. A single healing budget per fight across Verdant Calm, Cleric, Berserker and surges.
-6. Two-handed weapons versus a shield.
-7. Weak-save coverage for the Rogue classes (none covers Fortitude).
+4. ~~Attack-bonus cap~~ **Decided 2026-11-18:** same-kind ally powers do not stack, an aura adds, no cap (a cap changed nothing; class-balance-review.md 8.4).
+5. ~~Healing budget~~ **Decided:** no budget rule; sources add up and Cleric is not over-budget.
+6. ~~Two-handed weapons versus a shield~~ **Decided:** shields allowed; revisit with weapon types (item 10).
+7. ~~Weak-save coverage for the Rogue classes~~ **Decided:** no rule; every archetype pays about the same on its weak save.
 8. Frail and sturdy as flat ±10 versus a percentage or minimum (rules.md 3.1).
 9. Stacked pair at level 20 and above (rules.md 7.5).
 10. Weapon types with different numbers; respec and multiclass; a fourth archetype (never decided).
 
 ### 2.3 Races and auras
 
-11. Status runes on auras: "replace the effect, Slowed only" versus a limited duration (races.md 5.3).
+11. ~~Status runes on auras~~ **Decided:** once per enemy per fight with a save; Slowed, Immobilized, Dazed, Blinded allowed (races.md 4).
 12. Verdant Calm and Thornbark flagged as outliers; Ongoing, Push, Pull, Heal and Size runes on auras are unmeasured.
 13. Race sockets and the race-event options at levels 14 and 24 (level-progression.md 5).
 
@@ -76,9 +77,11 @@ to the Duelist page, races.md and rules.md.
    table at levels 5, 10, 15 and 20 (class-balance-review.md 8.1). *Done for the first re-measure (2026-11-18):* rooms map with walls,
    rubble and line of sight, bot walks around walls; results in class-balance-review.md 8.3. Scout and Sorcerer lose 3 to 8 points,
    melee classes gain little, the ranking stays. Items 2 to 6 of 8.1 and a denser map remain.
-4. **Decide the small global rules** (items 4–7 and 11) while the simulator is built; they shape later tuning.
+4. **Decide the small global rules** (items 4–7 and 11) while the simulator is built; they shape later tuning. *Done 2026-11-18*
+   (class-balance-review.md 8.4).
 5. **Finish the missing simulator pieces** in order of impact: marks, Spell Mastery, Evasive Roll, shifts, reactions. Re-test Rally
-   with Marshal or Bard buffs.
+   with Marshal or Bard buffs. *Done 2026-11-18* (Rally was re-tested in step 4); results in class-balance-review.md 8.5. Push and pull
+   are not built; they need forced movement and are better done together with the movement runes (step 7).
 6. **Boss and town design** on paper, in parallel (items 14–15). It sets the pacing of the dungeon loop and should precede runes.
 7. **Runes:** measure the shape runes the simulator can already model (Ongoing, Heal, Multi-attack), then movement and status
    runes. Hold package runes until the shape prices are measured.

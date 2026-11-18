@@ -85,8 +85,8 @@ Following rules.md 5.2–5.5 (the numbers there stay as they are):
 4. **Duelist and Marshal overlap in armor and weapon family**; their power styles must stay distinct (counter and mark against command
    and boost).
 5. **Duelist on Agility** is a proposal; a Might-based defender is the fallback if it plays badly.
-6. **Weapon types** may need numbers (for example two-handed more damage, less accuracy); undecided.
-7. **Class and race overlap:** Rally (races.md) and Marshal both give attack bonuses; the aura cap in races.md covers stacking.
+6. **Weapon types** may need numbers (for example two-handed more damage, less accuracy); undecided. Until then a two-handed weapon does not exclude the shield (rules.md 5.4).
+7. **Class and race overlap:** Rally (races.md) and Marshal both give attack bonuses; rules.md 2 (bonuses from others) covers stacking: ally powers of one kind do not stack, an aura adds.
 
 ## 6. Open points
 

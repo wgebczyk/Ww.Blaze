@@ -38,7 +38,10 @@ public sealed record AttackDefinition(
     CloseShape? CloseAttackKind = null,
     int? AreaRadius = null,
     int Hits = 1,
-    IReadOnlyList<Simulation.AllyEffect>? AllyEffects = null);
+    IReadOnlyList<Simulation.AllyEffect>? AllyEffects = null,
+    int ShiftBefore = 0,
+    int ShiftAfter = 0,
+    bool CounterBasic = false);
 
 public sealed record CreatureDefinition(
     string Id,

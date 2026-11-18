@@ -63,8 +63,9 @@ At levels **8, 12, 18 and 23** the player picks one of the class's powers (attac
 
 1. **No power is tested.** All damage values follow the pricing formulas, but whether the class lands within drift of the baseline
    (rules.md 5.7) has not been measured.
-2. **Support cannot be measured yet.** The simulator has no ally-targeting buffs, no ally attacks, no shifting, no reactions and no
-   positioning (powers-and-runes.md 7, dungeon-runs.md 7), so almost nothing here runs today.
+2. **Simulator support today (2026-11-18):** ally buffs, ally attacks, Focus Fire, the passives and the positioning of the rooms map. Directing Strike's ally
+   shift is played with a simple rule (the best attacker among the allies within 5 squares shifts 2: a melee ally not yet in contact closes in, a ranged
+   ally that has an enemy next to it steps away); the bot values it at 0.5 per ally.
 3. **Ally riders are design prices.** A +2 attack or +10 damage to a party of 4 is worth far more than to one hero; the −2 hit price
    is probably too low for the Close bursts that reach several allies (Battle Cry, Banner of Victory). Check with party-size runs
    (2, 3 and 4 heroes).

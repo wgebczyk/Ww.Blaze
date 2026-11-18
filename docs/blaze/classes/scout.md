@@ -62,9 +62,9 @@ At levels **8, 12, 18 and 23** the player picks one of the class's powers (attac
 
 1. **No power is tested.** All damage values follow the pricing formulas, but whether the class lands within drift of the baseline
    (rules.md 5.7) has not been measured.
-2. **Simulator support today:** only the plain parts. Every attack carries a status or a movement effect, and neither exists yet
-   (statuses are not defined, powers-and-runes.md 9.4; movement is second on the simulator list, powers-and-runes.md 7), and
-   Clear Shot needs positioning (dungeon-runs.md 7).
+2. **Simulator support today (2026-11-18):** statuses, Clear Shot and Duck and Weave on the rooms map (line of sight, cover, positioning), Skirmish Shot's
+   shift (the bot may stand 2 squares further for that attack) and Evasive Roll (a shift of 2 to the least threatened square when an enemy ends its move
+   adjacent, once per round). The shifts are bot approximations; push and pull do not apply to this class.
 3. **Mage-dominance watch** (dungeon-runs.md 6.3): the simulator's empty grid lets ranged heroes kite for free, and the Scout is a
    ranged class that kites. Treat any Scout advantage there as probably a simulation effect, not a class result, until the map
    has obstacles or line of sight.

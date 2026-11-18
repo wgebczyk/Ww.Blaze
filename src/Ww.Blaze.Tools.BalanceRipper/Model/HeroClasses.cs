@@ -28,6 +28,10 @@ public static class HeroClasses
 
     private const Attribute M = Attribute.Might, A = Attribute.Agility, I = Attribute.Mind;
 
+    /// <summary>Tool switch <c>--massrenewal burst,scale</c>: Mass Renewal's burst radius (rule: 4) and heal scale (rule: 2, twice the heal amount), to price the power on its own.</summary>
+    public static int MassRenewalBurst { get; set; } = 4;
+    public static double MassRenewalScale { get; set; } = 2;
+
     // ------------------------------------------------------------------ Fighter
 
     public static HeroArchetype Duelist { get; } = new("duelist", A, M, I, ArmorFamily.Heavy, +10, AttackKind.Melee, Same(A), false,
@@ -37,9 +41,9 @@ public static class HeroClasses
         Melee(5, a => a.Versus(Defense.Fortitude).HitDamage(+2)),       // Shield Bash (push)
         Melee(10, a => a.HitDamage(0).Status(Status.Immobilized).Status(Status.Marked)),        // Pinning Thrust (immobilized, marked)
         Melee(20, a => a.Versus(Defense.Fortitude).HitDamage(0).Bonus(-2).Status(Status.Weakened)), // Crippling Blow (weakened)
-        Melee(26, a => a.HitDamage(-3)),                                // Iron Counter (reaction attack)
+        Melee(26, a => a.HitDamage(-3).CounterAttack()),               // Iron Counter (reaction attack)
     ],
-    Passives: [(1, Passives.Riposte), (15, Passives.PerfectParry)]);
+    Passives: [(1, Passives.Riposte), (3, Passives.SteadyStance), (15, Passives.PerfectParry), (29, Passives.DuelistsPoise)]);
 
     public static HeroArchetype Berserker { get; } = new("berserker", M, A, I, ArmorFamily.Heavy, 0, AttackKind.Melee, Same(M), false,
     [
@@ -50,12 +54,12 @@ public static class HeroClasses
         Melee(20, a => a.Versus(Defense.Fortitude).HitDamage(+2)),      // Annihilating Blow (push)
         Close(26, a => a.Burst(1).Versus(Defense.Fortitude).HitDamage(-3).Ally(AllyEffectKind.Heal, 0, AllyScope.Self)), // Bloody Cleave (heal)
     ],
-    Shield: false, // two-handed weapon; whether that excludes the shield is open (class-balance-review.md 4)
+    // two-handed weapon, but a shield is allowed (decided 2026-11-18, class-balance-review.md 8.4; revisit with weapon types)
     Passives: [(1, Passives.BloodiedFury), (3, Passives.SavageResolve), (15, Passives.AdrenalineRush), (29, Passives.DeathDefiance)]);
 
     public static HeroArchetype Marshal { get; } = new("marshal", M, A, I, ArmorFamily.Heavy, 0, AttackKind.Melee, Same(M), false,
     [
-        Melee(1, a => a.AtWill().HitDamage(-2)),                        // Directing Strike (ally shift)
+        Melee(1, a => a.AtWill().HitDamage(-2).Ally(AllyEffectKind.Shift, 2, AllyScope.OneAlly)),  // Directing Strike (ally shift)
         Close(1, a => a.Burst(2).Versus(Defense.Will).HitDamage(-3).Ally(AllyEffectKind.AttackBonus, 2, AllyScope.Burst, 2)),   // Battle Cry (ally attack buff)
         Melee(5, a => a.HitDamage(-2).Bonus(-1).Ally(AllyEffectKind.BasicAttack, 0, AllyScope.OneAlly)),                       // Coordinated Strike (ally attack)
         Melee(10, a => a.HitDamage(0).Ally(AllyEffectKind.DamageOnTarget, 0, AllyScope.AllAllies, 0)),                                 // Focus Fire (ally damage buff)
@@ -70,7 +74,7 @@ public static class HeroClasses
     [
         Melee(1, a => a.AtWill().HitDamage(-1).Status(Status.Slowed)),                        // Hamstring Cut (slowed)
         Melee(1, a => a.WithOngoing()),                                 // Bleeding Strike
-        Melee(5, a => a.HitDamage(0)),                                  // Vanishing Strike (shift)
+        Melee(5, a => a.HitDamage(0).ShiftAfter(2)),                   // Vanishing Strike (shift 2 after)
         Melee(10, a => a.HitDamage(-2).Bonus(-1).Multi(2)),             // Twin Fangs
         Melee(20, a => a.HitDamage(-1).Status(Status.Stunned)),                                // Silent Kill (stunned)
         Melee(26, a => a.WithOngoing()),                                // Lethal Garrote
@@ -81,12 +85,12 @@ public static class HeroClasses
     [
         Ranged(1, a => a.AtWill().HitDamage(-3).Status(Status.Immobilized)),                       // Snaring Shot (immobilized)
         Area(1, a => a.Area(radius: 1, within: 6).HitDamage(-2).Status(Status.Slowed)),       // Scatter Shot (slowed)
-        Ranged(5, a => a.HitDamage(-2)),                                // Skirmish Shot (shift)
+        Ranged(5, a => a.HitDamage(-2).ShiftBefore(2)),                // Skirmish Shot (shift 2 before)
         Ranged(10, a => a.HitDamage(-3).Status(Status.Blinded)),                               // Blinding Shot (blinded)
         Area(20, a => a.Area(radius: 2, within: 10).HitDamage(-2).Status(Status.Immobilized)),     // Storm of Arrows (immobilized)
         Ranged(26, a => a.HitDamage(-3).Status(Status.Slowed).Status(Status.Weakened)),                               // Crippling Volley (slowed, weakened)
     ],
-    Passives: [(1, Passives.ExploitSnare), (3, Passives.DuckAndWeave), (15, Passives.ClearShot)]);
+    Passives: [(1, Passives.ExploitSnare), (3, Passives.DuckAndWeave), (15, Passives.ClearShot), (29, Passives.EvasiveRoll)]);
 
     public static HeroArchetype Bard { get; } = new("bard", A, I, M, ArmorFamily.Light, 0, AttackKind.Melee, Attrs(A, I, I, I), false,
     [
@@ -110,7 +114,7 @@ public static class HeroClasses
         Area(20, a => a.Area(radius: 3, within: 10).Versus(Defense.Will).HitDamage(-4).Status(Status.Stunned)), // Reality Warp (stunned)
         Area(26, a => a.Area(radius: 3, within: 10).HitDamage(-3).Status(Status.Immobilized)),     // Singularity (pull, immobilized)
     ],
-    Passives: [(1, Passives.SpellFocus), (3, Passives.ShimmeringBarrier), (29, Passives.GreaterBarrier)]);
+    Passives: [(1, Passives.SpellFocus), (3, Passives.ShimmeringBarrier), (15, Passives.SpellMastery), (29, Passives.GreaterBarrier)]);
 
     public static HeroArchetype Sorcerer { get; } = new("sorcerer", I, M, A, ArmorFamily.Cloth, -10, AttackKind.Ranged, Same(I), true,
     [
@@ -126,10 +130,10 @@ public static class HeroClasses
     public static HeroArchetype Cleric { get; } = new("cleric", I, M, A, ArmorFamily.Cloth, 0, AttackKind.Melee, Same(I), false,
     [
         Ranged(1, a => a.AtWill().Range(6).Versus(Defense.Will).HitDamage(-2)), // Radiant Rebuke
-        Ranged(1, a => a.Range(6).Versus(Defense.Will).HitDamage(-2).Bonus(+1).Ally(AllyEffectKind.Heal, 0, AllyScope.OneAlly)), // Healing Smite (heal not modelled)
+        Ranged(1, a => a.Range(6).Versus(Defense.Will).HitDamage(-2).Bonus(+1).Ally(AllyEffectKind.Heal, 0, AllyScope.OneAlly, scale: 2)), // Healing Smite (heals twice the heal amount)
         Close(5, a => a.Burst(2).Versus(Defense.Will).HitDamage(-1)),   // Radiant Burst
         Ranged(10, a => a.Range(6).Versus(Defense.Will).HitDamage(-2).Ally(AllyEffectKind.Resist, 10, AllyScope.OneAlly)), // Shielding Prayer (ward)
-        Close(20, a => a.Burst(4).Versus(Defense.Will).HitDamage(-3).Bonus(+1).Ally(AllyEffectKind.Heal, 0, AllyScope.Burst, 4)), // Mass Renewal (heal)
+        Close(20, a => a.Burst(MassRenewalBurst).Versus(Defense.Will).HitDamage(-3).Bonus(+1).Ally(AllyEffectKind.Heal, 0, AllyScope.Burst, MassRenewalBurst, scale: MassRenewalScale)), // Mass Renewal (heals twice the heal amount)
         Close(26, a => a.Burst(4).Versus(Defense.Will).HitDamage(-4).Ally(AllyEffectKind.Resist, 15, AllyScope.Burst, 4)),  // Sanctuary (ward)
     ],
     Passives: [(1, Passives.Zeal), (3, Passives.WardingPrayer), (15, Passives.LastRite), (29, Passives.BeaconOfFaith)]);

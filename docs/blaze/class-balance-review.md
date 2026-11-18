@@ -198,3 +198,202 @@ What it says (noise 1 to 2 points; one seed):
 - Parties: the top 10 at level 10 and 20 is the same mix of Bard, Wizard, Sorcerer and Marshal; Scout drops out of the top 3.
 
 Not yet re-measured: items 2 to 6 of 8.1, and a denser map (more walls, narrower rooms) to see whether the ranged drop deepens.
+
+### 8.4 The small global rules: evidence (roadmap step 4, 2026-11-18)
+
+Rooms map, same simulator as 8.3. New experiment switches: `--attackcap n`, `--shield <classes>`, `--aurarunemode once`, and the monster mixes
+`fort`, `will`, `areafort`, `areareflex`, `areawill`. Noise is 1 to 2 points. These are measurements for the decisions in
+[roadmap.md](roadmap.md) items 4 to 7 and 11; none of them changes a rule yet.
+
+**Item 4, attack-bonus cap.** Party marshal:human (Rally), bard, scout, wizard, 800 fights per row, win rate against 4 monsters:
+
+| Rule | Level 10 | Level 20 |
+|---|---|---|
+| No Rally aura | 62 % | 99 % |
+| Highest buff of a kind (the simulator default) | 82 % | 100 % |
+| All buffs stack (`--stackbuffs`) | 82 % | 100 % |
+| Cap +4 / +3 / +2 on bonuses from other creatures | 82 % | 100 % |
+
+Stacking changes nothing and a cap changes nothing, down to +2: the buffs are encounter powers or hit one ally, so Rally plus a power buff on the same
+attack is rare. What the table shows instead is that **Rally itself is strong** (+20 points at 4 monsters in an attack-support party).
+
+**Item 6, two-handed against a shield.** Berserker, 1000 fights per row; own win change (points) without and with a shield (+2 AC):
+
+| Level | No shield (today) | Shield |
+|---|---|---|
+| 5 | −5.2 | 0.0 |
+| 10 | −0.7 | +3.6 |
+| 15 | +1.1 | +4.1 |
+| 20 | +10.2 | +12.3 |
+
+A shield is worth about +4 points at levels 5 to 15 and +2 at 20. In the simulator a two-handed weapon has no upside (every weapon of a tier does the same
+damage), so excluding the shield is a pure cost until weapon types have different numbers (open point 10).
+
+**Item 7, weak-save coverage.** Four heroes of one archetype against the same Area burst aimed at one defense, win rate against 3 monsters, 2000 fights
+(weak save: fighter Will, rogue Fortitude, mage Reflex):
+
+| Level | Fighter: Fort / Reflex / **Will** | Rogue: **Fort** / Reflex / Will | Mage: Fort / **Reflex** / Will |
+|---|---|---|---|
+| 5 | 95 / 94 / **93** | **44** / 52 / 48 | 13 / **11** / 16 |
+| 10 | 86 / 84 / **80** | **47** / 56 / 52 | 40 / **33** / 47 |
+| 15 | 74 / 71 / **68** | **14** / 21 / 17 | 54 / **48** / 59 |
+| 20 | 70 / 67 / **64** | 66 / 72 / 69 | 96 / 95 / 97 |
+
+Every archetype pays 5 to 10 points on its weak save when every monster targets it, and the rogue's Fortitude gap is the same size as the fighter's Will gap
+and the mage's Reflex gap. Only the fighter classes (all three) and the Wizard have a conditional passive for their weak save; the rogue classes do not, and
+they are not behind: Assassin, Scout and Bard are mid to high in 8.3.
+
+**Item 5, healing budget.** Value of Verdant Calm (total win change for the Sylvaren aura, mean over bearers, 800 fights):
+
+| Party | Level 10 | Level 15 |
+|---|---|---|
+| duelist, marshal, wizard, assassin (no healer) | +5.0 | +2.1 |
+| duelist, assassin, scout, sorcerer (no healer) | +1.8 | +1.8 |
+| duelist, marshal, wizard, cleric | +5.2 | +2.8 |
+| berserker, marshal, wizard, cleric (three heal sources) | +4.7 | +2.6 |
+| berserker, cleric, marshal, bard | +4.3 | +4.2 |
+
+A healer in the party does not make Verdant Calm worth less (or more): the sources add up. These parties already win 80 to 90 % of the time, so headroom
+is limited; Cleric itself is still near zero in 8.3, so healing is not over-budget today.
+
+**Item 11, status runes on enemy auras.** Aura number set to 0 so only the rune counts; win points added by the aura, mean of Human and Dwarf,
+400 fights. "While" = the status lasts while the enemy is in range, no save (races.md 5.3); "once" = applied once per enemy per fight, save ends:
+
+| Rune | Level 5 while / once | Level 10 while / once |
+|---|---|---|
+| Slowed | +1.4 / +0.7 | +2.6 / +1.1 |
+| Immobilized | +3.6 / +2.3 | +6.3 / +3.6 |
+| Dazed | +3.0 / +1.9 | +5.3 / +3.3 |
+| Weakened | +6.5 / +4.6 | +8.0 / +5.3 |
+| Blinded | +4.3 / +3.1 | +5.2 / +3.8 |
+| Stunned | +18.0 / +9.9 | +22.3 / +11.9 |
+
+(The "while" column is lower than the races.md 5.3 table because that one was measured on the empty map and includes more than the aura effect; compare the
+two columns of this table with each other.) A tuned aura is worth about +3. In "once" mode Immobilized, Dazed and Blinded fit that budget, Slowed is
+weak, Weakened is a little over, and Stunned is still far over.
+
+**Decided (2026-11-18):**
+
+| Item | Decision |
+|---|---|
+| 4 Attack-bonus cap | Ally powers of the same kind do not stack (the highest applies); an aura adds to a power's bonus; no cap (rules.md 2). |
+| 5 Healing budget | No budget rule; each source is priced on its own. Revisit when Heal runes are measured. |
+| 6 Two-handed and shield | Any hero may carry a shield; revisit when weapon types have numbers (rules.md 5.4). The simulator's Berserker now carries one. |
+| 11 Status runes on auras | Once per enemy per fight with a save; Slowed, Immobilized, Dazed and Blinded allowed, Weakened and Stunned power-only (races.md 4). |
+| 7 Weak-save coverage | No rule (confirmed 2026-11-18). Every archetype pays about the same on its weak save and the rogue classes are not behind. |
+
+### 8.5 Marks, Spell Mastery, shifts, Evasive Roll and Iron Counter now simulated (roadmap step 5, 2026-11-18)
+
+New in the simulator (rooms map, 600 fights per row, same seed before and after; classes that none of this touches give identical rows):
+
+- **Marks:** Steady Stance (+2 Will against attacks from enemies the Duelist has marked) and Duelist's Poise (+2 to every defense against them).
+- **Spell Mastery** (Wizard, level 15): once per fight one Close or Area attack is one size larger. Bot rule: spend it the first time the larger size hits
+  more enemies; this is not always the best moment.
+- **Shifts:** Skirmish Shot (the bot may stand 2 squares further away for that attack), Vanishing Strike (after the attack the Assassin moves up to
+  2 squares to the least threatened square: an adjacent enemy counts 3, an enemy that sees it within 8 squares counts 1), and Directing Strike (the best
+  attacker among the allies within 5 squares shifts 2: a melee ally not in contact closes in, a ranged ally with an enemy next to it steps away).
+- **Evasive Roll** (Scout, level 29): when an enemy ends its move next to the Scout, the Scout shifts 2 to the least threatened square, once per round; the enemy then
+  picks its attack again.
+- **Iron Counter** (Duelist, level 26): until its next turn the Duelist makes a basic attack against the first enemy that attacks it, if the enemy is within
+  reach. The bot values the counter at 70 % of a basic attack.
+
+Change in win points (own = the class replaces the generic hero of its archetype, mean = mean over the three slots), before → after:
+
+| Feature | Class and level | Own | Mean | Reading |
+|---|---|---|---|---|
+| Spell Mastery | Wizard 15 | +10.6 → +12.5 | +11.6 → +14.6 | worth about 2 to 3 points, and it adds to the class that already leads |
+| | Wizard 20 | +26.7 → +28.9 | +28.1 → +30.0 | |
+| | Wizard 26 | +15.1 → +16.3 | +15.3 → +16.7 | |
+| | Wizard 30 | +20.7 → +22.5 | +15.7 → +17.7 | |
+| Evasive Roll | Scout 30 | +11.5 → +14.3 | +15.5 → +16.6 | worth about 1 to 3 points at the one level it exists |
+| Steady Stance | Duelist 3 to 20 | unchanged | unchanged | never fires: see below |
+| Duelist's Poise | Duelist 30 (2000 fights) | +5.7 → +6.4 | +11.0 → +11.9 | under 1 point |
+| Iron Counter | Duelist 26 (2000 fights) | +8.3 → +8.4 | +8.1 → +7.5 | no gain; the counter rarely fires or rarely matters |
+| Skirmish Shot, Vanishing Strike, Directing Strike | Scout 5 and 10, Assassin 5 to 30, Marshal 1 to 30 | within ±1.3 | within ±0.4 | no measurable effect |
+
+What it says:
+
+- **Nothing here changes a rule.** Every feature except Spell Mastery and Evasive Roll is within the noise (1 to 2 points). Shifts are cheap in this model: there are no
+  opportunity attacks, so a shift is just extra movement, and monsters walk 5 to 7 squares a turn anyway. If a shift price of −2.5 hit damage is worth keeping,
+  it needs a setting where position matters more (opportunity attacks, larger rooms, ranged enemies that kite).
+- **Marks do not fire because the bot never uses Marking Strike.** A status rider is valued at its design price, so Marking Strike (W − 1 plus a mark worth 1) ties with
+  the basic attack, and ties go to the basic attack. The same holds for other at-will status powers whose value only equals their price. The switch `--powerties`
+  makes a power win exact ties. It changes nothing for most classes (level 10: within 0.5 point), but the Duelist at level 5 drops from +2.4 to −2.3 own: **at
+  low levels the mark does not pay back its −1 damage in the simulator**, because monsters choose targets by expected value and −2 matters only when hit
+  chances are close (the same finding as duelist.md 3). Levels 10 and up: no difference. Whether this is the rule or the bot's target choice is open; the
+  default stays as it was so earlier numbers remain comparable.
+- **Evasive Roll and Spell Mastery** are the two features with a measurable effect, and both are small next to the class gaps of 8.3.
+
+Not built: **push and pull** (Thunderclap, Shield Bash, Gravity Well, Annihilating Blow, Singularity). They need forced movement and are better built together with the
+movement runes.
+
+### 8.6 The Cleric (2026-11-18)
+
+The `--classes` table puts the Cleric last (own win about 0 at levels 5 to 26). New switches for this look: `--diag <class>` (what a class does per fight),
+`--healmult` and `--resistmult` (scale power heals and wards). Rooms map, same seeds.
+
+**1. In a single fight the Cleric is an average mage, and healing does not register.**
+
+- Damage per fight is the same as the generic mage it replaces: 27 against 31 at level 10, 100 against 100 at level 20 (Wizard 37 and 158, Sorcerer 24 and 110).
+  Hit rates match too (a Will attack hits about as often as the Sorcerer's Reflex attack). It is not a weak attacker; it simply does not out-damage the generic hero.
+- Its support is small in fight terms: a heal power restores about 4 HP per fight at level 10 and 18 at level 20, a ward is given about 0.5 times per fight, Warding Prayer
+  turns about 0.1 hits into misses, Last Rite fires in 5 % of the fights at level 20. A hard fight costs the party 200 HP or more, so the heals are 2 to 3 % of it.
+- Support on and off changes own win by only 0.5 to 2 points and party HP lost by 1.5 to 2.7 points. **Healing multiplied by 5 changes nothing** in this metric.
+  A single full-HP fight is the wrong test for a healer: HP does not carry over, so a heal that matters over a dungeon is invisible here.
+
+**2. In a dungeon the Cleric is better than the generic mage, and still the weakest of the classes tried.** Party fighter + X + rogue + fighter, policy "rush (clear 6)",
+800 runs: level done (boss killed), share of the surge pool used, Wounds per run.
+
+| X in the mage slot | Level 10: done / pool / Wounds | Level 20: done / pool / Wounds |
+|---|---|---|
+| generic mage | 81 % / 80 % / 4.1 | 87 % / 77 % / 2.5 |
+| **Cleric** | **86 % / 75 % / 3.7** | **93 % / 63 % / 2.3** |
+| Marshal | 88 % / 73 % / 3.0 | 98 % / 66 % / 1.6 |
+| Wizard | 89 % / 73 % / 3.1 | 100 % / 43 % / 0.7 |
+| Bard | 91 % / 66 % / 2.5 | 99 % / 49 % / 0.8 |
+| Sorcerer | 98 % / 65 % / 2.2 | 99 % / 54 % / 0.9 |
+
+Take the Cleric's support away (`--nobuffs --nopassives`) and it falls to 81 % and 86 %, equal to the generic mage: **its whole edge is the support**, worth about 5 points
+of completion and 5 to 15 points of surge pool.
+
+**3. More healing helps, up to a point.** Same dungeon, level 10 / level 20 done and pool used: heals ×1 86 % / 75 % and 93 % / 63 %; ×2 89 % / 72 % and 96 % / 57 %;
+×3 89 % / 71 % and 95 % / 56 %; ×3 with wards ×2 the same. Doubling the heal brings the Cleric to Marshal at level 10 and close to Bard and Marshal at level 20; a third
+times adds nothing, because a heal power is an encounter power (once per fight).
+
+What it says:
+
+- The class is not broken, and not simply "too weak": its damage is what the price formulas promise, and its support is real in the dungeon, but small. The dungeon, not
+  `--classes`, is the right test for healers and supports; the class table understates them (Marshal and Bard too, to a lesser degree).
+- Healing is limited by **count**, not by amount, once past ×2: one heal power per fight cannot help more. If the Cleric must reach Marshal and Bard, the levers are the
+  heal amount of its powers (×2: 10 → 20 at levels 4 to 12, 20 → 40 from 13) or more heal opportunities (a second heal rider; an at-will heal), or a lower rider price.
+
+**Decided (2026-11-18): the Cleric's heal powers heal twice the heal amount** (cleric.md 1, 3 and 6; Healing Smite 10, 20 and 40, Mass Renewal 40). Other heals keep the heal
+amount, the price stays −2 hit damage, and the simulator now has it (`AllyEffect.Scale`; `--healmult` stays as an experiment on top). Result with the real switch: level 10
+done 89 % with pool use 72 %, level 20 done 96 % with pool use 57 %. A second heal rider at level 5 is not measured and stays open.
+
+#### Mass Renewal on its own (2026-11-18)
+
+Mass Renewal (level 20, Close burst 4 against Will, hit damage W − 3, heals each ally in the burst twice the heal amount, once per fight) was flagged as possibly too strong: up to
+160 HP across a party of 4. New switches: `--massrenewal burst,scale` (burst radius and heal scale) and `--smartheals` (the bot holds a heal power until it would restore a full heal,
+or until round 5). Cleric in the mage slot of the dungeon level, rush policy, 800 runs; surge pool used (lower is better) and Wounds per run:
+
+| Variant | Level 20 | Level 26 | Level 30 |
+|---|---|---|---|
+| **rule: burst 4, heal ×2** | 57 % / 2.2 | 57 % / 2.2 | 51 % / 1.8 |
+| burst 4, heal ×1 | 61 % / 2.3 | 61 % / 2.2 | 55 % / 1.8 |
+| no heal at all (the damage is left) | 66 % / 2.3 | 67 % / 2.2 | 60 % / 1.9 |
+| burst 2, heal ×2 | 61 % / 2.1 | 60 % / 2.2 | 54 % / 1.9 |
+| smart bot, burst 4, heal ×2 | 62 % / 2.1 | 61 % / 2.1 | 53 % / 1.8 |
+| smart bot, no heal | 72 % / 2.4 | 70 % / 2.3 | 63 % / 1.9 |
+
+Levels completed are 93 to 100 % in every row and do not separate the variants. For comparison at level 20 (pool / Wounds): Marshal 66 % / 1.6, Bard 49 % / 0.8, Wizard 43 % / 0.7, Sorcerer 54 % / 0.9.
+
+What it says:
+
+- **Mass Renewal is not too strong.** Its heal is worth about 9 points of surge pool against a version with no heal, and the doubling (×2 against ×1) about 4. Wounds barely move
+  (0.1 or less). The Cleric still trails Bard, Wizard and Sorcerer on Wounds and matches Marshal on pool.
+- **The bot is not hiding a big upside.** In one fight Mass Renewal restores only about 14 HP at level 20 and 19 at level 26 (against 160 possible), because fewer than one ally
+  is hurt and in the burst when it is cast. Holding it until a full heal is available (`--smartheals`) does not help: the lost damage costs as much as the heal gains.
+- **A smaller burst (2) costs about 3 points of pool** and no completions; it is not needed to hold the power back.
+
+Decision: **keep burst 4 and the doubled heal**. cleric.md open question 5 is closed.

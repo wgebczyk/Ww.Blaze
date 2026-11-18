@@ -59,6 +59,8 @@ public static class AuraEngine
                 if (!onSide || bearer.Pos.DistanceTo(target.Pos) > radius) continue;
                 if (Effect(aura.Name, bearer) is not { } modifier || !given.Add((target, aura.Name))) continue;
                 target.AddModifier(modifier);
+                if (EnemyRuneOnce && EnemyRune is { } rune && Statuses.Enabled && aura.Side == AuraSide.Enemy && target.TryUseAuraRune(bearer))
+                    target.ApplyStatus(rune, bearer);
             }
         }
     }
@@ -71,6 +73,11 @@ public static class AuraEngine
     /// stay in range (no save). Null = no rune. Only statuses without a source make sense here (not Marked, not Dominated).</summary>
     public static Status? EnemyRune { get; set; }
 
+    /// <summary>The rule (decided 2026-11-18, races.md 4): a status rune on an enemy aura is applied once per enemy per bearer per fight, the first time
+    /// the enemy is in range, with the usual save (end of its turn, d20 &gt;= 10), like a power's status. <c>--aurarunemode while</c> restores the earlier
+    /// experiment: the status lasts while the enemy is in range, no save (races.md 5.3).</summary>
+    public static bool EnemyRuneOnce { get; set; } = true;
+
     public static string Key(string aura) => aura.Replace(" ", "").ToLowerInvariant();
 
     /// <summary>The effect of one aura on one target; null = unknown aura.</summary>
@@ -80,7 +87,7 @@ public static class AuraEngine
         int thorn = L <= 3 ? 2 : L < 16 ? 1 : 4; // tuned for about +3 win points at every level (level 16 and level 1-3 values not yet checked)
         int V(int standard) => Values.TryGetValue(Key(aura), out var v) ? v : standard; // an override replaces the value at every level
         var modifier = Plain(aura, bearer, L, thorn, V);
-        if (modifier is not null && EnemyRune is { } rune && Statuses.Enabled && IsEnemyAura(aura)) modifier = modifier with { Statuses = [rune] };
+        if (modifier is not null && EnemyRune is { } rune && Statuses.Enabled && !EnemyRuneOnce && IsEnemyAura(aura)) modifier = modifier with { Statuses = [rune] };
         return modifier;
     }
 

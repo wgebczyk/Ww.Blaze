@@ -63,9 +63,9 @@ At levels **8, 12, 18 and 23** the player picks one of the class's powers (attac
 
 1. **No power is tested.** All damage values follow the pricing formulas, but whether the class lands within drift of the baseline
    (rules.md 5.7) has not been measured.
-2. **Simulator support today:** Opportunist (bloodied) and Bleeding Strike (ongoing) work now. Hamstring Cut and Silent Kill need
-   statuses (not defined yet, powers-and-runes.md 9.4), Vanishing Strike needs shifting, Twin Fangs needs multi-attack, and
-   Shadow Step needs positioning (dungeon-runs.md 7).
+2. **Simulator support today (2026-11-18):** everything except forced movement: statuses, Twin Fangs (as one attack with double damage), Shadow Step on the
+   rooms map, and Vanishing Strike's shift (after the attack the Assassin moves up to 2 squares to the least threatened square; an adjacent enemy counts 3,
+   an enemy that sees it within 8 squares counts 1).
 3. **Single target only.** The class is tuned for the 1–2 monsters per room of dungeon-runs.md 2 and may be weak against larger
    groups; check against save-heavy and large-group creature mixes.
 4. **Opportunist is always on** and gives +5 (+10 from level 9) on every attack against a bloodied target, on top of attack bonus

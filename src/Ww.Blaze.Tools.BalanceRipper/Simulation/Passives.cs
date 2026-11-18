@@ -11,8 +11,9 @@ public sealed class FightClock
 
 /// <summary>
 /// Class passives (docs/blaze/classes/*.md section 4) that need no statuses, marks or buffs with a duration. Evaluated from the
-/// combatants' passive ids and the fight state; all numbers are the class pages' values. Not modelled yet: Duelist Steady Stance,
-/// Poise (marks); Scout Evasive Roll (positioning); shifts (Directing Strike, Skirmish and Vanishing Strike); Wizard Spell Mastery.
+/// combatants' passive ids and the fight state; all numbers are the class pages' values. Marks (Steady Stance, Duelist's Poise), Spell Mastery,
+/// Evasive Roll and the shifts (Directing Strike, Skirmish Shot, Vanishing Strike) are played by <see cref="Encounter"/>; Iron Counter too.
+/// Bot approximations are described there.
 /// </summary>
 public static class Passives
 {
@@ -22,8 +23,9 @@ public static class Passives
     public const string BloodiedFury = "bloodied-fury", SavageResolve = "savage-resolve", AdrenalineRush = "adrenaline-rush", DeathDefiance = "death-defiance";
     public const string Opportunist = "opportunist", SlipAway = "slip-away", ShadowStep = "shadow-step", DeadlyPrecision = "deadly-precision";
     public const string ExploitOpening = "exploit-opening", CommandersCalm = "commanders-calm", InspireGreatness = "inspire-greatness", LeadersPresence = "leaders-presence";
-    public const string Riposte = "riposte", PerfectParry = "perfect-parry";
-    public const string DuckAndWeave = "duck-and-weave", ClearShot = "clear-shot";
+    public const string Riposte = "riposte", PerfectParry = "perfect-parry", SteadyStance = "steady-stance", DuelistsPoise = "duelists-poise";
+    public const string DuckAndWeave = "duck-and-weave", ClearShot = "clear-shot", EvasiveRoll = "evasive-roll";
+    public const string SpellMastery = "spell-mastery";
     public const string Counterpoint = "counterpoint", ExploitSnare = "exploit-snare", ExploitWeakness = "exploit-weakness", EncouragingWord = "encouraging-word", LastingRefrain = "lasting-refrain";
     public const string SpellFocus = "spell-focus", ShimmeringBarrier = "shimmering-barrier", GreaterBarrier = "greater-barrier";
     public const string Kindling = "kindling", ArcaneWard = "arcane-ward", Overcharge = "overcharge", SmolderingCore = "smoldering-core";
@@ -106,6 +108,8 @@ public static class Passives
                 b += t.Has(GreaterBarrier) ? 4 : 2;
             if (t.Has(SavageResolve) && d == Model.Defense.Will && t.Bloodied) b += 2;
             if (t.Has(CommandersCalm) && d == Model.Defense.Will && IsAoe(k)) b += 2;
+            // Duelist: +2 Will against attacks from enemies it has marked (Steady Stance); +2 to every defense from level 29 (Duelist's Poise)
+            if (c.Attacker.IsMarkedBy(t) && (t.Has(DuelistsPoise) || (t.Has(SteadyStance) && d == Model.Defense.Will))) b += 2;
         }
         if (d == Model.Defense.Will && t.Allies().Any(m => m.Has(LeadersPresence) && m.Pos.DistanceTo(t.Pos) <= AllyRange)) b += 2;
         return b;
@@ -178,7 +182,10 @@ public static class Passives
             if (t.Has(ArcaneWard) && margin < (t.Def.Level >= 10 ? 4 : 2) && t.TryUseReaction(ArcaneWard)) return true;
             foreach (var m in t.Allies())
                 if (m.Has(WardingPrayer) && m.Pos.DistanceTo(t.Pos) <= AllyRange && margin < (m.Has(BeaconOfFaith) ? 4 : 2) && m.TryUseReaction(WardingPrayer))
+                {
+                    if (Diagnostics.Tracks(m)) Diagnostics.Add("Warding Prayer: hits turned into misses");
                     return true;
+                }
         }
         if (margin < 2)
             foreach (var m in t.Allies())

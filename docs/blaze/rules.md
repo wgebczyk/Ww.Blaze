@@ -18,6 +18,7 @@ simulator, not a settled rule. Levels run **1–30**.
 |---|---|
 | Defenses | Armor Class (AC), Fortitude (Fort), Reflex (Ref), Will |
 | Attack bonus | added to a d20 roll; a hit needs d20 + bonus ≥ target defense (natural 20 hits, natural 1 misses) |
+| Bonuses from others | an attack or defense bonus given by another creature (an aura such as Rally, an ally power such as Battle Cry): ally powers of the same kind do not stack, the highest applies; an aura adds to a power's bonus; a hero's own passives add to both. No cap (decided 2026-11-18: a cap of +2 to +4 changed no result, class-balance-review.md 8.4) |
 | Basic attack | at-will melee attack against AC; every creature and hero has one |
 | Usage | *at-will* or *encounter* (once per fight) |
 | Kind | Melee, Ranged, Close (blast or burst from the attacker), Area (burst placed within range) |
@@ -232,7 +233,9 @@ attributes; each pair leaves one attribute out, so every family has a natural we
 | Typical levels (3k − 2 … 3k) | 1–3 | 4–6 | 7–9 | 10–12 | 13–15 | 16–18 | 19–21 | 22–24 | 25–27 | 28–30 |
 | Both attributes of the pair ≥ (3k − 1) | 2 | 5 | 8 | 11 | 14 | 17 | 20 | 23 | 26 | 29 |
 
-The shield adds a flat **+2** and uses the same tier requirement as the armor of its level window *(tunable)*.
+The shield adds a flat **+2** and uses the same tier requirement as the armor of its level window *(tunable)*. **Any hero may carry a shield, also with a
+two-handed weapon** (decided 2026-11-18): a two-handed weapon has no number of its own yet, so excluding the shield would be only a penalty (about 4 win
+points for the Berserker at levels 5 to 15, class-balance-review.md 8.4). Revisit when weapon types get numbers (classes.md 5, point 6).
 Heavy armor puts gear AC at about L + 3 over each level window, matching the baseline AC of 13 + L.
 Light and cloth are intentionally lower: at level 10 AC is about 24 (heavy), 21 (light) and 18 (cloth) against a baseline of 23.
 The spread is deliberate: a party of 2–4 covers the weak armor with positioning, and class powers (for example a boostable

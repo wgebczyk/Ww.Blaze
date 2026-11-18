@@ -73,6 +73,19 @@ public sealed class Combatant
     }
 
     public bool TryUseOncePerFight(string id) => _usedInFight.Add(id);
+    public bool UsedInFight(string id) => _usedInFight.Contains(id);
+
+    /// <summary>Iron Counter: armed until the start of this combatant's next turn; fires once, on the first enemy attack against it.</summary>
+    public bool CounterArmed { get; private set; }
+    public void ArmCounter() => CounterArmed = true;
+    public void DisarmCounter() => CounterArmed = false;
+
+    /// <summary>True when <paramref name="source"/> is the creature that marked this one (Marked status, rules.md 2.1).</summary>
+    public bool IsMarkedBy(Combatant source) => _status.TryGetValue(Status.Marked, out var m) && m.Source == source;
+
+    private readonly HashSet<Combatant> _auraRuneFrom = new();
+    /// <summary>Once per bearer per fight: true the first time (an aura's status rune in <see cref="AuraEngine.EnemyRuneOnce"/> mode).</summary>
+    public bool TryUseAuraRune(Combatant bearer) => _auraRuneFrom.Add(bearer);
 
     // ---------------------------------------------------------------- statuses (see Statuses)
 
@@ -176,7 +189,12 @@ public sealed class Combatant
     public int DamageReduction => _modifiers.Sum(m => m.DamageReduction) + Passives.Resist(this) + BuffValue(AllyEffectKind.Resist);
 
     /// <summary>Total attack roll bonus of an attack: the attack's own modifier plus the attacker's modifiers.</summary>
-    public static int AttackRoll(in AttackContext c) => c.Attack.AttackHit.AttackModifier + c.Attacker.AttackBonus(c) + Passives.Attack(c) + c.Attacker.BuffValue(AllyEffectKind.AttackBonus) - (c.Attacker.HasStatus(Status.Blinded) ? Statuses.BlindedPenalty : 0) - c.Attacker.MarkPenaltyAgainst(c.Target);
+    public static int AttackRoll(in AttackContext c)
+    {
+        int aura = c.Attacker.AttackBonus(c), buff = c.Attacker.BuffValue(AllyEffectKind.AttackBonus);
+        int fromOthers = AllyEffects.AttackCap is { } cap ? Math.Min(aura, 0) + Math.Min(cap, Math.Max(aura, 0) + buff) : aura + buff;
+        return c.Attack.AttackHit.AttackModifier + fromOthers + Passives.Attack(c) - (c.Attacker.HasStatus(Status.Blinded) ? Statuses.BlindedPenalty : 0) - c.Attacker.MarkPenaltyAgainst(c.Target);
+    }
     /// <summary>Defense the attack is rolled against: the target's defense plus the target's modifiers.</summary>
     public static int DefenseValue(in AttackContext c) => c.Target.Def.Defenses.Get(c.Attack.AttackHit.Defense) + c.Target.DefenseBonus(c) + Passives.Defense(c) + c.Target.BuffValue(AllyEffectKind.AllDefensesBonus)
         + (c.Attack.AttackHit.Defense == Defense.ArmorClass ? c.Target.BuffValue(AllyEffectKind.ArmorClassBonus) : 0);
@@ -217,7 +235,7 @@ public sealed class Combatant
         {
             // Last Rite: once per fight a Cleric within 5 squares brings a downed ally back (the heal amount, 20 from level 13)
             var cleric = Field.FirstOrDefault(m => m != this && m.IsHero == IsHero && m.Alive && m.Has(Passives.LastRite) && m.Pos.DistanceTo(Pos) <= Passives.AllyRange);
-            if (cleric is not null && cleric.TryUseOncePerFight(Passives.LastRite)) { Hp = Math.Min(MaxHp, Passives.HealAmount(cleric.Def.Level)); return; }
+            if (cleric is not null && cleric.TryUseOncePerFight(Passives.LastRite)) { Hp = Math.Min(MaxHp, Passives.HealAmount(cleric.Def.Level)); if (Diagnostics.Tracks(cleric)) Diagnostics.Add("Last Rite: allies brought back"); return; }
         }
         else if (Alive && !wasBloodied && Bloodied)
         {

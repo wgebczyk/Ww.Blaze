@@ -15,6 +15,14 @@ public sealed class Encounter
 {
     private readonly Random _rng;
     private readonly BattleMap _map;
+
+    /// <summary>Tool switch <c>--powerties</c>: when a class power is worth exactly as much to the bot as the basic attack (a status rider is valued at its design price,
+    /// so Marking Strike, Snaring Shot and the like tie with a plain hit), the power is used. Default off: the first attack in the list, the basic one, wins ties.</summary>
+    public static bool PreferPowers { get; set; }
+
+    /// <summary>Tool switch <c>--smartheals</c>: the bot holds an encounter heal power (not a self heal) until it would restore at least one full heal's worth of HP in total
+    /// (a player does not spend Mass Renewal on one scratched ally), or until round 5. Default off: the greedy bot casts a heal power as soon as it is the best damage option.</summary>
+    public static bool SmartHeals { get; set; }
     private readonly List<Combatant> _all = new();
     private readonly FightClock _clock = new();
 
@@ -64,6 +72,7 @@ public sealed class Encounter
 
     public FightResult Run()
     {
+        if (Diagnostics.Class is not null && _all.Any(Diagnostics.Tracks)) Diagnostics.Add("fights", 1);
         foreach (var c in _all) c.Initiative = _rng.Next(1, 21) * 100 + _rng.Next(0, 100); // d20, random tiebreak
         var order = _all.OrderByDescending(c => c.Initiative).ToArray();
 
@@ -75,6 +84,7 @@ public sealed class Encounter
             foreach (var c in order)
             {
                 if (!c.Alive) continue;
+                c.DisarmCounter(); // Iron Counter lasts until the start of its owner's next turn
                 _clock.Seq++;
                 RefreshModifiers?.Invoke(_all);
                 c.ApplyStartOfTurnEffects();
@@ -108,7 +118,7 @@ public sealed class Encounter
         var foes = _all.Where(c => c.Alive && c.IsHero != self.IsHero).ToArray();
         if (foes.Length == 0) return;
 
-        var attacks = self.Def.Attacks.Where(self.CanUse).ToArray();
+        var attacks = self.Def.Attacks.Where(self.CanUse).Where(a => !HoldHeal(self, a, foes[0])).ToArray();
 
         // value[a, f] = expected value of attack a on foe f (independent of where we stand)
         var value = new double[attacks.Length, foes.Length];
@@ -121,24 +131,31 @@ public sealed class Encounter
         Pos bestDest = self.Pos;
         int bestAttack = -1;
         int bestMask = 0;
+        bool bestMastery = false;
         bool dazed = self.HasStatus(Status.Dazed);
 
-        // rooms: walking cost to every square within speed (walls, rubble, living enemies in the way) and the walking distance to the enemy
+        // a shift before the attack (Skirmish Shot) lets the hero stand up to that many squares further away for that attack
+        int shiftMax = 0;
+        foreach (var a in attacks) shiftMax = Math.Max(shiftMax, a.ShiftBefore);
+        int reach = speed + shiftMax;
+        // Spell Mastery: once per fight one Close or Area attack is one size larger; the bot spends it the first time it hits more enemies that way
+        bool masteryReady = self.Has(Passives.SpellMastery) && !self.UsedInFight(Passives.SpellMastery);
+
+        // rooms: walking cost to every square within reach (walls, rubble, living enemies in the way) and the walking distance to the enemy
         int[]? costs = null, toFoe = null;
         if (_map.HasObstacles)
         {
-            var blocked = new bool[_map.Size * _map.Size];
-            foreach (var f in foes) blocked[_map.Index(f.Pos)] = true;
-            costs = _map.MoveCosts(self.Pos, speed, blocked);
+            costs = _map.MoveCosts(self.Pos, reach, FoeBlocked(self));
             toFoe = _map.DistanceField(foes.Select(f => f.Pos));
         }
 
-        for (int dx = -speed; dx <= speed; dx++)
-        for (int dy = -speed; dy <= speed; dy++)
+        for (int dx = -reach; dx <= reach; dx++)
+        for (int dy = -reach; dy <= reach; dy++)
         {
             var dest = new Pos(self.Pos.X + dx, self.Pos.Y + dy);
             if (!_map.InBounds(dest.X, dest.Y)) continue;
-            if (costs is not null && costs[_map.Index(dest)] == int.MaxValue) continue;
+            int cost = costs is null ? Math.Max(Math.Abs(dx), Math.Abs(dy)) : costs[_map.Index(dest)];
+            if (cost == int.MaxValue) continue;
             if (dx != 0 || dy != 0)
             {
                 bool occupied = false;
@@ -150,39 +167,178 @@ public sealed class Encounter
             int nearest = int.MaxValue;
             foreach (var f in foes) nearest = Math.Min(nearest, dest.DistanceTo(f.Pos));
 
-            // no attack possible from here: just get closer (by walking distance around walls, in rooms)
-            double score = toFoe is null ? -nearest : -toFoe[_map.Index(dest)];
+            // no attack possible from here: just get closer (by walking distance around walls, in rooms); only squares within speed count as a plain move
+            double score = cost > speed ? double.NegativeInfinity : toFoe is null ? -nearest : -toFoe[_map.Index(dest)];
             int atk = -1, mask = 0;
-            bool dazedMove = dazed && (dx != 0 || dy != 0); // dazed: move or attack, not both
+            bool mast = false;
 
-            for (int a = 0; a < attacks.Length && !dazedMove; a++)
+            for (int a = 0; a < attacks.Length; a++)
             {
+                // dazed: move or attack, not both (a shift that belongs to the attack is still allowed)
+                int shift = attacks[a].ShiftBefore;
+                bool allowed = dazed ? cost == 0 || (shift > 0 && cost <= shift) : cost <= speed + shift;
+                if (!allowed) continue;
+
                 var (s, m) = BestTargets(_map, attacks[a], self.Def.Reach, dest, foes, value, a);
+                bool useMastery = false;
+                if (masteryReady && attacks[a].Kind is AttackKind.Close or AttackKind.Area)
+                {
+                    var (s2, m2) = BestTargets(_map, Enlarged(attacks[a]), self.Def.Reach, dest, foes, value, a);
+                    if (m2 != 0 && s2 > s + 1) { s = s2; m = m2; useMastery = true; }
+                }
                 if (m == 0) continue;
                 double tie = attacks[a].Kind == AttackKind.Ranged
                     ? 0.01 * nearest                                   // ranged: kite, keep distance
                     : -0.001 * dest.DistanceTo(self.Pos);              // others: don't walk more than needed
                 // any attack scores > 0 and beats "no attack" (score <= 0); among attacks take the best
-                if (atk < 0 || s + tie > score) { score = s + tie; atk = a; mask = m; }
+                // ties: with PreferPowers a class power beats the basic attack when they are worth the same (a player uses the at-will with the rider)
+                bool better = atk < 0 || s + tie > score || (PreferPowers && !attacks[a].IsBasic && attacks[atk].IsBasic && s + tie >= score - 1e-6);
+                if (better) { score = s + tie; atk = a; mask = m; mast = useMastery; }
             }
 
             score -= AuraEngine.FormationPenalty(self, dest, _all);
 
             if (score > bestScore)
             {
-                bestScore = score; bestDest = dest; bestAttack = atk; bestMask = mask;
+                bestScore = score; bestDest = dest; bestAttack = atk; bestMask = mask; bestMastery = mast;
             }
         }
 
+        var from = self.Pos;
         self.Pos = bestDest;
+
+        // Evasive Roll (Scout, level 29): when an enemy ends its move next to the Scout, the Scout shifts 2 (once per round). The enemy may then have lost its target.
+        if (bestDest != from)
+        {
+            bool shifted = false;
+            foreach (var f in foes)
+                if (f.Has(Passives.EvasiveRoll) && !f.LosesTurn && bestDest.DistanceTo(f.Pos) <= 1)
+                {
+                    var square = SafestSquare(f, 2);
+                    if (square != f.Pos && f.TryUseReaction(Passives.EvasiveRoll)) { f.Pos = square; shifted = true; }
+                }
+            if (shifted && bestAttack >= 0)
+            {
+                (bestAttack, bestMask, bestMastery) = (-1, 0, false);
+                double best = 0;
+                for (int a = 0; a < attacks.Length && !dazed; a++)
+                {
+                    var (s, m) = BestTargets(_map, attacks[a], self.Def.Reach, bestDest, foes, value, a);
+                    if (m != 0 && (bestAttack < 0 || s > best)) { best = s; bestAttack = a; bestMask = m; }
+                }
+            }
+        }
         if (bestAttack < 0) return;
 
         var attack = attacks[bestAttack];
         self.MarkUsed(attack);
+        if (bestMastery) self.TryUseOncePerFight(Passives.SpellMastery);
         Combatant? firstHit = null;
         for (int f = 0; f < foes.Length; f++)
             if ((bestMask & (1 << f)) != 0 && Resolve(self, attack, foes[f])) firstHit ??= foes[f];
         if (firstHit is not null && attack.AllyEffects is not null) ApplyAllyEffects(self, attack, firstHit);
+        if (attack.CounterBasic && self.Alive) self.ArmCounter();
+        if (attack.ShiftAfter > 0 && self.Alive) self.Pos = SafestSquare(self, attack.ShiftAfter); // Vanishing Strike
+    }
+
+    // ---------------------------------------------------------------- positioning: shifts and Spell Mastery
+
+    /// <summary>Squares that hold an enemy of <paramref name="c"/> (they cannot be walked through).</summary>
+    private bool[] FoeBlocked(Combatant c)
+    {
+        var blocked = new bool[_map.Size * _map.Size];
+        foreach (var f in _all)
+            if (f.Alive && f.IsHero != c.IsHero) blocked[_map.Index(f.Pos)] = true;
+        return blocked;
+    }
+
+    /// <summary>Squares <paramref name="c"/> can shift to: up to <paramref name="n"/> squares, around walls, rubble costing 2, not through enemies, not onto a creature.</summary>
+    private List<Pos> ShiftSquares(Combatant c, int n)
+    {
+        var squares = new List<Pos>();
+        var costs = _map.HasObstacles ? _map.MoveCosts(c.Pos, n, FoeBlocked(c)) : null;
+        for (int dx = -n; dx <= n; dx++)
+        for (int dy = -n; dy <= n; dy++)
+        {
+            var p = new Pos(c.Pos.X + dx, c.Pos.Y + dy);
+            if ((dx == 0 && dy == 0) || !_map.InBounds(p.X, p.Y)) continue;
+            if (costs is not null && costs[_map.Index(p)] == int.MaxValue) continue;
+            if (_all.Any(o => o != c && o.Alive && o.Pos == p)) continue;
+            squares.Add(p);
+        }
+        return squares;
+    }
+
+    /// <summary>The square within <paramref name="n"/> squares where the creature is least threatened: an adjacent enemy counts 3, an enemy that can see it within 8 squares counts 1.
+    /// Stays put unless a square is strictly better. Bot approximation of a retreat (Vanishing Strike, Evasive Roll, a ranged ally pushed out of melee).</summary>
+    private Pos SafestSquare(Combatant c, int n)
+    {
+        var foes = c.Foes().ToArray();
+        double Threat(Pos p) => foes.Sum(f => p.DistanceTo(f.Pos) <= 1 ? 3 : p.DistanceTo(f.Pos) <= 8 && _map.HasLos(p, f.Pos) ? 1 : 0);
+        var best = c.Pos;
+        double bestThreat = Threat(best);
+        foreach (var p in ShiftSquares(c, n))
+        {
+            double t = Threat(p);
+            if (t < bestThreat) { best = p; bestThreat = t; }
+        }
+        return best;
+    }
+
+    /// <summary>Directing Strike: an ally shifts. A melee ally not yet in contact closes in on the nearest enemy; a ranged ally that has an enemy next to it steps away.</summary>
+    private void ShiftAlly(Combatant ally, int n)
+    {
+        var foes = ally.Foes().ToArray();
+        if (foes.Length == 0 || ally.LosesTurn || ally.HasStatus(Status.Immobilized) || BasicAttackOf(ally) is not { } basic) return;
+        bool inContact = foes.Any(f => ally.Pos.DistanceTo(f.Pos) <= 1);
+        if (basic.Kind != AttackKind.Melee)
+        {
+            if (inContact) ally.Pos = SafestSquare(ally, n);
+            return;
+        }
+        if (inContact) return;
+        var field = _map.HasObstacles ? _map.DistanceField(foes.Select(f => f.Pos)) : null;
+        int Distance(Pos p) => field is null ? foes.Min(f => p.DistanceTo(f.Pos)) : field[_map.Index(p)];
+        var best = ally.Pos;
+        int bestDistance = Distance(best);
+        foreach (var p in ShiftSquares(ally, n))
+        {
+            int d = Distance(p);
+            if (d < bestDistance) { best = p; bestDistance = d; }
+        }
+        ally.Pos = best;
+    }
+
+    /// <summary>--smartheals: true when the attack has a heal for allies that would restore less than one full heal now and the fight is young.</summary>
+    private bool HoldHeal(Combatant self, AttackDefinition atk, Combatant foe)
+    {
+        if (!SmartHeals || atk.AllyEffects is null || _clock.Round >= 5) return false;
+        double potential = 0;
+        bool hasHeal = false;
+        foreach (var e in atk.AllyEffects)
+        {
+            if (e.Kind != AllyEffectKind.Heal || e.Scope == AllyScope.Self) continue;
+            hasHeal = true;
+            int amount = HealOf(e, self);
+            foreach (var t in AllyTargets(self, e, foe)) potential += Math.Min(amount, t.MaxHp - t.Hp);
+            if (potential >= amount) return false;
+        }
+        return hasHeal;
+    }
+
+    /// <summary>Spell Mastery: the attack one size larger (a burst or blast one more, an Area burst one more radius).</summary>
+    private static AttackDefinition Enlarged(AttackDefinition a) => a.Kind switch
+    {
+        AttackKind.Area => a with { AreaRadius = a.AreaRadius + 1 },
+        AttackKind.Close => a with { Range = a.Range + 1 },
+        _ => a
+    };
+
+    /// <summary>Whether a basic attack of <paramref name="a"/> reaches <paramref name="target"/> from where they stand (range or reach, and line of sight).</summary>
+    private bool InReach(Combatant a, AttackDefinition basic, Combatant target)
+    {
+        int range = basic.Kind == AttackKind.Melee ? a.Def.Reach : basic.Range ?? 0;
+        return a.Pos.DistanceTo(target.Pos) <= range && _map.HasLos(a.Pos, target.Pos);
     }
 
     // ---------------------------------------------------------------- ally effects (buffs, heals, ally attacks)
@@ -222,7 +378,7 @@ public sealed class Encounter
 
     private static AttackDefinition? BasicAttackOf(Combatant c) => c.Def.Attacks.FirstOrDefault(a => a.IsBasic);
 
-    private static int HealOf(AllyEffect e, Combatant user) => e.Value > 0 ? e.Value : Passives.HealAmount(user.Def.Level);
+    private static int HealOf(AllyEffect e, Combatant user) => (int)Math.Round((e.Value > 0 ? e.Value : Passives.HealAmount(user.Def.Level)) * e.Scale * AllyEffects.HealMultiplier);
 
     /// <summary>Value of the ally effects of an attack for the bot, in damage: heals count what they restore, bonuses and resist what the power
     /// paid for them (a +2 is worth 2 per ally, resist 10 is worth 2), a damage mark half its size per ally, an ally attack its expected damage.</summary>
@@ -239,6 +395,7 @@ public sealed class Encounter
                 AllyEffectKind.Heal => ts.Sum(t => Math.Min(HealOf(e, user), t.MaxHp - t.Hp)),
                 AllyEffectKind.AttackBonus or AllyEffectKind.ArmorClassBonus or AllyEffectKind.AllDefensesBonus => e.Value * ts.Count,
                 AllyEffectKind.Resist => e.Value / 5.0 * ts.Count,
+                AllyEffectKind.Shift => 0.5 * ts.Count,
                 AllyEffectKind.DamageOnTarget => (e.Value > 0 ? e.Value : Passives.Step(user.Def.Level)) * 0.5 * ts.Count,
                 _ => ts.Sum(t => ExpectedValue(new AttackContext(t, foe, BasicAttackOf(t)!, t.Pos.DistanceTo(foe.Pos))))
             };
@@ -254,14 +411,22 @@ public sealed class Encounter
             foreach (var t in AllyTargets(self, e, foe))
                 switch (e.Kind)
                 {
-                    case AllyEffectKind.Heal: t.Heal(HealOf(e, self)); break;
+                    case AllyEffectKind.Heal:
+                    {
+                        int before = t.Hp;
+                        t.Heal(HealOf(e, self));
+                        if (Diagnostics.Tracks(self)) { Diagnostics.Add($"heal {attack.Id}: allies healed (any HP)", t.Hp > before ? 1 : 0); Diagnostics.Add($"heal {attack.Id}: HP restored", t.Hp - before); Diagnostics.Add($"heal {attack.Id}: HP wasted (full)", HealOf(e, self) - (t.Hp - before)); }
+                        break;
+                    }
+                    case AllyEffectKind.Shift: ShiftAlly(t, e.Value > 0 ? e.Value : 2); break;
                     case AllyEffectKind.BasicAttack:
                         if (foe.Alive && BasicAttackOf(t) is { } basic) Resolve(t, basic, foe);
                         break;
                     default:
                         // Lasting Refrain: a Bard's attack and defense bonuses last one more round
                         bool bonus = e.Kind != AllyEffectKind.Resist;
-                        t.AddBuff(e.Kind, e.Value, bonus && self.Has(Passives.LastingRefrain) ? 2 : 1, self);
+                        t.AddBuff(e.Kind, e.Kind == AllyEffectKind.Resist ? (int)Math.Round(e.Value * AllyEffects.ResistMultiplier) : e.Value, bonus && self.Has(Passives.LastingRefrain) ? 2 : 1, self);
+                        if (Diagnostics.Tracks(self)) Diagnostics.Add($"buff {e.Kind}: allies given");
                         break;
                 }
         }
@@ -356,12 +521,36 @@ public sealed class Encounter
         foreach (var r in atk.Results)
             if (r.Kind == ResultKind.Status && Enum.Parse<Status>(r.DamageKind!) is var s && !target.HasStatus(s)) expected += p * Statuses.Price(s);
         expected += p * AllyValue(c);
+        if (atk.CounterBasic && BasicAttackOf(c.Attacker) is { } counter)
+            expected += 0.7 * Rules.HitChance(Combatant.AttackRoll(new AttackContext(c.Attacker, target, counter, 1)), Combatant.DefenseValue(new AttackContext(c.Attacker, target, counter, 1)))
+                * counter.Results.Where(r => r.Kind == ResultKind.Damage).Sum(r => r.Value); // Iron Counter: some enemy attacks the user, within reach, before its next turn in about 70 % of the cases (bot guess)
         expected += p * Passives.ComboValue(c);
         if (direct >= target.Hp) expected += p * Rules.KillBonus;
         return expected;
     }
 
-    private bool Resolve(Combatant self, AttackDefinition atk, Combatant target)
+    /// <summary>Resolves one attack. If the target has Iron Counter armed it then makes a basic attack against the attacker (the first enemy that attacks it),
+    /// when the attacker is within its reach; the reaction itself cannot trigger another one.</summary>
+    private bool Resolve(Combatant self, AttackDefinition atk, Combatant target, bool reaction = false)
+    {
+        int dealt0 = self.DamageDealt;
+        bool hit = ResolveRoll(self, atk, target);
+        if (Diagnostics.Tracks(self))
+        {
+            Diagnostics.Add($"attack {atk.Id}: rolls");
+            if (hit) Diagnostics.Add($"attack {atk.Id}: hits");
+            Diagnostics.Add($"attack {atk.Id}: damage", self.DamageDealt - dealt0);
+        }
+        if (!reaction && target.CounterArmed)
+        {
+            target.DisarmCounter();
+            if (target.Alive && !target.LosesTurn && self.Alive && BasicAttackOf(target) is { } basic && InReach(target, basic, self))
+                Resolve(target, basic, self, reaction: true);
+        }
+        return hit;
+    }
+
+    private bool ResolveRoll(Combatant self, AttackDefinition atk, Combatant target)
     {
         int roll = _rng.Next(1, 21);
         var ctx = new AttackContext(self, target, atk, self.Pos.DistanceTo(target.Pos));

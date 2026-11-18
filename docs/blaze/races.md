@@ -74,6 +74,10 @@ priced there as hit damage given up, which does not apply to an aura. The propos
 - Runes that fit: enemy auras take **Slowed, Immobilized, Ongoing, Push, Pull**; ally auras take **Heal, Size (+1 radius),
   resistance to forced movement**.
 - One rune per category per power (powers-and-runes.md 4) applies as usual.
+- **Status runes on enemy auras (decided 2026-11-18).** The status is applied **once per enemy per fight, with the usual save**, not for as long as the enemy
+  stays in range. The rune **replaces** the aura's own effect. Allowed: **Slowed, Immobilized, Dazed, Blinded**; **Weakened and Stunned stay power-only**
+  (measured in class-balance-review.md 8.4: about +1 to +4 points for the four, +5 for Weakened, +10 to +12 for Stunned, against an aura budget of +3).
+  The bullet above about lowering the base number does not apply to status runes.
 
 ## 5. Tuning with the simulator
 
@@ -145,7 +149,7 @@ For comparison, the tuned aura numbers are worth about +3 (5.1). Findings:
   aura's effect, not add to it.
 - Heavily weighted by the bearer: the effect comes almost entirely from fighter and rogue bearers (the mage stays out of range).
 
-Proposal *(not decided)*: a status rune **replaces** the aura's effect instead of adding to it (a Human with a Slowed rune has Slowed
+Proposal *(superseded 2026-11-18 by the decision in section 4: once per enemy per fight with a save, four statuses allowed)*: a status rune **replaces** the aura's effect instead of adding to it (a Human with a Slowed rune has Slowed
 instead of Provoke), only **Slowed** is allowed on an aura at v0, and Immobilized, Dazed, Blinded, Weakened and Stunned stay power-only
 (save ends). If stronger statuses are wanted in auras, they need a limit that is not a save: for example "once per enemy per fight" or
 "until the end of its next turn, 1 target at a time", and a new measurement.

@@ -65,8 +65,9 @@ At levels **8, 12, 18 and 23** the player picks one of the class's powers (attac
 
 1. **No power is tested.** All damage values follow the pricing formulas, but whether the class lands within drift of the baseline
    (rules.md 5.7) has not been measured.
-2. **Simulator support today:** Close and Area damage work; statuses, push and pull do not (powers-and-runes.md 7). Thunderclap's
-   push and Gravity Well's pull need movement, Binding Mist, Withering Wave and Reality Warp need statuses (powers-and-runes.md 9.4).
+2. **Simulator support today (2026-11-18):** Close and Area damage with line of sight, statuses and Spell Mastery (once per fight one Close or Area attack
+   is a size larger; the bot spends it the first time that hits more enemies, which is not always the best moment). **Push and pull are missing**
+   (Thunderclap, Gravity Well, Singularity).
 3. **The Wizard is the Area class, and mages already lead.** Dungeon-runs.md 6.3 puts mages ahead, partly because Area attacks hit
    several monsters and the map has no obstacles. The Wizard is where that effect is largest: check it first once positioning and
    line of sight exist, and treat any remaining lead as a balance question (ranged damage, frail HP, Cloth armor).

@@ -23,7 +23,7 @@ const string Usage = """
         --party <list>  classes, e.g. fighter,mage,rogue,fighter (default fighter,mage,rogue,fighter); optional race and aura side: fighter:dwarf:enemy
                         (races: human, sylvaren, elf, gnome, dwarf, drakin)
         --dist <d>      balanced | stackedprimary | stackedpair (default balanced)
-        --mix <m>       monsters: all (default) | ac (attacks against AC only) | save (Close/Area against Reflex, Fortitude, Will)
+        --mix <m>       monsters: all (default) | ac (attacks against AC only) | save (Close/Area against Reflex, Fortitude, Will) | fort | will | areafort | areareflex | areawill (one save only; area* = the same ranged Area burst against that defense)
         --nogate        experiment: allow armor and weapon tiers above the one typical for the hero's level (rule: gated)
         --reqshift <n> experiment: add n to every armor and weapon attribute requirement (rules value 0)
         --rooms <n>   rooms before the boss (default 10)
@@ -41,6 +41,14 @@ const string Usage = """
                         with Wounds carried over, comparing town-visit rules (--cure sets the price)
       --map <m>         battle field: rooms (default: random layouts with walls, rubble and line of sight, 32 per size) | empty (the earlier
                         empty grid: no obstacles, no line of sight, creatures do not block movement)
+      --massrenewal <b,s> experiment: the Cleric's Mass Renewal with burst radius b (rule 4) and heal scale s (rule 2, twice the heal amount)
+      --healmult <x>    experiment: power heals are x times the heal amount (default 1)
+      --resistmult <x>  experiment: power wards give x times the resist (default 1)
+      --diag <class>    count what the heroes of one class do (attacks, hits, damage, heals, reactions) per fight; prints after the run
+      --smartheals      experiment: the bot holds an encounter heal until it would restore a full heal's worth (or until round 5)
+      --powerties       experiment: a class power wins a tie with the basic attack (default: the basic attack, first in the list, wins)
+      --attackcap <n>   experiment: attack bonus from other creatures (aura bonuses such as Rally plus ally buffs) capped at +n in total
+      --aurarunemode <m> with --aurarune: once (default, the rule: applied once per enemy per fight, save ends) | while (the earlier experiment: lasts while the enemy is in range, no save)
       --mapsize <n>     side of the square field in squares (default 16)
       --showmap <i>     print layout i (0-31) of the rooms pool for the current --mapsize and exit (# wall, r rubble)
       --formation <w>   bot formation weight: heroes keep within their ally auras (score per square outside, default 3; 0 = ignore auras)
@@ -98,6 +106,27 @@ try
                     "rooms" => true,
                     "empty" => false,
                     var m => throw new ArgumentException($"--map expects rooms or empty, got '{m}'.")
+                };
+                break;
+            case "--massrenewal":
+            {
+                var mr = Next().Split(',');
+                HeroClasses.MassRenewalBurst = int.Parse(mr[0]);
+                if (mr.Length > 1) HeroClasses.MassRenewalScale = double.Parse(mr[1], System.Globalization.CultureInfo.InvariantCulture);
+                break;
+            }
+            case "--healmult": AllyEffects.HealMultiplier = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
+            case "--resistmult": AllyEffects.ResistMultiplier = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
+            case "--diag": Diagnostics.Class = Next().ToLowerInvariant(); break;
+            case "--smartheals": Encounter.SmartHeals = true; break;
+            case "--powerties": Encounter.PreferPowers = true; break;
+            case "--attackcap": AllyEffects.AttackCap = int.Parse(Next()); break;
+            case "--aurarunemode":
+                AuraEngine.EnemyRuneOnce = Next().ToLowerInvariant() switch
+                {
+                    "once" => true,
+                    "while" => false,
+                    var m => throw new ArgumentException($"--aurarunemode expects while or once, got '{m}'.")
                 };
                 break;
             case "--mapsize":
@@ -209,6 +238,7 @@ if (dungeon)
         {
             if (!runsSet) runs = 400;
             ClassReport.Run(cfg, party.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries), distribution, runs, seed, threads, Console.Out, only);
+            Diagnostics.Print(Console.Out);
             return 0;
         }
         if (probe)
