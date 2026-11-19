@@ -24,9 +24,11 @@ to the Duelist page, races.md and rules.md.
 
 ### 2.1 Measurement validity
 
-1. **The map is now a rooms map** (walls, rubble, line of sight; `--map empty` keeps the old grid), but it is sparse and the bot is
-   greedy, so class and party results are still provisional. Wizard, Sorcerer and Scout are probably overrated and
-   the melee classes underrated. Re-measure list: class-balance-review.md 8.1. Change no class rule before it is done.
+1. **The map is now a rooms map** (walls, rubble, line of sight; `--map empty` keeps the old grid; `--density x` makes it denser). Measured on a map three times
+   as dense (class-balance-review.md 8.7, 2026-11-19): **the class ranking does not change** and no class moves by more than 3 points. The ranged and Area classes do not
+   lose (Wizard, Sorcerer, Scout gain 1 to 3) and the melee classes do not gain, so map density is not what separates the classes. The earlier doubt about
+   Wizard, Sorcerer and Scout being overrated is not supported; what is left is the greedy bot and the single-fight test (supports are better judged in the dungeon, 8.6).
+   The Scout combo gate and the Marshal's step were rechecked on the dense map and need no rule (8.7).
 2. **Simulator gaps:** marks, shifts, Evasive Roll, Spell Mastery and Iron Counter are now played (class-balance-review.md 8.5). Push, pull and slide
    (forced movement) are built since 2026-11-19 for the rune tests only; no class power uses them and they have no value without terrain
    effects (powers-and-runes.md 8.3). The bot is greedy: it rarely chains an at-will into its own passive, and it never uses a status at-will
@@ -82,7 +84,7 @@ to the Duelist page, races.md and rules.md.
 3. **Add line of sight, obstacles and basic positioning to the map and bot**, then rerun `--classes`, `--parties` and the class-mix
    table at levels 5, 10, 15 and 20 (class-balance-review.md 8.1). *Done for the first re-measure (2026-11-18):* rooms map with walls,
    rubble and line of sight, bot walks around walls; results in class-balance-review.md 8.3. Scout and Sorcerer lose 3 to 8 points,
-   melee classes gain little, the ranking stays. Items 2 to 6 of 8.1 and a denser map remain.
+   melee classes gain little, the ranking stays. Items 2 to 6 of 8.1 and a denser map remained; done 2026-11-19 (class-balance-review.md 8.4 to 8.7).
 4. **Decide the small global rules** (items 4–7 and 11) while the simulator is built; they shape later tuning. *Done 2026-11-18*
    (class-balance-review.md 8.4).
 5. **Finish the missing simulator pieces** in order of impact: marks, Spell Mastery, Evasive Roll, shifts, reactions. Re-test Rally

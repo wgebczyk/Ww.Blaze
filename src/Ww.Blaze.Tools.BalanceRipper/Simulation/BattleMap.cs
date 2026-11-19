@@ -26,11 +26,14 @@ public sealed class BattleMap
     /// <summary>Side of the square field, in squares. Not tied to the 12 x 12 of the UI mock; 16 keeps the earlier calibration comparable.</summary>
     public static int DefaultSize { get; set; } = 16;
 
+    /// <summary>Tool switch <c>--density x</c>: multiplies the number of pillars, wall segments and rubble patches of a generated layout (default 1; 2 to 3 is a dense map).</summary>
+    public static double Density { get; set; } = 1;
+
     /// <summary>False = the legacy empty field (<c>--map empty</c>).</summary>
     public static bool Obstacles { get; set; } = true;
 
     private const int LayoutsPerSize = 32;
-    private static readonly ConcurrentDictionary<int, BattleMap[]> Pools = new();
+    private static readonly ConcurrentDictionary<(int, int), BattleMap[]> Pools = new();
     private static readonly ConcurrentDictionary<int, BattleMap> Empties = new();
 
     private readonly Tile[] _tiles;
@@ -61,10 +64,11 @@ public sealed class BattleMap
         return Obstacles ? Pool(size)[rng.Next(LayoutsPerSize)] : Empty(size);
     }
 
-    public static BattleMap[] Pool(int size) => Pools.GetOrAdd(size, s =>
+    public static BattleMap[] Pool(int size) => Pools.GetOrAdd((size, (int)Math.Round(Density * 100)), key =>
     {
         var maps = new BattleMap[LayoutsPerSize];
-        Parallel.For(0, LayoutsPerSize, i => maps[i] = Generate(s, i));
+        double density = key.Item2 / 100.0;
+        Parallel.For(0, LayoutsPerSize, i => maps[i] = Generate(key.Item1, i, density));
         return maps;
     });
 
@@ -175,23 +179,23 @@ public sealed class BattleMap
 
     /// <summary>Layout <paramref name="layout"/> of a size: pillars, wall segments and rubble patches scaled to the area, the hero columns kept
     /// clear, every open square reachable from the west edge. Deterministic for (size, layout).</summary>
-    private static BattleMap Generate(int size, int layout)
+    private static BattleMap Generate(int size, int layout, double density)
     {
         for (int attempt = 0; ; attempt++)
         {
-            var rng = new Random(unchecked(size * 7919 + layout * 104729 + attempt * 31));
+            var rng = new Random(unchecked(size * 7919 + layout * 104729 + attempt * 31 + (density == 1 ? 0 : (int)Math.Round(density * 100) * 15485863)));
             var t = new Tile[size * size];
             void Set(int x, int y, Tile v) { if (x >= 2 && x < size && y >= 0 && y < size && (v != Tile.Rubble || t[y * size + x] == Tile.Floor)) t[y * size + x] = v; }
 
             int area = size * size;
-            for (int i = 0; i < area / 32; i++) Set(rng.Next(2, size), rng.Next(size), Tile.Wall); // pillars
-            for (int i = 0; i < Math.Max(1, size / 6); i++)                                         // wall segments
+            for (int i = 0; i < (int)Math.Round(area / 32 * density); i++) Set(rng.Next(2, size), rng.Next(size), Tile.Wall); // pillars
+            for (int i = 0; i < (int)Math.Round(Math.Max(1, size / 6) * density); i++)                                         // wall segments
             {
                 int len = rng.Next(3, 6), x = rng.Next(2, size), y = rng.Next(size);
                 bool horizontal = rng.Next(2) == 0;
                 for (int k = 0; k < len; k++) Set(horizontal ? x + k : x, horizontal ? y : y + k, Tile.Wall);
             }
-            for (int i = 0; i < Math.Max(1, size / 4); i++)                                         // rubble patches
+            for (int i = 0; i < (int)Math.Round(Math.Max(1, size / 4) * density); i++)                                         // rubble patches
             {
                 int x = rng.Next(2, size), y = rng.Next(size);
                 for (int k = rng.Next(2, 6); k > 0; k--)

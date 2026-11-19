@@ -56,6 +56,7 @@ const string Usage = """
       --powerties       experiment: a class power wins a tie with the basic attack (default: the basic attack, first in the list, wins)
       --attackcap <n>   experiment: attack bonus from other creatures (aura bonuses such as Rally plus ally buffs) capped at +n in total
       --aurarunemode <m> with --aurarune: once (default, the rule: applied once per enemy per fight, save ends) | while (the earlier experiment: lasts while the enemy is in range, no save)
+      --density <x>     rooms map: multiplies the pillars, wall segments and rubble patches (default 1 = the earlier sparse layouts; 2 to 3 = dense)
       --mapsize <n>     side of the square field in squares (default 16)
       --showmap <i>     print layout i (0-31) of the rooms pool for the current --mapsize and exit (# wall, r rubble)
       --formation <w>   bot formation weight: heroes keep within their ally auras (score per square outside, default 3; 0 = ignore auras)
@@ -148,6 +149,7 @@ try
                     var m => throw new ArgumentException($"--aurarunemode expects while or once, got '{m}'.")
                 };
                 break;
+            case "--density": BattleMap.Density = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
             case "--mapsize":
                 BattleMap.DefaultSize = int.Parse(Next());
                 if (BattleMap.DefaultSize is < 8 or > 32) throw new ArgumentException("--mapsize must be 8 to 32.");

@@ -199,7 +199,7 @@ What it says (noise 1 to 2 points; one seed):
   and Sorcerer. Cleric stays at about zero at every level. No class rule is changed on this evidence.
 - Parties: the top 10 at level 10 and 20 is the same mix of Bard, Wizard, Sorcerer and Marshal; Scout drops out of the top 3.
 
-Not yet re-measured: items 2 to 6 of 8.1, and a denser map (more walls, narrower rooms) to see whether the ranged drop deepens.
+Not yet re-measured: items 2 to 6 of 8.1, and a denser map (more walls, narrower rooms) to see whether the ranged drop deepens. *(Done: 8.4 to 8.7; the denser map does not deepen the drop.)*
 
 ### 8.4 The small global rules: evidence (roadmap step 4, 2026-11-18)
 
@@ -399,3 +399,49 @@ What it says:
 - **A smaller burst (2) costs about 3 points of pool** and no completions; it is not needed to hold the power back.
 
 Decision: **keep burst 4 and the doubled heal**. cleric.md open question 5 is closed.
+
+### 8.7 Denser map and the rest of the 8.1 list (2026-11-19)
+
+New switch `--density x` multiplies the pillars, wall segments and rubble patches of the rooms map (default 1 = the layouts of 8.3, bit for bit;
+3 = three times as many, roughly 15 % of a 16 × 16 field is wall). A layout is accepted only if every open square can be reached from the west edge, so a
+dense room is never split into sealed areas; it can still have narrow gaps. Class table: 800 fights per row, same seed, `--classes` against the generic
+party fighter, mage, rogue, fighter. The numbers below are today's simulator (the Berserker has its shield, Reality Warp is repriced, the Cleric heals
+twice), so they are **not** comparable with 8.3; compare the two map columns with each other.
+
+Base party win (mean over 2 to 4 monsters), sparse → dense: level 5: 68 → 69, level 10: 64 → 68, level 15: 64 → 66, level 20: 71 → 72.
+
+Mean win change when the class replaces one hero (columns "mean" of `--classes`), sparse (density 1) → dense (density 3):
+
+| class | level 5 | level 10 | level 15 | level 20 |
+|---|---|---|---|---|
+| duelist | +12.5 → +12.2 | +12.0 → +10.4 | +9.7 → +7.7 | +9.6 → +9.8 |
+| berserker | +12.3 → +12.3 | +13.6 → +11.7 | +12.7 → +12.3 | +11.1 → +10.8 |
+| marshal | +10.9 → +10.5 | +13.8 → +12.1 | +15.7 → +14.4 | +24.0 → +22.0 |
+| assassin | +4.5 → +4.3 | +8.7 → +7.0 | +6.8 → +5.3 | +16.0 → +14.9 |
+| scout | +3.3 → +4.3 | +8.4 → +8.1 | +13.1 → +14.7 | +19.2 → +18.9 |
+| bard | +3.6 → +3.3 | +13.3 → +11.7 | +18.0 → +17.5 | +18.3 → +17.8 |
+| wizard | +0.5 → +4.2 | +9.2 → +11.3 | +20.9 → +22.8 | +16.9 → +18.3 |
+| sorcerer | +0.5 → +3.7 | +10.6 → +12.3 | +11.2 → +14.2 | +19.3 → +20.4 |
+| cleric | +0.5 → +2.7 | +3.1 → +3.8 | +5.5 → +9.0 | +6.7 → +8.2 |
+
+What it says (noise 1 to 2 points; one seed):
+
+- **The ranking does not change and the prediction does not hold.** Nothing moves by more than 3 points (the Cleric at level 15, +3.5, is the largest). The ranged and Area
+  classes (Wizard, Sorcerer, Scout) do not lose on the dense map; they gain 1 to 3 points, and the Cleric gains too. Cover helps the heroes as much as the
+  monsters, and line of sight is blocked for the monsters' ranged attacks too. The melee classes do not gain: the Duelist loses about 2 at levels 10 and 15, the
+  Marshal and Bard about 1 to 2. So the map's density is **not** what separates the classes. The earlier doubt ("Wizard, Sorcerer and Scout are probably
+  overrated, melee underrated", roadmap 2.1 item 1) is not supported for density up to 3; what remains is the greedy bot.
+- **Parties:** the best parties of 4 are the same mix on both maps (level 20: Marshal with Bard and Wizard, plus Sorcerer, Scout or Cleric, 77 to 83 % wins; level 10:
+  Bard, Wizard, Sorcerer, Berserker and Marshal in some order, 43 to 48 %). The worst are not changed either.
+- **Status strength (item 4):** Bard, Wizard and Scout are worth 6 to 9 points to their own win rate because of statuses (sparse level 10 / 20: Bard +7.6 / +8.2, Wizard
+  +7.2 / +8.6, Scout +4.4 / +7.6; the Duelist 1 to 2, the Assassin about 1, everyone else 0). On the dense map the value drops by 0.5 to 2 points (Wizard 6.3 / 6.7, Scout 3.8 / 5.8), so density does not
+  inflate it. Larger rooms could not be tried with this tool: the probe ladder with 5 or 6 monsters is lost by every party.
+- **The Scout combo gate (item 3):** `--gate --combobot` costs the Scout 0.5 (level 10) and 1.2 (level 20) points and the Sorcerer 0.1 and 0.5, on the dense map:
+  nothing like the 4 points seen on the empty map. Not worth a rule.
+- **Marshal's Exploit Opening (item 2):** the original +5 / +10 step against the adopted flat +5 is worth +3.3 at level 10 and +0.5 at level 20 on the dense map, as on the
+  sparse one (8.2). The flat +5 stands.
+- Check on the baseline: this session's changes (runes, forced movement, brief statuses, density) do not change the generic base party; the build of the commit before this
+  session gives the same base win rates (68 % at level 5, 64 % at level 10).
+
+Still open from 8.1: the bot is greedy (it rarely chains an at-will into its own passive), and the classes' supports are better judged in the dungeon than in `--classes` (8.6).
+
