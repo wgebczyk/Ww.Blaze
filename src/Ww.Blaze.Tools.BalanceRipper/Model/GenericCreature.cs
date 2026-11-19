@@ -154,6 +154,10 @@ public sealed class AttackSpec
 
     private ForcedMove? _forced;
     private bool _floorHit;
+    private bool _ongoingBrief;
+
+    /// <summary>The ongoing damage of this attack ends at the end of the target's next turn with no save (one tick).</summary>
+    public AttackSpec BriefOngoing() { _ongoingBrief = true; return this; }
 
     /// <summary>The power's hit damage is the floor of 5 (the price of the Stunned rune, powers-and-runes.md 8.4).</summary>
     public AttackSpec FloorHit() { _floorHit = true; return this; }
@@ -224,7 +228,7 @@ public sealed class AttackSpec
         if (_runeOngoing is { } ro) { ongoing = ro.Value; damage -= ro.Hit; bonus += ro.Bonus; }
 
         var results = new List<AttackResult> { new(ResultKind.Damage, Math.Max(5, damage) * _multi) };
-        if (_ongoing || _runeOngoing is not null) results.Add(new AttackResult(ResultKind.OngoingDamage, ongoing, _ongoingKind, "SavingThrow"));
+        if (_ongoing || _runeOngoing is not null) results.Add(new AttackResult(ResultKind.OngoingDamage, ongoing, _ongoingKind, _ongoingBrief ? "EndOfNextTurn" : "SavingThrow"));
         if (Simulation.Statuses.Enabled)
             foreach (var s in _statuses) results.Add(new AttackResult(ResultKind.Status, 0, s.ToString(), "SavingThrow"));
         if (Simulation.Statuses.Enabled)

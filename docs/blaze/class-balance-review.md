@@ -445,3 +445,101 @@ What it says (noise 1 to 2 points; one seed):
 
 Still open from 8.1: the bot is greedy (it rarely chains an at-will into its own passive), and the classes' supports are better judged in the dungeon than in `--classes` (8.6).
 
+
+### 8.8 Classes in dungeon mode (2026-11-19)
+
+New report `--dungeonclasses` (DungeonClassReport.cs): one hero of the generic party (fighter, mage, rogue, fighter) is replaced by the class, and the party plays whole
+dungeon levels (10 rooms, boss door after 6, 1 free surge per fight plus a pool of 5 per hero, Wounds, the boss rule of boss-and-town.md). Every party plays the **same dungeons**
+(paired comparison) with the same dice streams. 1000 dungeons per party, two seeds, levels 5, 10, 15, 20 and 26. Two in-level policies: **rush** (clear 6 rooms, then the boss) and
+**clear all** (all 10 rooms, then the boss; the hard one: the base party completes 20 to 48 %). Numbers are points of completed levels (boss killed) added by the class **in its own
+slot** (Duelist, Berserker, Marshal replace a fighter; Assassin, Scout, Bard a rogue; Wizard, Sorcerer, Cleric the mage), mean of the two seeds (they agree within about 3).
+Base party completes: rush 55 / 77 / 78 / 76 / 82 %, clear all 20 / 35 / 32 / 38 / 48 %, at levels 5 / 10 / 15 / 20 / 26.
+
+| class | rush L5 | L10 | L15 | L20 | L26 | clear all L5 | L10 | L15 | L20 | L26 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| sorcerer | **+27** | **+19** | +19 | **+22** | **+17** | **+35** | **+48** | +45 | **+56** | **+49** |
+| scout | +18 | +13 | **+19** | +19 | +15 | +26 | +31 | **+53** | +47 | +45 |
+| bard | +3 | +7 | +15 | +19 | +15 | +8 | +21 | +44 | +53 | +48 |
+| marshal | 0 | +5 | +15 | +20 | +16 | +6 | +16 | +34 | +45 | +43 |
+| wizard | 0 | +5 | +11 | +14 | +15 | +8 | +16 | +25 | +42 | +43 |
+| assassin | +7 | +7 | +10 | +14 | +13 | +9 | +17 | +21 | +33 | +37 |
+| cleric | +8 | +4 | +8 | +13 | +10 | +16 | +15 | +20 | +33 | +29 |
+| berserker | +6 | +6 | +10 | +11 | +10 | +11 | +12 | +19 | +22 | +24 |
+| duelist | +10 | +6 | +11 | +11 | +6 | +8 | +11 | +22 | +22 | +15 |
+
+What it says:
+
+- **The dungeon is a different test, and it reorders the classes.** Compared with the single fight (8.3 and the table of 2026-11-19): supports and control rise with level (Bard, Marshal, Scout, and the
+  Wizard from level 15), and the melee classes fall behind (Duelist and Berserker are last from level 15). The Cleric's own-slot value at level 20 goes from +5 (one fight) to +13 (rush) and +33
+  (clear all): healing and wards do pay over a level, as 8.6 argued. It is still in the bottom three at every level from 10, and below the Wizard.
+- **Sorcerer is the outlier, at every level.** +27 and +19 against the next class at levels 5 and 10 (Scout +18 and +13) and clear all +48 against +31 at level 10. From level 15 it is in the top group (rush
+  +19 to +22 with Scout, Marshal and Bard) but still first. In one fight its own-slot value is only +7 to +14, about the same as the Wizard's. It also cuts Wounds the most (about −2 per run at level 10,
+  the others −0.5 to −1.5). The lead **does not come from its passives or status effects**: with passives, buffs and statuses all switched off it still adds +25 at level 5 and +15 to 17 at level 10.
+  Rooms of 1 to 2 monsters favour single-target damage over Area (Wizard, +0 to +5 at levels 5 and 10): with 1.5 times the monsters per room the Wizard doubles at level 20 (+13 → +26), but the Sorcerer still leads
+  (+21 → +48). **Cause found in 8.9**: the ongoing damage on its at-will Smoldering Bolt, worth much more to a lone carrier (ongoing damage does not stack) than the rune price measured with four carriers.
+- **Duelist and Berserker**: fine at level 5 (Duelist +10), last from level 15 (rush +10 to +11, clear all +22 against +33 to +53 for the top group); the Duelist is the weakest at level 26 (+6, +15).
+  A heavy-armor melee class with no ranged or Area damage and no support gets the least from a level of many rooms.
+- **Assassin and Cleric** sit in the middle at levels 20 and 26 (+13 to +14 rush) and low before; the Assassin is the weakest rogue class.
+- **Stable between the two policies**: the order of the classes is about the same on rush and clear all; clear all stretches the differences about 2.5 times.
+
+Limits: the generic party is weak in a dungeon (it completes 20 % of clear-all levels at level 5), so every class adds a lot; compare classes with each other. The bot is greedy and never holds a
+heal or an encounter power for the boss. Dungeon rooms are the 1 to 2 monster rooms of dungeon-runs.md 3 (twice the monsters per room: the base party completes 0 %, 1.5 times: 7 to 13 %, so a
+test at those sizes only says "who adds the most to a lost level"). Level 1 and levels 27 to 30 were not run.
+
+### 8.9 Why the Sorcerer leads in dungeon mode (2026-11-19)
+
+8.8 found the Sorcerer first at every level. Ablations (`--ablate`, one change to the Sorcerer's power list at a time; `--dungeonclasses --only sorcerer`, 1000 dungeons,
+seed 12345; Sorcerer's own-slot change in completed levels, rush / clear all, against the base party):
+
+| Sorcerer variant | Level 5 | Level 10 | Level 20 |
+|---|---|---|---|
+| as written | +27.4 / +34.5 | +18.7 / +46.8 | +21.0 / +56.6 |
+| Smoldering Bolt without its ongoing damage (a plain ranged at-will versus Reflex) | +10.0 / +13.6 | +11.1 / +35.4 | +17.3 / +50.1 |
+| no ongoing damage at all (Bolt and Immolate) | +10.0 / +13.6 | +9.2 / +23.8 | +14.3 / +45.4 |
+| Bolt versus AC instead of Reflex | +24.2 / +30.3 | +17.6 / +46.0 | +20.8 / +56.9 |
+| only the Bolt (the other powers have no effect) | +26.3 / +30.2 | +18.5 / +41.0 | +20.5 / +55.3 |
+| Bolt pays 3 more hit damage and 1 attack bonus (`boltpay3`) | +24.2 / +30.3 | +16.9 / +45.3 | +20.0 / +56.3 |
+| Bolt pays 5 more hit damage and 2 attack bonus (`boltpay5`) | +20.5 / +26.4 | +15.8 / +43.5 | +19.2 / +54.7 |
+| Bolt's ongoing lasts one tick, no save (`boltbrief`) | +22.9 / +24.6 | +16.5 / +43.5 | +20.2 / +55.2 |
+
+What it says:
+
+1. **The lead is the ongoing damage on the at-will Smoldering Bolt** (about 17 of the 27 points at level 5, 10 of 19 at level 10 with Immolate, 7 of 21 at level 20). The other powers
+   and the passives are not the cause (only the Bolt gives +26 at level 5; passives, buffs and statuses all off gave +25 in 8.8). Targeting Reflex instead of AC gives 3 points at level 5 and
+   about 1 later. Without ongoing damage the Sorcerer is an ordinary class (+10, +9, +14 on the rush policy).
+2. **The dungeon amplifies it.** One fight shows the same ordering and a smaller size: the Bolt's ongoing is worth +5.3 own win points at level 5, +3.2 at level 10 and +4.8 at level 20 in a single
+   fight (`--classes`), against +17, +7.6 and +3.7 on the rush policy. Ongoing damage is worth most where a level is a chain of short fights against 1 or 2 monsters and every
+   point of HP is carried to the next room, most at level 5.
+3. **Why the rune measurement did not see it: redundancy.** Ongoing damage of the same kind does not stack. In `--runes` all four heroes carried the ongoing at-will, so on most targets it was
+   already there; Ongoing I priced −5 came out right (worth ÷ price 0.8 to 1.0 at-will, powers-and-runes.md 8.2). With **only one hero** carrying it (`--runes --runeone`) the worth is higher:
+   Ongoing I 6.3 to 6.7 (1.3 times its price), Ongoing II 7.5 to 12.1 (1.1 to 1.7), Ongoing III 28 to 31 (1.9 to 2.0). The Sorcerer is the only class with an at-will ongoing, so none of its ongoing damage is wasted.
+4. **At level 5 the formula underpays:** a ranged at-will with ongoing 5 should pay 2 (ranged) + 5 (ongoing) = 7 of its 10 damage, but the 5-point floor holds it at 5, so it pays 5 and gets the
+   ongoing 5 and +1 attack for 3 of the 5 it should give up.
+5. **A higher price does not fix it, and neither does a shorter effect.** 5 more hit damage and 2 attack bonus takes 7 points off at level 5 and 2 to 3 later; one tick of ongoing instead of save-ends
+   takes 4.5 off at level 5 and 1 to 2 later. Only taking the ongoing out of the at-will moves the Sorcerer into the pack.
+
+Candidates (none applied; for you to choose):
+- **A. No ongoing on the at-will.** Smoldering Bolt becomes a plain ranged at-will, the ongoing stays on the encounter powers (Immolate level 10, and Arcane Surge could carry it at level 1). Sorcerer's dungeon
+  lead drops to +10, +9, +14 (rush), in line with Wizard, Cleric, Assassin and below Scout, Marshal and Bard at level 20. Kindling (a damage rider that needs ongoing damage) then has to key off the encounter power.
+- **B. Keep the ongoing, take the rest away**: raise the price of at-will ongoing to what a lone carrier is worth (Ongoing I about −7, II about −10 to −12, III about −20 to −25) and give the class a lower base chassis.
+  Costs: 5 more hit damage is not enough (point 5), so the price would have to be about 10 at level 10, which leaves the at-will with almost no direct damage.
+- **C. Allow at-will ongoing only on a rune** (powers-and-runes.md, priced as in 8.2 with the lone-carrier correction), not as a built-in power; the Sorcerer would pick it. Same as A for the class table.
+- Either way, the Ongoing rune prices of powers-and-runes.md 8.2 (measured with four carriers) are a floor for a party with one or two carriers: a lone carrier is worth 1.3 to 2 times the price.
+
+Not tested: the effect on the rest of the class table after A (the Sorcerer in parties, Kindling), and a Sorcerer with the ongoing moved to Arcane Surge.
+
+**Applied 2026-11-19: candidate A, with the ongoing moved to the level-1 encounter power** (sorcerer.md 3). Smoldering Bolt is now the encounter power with ongoing 5 (hit W − 5, attack +2); the at-will
+is a plain Reflex bolt (Searing Bolt, W − 2); the plain encounter Arcane Surge is gone. Simulator default (`--ablate surgeongoing`; `--ablate none` plays the page before). Of the two ways to
+remove the ongoing from the at-will, this one keeps Kindling alive from level 1 (taking it off the at-will and leaving the ongoing for Immolate at level 10 left it dead for nine levels) and is 2 to 5 points stronger
+(level 5 rush +14.7 against +10.0). Sorcerer's own-slot change, two seeds, 1000 dungeons, before (8.8) → after:
+
+| | Level 5 | Level 10 | Level 15 | Level 20 | Level 26 |
+|---|---|---|---|---|---|
+| rush | +26.8 → +14.4 | +19.1 → +15.0 | +18.5 → +16.6 | +22.3 → +18.8 | +17.0 → +14.2 |
+| clear all | +34.7 → +19.7 | +47.6 → +40.3 | +45.0 → +43.2 | +56.3 → +52.5 | +48.8 → +44.0 |
+| Wounds per run (rush) | −1.4 → −1.0 | −1.9 → −1.8 | −1.9 → −1.8 | −1.8 → −1.7 | −1.7 → −1.4 |
+| single fight, own win | +8.4 → +5.6 | +16.4 → +15.1 | +10.8 → +11.3 | +22.2 → +19.8 | +15.1 → +12.3 |
+
+The Sorcerer now stands in the top group with Scout, Bard and Marshal at every level (level 5: Scout +18, Sorcerer +14, Duelist +10; level 20 rush: Marshal +19.5, Scout and Bard +19, Sorcerer +19; clear all
+level 20: Sorcerer +52.5, Bard +52.5, Scout +47, Marshal +45). **Left over:** at level 10 it is still ahead (rush +15.0 against Scout +12.6; clear all +40.3 against Scout +31), where Smoldering Bolt (ongoing 10)
+and Immolate overlap (ongoing does not stack); sorcerer.md 5 flags it. The rest of the class table (parties, the other classes) was not re-run after the change.

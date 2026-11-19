@@ -31,8 +31,8 @@ Sockets equal the power's tier (levels 1–5 tier 1, 6–10 tier 2, 11–14 tier
 
 | Level | Power | Usage | Kind and target | Hit damage | Effect | Pricing | Sockets |
 |---|---|---|---|---|---|---|---|
-| 1 | **Smoldering Bolt** | at-will | Ranged vs Reflex, range 10 | **5** (floor; W − 7 would be 3); attack +1 | ongoing 5, save ends | −2 Ranged, −5 ongoing | 1 (tier 1) |
-| 1 | **Arcane Surge** | encounter | Ranged vs AC, range 10 | **W** (10) | none, a plain blast | +2 encounter, −2 Ranged | 1 (tier 1) |
+| 1 | **Searing Bolt** | at-will | Ranged vs Reflex, range 10 | **W − 2** (8) | none, a plain blast | −2 Ranged | 1 (tier 1) |
+| 1 | **Smoldering Bolt** | encounter | Ranged vs AC, range 10 | **W − 5** (5, the floor, at level 1); attack +2 | ongoing 5, save ends | +2 encounter, −2 Ranged, −5 ongoing | 1 (tier 1) |
 | 5 | **Frost Lance** | encounter | Ranged vs Fortitude, range 10 | **W − 1** (9) | slowed, save ends | +2 encounter, −2 Ranged, −1 slowed | 1 (tier 1) |
 | 10 | **Immolate** | encounter | Ranged vs Reflex, range 10 | **W − 6** (9); attack +2 | ongoing 10, save ends | +2 encounter, −2 Ranged, −6 ongoing | 2 (tier 2) |
 | 20 | **Twin Bolts** | encounter | Ranged vs AC, two attacks, range 10 | **W − 4 each** (26 + 26); attack −1 on each | multi-attack | +2 encounter, −2 Ranged, −4 multi | 5 (tier 5) |
@@ -41,7 +41,10 @@ Sockets equal the power's tier (levels 1–5 tier 1, 6–10 tier 2, 11–14 tier
 Notes:
 
 - **Ongoing** damage follows the usual steps (5 up to level 9, 10 from level 10, 20 from level 16). Smoldering Bolt's ongoing value
-  changes with level (hit damage stays at the floor 5), and Immolate rises to ongoing 20 at level 16 with hit damage W − 9.
+  changes with level (hit damage W − 5, W − 6 from ongoing 10, W − 9 from ongoing 20), and Immolate rises to ongoing 20 at level 16 with hit damage W − 9.
+- **Changed 2026-11-19: no ongoing on an at-will** (class-balance-review.md 8.9). The class used to have Smoldering Bolt as an at-will with ongoing 5 at the floor hit of 5, and an
+  encounter Arcane Surge (W, plain). Ongoing damage of the same kind does not stack, so a lone carrier gets all of it, and an at-will refreshes it every round: the Sorcerer led the dungeon test by
+  10 to 13 points at every level. Now the at-will is a plain Reflex bolt and the ongoing sits on the level-1 encounter power; Kindling still works from level 1 (it needs an ongoing from you).
 - **Rune categories:** Smoldering Bolt and Immolate hold a damage effect (ongoing), Frost Lance a status, Twin Bolts a multi-attack.
   At most one rune per category per power (powers-and-runes.md 4), so a built-in effect blocks the rune of its category unless a
   rune may replace it (powers-and-runes.md 9.7, open).
@@ -71,11 +74,12 @@ At levels **8, 12, 18 and 23** the player picks one of the class's powers (attac
    Bolts) do not exist yet (powers-and-runes.md 7). Overcharge and Arcane Ward need reactions or once-per-fight use.
 4. **Mage-dominance watch** (dungeon-runs.md 6.3): mages kite for free on the empty map, so the class is probably inflated in the
    simulation. Sorcerer, as the offense mage, is the first to check once positioning exists.
-5. **Ongoing floor:** Smoldering Bolt's hit damage is held at the floor 5 and pays in ongoing (and attack +1); verify that the
-   at-will's total damage per round is not above the baseline.
+5. **Ongoing floor:** at levels 1 to 5 Smoldering Bolt reaches the hit floor of 5 exactly (W − 5), so the price is paid in full; the earlier at-will version paid only 3 of its 5 (class-balance-review.md 8.9).
+   **Overlap:** from level 10 Smoldering Bolt (ongoing 10) and Immolate are both single-target encounter ongoing powers; ongoing does not stack, so the second adds little. Consider giving Immolate another
+   effect or moving it, and re-measure: the Sorcerer is still about 2 points (rush) and 9 points (clear all) ahead of the next class at level 10.
 6. **Weak Reflex** (Cloth armor) against Area attacks; Arcane Ward is the only mitigation, and it is a single-attack reaction.
-7. **Kindling and ongoing** stack: an at-will ongoing target takes +5 (+10) on every other attack, so the class's sustained damage is
-   high on a single target. Check against large groups (it is a single-target class) and bosses.
+7. **Kindling and ongoing:** an ongoing target takes +5 (+10) on every other attack until it saves. The ongoing now comes from an encounter power, so Kindling pays once per fight per target
+   instead of every round. Check against large groups (it is a single-target class) and bosses.
 8. **Level distribution** of powers (1, 1, 5, 10, 20, 26), the passive levels (1, 3, 15, 29) and the upgrades (8, 12, 18, 23) are drafts, see [level-progression.md](../level-progression.md).
 
 ## 6. Open points

@@ -29,6 +29,10 @@ to the Duelist page, races.md and rules.md.
    lose (Wizard, Sorcerer, Scout gain 1 to 3) and the melee classes do not gain, so map density is not what separates the classes. The earlier doubt about
    Wizard, Sorcerer and Scout being overrated is not supported; what is left is the greedy bot and the single-fight test (supports are better judged in the dungeon, 8.6).
    The Scout combo gate and the Marshal's step were rechecked on the dense map and need no rule (8.7).
+   **In dungeon mode** (`--dungeonclasses`, class-balance-review.md 8.8, 2026-11-19) the order changes: supports and control rise with level, Duelist and Berserker fall to the bottom
+   from level 15, the Cleric's value triples but stays in the bottom three, and the **Sorcerer is a clear outlier at every level** (+27 and +19 completed-level points at levels 5 and 10 against +18 and +13
+   for the next class), because of the ongoing damage on its at-will bolt (class-balance-review.md 8.9: a lone carrier gets all of it, and the dungeon amplifies it). **Fixed 2026-11-19:** the ongoing moved to the level-1
+   encounter power, the at-will is plain; the Sorcerer is now in the top group (rush +14 to +19), still about 2 to 9 points ahead at level 10 (Smoldering Bolt and Immolate overlap).
 2. **Simulator gaps:** marks, shifts, Evasive Roll, Spell Mastery and Iron Counter are now played (class-balance-review.md 8.5). Push, pull and slide
    (forced movement) are built since 2026-11-19 for the rune tests only; no class power uses them and they have no value without terrain
    effects (powers-and-runes.md 8.3). The bot is greedy: it rarely chains an at-will into its own passive, and it never uses a status at-will

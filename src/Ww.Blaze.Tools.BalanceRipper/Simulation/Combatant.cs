@@ -231,9 +231,11 @@ public sealed class Combatant
 
     public int OngoingValue(string kind) => _ongoing.TryGetValue(kind, out var o) ? o.Value : 0;
 
-    public void ApplyOngoing(string kind, int value, Combatant source, bool atWill = false)
+    private readonly HashSet<string> _ongoingBrief = new(); // ongoing damage that ends at the end of the creature's next turn with no save (--ablate boltbrief): exactly one tick
+
+    public void ApplyOngoing(string kind, int value, Combatant source, bool atWill = false, bool brief = false)
     {
-        if (OngoingValue(kind) < value) _ongoing[kind] = (value, source, atWill); // same-kind effects don't stack
+        if (OngoingValue(kind) < value) { _ongoing[kind] = (value, source, atWill); if (brief) _ongoingBrief.Add(kind); else _ongoingBrief.Remove(kind); } // same-kind effects don't stack
     }
 
     public void TakeDamage(int amount, Combatant? source)
@@ -275,6 +277,6 @@ public sealed class Combatant
     {
         if (_ongoing.Count == 0) return;
         foreach (var key in _ongoing.Keys.ToArray())
-            if (rng.Next(1, 21) >= Rules.SaveThreshold) _ongoing.Remove(key);
+            if (_ongoingBrief.Remove(key) || rng.Next(1, 21) >= Rules.SaveThreshold) _ongoing.Remove(key);
     }
 }

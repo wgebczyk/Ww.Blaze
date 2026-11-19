@@ -91,6 +91,10 @@ public static class RuneReport
     /// <summary>Tool switch <c>--runegrid a,b,c</c>: replaces the calibration grid (plain hit-damage changes) of both usages.</summary>
     public static void SetGrid(int[] grid) { GridAtWill = grid; GridEncounter = grid; }
 
+    /// <summary>Tool switch <c>--runeone</c>: only the first hero of the party carries the test power (default: all four, so the same effect on a target comes from several heroes and
+    /// effects that do not stack, such as ongoing damage, are partly wasted).</summary>
+    public static bool OnlyFirst { get; set; }
+
     /// <summary>Which test powers to play: both (default), at-will or encounter. Tool switch <c>--runeusage</c>.</summary>
     public static string Usage { get; set; } = "both";
 
@@ -120,7 +124,7 @@ public static class RuneReport
                         var rooms = DungeonReport.LadderRooms(lcfg, classes.Length, seed, 4);
                         (double Lost, double Win) Play(Action<AttackSpec> variant)
                         {
-                            var defs = classes.Select(c => Build(level, c, atWill, variant)).ToArray();
+                            var defs = classes.Select((c, i) => Build(level, c, atWill, OnlyFirst && i > 0 ? (_ => { }) : variant)).ToArray();
                             var ladder = DungeonReport.Ladder(defs, rooms, runs, seed, threads);
                             return (ladder.Where(s => s.Name != "boss room").Average(s => s.HpLost) * 100,
                                     ladder.Where(s => s.Name is "2 monsters" or "3 monsters" or "4 monsters").Average(s => s.Win) * 100);

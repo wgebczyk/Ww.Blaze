@@ -46,6 +46,11 @@ public static class HeroClasses
         _ => a.HitDamage(plainHit)
     };
 
+    /// <summary>Tool switch <c>--ablate</c>: the Sorcerer's power list. Default <c>surgeongoing</c> = the class page since 2026-11-19 (class-balance-review.md 8.9: no ongoing damage on the at-will;
+    /// the at-will is a plain ranged attack versus Reflex and the level-1 encounter power carries the ongoing). <c>none</c> = the page before (at-will Smoldering Bolt with ongoing) and experiments: none; boltplain (Smoldering Bolt without its ongoing damage, a plain ranged at-will versus Reflex);
+    /// boltac (Smoldering Bolt versus AC instead of Reflex); surgeongoing (the Bolt is a plain at-will, Arcane Surge carries the ongoing); boltbrief (the Bolt's ongoing lasts until the end of the target's next turn, one tick); boltpay3 / boltpay5 (the Bolt pays 3 / 5 more hit damage and 1 / 2 attack bonus); noongoing (no ongoing damage on Smoldering Bolt and Immolate); onlybolt (only the at-will Smoldering Bolt, no other power).</summary>
+    public static string Ablate { get; set; } = "surgeongoing";
+
     // ------------------------------------------------------------------ Fighter
 
     public static HeroArchetype Duelist { get; } = new("duelist", A, M, I, ArmorFamily.Heavy, +10, AttackKind.Melee, Same(A), false,
@@ -132,10 +137,18 @@ public static class HeroClasses
 
     public static HeroArchetype Sorcerer { get; } = new("sorcerer", I, M, A, ArmorFamily.Cloth, -10, AttackKind.Ranged, Same(I), true,
     [
-        Ranged(1, a => a.AtWill().Versus(Defense.Reflex).WithOngoing()), // Smoldering Bolt
-        Ranged(1, a => a.HitDamage(0)),                                 // Arcane Surge
-        Ranged(5, a => a.Versus(Defense.Fortitude).HitDamage(-1).Status(Status.Slowed)),      // Frost Lance (slowed)
-        Ranged(10, a => a.Versus(Defense.Reflex).WithOngoing()),        // Immolate
+        Ranged(1, a =>
+        {
+            if (Ablate is "boltplain" or "noongoing" or "surgeongoing") a.AtWill().Versus(Defense.Reflex);
+            else if (Ablate == "boltac") a.AtWill().WithOngoing();
+            else if (Ablate == "boltbrief") a.AtWill().Versus(Defense.Reflex).WithOngoing().BriefOngoing();   // one tick of ongoing, no save, same price
+            else if (Ablate == "boltpay3") a.AtWill().Versus(Defense.Reflex).WithOngoing().Pay(3, -1);   // priced as if alone: 3 more hit damage, the +1 bonus of the ongoing rune cancelled
+            else if (Ablate == "boltpay5") a.AtWill().Versus(Defense.Reflex).WithOngoing().Pay(5, -2);
+            else a.AtWill().Versus(Defense.Reflex).WithOngoing();
+        }), // Searing Bolt (at-will, plain, versus Reflex); the earlier Smoldering Bolt with ongoing is --ablate none
+        Ranged(1, a => { if (Ablate == "surgeongoing") a.WithOngoing(); else if (Ablate != "onlybolt") a.HitDamage(0); else a.HitDamage(-99); }),                                 // Smoldering Bolt (encounter, ongoing); the earlier plain Arcane Surge is --ablate none
+        Ranged(5, a => { if (Ablate != "onlybolt") a.Versus(Defense.Fortitude).HitDamage(-1).Status(Status.Slowed); else a.HitDamage(-99); }),      // Frost Lance (slowed)
+        Ranged(10, a => { if (Ablate == "noongoing") a.Versus(Defense.Reflex); else if (Ablate == "onlybolt") a.HitDamage(-99); else a.Versus(Defense.Reflex).WithOngoing(); }),        // Immolate
         Ranged(20, a => a.HitDamage(-4).Bonus(-1).Multi(2)),            // Twin Bolts
         Ranged(26, a => a.HitDamage(0)),                                // Disintegrate
     ],

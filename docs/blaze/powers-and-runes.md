@@ -203,6 +203,9 @@ What the corrected numbers say:
 - **Encounter powers get more out of Ongoing than at-will powers** (about 1.5 times, all three tiers). An at-will ongoing on a target that
   already has it adds nothing, so its repeats are wasted; a one-use power delivers all of it. Candidate: Ongoing on an encounter power
   costs 7 / 11 / 30 (I / II / III) instead of 5 / 7 / 25.
+- **The Ongoing numbers are a floor for a party with one or two carriers.** All four heroes carried the ongoing in these runs; ongoing damage of the same kind does not stack, so most of it was
+  wasted. With one carrier (`--runes --runeone`) the at-will worth is 1.3 times the price for Ongoing I, 1.1 to 1.7 for II and about 2 for III, and in a dungeon an at-will ongoing is worth far more than
+  that (class-balance-review.md 8.9: the Sorcerer's lead). Treat the at-will Ongoing prices as too low for a unique carrier.
 - The Heal prices hold. At-will heals stay barred.
 - Multi-attack at level 25 is overpriced by about a third and at levels 5 to 20 underpriced by 25 to 90 %: a flat "(W − 2) ÷ 2" is too
   coarse, but the noise (±3) is as large as the gaps. Do not tune it further until the bot plays a multi-attack as two rolls.

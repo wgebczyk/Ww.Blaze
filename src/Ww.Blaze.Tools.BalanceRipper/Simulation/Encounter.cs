@@ -521,7 +521,7 @@ public sealed class Encounter
         foreach (var r in atk.Results)
         {
             if (r.Kind == ResultKind.Damage) direct += r.Value + Passives.Damage(c, consume: false);
-            else ongoing += Math.Max(0, r.Value - target.OngoingValue(r.DamageKind ?? "")) * Rules.OngoingTicks;
+            else ongoing += Math.Max(0, r.Value - target.OngoingValue(r.DamageKind ?? "")) * (r.EndOn == "EndOfNextTurn" ? 1 : Rules.OngoingTicks);
         }
         double expected = Math.Min(p * (direct + ongoing), target.Hp);
         foreach (var r in atk.Results)
@@ -576,7 +576,7 @@ public sealed class Encounter
                 extra = 0; // the package is added once, to the attack's damage
             }
             else if (r.Kind == ResultKind.Status) target.ApplyStatus(Enum.Parse<Status>(r.DamageKind!), self, atk.Usage == AttackUsage.AtWill, brief: r.EndOn == "EndOfNextTurn");
-            else target.ApplyOngoing(r.DamageKind ?? "", r.Value + Passives.OngoingBonus(self), self, atk.Usage == AttackUsage.AtWill);
+            else target.ApplyOngoing(r.DamageKind ?? "", r.Value + Passives.OngoingBonus(self), self, atk.Usage == AttackUsage.AtWill, brief: r.EndOn == "EndOfNextTurn");
             if (!target.Alive) break;
         }
         if (atk.Forced is { } forced && target.Alive) ForceMove(self, target, forced);
