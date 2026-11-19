@@ -19,7 +19,19 @@ public static class Statuses
     public const int MarkedPenalty = 2;
 
     /// <summary>The bot values a status at the damage the power gave up for it (the design price, powers-and-runes.md 3.1), so it is neutral about a status power.</summary>
-    public static double Price(Status s) => s switch
+    /// <summary>Tool switch <c>--statusvalue name=x</c>: the bot values the status at x damage instead (to make it use a status power it would pass over).</summary>
+    public static Dictionary<Status, double> Overrides { get; } = new();
+
+    /// <summary>What the bot counts for a status on a hit. A one-turn Stun (ends at the end of the target's next turn, no save; the Stunned rune and Reality Warp, powers-and-runes.md 8.4)
+    /// is worth what the rule charges for it: the plain encounter hit of the attacker's level minus the floor of 5.</summary>
+    public static double Value(Status s, bool brief, int level) =>
+        Overrides.TryGetValue(s, out var o) ? o
+        : brief && s == Status.Stunned ? Model.Baseline.WeaponDamage(Model.Baseline.WeaponTierForLevel(level)) + 2 - 5
+        : Price0(s);
+
+    public static double Price(Status s) => Overrides.TryGetValue(s, out var o) ? o : Price0(s);
+
+    private static double Price0(Status s) => s switch
     {
         Status.Slowed => 1, Status.Immobilized => 1, Status.Dazed => 2, Status.Weakened => 2,
         Status.Stunned => 3, Status.Blinded => 3, Status.Marked => 1, _ => 7

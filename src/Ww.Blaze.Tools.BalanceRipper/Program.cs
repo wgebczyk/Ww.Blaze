@@ -72,6 +72,8 @@ const string Usage = """
       --combobot        experiment: the bot values an attack that creates the condition of its own passive (Exploit Snare, Kindling) for the bonus it earns later
       --inspire <m>     experiment: Marshal's Inspire Greatness, default | flat (+5 at every level) | fight (once per fight) | flatfight
       --nopassives      class passives are not built into heroes (the baseline for measuring them)
+      --runes           measure the shape runes the sim can model (Ongoing, Heal, Multi-attack) against the plain power: every hero of --party
+                        carries the test power, plain versus socketed, on the probe ladder (--runs default 1500; --only ongoing,heal,multi,status,movement or a rune name; --runeusage atwill|encounter|both; --runeprices old|new; --stunmode / --warpmode aswritten|rune|plain re-price Silent Kill / Reality Warp (Reality Warp default: rune); --statusvalue stunned=30 makes the bot value a status at that many damage)
       --parties         play every party of --size different classes (default 4: 126 parties) and rank them; also shows what each class adds
                         and how the buff stacking rule (--stackbuffs) changes parties with several buffers (--runs default 300)
         --size <n>      party size for --parties (default 4)
@@ -88,7 +90,7 @@ const string Usage = """
 
 string? dataDir = null, csv = null, heroes = null;
 int runs = 1000, seed = 12345;
-bool runsSet = false, dungeon = false, probe = false, races = false, classes = false, parties = false;
+bool runsSet = false, dungeon = false, probe = false, races = false, classes = false, parties = false, runesMode = false;
 int partySize = 4;
 string[]? only = null;
 int? threads = null;
@@ -176,6 +178,19 @@ try
             case "--races": dungeon = true; races = true; break;
             case "--classes": dungeon = true; classes = true; break;
             case "--parties": dungeon = true; parties = true; break;
+            case "--runes": dungeon = true; runesMode = true; break;
+            case "--runeprices": RuneReport.OldPrices = Next().ToLowerInvariant() == "old"; break;
+            case "--runegrid": RuneReport.SetGrid(Next().Split(',').Select(int.Parse).ToArray()); break;
+            case "--statusvalue":
+                foreach (var kv in Next().Split(','))
+                {
+                    var parts = kv.Split('=');
+                    Statuses.Overrides[Enum.Parse<Status>(parts[0], ignoreCase: true)] = double.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture);
+                }
+                break;
+            case "--stunmode": HeroClasses.Stun = Enum.Parse<HeroClasses.StunMode>(Next(), ignoreCase: true); break;
+            case "--warpmode": HeroClasses.Warp = Enum.Parse<HeroClasses.StunMode>(Next(), ignoreCase: true); break;
+            case "--runeusage": RuneReport.Usage = Next().ToLowerInvariant(); break;
             case "--size": partySize = int.Parse(Next()); break;
             case "--nobuffs": AllyEffects.Enabled = false; break;
             case "--stackbuffs": AllyEffects.Stack = true; break;
@@ -244,6 +259,12 @@ if (dungeon)
         {
             if (!runsSet) runs = 400;
             RaceReport.Run(cfg, party.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries), distribution, runs, seed, threads, Console.Out, only);
+            return 0;
+        }
+        if (runesMode)
+        {
+            if (!runsSet) runs = 1500;
+            RuneReport.Run(cfg, party.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries), runs, seed, threads, Console.Out, only);
             return 0;
         }
         if (parties)

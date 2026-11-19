@@ -61,7 +61,9 @@ Proposal: the highest bonus of each type applies, or ally attack bonuses are cap
 
 - **Immobilized** costs −1, the same as slowed, but is much stronger; it is also the Scout's at-will rider, applied every round for −1.
 - **Close and Area statuses** pay the same price as single-target ones. Reality Warp (an Area stun, −3) hits several enemies for the
-  price of one, and cost is not additive across monsters (dungeon-runs.md 3).
+  price of one, and cost is not additive across monsters (dungeon-runs.md 3). **Measured and repriced 2026-11-19** (powers-and-runes.md 8.4): as written it was
+  worth 5 to 10 win points above a plain power at levels 20 and 25; it now pays the Stunned rune price (hit 5, −2 attack, a one-turn stun) and the Wizard
+  loses 4 to 5 own-slot win points (level 20 +25.9 → +20.4, level 25 +21.5 → +17.3). Silent Kill (single target) measured +1 to +2 and is unchanged.
 - **Weakened** appears on four classes (Duelist level 20, Wizard 10, Bard 5, Berserker 10) at the same price; check the price and the
   overlap between players.
 - **Dominated** costs −7 (W − 7 = 23 at level 20), which is cheap for taking an enemy out.

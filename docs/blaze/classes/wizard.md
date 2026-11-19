@@ -35,7 +35,7 @@ Sockets equal the power's tier (levels 1–5 tier 1, 6–10 tier 2, 11–14 tier
 | 1 | **Binding Mist** | encounter | Area burst 1 within range 8, vs Reflex | **W − 2** (8) | immobilized, save ends | +2 encounter, −3 Area, −1 immobilized | 1 (tier 1) |
 | 5 | **Gravity Well** | encounter | Area burst 2 within range 8, vs Fortitude | **W − 2** (8) | pull 2 toward the center | +2 encounter, −3 Area, −1 pull | 1 (tier 1) |
 | 10 | **Withering Wave** | encounter | Close blast 4 vs Fortitude | **W − 3** (12); attack −2 | weakened, save ends | +2 encounter, −3 Close, −2 weakened | 2 (tier 2) |
-| 20 | **Reality Warp** | encounter | Area burst 3 within range 10, vs Will | **W − 4** (26) | stunned, save ends | +2 encounter, −3 Area, −3 stunned *(design price)* | 5 (tier 5) |
+| 20 | **Reality Warp** | encounter | Area burst 3 within range 10, vs Will | **5** (the floor); attack −2 | stunned **until the end of its next turn, no save** | the Stunned rune price (powers-and-runes.md 8.4): the hit down to the floor, −2 attack; repriced 2026-11-19, was W − 4 (26) with a save-ends stun | 5 (tier 5) |
 | 26 | **Singularity** | encounter | Area burst 3 within range 10, vs Reflex | **W − 3** (32) | pull 2 toward the center, immobilized, save ends | +2 encounter, −3 Area, −1 pull, −1 immobilized | 6 (tier 6) |
 
 Notes:
@@ -72,7 +72,9 @@ At levels **8, 12, 18 and 23** the player picks one of the class's powers (attac
    several monsters and the map has no obstacles. The Wizard is where that effect is largest: check it first once positioning and
    line of sight exist, and treat any remaining lead as a balance question (ranged damage, frail HP, Cloth armor).
 4. **Area attacks hit several targets, but are priced like a single target.** Cost is not additive (dungeon-runs.md 3): a pricing of
-   −3 for Area may be too low if rooms contain 2 or more monsters. Reality Warp (an Area stun) is the most exposed.
+   −3 for Area may be too low if rooms contain 2 or more monsters. Reality Warp (an Area stun) was the most exposed: measured 2026-11-19 it was worth
+   5 to 10 win points and 10 points of party HP more than a plain power, and was repriced (powers-and-runes.md 8.4). Re-measured, it is about 1 to 2.5
+   win points above a plain power, and the Wizard (own slot at level 20: +25.9 → +20.4, at level 25: +21.5 → +17.3) now stands with Marshal, Scout, Sorcerer and Bard.
 5. **Frail HP is very low early.** Baseline 15 HP at level 1 and frail −10 leaves 5 HP (see the Sorcerer page, needs tuning 2).
 6. **Weak Reflex** (Cloth armor) is partly covered by Shimmering Barrier, but only against Close and Area attacks; single-target
    Reflex attackers are not covered.

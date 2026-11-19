@@ -62,6 +62,10 @@ public sealed class GenericHero
     public GenericHero Named(string name) { _name = name; return this; }
     public GenericHero NoShield() { _shield = false; return this; }
 
+    private Action<AttackSpec>? _basicConfigure;
+    /// <summary>Rune measurement only: configures the basic attack (the rules give it no sockets).</summary>
+    public GenericHero Basic(Action<AttackSpec> configure) { _basicConfigure = configure; return this; }
+
     public GenericHero Balanced() { _distribution = Distribution.Balanced; return this; }
     public GenericHero StackedPrimary() { _distribution = Distribution.StackedPrimary; return this; }
     public GenericHero StackedPair() { _distribution = Distribution.StackedPair; return this; }
@@ -123,7 +127,9 @@ public sealed class GenericHero
         int accuracy = Baseline.WeaponAccuracy(weaponTier);
 
         // attacks: the basic one first, then the powers
-        var specs = new List<AttackSpec> { new(_archetype.BasicKind, isBasic: true) };
+        var basicSpec = new AttackSpec(_archetype.BasicKind, isBasic: true);
+        _basicConfigure?.Invoke(basicSpec);
+        var specs = new List<AttackSpec> { basicSpec };
         specs.AddRange(_powers);
         var attacks = new List<AttackDefinition>();
         var counters = new Dictionary<(AttackKind, bool), int>();

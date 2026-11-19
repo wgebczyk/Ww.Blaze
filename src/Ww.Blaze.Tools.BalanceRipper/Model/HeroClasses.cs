@@ -32,6 +32,20 @@ public static class HeroClasses
     public static int MassRenewalBurst { get; set; } = 4;
     public static double MassRenewalScale { get; set; } = 2;
 
+    /// <summary>Tool switches <c>--stunmode</c> (Silent Kill) and <c>--warpmode</c> (Reality Warp): the two level-20 powers with a Stun. aswritten: a save-ends Stun for hit -1 / -4 (the class pages
+    /// before 2026-11-19); rune: the Stunned rune price of powers-and-runes.md 8.4 (a one-turn Stun, hit damage 5, -2 attack); plain: a plain encounter power without the Stun.
+    /// Reality Warp is repriced to the rune rule since 2026-11-19 (default rune); Silent Kill stays as written.</summary>
+    public enum StunMode { AsWritten, Rune, Plain }
+    public static StunMode Stun { get; set; } = StunMode.AsWritten;
+    public static StunMode Warp { get; set; } = StunMode.Rune;
+
+    private static AttackSpec Stunning(AttackSpec a, StunMode mode, int writtenHit, int plainHit) => mode switch
+    {
+        StunMode.AsWritten => a.HitDamage(writtenHit).Status(Status.Stunned),
+        StunMode.Rune => a.FloorHit().Bonus(-2).StatusBrief(Status.Stunned),
+        _ => a.HitDamage(plainHit)
+    };
+
     // ------------------------------------------------------------------ Fighter
 
     public static HeroArchetype Duelist { get; } = new("duelist", A, M, I, ArmorFamily.Heavy, +10, AttackKind.Melee, Same(A), false,
@@ -76,7 +90,7 @@ public static class HeroClasses
         Melee(1, a => a.WithOngoing()),                                 // Bleeding Strike
         Melee(5, a => a.HitDamage(0).ShiftAfter(2)),                   // Vanishing Strike (shift 2 after)
         Melee(10, a => a.HitDamage(-2).Bonus(-1).Multi(2)),             // Twin Fangs
-        Melee(20, a => a.HitDamage(-1).Status(Status.Stunned)),                                // Silent Kill (stunned)
+        Melee(20, a => Stunning(a, Stun, -1, +2)),                                // Silent Kill (stunned)
         Melee(26, a => a.WithOngoing()),                                // Lethal Garrote
     ],
     Passives: [(1, Passives.Opportunist), (3, Passives.SlipAway), (15, Passives.ShadowStep), (29, Passives.DeadlyPrecision)]);
@@ -111,7 +125,7 @@ public static class HeroClasses
         Area(1, a => a.Area(radius: 1, within: 8).HitDamage(-2).Status(Status.Immobilized)),       // Binding Mist (immobilized)
         Area(5, a => a.Area(radius: 2, within: 8).Versus(Defense.Fortitude).HitDamage(-2)), // Gravity Well (pull)
         Close(10, a => a.Blast(4).Versus(Defense.Fortitude).HitDamage(-3).Bonus(-2).Status(Status.Weakened)), // Withering Wave (weakened)
-        Area(20, a => a.Area(radius: 3, within: 10).Versus(Defense.Will).HitDamage(-4).Status(Status.Stunned)), // Reality Warp (stunned)
+        Area(20, a => Stunning(a.Area(radius: 3, within: 10).Versus(Defense.Will), Warp, -4, -1)), // Reality Warp (stunned)
         Area(26, a => a.Area(radius: 3, within: 10).HitDamage(-3).Status(Status.Immobilized)),     // Singularity (pull, immobilized)
     ],
     Passives: [(1, Passives.SpellFocus), (3, Passives.ShimmeringBarrier), (15, Passives.SpellMastery), (29, Passives.GreaterBarrier)]);

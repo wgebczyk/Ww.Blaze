@@ -91,6 +91,8 @@ public sealed class AttackSpec
     private int _multi = 1;
     private int _shiftBefore, _shiftAfter;
     private bool _counter;
+    private int _runeHit, _runeBonus;
+    private (int Value, int Hit, int Bonus)? _runeOngoing;
     private readonly List<Simulation.Status> _statuses = new();
     private readonly List<Simulation.AllyEffect> _ally = new();
 
@@ -148,6 +150,33 @@ public sealed class AttackSpec
     /// <summary>Multi-attack approximated as one attack with n times the damage (same expected damage, more variance).</summary>
     public AttackSpec Multi(int attacks) { _multi = attacks; return this; }
 
+    // ---- shape runes (powers-and-runes.md 3): the rune's hit cost and bonus adjustment are applied to the power it sits in ----
+
+    private ForcedMove? _forced;
+    private bool _floorHit;
+
+    /// <summary>The power's hit damage is the floor of 5 (the price of the Stunned rune, powers-and-runes.md 8.4).</summary>
+    public AttackSpec FloorHit() { _floorHit = true; return this; }
+    private readonly List<Simulation.Status> _briefStatuses = new();
+
+    /// <summary>The attack adds a status on a hit that ends at the end of the target's next turn, with no save (a one-turn Stun).</summary>
+    public AttackSpec StatusBrief(Simulation.Status status) { _briefStatuses.Add(status); return this; }
+
+    /// <summary>Movement rune: the target that is hit is pushed, pulled or slid up to <paramref name="distance"/> squares.</summary>
+    public AttackSpec Forced(ForcedKind kind, int distance) { _forced = new ForcedMove(kind, distance); return this; }
+
+    /// <summary>Raw price: hit damage minus <paramref name="hit"/>, attack bonus plus <paramref name="bonus"/> (a negative hit cost is a damage bonus; used to calibrate).</summary>
+    public AttackSpec Pay(int hit, int bonus = 0) { _runeHit += hit; _runeBonus += bonus; return this; }
+
+    /// <summary>Ongoing rune: ongoing damage of <paramref name="value"/>, save ends, for the given hit cost and bonus adjustment.</summary>
+    public AttackSpec RuneOngoing(int value, int hit, int bonus) { _runeOngoing = (value, hit, bonus); return this; }
+
+    /// <summary>Heal rune: on a hit the most hurt ally within 5 regains <paramref name="amount"/>.</summary>
+    public AttackSpec RuneHeal(int amount, int hit, int bonus) { Ally(Simulation.AllyEffectKind.Heal, amount, Simulation.AllyScope.OneAlly); return Pay(hit, bonus); }
+
+    /// <summary>Multi-attack rune: two attacks, each with the reduced hit damage (modelled as one attack with double damage).</summary>
+    public AttackSpec RuneMulti(int hit, int bonus) { _multi = 2; return Pay(hit, bonus); }
+
     /// <param name="baseBonus">Attack bonus before pricing, by target defense. Default: the level baseline.</param>
     /// <param name="baseDamage">Hit damage before pricing. Default: the level's basic damage.</param>
     internal AttackDefinition Build(int level, string id, Func<Defense, int>? baseBonus = null, int? baseDamage = null)
@@ -189,10 +218,17 @@ public sealed class AttackSpec
             bonus += Baseline.OngoingBonusAdjustment(usage);
         }
 
+        if (_floorHit) damage = 5;
+        damage -= _runeHit;
+        bonus += _runeBonus;
+        if (_runeOngoing is { } ro) { ongoing = ro.Value; damage -= ro.Hit; bonus += ro.Bonus; }
+
         var results = new List<AttackResult> { new(ResultKind.Damage, Math.Max(5, damage) * _multi) };
-        if (_ongoing) results.Add(new AttackResult(ResultKind.OngoingDamage, ongoing, _ongoingKind, "SavingThrow"));
+        if (_ongoing || _runeOngoing is not null) results.Add(new AttackResult(ResultKind.OngoingDamage, ongoing, _ongoingKind, "SavingThrow"));
         if (Simulation.Statuses.Enabled)
             foreach (var s in _statuses) results.Add(new AttackResult(ResultKind.Status, 0, s.ToString(), "SavingThrow"));
+        if (Simulation.Statuses.Enabled)
+            foreach (var s in _briefStatuses) results.Add(new AttackResult(ResultKind.Status, 0, s.ToString(), "EndOfNextTurn"));
 
         return new AttackDefinition(
             Id: id,
@@ -209,6 +245,7 @@ public sealed class AttackSpec
             AllyEffects: Simulation.AllyEffects.Enabled && _ally.Count > 0 ? _ally.ToArray() : null,
             ShiftBefore: _shiftBefore,
             ShiftAfter: _shiftAfter,
-            CounterBasic: _counter);
+            CounterBasic: _counter,
+            Forced: _forced);
     }
 }

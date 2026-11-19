@@ -96,12 +96,14 @@ public sealed class Combatant
     public bool HasSlowOrImmobilize(Combatant viewer, bool countAtWill) =>
         _status.Any(kv => kv.Key is Status.Slowed or Status.Immobilized && (countAtWill || kv.Value.Source != viewer || !kv.Value.AtWill));
     public bool LosesTurn => HasStatus(Status.Stunned) || HasStatus(Status.Dominated);
-    public void ApplyStatus(Status s, Combatant source, bool atWill = false)
+    private readonly HashSet<Status> _brief = new(); // statuses that end at the end of the creature's next turn with no save (Marked; rune test: a one-turn Stun)
+
+    public void ApplyStatus(Status s, Combatant source, bool atWill = false, bool brief = false)
     {
         if (s == Status.Dominated && Def.ImmuneDominated) return; // bosses cannot be Dominated
         // a creature is marked by one source at a time: a new mark from another creature replaces the old one
         if (s == Status.Marked) { if (!_status.TryGetValue(s, out var old) || old.Source != source) _status[s] = (source, atWill); return; }
-        if (!_status.ContainsKey(s)) _status[s] = (source, atWill);
+        if (!_status.ContainsKey(s)) { _status[s] = (source, atWill); if (brief) _brief.Add(s); }
     }
 
     /// <summary>Penalty on this creature's attack roll against <paramref name="target"/> from being Marked: -2 against anyone but the marker.</summary>
@@ -111,7 +113,7 @@ public sealed class Combatant
     public void SaveAgainstStatusesAtStart(Random rng)
     {
         foreach (var key in _status.Keys.ToArray())
-            if (key != Status.Marked && rng.Next(1, 21) >= Rules.SaveThreshold) _status.Remove(key);
+            if (key != Status.Marked && !_brief.Contains(key) && rng.Next(1, 21) >= Rules.SaveThreshold) _status.Remove(key);
     }
 
     /// <summary>End of turn: a saving throw against each status. Marked ends now without a save (until the end of its next turn).</summary>
@@ -119,6 +121,8 @@ public sealed class Combatant
     {
         if (_status.Count == 0) return;
         _status.Remove(Status.Marked);
+        foreach (var b in _brief) _status.Remove(b);
+        _brief.Clear();
         foreach (var key in _status.Keys.ToArray())
             if (rng.Next(1, 21) >= Rules.SaveThreshold) _status.Remove(key);
     }

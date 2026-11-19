@@ -525,7 +525,7 @@ public sealed class Encounter
         }
         double expected = Math.Min(p * (direct + ongoing), target.Hp);
         foreach (var r in atk.Results)
-            if (r.Kind == ResultKind.Status && Enum.Parse<Status>(r.DamageKind!) is var s && !target.HasStatus(s)) expected += p * Statuses.Price(s);
+            if (r.Kind == ResultKind.Status && Enum.Parse<Status>(r.DamageKind!) is var s && !target.HasStatus(s)) expected += p * Statuses.Value(s, r.EndOn == "EndOfNextTurn", c.Attacker.Def.Level);
         expected += p * AllyValue(c);
         if (atk.CounterBasic && BasicAttackOf(c.Attacker) is { } counter)
             expected += 0.7 * Rules.HitChance(Combatant.AttackRoll(new AttackContext(c.Attacker, target, counter, 1)), Combatant.DefenseValue(new AttackContext(c.Attacker, target, counter, 1)))
@@ -575,10 +575,46 @@ public sealed class Encounter
                 target.TakeDamage(Passives.ReduceHit(target, dmg), self);
                 extra = 0; // the package is added once, to the attack's damage
             }
-            else if (r.Kind == ResultKind.Status) target.ApplyStatus(Enum.Parse<Status>(r.DamageKind!), self, atk.Usage == AttackUsage.AtWill);
+            else if (r.Kind == ResultKind.Status) target.ApplyStatus(Enum.Parse<Status>(r.DamageKind!), self, atk.Usage == AttackUsage.AtWill, brief: r.EndOn == "EndOfNextTurn");
             else target.ApplyOngoing(r.DamageKind ?? "", r.Value + Passives.OngoingBonus(self), self, atk.Usage == AttackUsage.AtWill);
             if (!target.Alive) break;
         }
+        if (atk.Forced is { } forced && target.Alive) ForceMove(self, target, forced);
         return true;
+    }
+
+    // ---------------------------------------------------------------- forced movement (push, pull, slide)
+
+    /// <summary>Moves a hit target up to the rune's distance (it may be moved less, or not at all), around walls (rubble costs 2), not through its enemies, not onto a creature.
+    /// Push only to squares farther from the attacker than now, pull only nearer. The bot moves the target only where it gains something: a square from which the target
+    /// cannot reach any of the attacker's side next turn (its walk is longer than its speed plus its reach or range) is worth 10, every hero that can attack the target
+    /// there without moving is worth 1, and the target stays put unless a square is better than where it stands. This is all a sim without terrain effects can value.</summary>
+    private void ForceMove(Combatant by, Combatant target, ForcedMove fm)
+    {
+        var foes = target.Foes().ToArray();
+        var field = _map.HasObstacles ? _map.DistanceField(foes.Select(f => f.Pos)) : null;
+        int Walk(Pos p) => field is null ? foes.Min(f => p.DistanceTo(f.Pos)) : field[_map.Index(p)];
+        int Away(Pos p) => p.DistanceTo(by.Pos);
+        int now = Away(target.Pos);
+        int targetReach = BasicAttackOf(target) is { } tb ? (tb.Kind == AttackKind.Melee ? target.Def.Reach : tb.Range ?? 1) : 1;
+
+        double Value(Pos p)
+        {
+            double v = Walk(p) > target.Speed + targetReach ? 10 : 0;
+            foreach (var h in foes)
+                if (BasicAttackOf(h) is { } hb && p.DistanceTo(h.Pos) <= (hb.Kind == AttackKind.Melee ? h.Def.Reach : hb.Range ?? 1) && _map.HasLos(h.Pos, p)) v += 1;
+            return v;
+        }
+
+        var best = target.Pos;
+        double bestValue = Value(best);
+        foreach (var p in ShiftSquares(target, fm.Distance))
+        {
+            if (fm.Kind == ForcedKind.Push && Away(p) <= now) continue;
+            if (fm.Kind == ForcedKind.Pull && Away(p) >= now) continue;
+            double v = Value(p);
+            if (v > bestValue) { bestValue = v; best = p; }
+        }
+        target.Pos = best;
     }
 }

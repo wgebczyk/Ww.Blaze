@@ -27,10 +27,13 @@ to the Duelist page, races.md and rules.md.
 1. **The map is now a rooms map** (walls, rubble, line of sight; `--map empty` keeps the old grid), but it is sparse and the bot is
    greedy, so class and party results are still provisional. Wizard, Sorcerer and Scout are probably overrated and
    the melee classes underrated. Re-measure list: class-balance-review.md 8.1. Change no class rule before it is done.
-2. **Simulator gaps:** marks, shifts, Evasive Roll, Spell Mastery and Iron Counter are now played (class-balance-review.md 8.5). Still missing:
-   push and pull (forced movement). The bot is greedy: it rarely chains an at-will into its own passive, and it never uses a status at-will
+2. **Simulator gaps:** marks, shifts, Evasive Roll, Spell Mastery and Iron Counter are now played (class-balance-review.md 8.5). Push, pull and slide
+   (forced movement) are built since 2026-11-19 for the rune tests only; no class power uses them and they have no value without terrain
+   effects (powers-and-runes.md 8.3). The bot is greedy: it rarely chains an at-will into its own passive, and it never uses a status at-will
    that ties with the basic attack (Marking Strike; `--powerties` shows the effect).
-3. **Statuses are simulator proposals**; the docs only price them. Immobilized and Dazed look underpriced, Stunned is design-priced,
+3. **Statuses are simulator proposals**; the docs only price them. Measured as runes (powers-and-runes.md 8.3): Immobilized, Dazed and Blinded
+   are worth 3 to 10 times their price from level 10, Stunned and Dominated 4 to 20 times (they cannot be priced in hit damage), Slowed and
+   Weakened are about right. Stunned is design-priced,
    and Close and Area statuses cost the same as single-target ones (class-balance-review.md 3b). Rooms of 1–2 monsters probably
    inflate status strength.
 
@@ -61,7 +64,10 @@ to the Duelist page, races.md and rules.md.
 
 ### 2.5 Runes, essence and progression
 
-20. Measure each shape rune against its plain power (about ±15 %), then add package runes (powers-and-runes.md 8).
+20. Measure each shape rune against its plain power (about ±15 %), then add package runes (powers-and-runes.md 8). Ongoing, Heal and
+    Multi-attack measured and repriced 2026-11-19 (8.1, 8.2); status and movement runes measured the same day (8.3). Open from it:
+    Ongoing on encounter powers is worth about 1.5 times its price (candidate 7 / 11 / 30); Stunned and Dominated: *decided 2026-11-19* (powers-and-runes.md 8.4: Dominated is no rune, the Stunned rune is a one-turn stun on encounter powers at the floor hit price; Reality Warp (Wizard, level 20) was worth about 8 win points and 10 points of party HP more than a plain power and is *repriced 2026-11-19* (powers-and-runes.md 8.4, wizard.md; the Wizard now stands with the top group), Silent Kill measured +1 to +2 and is unchanged); statuses are worth more at higher levels while their price is flat; Push, Pull and Slide
+    need terrain to have a value. Then the cross-category check.
 21. Upgrade gives +1 socket: check essence income against four extra sockets (level-progression.md 8.1).
 22. Level-progression checks: passive 2 at level 3 must stay small, the level-26 attack and level-29 passive are first proposals,
     and moving the +10 step to level 9 costs about 20 % hit damage at levels 7–8.
@@ -84,6 +90,11 @@ to the Duelist page, races.md and rules.md.
    are not built; they need forced movement and are better done together with the movement runes (step 7).
 6. **Boss and town design** on paper, in parallel (items 14–15). It sets the pacing of the dungeon loop and should precede runes. *Done 2026-11-18* (boss-and-town.md); still open from it: the number of levels and dungeons, the final boss, loot on failure.
 7. **Runes:** measure the shape runes the simulator can already model (Ongoing, Heal, Multi-attack), then movement and status
-   runes. Hold package runes until the shape prices are measured.
+   runes. Hold package runes until the shape prices are measured. *First part done 2026-11-19* (`--runes`; powers-and-runes.md 8.1):
+   Ongoing I is priced right, Ongoing II and III are under, Heal is underpriced 4 to 15 times and Multi-attack from level 10 on 2 to 8
+   times. *Repriced and re-measured 2026-11-19* (powers-and-runes.md 8.2): Ongoing II/III, Heal (encounter powers only) and a per-hit
+   Multi-attack cost of (W − 2) ÷ 2 land within about ±35 % at-will and up to +60 % on encounter powers (corrected estimator, same day).
+   *Status and movement runes measured 2026-11-19* (8.3): Stunned and Dominated are 4 to 20 times underpriced, other statuses grow with
+   level, forced movement has no simulated value. Still to do: the cross-category check, and the decisions listed under item 20.
 
 Critical path: steps 2 and 3.
