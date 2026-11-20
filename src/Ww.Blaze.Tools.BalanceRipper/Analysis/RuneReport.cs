@@ -72,6 +72,15 @@ public static class RuneReport
         yield return new RuneDef("status", "Stun 1 turn half", (atWill, level) => (Baseline.WeaponDamage(Baseline.WeaponTierForLevel(level)) + (atWill ? 0 : 2) - 5) / 2,
             (atWill, level) => s => s.StatusBrief(Status.Stunned).Pay((Baseline.WeaponDamage(Baseline.WeaponTierForLevel(level)) + (atWill ? 0 : 2) - 5) / 2, -2), all);
 
+        // usage rune (3.1): Minor action, encounter powers only: the power is used in addition to the turn's standard action, without moving
+        yield return new RuneDef("usage", "Minor action -7", (_, _) => 7, (_, _) => s => s.Minor().Pay(7), all);
+        yield return new RuneDef("usage", "Minor action -10", (_, _) => 10, (_, _) => s => s.Minor().Pay(10), all);
+        yield return new RuneDef("usage", "Minor floor", (atWill, level) => Baseline.WeaponDamage(Baseline.WeaponTierForLevel(level)) + 2 - 5,
+            (atWill, level) => s => s.Minor().Pay(Baseline.WeaponDamage(Baseline.WeaponTierForLevel(level)) + 2 - 5), all);
+        yield return new RuneDef("usage", "Minor 2/3 hit", (atWill, level) => (Baseline.WeaponDamage(Baseline.WeaponTierForLevel(level)) + 2) * 2 / 3,
+            (atWill, level) => s => s.Minor().Pay((Baseline.WeaponDamage(Baseline.WeaponTierForLevel(level)) + 2) * 2 / 3), all);
+        yield return new RuneDef("usage", "Minor action -14", (_, _) => 14, (_, _) => s => s.Minor().Pay(14), all);
+
         // movement runes (3.1). Push and Slide move the target (forced movement, Encounter.ForceMove), Shift moves the hero. Shift costs 2.5 in the doc; 2 is paid (class pages: 2).
         int[] mv = [5, 10, 20];
         for (int d = 1; d <= 3; d++)

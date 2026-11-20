@@ -67,8 +67,23 @@ public sealed class Combatant
     /// <summary>Once per round: true and spent if the reaction is still free this round.</summary>
     public bool TryUseReaction(string id)
     {
+        if (OneReactionPerRound && _anyReactionRound == Clock.Round) return false;
         if (_reactionRound.TryGetValue(id, out var r) && r == Clock.Round) return false;
         _reactionRound[id] = Clock.Round;
+        _anyReactionRound = Clock.Round;
+        return true;
+    }
+
+    /// <summary>Experiment (tool switch <c>--onereaction</c>): a creature has one reaction per round in all (the general rule of the turn structure); default: each reaction power has its own limit.</summary>
+    public static bool OneReactionPerRound { get; set; } = true;
+    private int _anyReactionRound = -1;
+
+    /// <summary>A once-per-fight reaction (Perfect Parry, Last Rite, Encouraging Word): also spends the round's reaction under <see cref="OneReactionPerRound"/>.</summary>
+    public bool TryUseOncePerFightReaction(string id)
+    {
+        if (OneReactionPerRound && _anyReactionRound == Clock.Round) return false;
+        if (!_usedInFight.Add(id)) return false;
+        _anyReactionRound = Clock.Round;
         return true;
     }
 
@@ -250,14 +265,14 @@ public sealed class Combatant
         {
             // Last Rite: once per fight a Cleric within 5 squares brings a downed ally back (the heal amount, 20 from level 13)
             var cleric = Field.FirstOrDefault(m => m != this && m.IsHero == IsHero && m.Alive && m.Has(Passives.LastRite) && m.Pos.DistanceTo(Pos) <= Passives.AllyRange);
-            if (cleric is not null && cleric.TryUseOncePerFight(Passives.LastRite)) { Hp = Math.Min(MaxHp, Passives.HealAmount(cleric.Def.Level)); if (Diagnostics.Tracks(cleric)) Diagnostics.Add("Last Rite: allies brought back"); return; }
+            if (cleric is not null && cleric.TryUseOncePerFightReaction(Passives.LastRite)) { Hp = Math.Min(MaxHp, Passives.HealAmount(cleric.Def.Level)); if (Diagnostics.Tracks(cleric)) Diagnostics.Add("Last Rite: allies brought back"); return; }
         }
         else if (Alive && !wasBloodied && Bloodied)
         {
             if (Has(Passives.AdrenalineRush) && TryUseOncePerFight(Passives.AdrenalineRush)) Heal(Passives.HealAmount(Def.Level));
             // Encouraging Word: once per fight a Bard within 5 squares gives an ally that is first bloodied +2 to all defenses
             var bard = Allies().FirstOrDefault(m => m.Has(Passives.EncouragingWord) && m.Pos.DistanceTo(Pos) <= Passives.AllyRange);
-            if (bard is not null && bard.TryUseOncePerFight(Passives.EncouragingWord)) AddBuff(AllyEffectKind.AllDefensesBonus, 2, 1, bard);
+            if (bard is not null && bard.TryUseOncePerFightReaction(Passives.EncouragingWord)) AddBuff(AllyEffectKind.AllDefensesBonus, 2, 1, bard);
         }
         if (!Alive) { _ongoing.Clear(); _status.Clear(); }
     }

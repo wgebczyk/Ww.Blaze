@@ -25,6 +25,18 @@ simulator, not a settled rule. Levels run **1–30**.
 | Ongoing damage | damage at the start of each turn until a save (d20 ≥ 10) ends it |
 | Status | a condition on a creature, defined in 2.1 |
 
+### 2.0 The turn (decided 2026-11-20, measured in dungeon-runs.md 13)
+
+| Part | Rule |
+|---|---|
+| Move | up to the creature's speed |
+| **Standard action** | one: an attack, **or a healing surge** (dungeon-runs.md 12, once per hero per fight) |
+| **Minor action** | one, **only** for a power with the Minor action rune (powers-and-runes.md 3.1); it is used in addition to the standard action and without moving. A creature has no other minor action |
+| **Reaction** | **one per creature per round in all**, from any source (a once-per-fight reaction such as Perfect Parry or Last Rite also uses it). It can happen on any creature's turn |
+| Boss | two standard actions per turn, the second without a move (boss-and-town.md) |
+
+Statuses: Dazed allows a move or a standard action but still a minor action; Stunned takes the whole turn: no move, standard or minor action and no reaction (2.1).
+
 ### 2.1 Statuses
 
 Status: **draft for tuning**. The effects below match what the balance simulator already uses (`Simulation/Statuses.cs`), except

@@ -42,7 +42,8 @@ public sealed record AttackDefinition(
     int ShiftBefore = 0,
     int ShiftAfter = 0,
     bool CounterBasic = false,
-    ForcedMove? Forced = null);
+    ForcedMove? Forced = null,
+    bool MinorAction = false);
 
 /// <summary>Forced movement of a target that is hit (powers-and-runes.md 3.1 movement runes): push it away from the attacker, pull it toward the attacker,
 /// slide it anywhere. The bot picks the square (see Encounter.ForceMove). Distance in squares.</summary>

@@ -90,7 +90,7 @@ public sealed class AttackSpec
     private int _bonusAdjust;
     private int _multi = 1;
     private int _shiftBefore, _shiftAfter;
-    private bool _counter;
+    private bool _counter, _minor;
     private int _runeHit, _runeBonus;
     private (int Value, int Hit, int Bonus)? _runeOngoing;
     private readonly List<Simulation.Status> _statuses = new();
@@ -145,6 +145,8 @@ public sealed class AttackSpec
     public AttackSpec ShiftAfter(int squares) { _shiftAfter = squares; return this; }
 
     /// <summary>Until the start of the user's next turn it makes a basic attack against the first enemy that attacks it (Iron Counter). Priced in <see cref="HitDamage"/>.</summary>
+    /// <summary>Minor action (powers-and-runes.md 3.1 usage rune): an encounter power used in addition to the standard action of the turn, without moving.</summary>
+    public AttackSpec Minor() { _minor = true; return this; }
     public AttackSpec CounterAttack() { _counter = true; return this; }
 
     /// <summary>Multi-attack approximated as one attack with n times the damage (same expected damage, more variance).</summary>
@@ -250,6 +252,7 @@ public sealed class AttackSpec
             ShiftBefore: _shiftBefore,
             ShiftAfter: _shiftAfter,
             CounterBasic: _counter,
-            Forced: _forced);
+            Forced: _forced,
+            MinorAction: _minor);
     }
 }

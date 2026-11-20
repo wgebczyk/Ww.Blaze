@@ -164,7 +164,7 @@ public static class Passives
 
     /// <summary>Perfect Parry: once per fight, one hit against you is reduced by 20 (spent on the first hit of 10 or more).</summary>
     public static int ReduceHit(Combatant t, int damage) =>
-        damage >= 10 && t.Has(PerfectParry) && t.TryUseOncePerFight(PerfectParry) ? Math.Max(0, damage - 20) : damage;
+        damage >= 10 && t.Has(PerfectParry) && t.TryUseOncePerFightReaction(PerfectParry) ? Math.Max(0, damage - 20) : damage;
 
     // ------------------------------------------------------------------ reactions
 

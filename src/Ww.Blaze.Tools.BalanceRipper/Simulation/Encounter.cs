@@ -130,6 +130,7 @@ public sealed class Encounter
                 bool spentOnWind = c.Alive && !c.LosesTurn && TryWind(c);
                 if (c.Alive && !spentOnWind && (!c.LosesTurn || stunnedBoss))
                 {
+                    if (c.Def.Attacks.Any(a => a.MinorAction && c.CanUse(a)) && !c.HasStatus(Status.Dominated)) TakeTurn(c, extraAction: true, minorOnly: true); // the minor action first, without moving
                     TakeTurn(c);
                     for (int extra = 1; extra < c.Def.Actions && c.Alive && !c.LosesTurn && Check() is null; extra++) TakeTurn(c, extraAction: true);
                 }
@@ -156,12 +157,13 @@ public sealed class Encounter
 
     // ---------------------------------------------------------------- bot (greedy heuristic)
 
-    private void TakeTurn(Combatant self, bool extraAction = false)
+    private void TakeTurn(Combatant self, bool extraAction = false, bool minorOnly = false)
     {
         var foes = _all.Where(c => c.Alive && c.IsHero != self.IsHero).ToArray();
         if (foes.Length == 0) return;
 
-        var attacks = self.Def.Attacks.Where(self.CanUse).Where(a => !HoldHeal(self, a, foes[0])).ToArray();
+        var attacks = self.Def.Attacks.Where(self.CanUse).Where(a => !HoldHeal(self, a, foes[0])).Where(a => minorOnly ? a.MinorAction : !a.MinorAction || !self.CanUse(a) ).ToArray();
+        if (attacks.Length == 0) return;
 
         // value[a, f] = expected value of attack a on foe f (independent of where we stand)
         var value = new double[attacks.Length, foes.Length];

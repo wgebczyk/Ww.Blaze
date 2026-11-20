@@ -82,7 +82,7 @@ not the value of the effect itself, which is why the strongest statuses carry a 
 | Slide | Movement | 0 | −4 | movement is paid in accuracy, not damage |
 | **Heal I / II / III** | Healing | −2 / −8 / −20 | +1 | heals 5 / 10 / 20; **encounter powers only**; repriced 2026-11-19 (8.2), was −2 |
 | Multi-attack | Multi | −(W − 2) ÷ 2 per hit: −4 / −6 / −9 / −11 / −14 / −16 by weapon tier | −1 | two attacks; not on Area powers; W = weapon damage; repriced 2026-11-19 (8.2), was −4 |
-| Minor action | Usage | −7 | 0 | encounter powers only |
+| Minor action | Usage | **hit damage down to the floor of 5** (−7 / −12 / −22 / −27 / −32 by weapon tier at levels 5, 10, 15, 20, 25), was −7 | 0 | encounter powers only; the power is used as a **minor action**, in addition to the turn's standard action, without moving; repriced 2026-11-20 (dungeon-runs.md 13) |
 
 Status runes list duration "save ends" unless noted; the definition of each status is in [rules.md](rules.md) 2.1.
 

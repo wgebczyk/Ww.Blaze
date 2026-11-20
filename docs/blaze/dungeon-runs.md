@@ -413,3 +413,27 @@ accepted range of dungeon-runs.md 6, so the Wound penalty and the cure price are
 Interface consequences: the hero's turn has one more action button (use a surge) that replaces the attack, the surge pool is visible in combat, and the action is greyed out for a hero that already used it this fight.
 
 Not measured: the minor action as a general action type (only the Minor action rune of powers-and-runes.md 3.1 mentions it; no rule defines it), reactions, and a smarter bot (the bot surges at 35 % HP without looking at the enemy's damage). The threshold 35 % is not tuned.
+
+## 13. The turn: minor action and reactions (decided 2026-11-20)
+
+Roadmap item 23, second part. The rules left two things open: the **minor action** (mentioned by the Dazed and Stunned rules and by the Minor action rune, never defined) and **reactions** (many class passives, each with its own limit). The turn structure is now written in rules.md 2.0.
+
+**Minor action.** The rule is narrow on purpose: the only minor action is a power that carries the Minor action rune, used **in addition** to the standard action (`Minor()` in the simulator; the bot uses it first, without moving). The rune was priced a flat −7 hit damage. Measured (`--runes --runeusage encounter`, worth / price; 1 = fair):
+
+| Price | Level 5 | 10 | 15 | 20 | 25 |
+|---|---|---|---|---|---|
+| −7 flat (as written) | 1.16 | 2.09 | 2.73 | 4.04 | 4.83 |
+| −10 | 1.11 | 1.50 | 1.90 | 2.98 | 2.68 |
+| −14 | 1.08 | 1.27 | 1.23 | 2.14 | 2.07 |
+| **hit damage down to the floor of 5** (−7, −12, −22, −27, −32) | **1.16** | **1.30** | **1.00** | **1.36** | **0.79** |
+| two thirds of the hit | 1.14 | 1.34 | 1.13 | 1.66 | 1.28 |
+
+An extra attack is worth about 0.7 to 0.9 of a power's hit damage at every level, so a flat price is far too cheap at high levels (4.8 times its price at level 25). The **floor price** (the same as the one-turn Stun of powers-and-runes.md 8.4) is within the ±35 % tolerance
+at every level; the rune is adopted at that price. It makes the power a plain 5-damage extra attack, which is the point: the minor action is for the effect (a status, a heal, a movement), not for damage.
+
+**Reactions.** `--onereaction`: a creature has one reaction per round in all instead of one per reaction power (a once-per-fight reaction also uses it). Own-slot win points of Duelist, Marshal, Assassin, Scout, Bard, Sorcerer and Cleric at levels 5, 10, 20 and 26 (2500 fights):
+**no class moves by more than 0.2 points** (Duelist 10.3 → 10.1 and Bard 18.5 → 18.3 at level 20, the only changes). Heroes almost never have two reactions ready for the same attack. So the simple rule costs nothing and it keeps the interface to one reaction prompt per round.
+
+Decided 2026-11-20: **one minor action (a Minor action power only) and one reaction per creature per round** (rules.md 2.0); the Minor action rune priced to the floor of 5.
+
+Not measured: reactions against several attackers in a round (a boss's two actions), a smarter bot for reactions, the interaction of Dazed with a minor action, and whether a player-controlled reaction (asked each time) changes the numbers.

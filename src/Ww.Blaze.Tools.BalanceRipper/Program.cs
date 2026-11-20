@@ -39,6 +39,7 @@ const string Usage = """
         --cure <x>     price to cure one Wound, x level-typical creature cost (default 0.5)
       --prologue        levels 1 to 5 as authored: the party grows from 1 hero to 4 (heroes join in --party order), minions, lighter boss, no Wounds, retry after a wipe;
                         prints first-try completion and expected attempts per level (dungeon-runs.md 10; --runs default 1000)
+      --onereaction     a creature has one reaction per round in all (decided 2026-11-20, the default); --perpowerreaction gives every reaction power its own limit (the earlier rule)
       --wind <m>        heroes may spend a pool surge during a fight (decided 2026-11-20: standard, the default): off (the earlier rule) | minor (a minor action) | standard (costs the turn); --windat <x> HP fraction (default 0.35), --windrevive also revives a downed adjacent ally
       --hpmode <m>      frail and sturdy HP: flat (the rule before 2026-11-20) | pct (--hppct, default 0.15; the rule, default) | floor (frail not below --hpfloor HP, default 10) | hybrid (flat to level 10, a percentage after)
       --wprofile <list> experiment: weapon type per class, class=damage:accuracy[:noshield] (e.g. berserker=2:-1:noshield,assassin=-2:1); rules value: none
@@ -231,6 +232,8 @@ try
             case "--nopassives": Passives.Enabled = false; break;
             case "--noauras": AuraEngine.Enabled = false; break;
             case "--dungeon": dungeon = true; break;
+            case "--onereaction": Combatant.OneReactionPerRound = true; break;
+            case "--perpowerreaction": Combatant.OneReactionPerRound = false; break;
             case "--wind": Encounter.WindMode = Next().ToLowerInvariant(); break;
             case "--windat": Encounter.WindThreshold = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
             case "--windrevive": Encounter.WindRevive = true; break;
