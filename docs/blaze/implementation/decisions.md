@@ -1,0 +1,205 @@
+# Blaze UI implementation: decisions
+
+Companion of [plan.md](plan.md). Each decision has an id, the steps it blocks, the options, a recommendation and a status:
+
+- `open`: not answered yet.
+- `answered`: the user answered; the plan is not updated yet.
+- `integrated`: the answer is in the plan; the line names the steps it changed.
+
+New questions found during a step are added at the end with the next free id. Ids are never reused.
+
+## Summary
+
+| Id | Question | Blocks | Status |
+|---|---|---|---|
+| D1 | Where M1 data comes from | M1.7 | integrated: hard-coded mock view models (M1, M1.7, M2.10, M3.5) |
+| D2 | M1 scope | M1 | integrated: Combat + Dungeon (plan 3) |
+| D3 | Window size and scaling | M1.7 | integrated: fixed 1600 × 900, scaled (M1.7) |
+| D4 | Grid, turn bar, map and cards: which look | M1.8–M1.11 | integrated: as shown now, convert in M5.6 (M1.8, M1.10) |
+| D5 | M2 transport: real server or in-process first | M2.8 | integrated: real server (plan 4) |
+| D6 | Combat room size | M1.8, M2.6 | integrated: 16 × 16 (M1.8, M2.6) |
+| D7 | Reactions: asked or automatic | M2.5 | integrated: asked each time (M2.5) |
+| D8 | Room types on the dungeon map | M1.11, M3.1 | integrated: rules-backed types only (M1.11, M3.1) |
+| D9 | Who joins in the prologue | M5.4 | integrated: fixed order (M5.4) |
+| D10 | Snapshot of the design in the repo | M1.2 | integrated: no, read the canvas each session (plan sources, M1.2, M1.12) |
+| D11 | Simulator numbers after the RNG change | M2.2 | integrated: accept, re-baseline (M2.2) |
+| D12 | Sandbox entry points for M2 and M3 | M2.8, M3.4 | integrated: development-only commands (M2, M2.8, M3.4) |
+| D13 | Names for creatures, dungeons, heroes | M2.0, M5.7 | integrated: naming pass before M2 (new step M2.0) |
+| D14 | Epilogue and after level 30 | M5.5 | open (open on the design too; needed only for M5.5) |
+| D15 | Journal button | M1.7, M5.8 | integrated: hidden until defined (M1.7, M5.8) |
+| D16 | Text and localization | M1.6 | integrated: English with a string table (M1.6) |
+| D17 | Doors in 16 × 16 combat rooms | M1.8, M2.6, M3.1 | integrated: wall ring with doors (M1.8, M2.6, M3.1) |
+| D18 | Classes of the heroes who join in the prologue | M5.4 | open |
+
+## D1. Where M1 data comes from
+
+M1 has no server and no rules. The screens still need data.
+
+- **A. Fixture snapshots (recommended).** JSON files in the shape of the future protocol snapshot, loaded by a `FixtureSource` in
+  `Client.Core`. Numbers generated from the simulator's hero builds (problem P8), names are placeholders. The same view models later
+  read live snapshots.
+- B. Hard-coded view models per screen. Faster for M1, thrown away in M2.
+
+**Answered 2026-11-20: B.** Integrated in M1 (goal), M1.7, M2.10, M3.5; `Protocol` and `Client.Core` move to M2; problem P8 solved.
+
+## D2. M1 scope
+
+What "looks like the design" covers in the first milestone.
+
+- **A. Design system, shell, party rail, Combat and Dungeon screens (recommended).** These are what M2 and M3 need; other screens are
+  built in the milestone that makes them playable.
+- B. All 16 Illuminated screens as static screens. Shows the whole game early; about twice the work, and the town and hero screens
+  will be re-bound in M4 and M5 anyway.
+- C. Design system and Combat only.
+
+**Answered 2026-11-20: A.** Integrated in plan section 3.
+
+## D3. Window size and scaling
+
+The design is a fixed 1600 × 900 layout.
+
+- **A. A fixed 1600 × 900 logical canvas scaled uniformly to the window, letterboxed (recommended).** Matches the design exactly;
+  text gets small below about 1366 × 768.
+- B. Responsive layout (panels stretch, the grid keeps its size). More work; the design has no rules for other sizes.
+
+**Answered 2026-11-20: A.** Integrated in M1.7.
+
+## D4. Grid, turn bar, map and cards: which look
+
+On the canvas the combat grid, turn bar, dungeon map, creature and power cards are still the earlier (Clean) components set inside
+Illuminated frames; the notes say they get their own conversion next.
+
+- **A. Build them as the Illuminated screens show them now; convert in M5.6 when the canvas has the conversion (recommended).**
+- B. Convert them on the canvas first, then build. Delays M1.
+
+**Answered 2026-11-20: A.** Integrated in M1.8, M1.10 (M5.6 already holds the conversion).
+
+## D5. M2 transport
+
+architecture.md says server-authoritative with no in-process or offline client mode.
+
+- **A. The real ASP.NET Core server and WebSocket from M2 (recommended).** Follows the architecture; M2 is larger (M2.7 to M2.9).
+- B. An in-process host behind the same `Client.Core` interface first, the socket in M3. Faster to a playable fight; adds a mode
+  the architecture rules out, and one more path to test.
+
+**Answered 2026-11-20: A.** Integrated in plan section 4 (M2.7 to M2.9).
+
+## D6. Combat room size
+
+The design draws 12 × 12 rooms with 4-wide doors. The simulator uses 16 × 16 (`BattleMap.DefaultSize`, "16 keeps the earlier
+calibration comparable") and its rooms have no doors.
+
+- **A. 12 × 12 with doors, as designed, and re-measure the class and dungeon reports on it (recommended).** Fits 1600 × 900 at 48 px
+  tiles; balance may move (problem P6).
+- B. 16 × 16 as simulated; the grid needs smaller tiles (about 36 px) or scrolling, and the design changes.
+- C. Size per room type (small rooms for easy fights). More generator work.
+
+**Answered 2026-11-20: B, 16 × 16.** The calibration stays valid and no re-measure is needed for size. Integrated in M1.8 (36 px
+tiles in the same 576 px field) and M2.6 (the simulator's layout pool). Doors are a separate question (D17). The canvas boards
+stay 12 × 12, so M1.12 compares the grid by look, not tile for tile (problem P6).
+
+## D7. Reactions: asked or automatic
+
+The design has a reaction prompt ("asked only when a reaction can happen"). The simulator reacts automatically.
+
+- **A. Ask the player each time a reaction can happen (recommended, as designed).** The engine must pause inside a monster's action
+  (M2.5).
+- B. Automatic, with per-hero settings (always, never). Simpler engine; the prompt board is not used.
+- C. Automatic in M2, the prompt later.
+
+**Answered 2026-11-20: A.** Integrated in M2.5.
+
+## D8. Room types on the dungeon map
+
+The Dungeon screen shows ten room types (barracks, guard post, elite lair, fountain, chest, shrine, trap hall, stairs up, stairs
+down, final boss). The rules only define fights (easy, normal, hard by monster count), the start, the boss door and the boss. The
+canvas content is made up, so fountain, chest, shrine and trap hall have no rules.
+
+- **A. Only rules-backed types now: easy, normal, hard fight, start (stairs up), boss; the others wait for a rules decision
+  (recommended).**
+- B. Design the extra types now (rules, simulator measurement), then build them in M3.
+
+**Answered 2026-11-20: A.** Integrated in M1.11 and M3.1; assets I24 and I32 are deferred.
+
+## D9. Who joins in the prologue
+
+Open on the design: does the player choose who joins at levels 2, 3 and 4, or is the order fixed (dungeon-runs.md 10 says fixed
+order, as a proposal)?
+
+**Answered 2026-11-20: fixed order.** Integrated in M5.4. Follow-up: D18.
+
+## D10. Snapshot of the design in the repo
+
+- **A. Copy the needed `.dc.html` sources and a reference PNG per board into `docs/design/` (recommended).** Sessions work offline,
+  and design changes become visible in diffs.
+- B. Read the canvas in each session. Always current, but the canvas may change under a running milestone.
+
+**Answered 2026-11-20: B.** Integrated in the plan's sources (each step records the canvas version it used), M1.2 (only
+`docs/design/tokens.md` is written), M1.12; risk noted in problem P3.
+
+## D11. Simulator numbers after the RNG change
+
+A new seeded PRNG (M2.2) changes every random sequence, so reports move within noise.
+
+- **A. Accept: compare reports statistically (same completion rates within about 1 point at 3000 runs) and re-baseline (recommended).**
+- B. Keep `System.Random` in the simulator and use the new PRNG only in the game. Two engines' worth of behaviour to keep in step.
+
+**Answered 2026-11-20: A.** Integrated in M2.2.
+
+## D12. Sandbox entry points
+
+M2 and M3 need a fight and a level without the campaign around them.
+
+- **A. `StartSandboxEncounter` and `StartSandboxLevel` commands, available only when the server runs in development (recommended).**
+  No state leaks: they start a new world state, they do not reveal one.
+- B. A separate test server build.
+
+**Answered 2026-11-20: A.** Integrated in M2 (goal), M2.8, M3.4; M5.1 removes them from normal play.
+
+## D13. Names
+
+Creatures in the simulator are templates without names; the design uses made-up names.
+
+- **A. Placeholder names from content ids until a content pass (M5.7) (recommended).**
+- B. A naming pass before M2.
+
+**Answered 2026-11-20: B.** New step M2.0 (Claude proposes `docs/blaze/names.md`, the user approves; its ids become the content
+ids in M2.1). Also changed M2.7 (catalog uses the names) and M5.7 (names only for later content).
+
+## D14. Epilogue and after level 30
+
+Open on the design: what the ending is, and what comes after (more play, a new run).
+
+## D15. Journal button
+
+The top bar has a Journal button on several screens; no board or rule defines it. Options: drop it, or define it (quest log, run
+history, combat-log archive).
+
+**Answered 2026-11-20: hide it until it is defined.** Integrated in M1.7 (no Journal button) and M5.8 (define, then build or drop).
+
+## D16. Text and localization
+
+- **A. English only; the client builds all text from ids and numbers with a string table, so localization stays possible
+  (architecture 2.3) (recommended).**
+
+**Answered 2026-11-20: A.** Integrated in M1.6.
+
+## D17. Doors in 16 × 16 combat rooms
+
+Follows D6. The design has 4-wide doors in a wall ring around the room; the simulator's 16 × 16 rooms are all playable squares
+and have no doors. Doors matter for where the party enters and for matching the dungeon map.
+
+- **A. Draw a wall ring outside the 16 × 16 field (18 × 18 drawn) with doors in it; doors are entry points only, no fighting in
+  the doorway (recommended).** The playable field and the calibration stay the same; the drawn grid is 18 × 32 = 576 px.
+- B. No doors in combat; the entry side is only marked.
+- C. Doors inside the field (part of the 16 × 16). Changes layouts and needs a re-measure.
+
+**Answered 2026-11-20: A.** Integrated in M1.8 (18 × 18 drawn at 32 px), M2.6 (doors as entry points; hero spawns next to the
+entry door) and M3.1 (map doors match the ring doors).
+
+## D18. Classes of the heroes who join in the prologue
+
+Follows D9 (fixed order). The player creates the first hero (any of the nine classes). dungeon-runs.md 10 measured the order
+fighter, mage, rogue, fighter, starting with the first hero. Open: are the joiners fixed classes, or fixed archetypes that fill
+what the player's hero leaves out (for example a mage player gets fighter, rogue, fighter)? Needed only for M5.4; re-run
+`--prologue` for the chosen rule.

@@ -1,0 +1,404 @@
+# Blaze: implementation plan for the Illuminated UI
+
+Status: **draft**, written 2026-11-20. Runs over many sessions. Companions in this folder:
+
+| File | What it holds |
+|---|---|
+| [decisions.md](decisions.md) | Open questions and answers. An answered decision is integrated here and marked as integrated there. |
+| [problems.md](problems.md) | Problems and risks found while planning or during a step. |
+| [assets.md](assets.md) | Every graphic, icon, font and art asset the screens need, with its state. |
+
+Sources:
+
+- **Design:** the claude.ai Design canvas "Blaze UI" (https://claude.ai/artifact/NUWvtUb2bNXKqojT2XfqTe), page **Illuminated
+  screens** (16 screens, 1600 × 900) and page **Illuminated look** (design system: `DSFrames`, `DSKit`, `DSUsage`, `StatusIcons`,
+  look studies). Shared components that are not converted yet sit on page **Screens** (`CombatGrid`, `TurnBar`, `DungeonMap`,
+  `CreatureCard`, `PowerCard`, `PartyRail`, `ReactionPrompt`, `HoverPattern`, `Statuses`).
+- **Rules:** `docs/blaze/*.md` and the simulator `src/Ww.Blaze.Tools.BalanceRipper`.
+- **Architecture:** [../architecture.md](../architecture.md) (server-authoritative, Avalonia first, one WebSocket, C# content).
+
+**Text, names and numbers on the design are made up** (screen layout only). Rules, counts, prices, party size and pacing come from
+the rules docs and the simulator. The M1 mock view models may show the canvas's sample text so the screens can be compared side by
+side, but that text never moves into `Content`, rules, tests or the string table.
+
+**The design is read from the canvas in each session** (decision D10); it is not copied into the repo. Each step records the canvas
+version it was built against (the version id the Artifact read returns) in its status cell, so a later canvas change can be found.
+
+## 0. How to work through this plan
+
+- One **step** (for example `M1.4`) is sized for one session. A step may be split if it grows; record the split here.
+- At the **start** of a step: read this plan, open decisions that block the step, the design boards the step names, and the
+  rules sections it names.
+- At the **end** of a step:
+  1. Set the step status in the table of its milestone (`todo` → `done`, with the date).
+  2. Add every problem found to [problems.md](problems.md), every new question to [decisions.md](decisions.md), every graphic or
+     font used or still missing to [assets.md](assets.md).
+  3. Commit (only when the user asks), with the step id in the message.
+- When a decision is answered: write the answer in decisions.md, change the affected steps here, and mark the decision
+  `integrated` with the step ids it changed.
+- A step is not done until its **Done when** line is checked in the running app (or by a test, where the line says so).
+
+Step ids are stable. New steps get the next free number in their milestone; removed steps stay with status `dropped`.
+
+## 1. Milestones
+
+| Id | Milestone | Result the user can see |
+|---|---|---|
+| **M1** | Looks like the design | The Avalonia app shows the Illuminated **Combat** and **Dungeon** screens, the party rail and the design-system gallery from hard-coded mock view models, matching the canvas side by side. |
+| **M2** | Play an encounter | A preset party fights one room against monsters, on a real server over the WebSocket: move, powers, surge, reactions, monster turns, log, win or lose. |
+| **M3** | Dungeon level | A whole level: map with fog, rooms, fights, surges between fights, boss door, final or level boss, result (cleared or failed), checkpoint and resume. |
+| **M4** | Town | The world map, the town (temple, party hall with respec, forge and stash), the hero sheet, travelling between town and dungeons. The full loop World → Dungeon → Result → Town. |
+| **M5** | The rest | Main menu and takeover, new hero, prologue (levels 1–5, a hero joins), level up, epilogue placeholder, options, polish, conversion of the remaining components to Illuminated, real art. |
+
+Order of work inside each milestone is the step order. Steps marked *(parallel)* do not depend on the step before them.
+
+## 2. Target structure (from architecture.md 3, built up over the milestones)
+
+```
+src/
+  Ww.Blaze.Rules                M2  deterministic engine (extracted from the simulator)
+  Ww.Blaze.Content              M2  classes, races, creatures, powers, maps (C#)
+  Ww.Blaze.Protocol             M2  snapshots, commands, events, queries
+  Ww.Blaze.Server               M2  ASP.NET Core, WebSocket, session actor, save store
+  Ww.Blaze.Client.Core          M2  mirrored state, WebSocket source
+  Ww.Blaze.Client.Avalonia      M1  shell, screens, controls, theme
+  Ww.Blaze.Tools.BalanceRipper      stays; consumes Rules and Content after M2.1
+tests/
+  Ww.Blaze.Client.Avalonia.Tests    M1  headless render tests (screenshots)
+  Ww.Blaze.Rules.Tests              M2
+  Ww.Blaze.Protocol.Tests           M2
+  Ww.Blaze.EndToEnd.Tests           M2  headless client against the real server
+assets/                             M1  fonts; later art and the manifest
+docs/design/tokens.md               M1  colours, type, frame measures taken from the canvas (no copies of boards: D10)
+```
+
+## 3. M1: looks like the design
+
+Goal: the Illuminated Combat and Dungeon screens, built from reusable controls, fed by **hard-coded mock view models** (decision
+**D1**). No server, no rules, no protocol yet. The controls take plain state objects, so in M2 the mock view models are replaced
+by live ones and the controls stay. Scope (decision **D2**, answered): design system, shell, party rail, Combat and Dungeon screens;
+every other screen is built in the milestone that makes it playable.
+
+| Step | Title | Status |
+|---|---|---|
+| M1.1 | Solution skeleton | todo |
+| M1.2 | Design tokens | todo |
+| M1.3 | Fonts and theme | todo |
+| M1.4 | Frame control | todo |
+| M1.5 | Kit: buttons, chips, bars, medallion, portrait | todo |
+| M1.6 | Hover and long hover, status icons | todo |
+| M1.7 | Shell, top bar, party rail | todo |
+| M1.8 | Combat grid control (static) | todo |
+| M1.9 | Combat screen | todo |
+| M1.10 | Creature card and power card | todo |
+| M1.11 | Dungeon map control and Dungeon screen | todo |
+| M1.12 | Visual check and milestone review | todo |
+
+**M1.1 Solution skeleton.** Add a solution file with `Client.Avalonia` and its headless test project (`Protocol` and
+`Client.Core` come in M2).
+Pick the Avalonia version that runs on .NET 11 (problem P1). Window opens with an empty screen host. `BalanceRipper` keeps
+building. *Done when:* `dotnet build` and `dotnet test` pass and the app opens a window.
+
+**M1.2 Design tokens.** The boards stay on the canvas (**D10**: read them each session with the Artifact read action; nothing
+is copied into the repo). Extract the tokens from `DSUsage` and `DSFrames` into a table in `docs/design/tokens.md`: 13 colours,
+type scale (Alegreya SC titles, Alegreya Sans body, sizes 12–24 px), frame radii, insets, paddings, state colours, with the canvas
+version they were read from. Settle how boards are viewed for side-by-side checks (problem P3). *Done when:* tokens.md exists and
+the way to view a board next to the app is written in problems.md P3.
+
+**M1.3 Fonts and theme.** Embed Alegreya SC (500, 700) and Alegreya Sans (400, 500, 700) (assets.md A-F*). A resource
+dictionary with the tokens as named brushes, font families and text styles (title, body, caption, small caps label).
+*Done when:* a test page shows every text style and colour swatch like `DSUsage`.
+
+**M1.4 Frame control.** One `Frame` control with `Level` (1, 2, 3) and `State` (Normal, Current, Locked, Danger), per the
+DSFrames builder note: nested shapes with scooped corners (L1 one line, r 9; L2 gold line, 3 px gap, inner line, r 14, 7 px corner
+diamonds; L3 three lines, r 22, 10 px diamonds and a top ornament). States change only line colours; Locked drops the fill
+gradient. Padding belongs to the content. Pure geometry, no bitmaps. *Done when:* a gallery page matches `DSFrames` (12 cells)
+side by side.
+
+**M1.5 Kit.** From `DSKit` and `LookWorldTown`: cut-corner button (primary filled, secondary, ghost, disabled; small caps text;
+one primary per screen), chips, bars (1 px gold box with 25 % ticks; HP colours by fraction), steppers, small-caps table headers,
+medallion (circle, dashed ring, 26 px icon), cut-corner portrait (58 px, two-line edge, placeholder bust on class colour), Wound
+pips, rune diamonds (filled = socketed, empty = free, colour per category). *Done when:* a gallery page matches `DSKit`.
+
+**M1.6 Hover and long hover, status icons.** One attached behaviour for every hoverable thing (`HoverPattern`, `StatusIcons`):
+tip after 0.15 s, the same box grows with details after 2.5 s, a 2 px line fills while waiting, pointer leave cancels, keyboard
+focus shows the tip, Shift opens details at once. Tip text comes from a client string table keyed by id, English only
+(decision **D16**); the mock view models fill it with the canvas text for now. The 8 status icons (one-stroke paths on a 24 px grid, colour per status) and
+the overflow rule (icon + name while it fits; otherwise all icons; more than 6 → first 5 and `+N`). *Done when:* the `StatusIcons`
+board's three cases render the same, and timings are covered by a unit test of the behaviour's state machine.
+
+**M1.7 Shell, top bar, party rail.** A fixed 1600 × 900 logical layout, scaled uniformly to the window and letterboxed
+(decision **D3**); a minimum window size is set where text stays readable. Top bar: game mark, breadcrumb, loot and essence
+counters, Menu button; the **Journal button is left out** until it is defined (decision **D15**, M5.8). Party rail (`PartyRail`,
+`DungeonIlluminated`): a Level 2 tile per hero (portrait, name, class and level, HP bar, Wound pips, status row), the Current
+frame for the active hero, and a footer row that changes with the mode (surge pool here). Data comes from a hard-coded mock view
+model per screen (**D1**). *Done when:* the rail renders four mock heroes with statuses and Wounds like the canvas, and the window
+scales from 1280 × 720 to 2560 × 1440 without layout change.
+
+**M1.8 Combat grid control (static).** Custom-drawn control (`CombatGrid`, `CombatGridMove`, `CombatGridAura`): **16 × 16
+playable tiles** (decision **D6**: the simulator's calibrated size, not the design's 12 × 12) inside a drawn **wall ring with
+doors** (decision **D17**), so 18 × 18 tiles are drawn. At 32 px a tile that is 576 px, the area the design gives its 12 × 48 px
+grid, so the screen layout holds; tokens, HP bars, step numbers and chips scale down with the tile (problem P6). Tile size is a
+property, not a constant. Doors sit in the ring only, as entry points; nobody stands or fights in them. Walls, pillars, rubble,
+the entry door marked, unit tokens with HP bars and active ring, overlays:
+reach (blue), path with step numbers and cost chip, area (ember) with hatched no-LOS tiles, LOS line, hit-chance chips, ally aura
+(green solid) and enemy aura (red hatched). Input is a plain state object (architecture 8.1). The look is the one the
+Illuminated Combat screen shows today, the earlier component inside a Level 2 frame (decision **D4**); its own conversion is
+M5.6. *Done when:* the three modes (attack, move, aura) match their boards.
+
+**M1.9 Combat screen.** `CombatIlluminated`: grid in a Level 2 frame, round counter, map key as small tips, turn bar
+(`TurnBar`, `TurnBarStates`: move, standard, minor, reaction chips, power slots 1–4, surge, end turn; used actions struck out,
+stunned or down dims the bar), targeting panel (Current Level 2 frame: targets, hit chance or "no line of sight", Cancel, Confirm
+as the one primary), combat log (Level 1 rows, dice in the tip, consequence in the long hover, latest 20–25 rows), reaction prompt
+(`ReactionPrompt`). *Done when:* the screen matches `CombatIlluminated`; turn-bar states match `TurnBarStates`.
+
+**M1.10 Creature card and power card** *(parallel after M1.6)*. `CreatureCard` (compact on hover, expanded after 2.5 s, pinned;
+pinned cards dock beside the grid and older pins fold to strips), four tiers (regular, elite, level boss, final boss: frame,
+header tint, token size, pips), `PowerCard` (archetype tint on the top edge, green or red for race auras). Built as the canvas
+shows them today (Clean; decision **D4**), converted in M5.6. *Done when:* `CreatureCardStates`, `CreatureCardTiers`, `CreatureCardContext`
+and `PowerCards` are reproduced.
+
+**M1.11 Dungeon map control and Dungeon screen.** `DungeonMap` (rooms, corridors, fog on and off, room-type icons, current room,
+"?" for unseen) and `DungeonIlluminated`: map in a Level 2 frame, surge pool panel (ticks at quarters), boss door progress
+("n of 6 rooms cleared"), "you are here" panel (Current), room-type legend (Level 1) with **only the rules-backed types**: start
+(stairs up), easy, normal and hard fight, boss (decision **D8**; fountain, chest, shrine, trap hall and stairs down are left out),
+Spend surges and Leave level buttons with tips. *Done when:* the screen matches `DungeonIlluminated` with fog on and the map matches `DungeonMapFull` with
+fog off.
+
+**M1.12 Visual check and review.** Headless render of each M1 screen to PNG (test output, not committed), compared with the
+board on the canvas the way P3 settles; the grid is compared by look, not tile for tile (16 × 16 against the board's 12 × 12). A
+short list of differences that remain, each either fixed or recorded in problems.md. The user reviews the app. *Done when:* the
+user accepts M1.
+
+## 4. M2: play an encounter
+
+Goal: one fight, played by the player, decided by the server. Party and room come from a **sandbox encounter** command that
+exists only when the server runs in development (decision **D12**), not from a dungeon. Transport (decision **D5**, answered): the real ASP.NET Core server and WebSocket from the start; there is no
+in-process mode.
+
+| Step | Title | Status |
+|---|---|---|
+| M2.0 | Naming pass | todo |
+| M2.1 | Extract Rules and Content from the simulator | todo |
+| M2.2 | Deterministic, serializable RNG and configuration | todo |
+| M2.3 | Step engine: commands in, events out | todo |
+| M2.4 | Previews and legal actions | todo |
+| M2.5 | Reactions as interrupts | todo |
+| M2.6 | Combat maps for play | todo |
+| M2.7 | Protocol for combat | todo |
+| M2.8 | Server: socket, token, session actor | todo |
+| M2.9 | Client.Core over the socket, event player | todo |
+| M2.10 | Combat screen live | todo |
+| M2.11 | End-to-end test and milestone review | todo |
+
+**M2.0 Naming pass** (decision **D13**: before M2). Names for what M2 to M4 show: the creature templates of each level band, level
+bosses and the five final bosses, the five dungeons, a pool of hero names. Claude proposes a list in `docs/blaze/names.md` (id,
+display name, a line of flavour); the user approves or edits it. Names only, no rules. Canvas names are not reused unless the user
+picks them. *Done when:* the user approves names.md; M2.1 uses its ids as the stable content ids.
+
+**M2.1 Extract.** Move `Simulation` and `Model` into `Ww.Blaze.Rules` and `Ww.Blaze.Content` (architecture 12 step 2; roadmap
+steps 2 and 3 are done). The simulator references them and keeps all its reports. Ids: every class, race, power, creature
+template gets a stable string id. *Done when:* the simulator builds, and a fixed set of reports (classes, dungeon, prologue at
+levels 5, 10, 20) gives the same numbers as before the move (pure move, no behaviour change).
+
+**M2.2 RNG and configuration.** Replace `System.Random` with a small seeded PRNG whose state can be saved (problem P5). Replace
+the ~49 static tool switches (`Encounter.WindMode`, `BattleMap.DefaultSize`, …) with a `RulesConfig` object passed in; the
+simulator builds it from its command line. The simulator uses the new PRNG too (decision **D11**): reports are compared
+statistically (completion rates within about 1 point at 3000 runs) and the docs' tables are re-baselined where they move. *Done
+when:* the reports agree with the M2.1 numbers within that noise, and two runs with one seed give identical events.
+
+**M2.3 Step engine.** Today `Encounter.Run()` plays a whole fight in one loop with the bot deciding every turn (problem P4).
+Split it into `Create(seed, setup)`, `Apply(command) → events`, `CurrentActor`, `IsOver`. Commands: `Move(path)`,
+`UsePower(id, target or origin)`, `UseSurge`, `EndTurn`. Heroes wait for commands; monsters (and bosses with two actions) are
+played by the existing bot inside `Apply`. Events carry explain data (architecture 7.4): d20, bonus, defence, hit or miss,
+damage parts, statuses, aura contributions. The simulator drives heroes through the same API with the bot. *Done when:* a fight
+played through commands by the bot gives the same events as the old loop for the same seed, and rules tests cover move, attack,
+surge, statuses and end of fight.
+
+**M2.4 Previews and legal actions.** `PreviewMove` (reachable tiles, cost, predecessor), `PreviewPower(id)` (valid targets or
+origins, affected units, hit chance, damage range, LOS flag), aura coverage per unit. *Done when:* tests check them on a fixed
+map against hand-computed cases from the `CombatGrid` board.
+
+**M2.5 Reactions.** The player is asked each time a reaction can happen (decision **D7**, answered; the `ReactionPrompt`
+board). The engine stops in the middle of a monster's action with a pending reaction (which hero, which reaction, the triggering
+attack), waits for `React(heroId, reactionId)` or `Decline`, then continues. Asked only when a reaction is legal; one reaction
+per creature per round (rules.md 2.0); a reconnect shows the pending prompt again from the snapshot (problem P15). The bot answers
+for heroes in the simulator. *Done when:* a test covers a hero reaction during a monster turn, two heroes able to react to one
+attack, and a boss's two actions.
+
+**M2.6 Combat maps for play.** The simulator's 16 × 16 room layouts (decision **D6**), so the calibration stays valid. A wall
+ring with 4-wide doors around the field (decision **D17**): doors are entry points only and change neither the playable squares
+nor line of sight inside, so no re-measure is needed. The party enters through the door it came in by; hero spawns are the field
+squares next to that door, monsters inside (adapt `HeroSpawns`; if spawn distance changes, re-run the class and dungeon reports
+and record the effect in class-balance-review.md). *Done when:* the game uses the same layout pool as the simulator, doors are
+placed, and the LOS table is precomputed per layout.
+
+**M2.7 Protocol.** Snapshot (combat mode), commands, queries, events as C# records with a `type` discriminator,
+`System.Text.Json` source generation, a sequence number on each message. Round-trip tests. A minimal catalog (ids, names from
+names.md, descriptions) for what M2 shows (problem P13). *Done when:* every message round-trips and the catalog is generated
+from `Content`.
+
+**M2.8 Server.** ASP.NET Core, health endpoint, `POST /register` gives a device token, `/ws` socket authenticates with the first
+message, one session actor per player (a `Channel<Command>` loop), takeover closes the old socket, in-memory save store (SQLite
+comes in M3). A sandbox command `StartSandboxEncounter(level, party preset, room seed)` exists only when the server runs in
+development (D12). *Done when:* an integration test registers, connects, starts a sandbox fight and gets a snapshot.
+
+**M2.9 Client.Core over the socket.** New project: a socket source, mirrored state, event queue, an event player that
+advances the state one event at a time (animation hooks). Token stored locally. Reconnect asks for a fresh snapshot. *Done when:*
+a headless client plays a fight to the end with random legal commands.
+
+**M2.10 Combat screen live.** Replace the M1 mock view models of the combat screen and rail with live ones over `Client.Core`
+(the controls stay). Grid interaction state machine `Idle → Move → Target(power) →
+PlaceArea(power)` plus the aura toggle; previews from the server, hover is a local lookup; turn bar from legal actions; log rows
+from events; creature cards from the snapshot; reaction prompt from the pending reaction; a simple fight result overlay (won or
+lost) until M3 brings the real result screens. *Done when:* the user plays a sandbox fight to a win and to a loss.
+
+**M2.11 End-to-end and review.** Headless client against the real server in a test; the user plays several fights; problems and
+balance surprises are recorded. *Done when:* the user accepts M2.
+
+## 5. M3: dungeon level
+
+| Step | Title | Status |
+|---|---|---|
+| M3.1 | Level generator | todo |
+| M3.2 | Dungeon state machine in Rules | todo |
+| M3.3 | Persistence: SQLite, checkpoints, stored combat logs | todo |
+| M3.4 | Protocol and server modes for the dungeon | todo |
+| M3.5 | Dungeon screen live | todo |
+| M3.6 | Gate boss warning | todo |
+| M3.7 | Level result: cleared and failed | todo |
+| M3.8 | End-to-end and milestone review | todo |
+
+**M3.1 Level generator.** A room graph of 8–12 rooms laid out for the map (problem P7: the simulator level is a list of rooms
+with no layout), the start stairs, the boss room behind a door that opens after 6 cleared rooms, at least 6 fights on every path
+to it (dungeon-runs.md 2), room mix easy : normal : hard = 3 : 2 : 1. Room types: start, easy, normal and hard fight, boss only
+(decision **D8**). Doors on the dungeon map match the doors in the combat room's wall ring (D17). *Done when:* tests check the path rule over many seeds and the map renders in the M1.11 control.
+
+**M3.2 Dungeon state machine.** From `DungeonRun`: enter room → fight (M2 engine) → free surge after the fight → spend pool
+surges (lowest HP first unless the player picks, 25 % of max HP, revives a downed hero) → next room; boss door; level boss or final
+boss (dungeon-runs.md 2 and 11.2); Wounds (one per fight when a hero drops, cap 3, −10 % base HP each); loot and essence; leave
+level keeps half (dungeon-runs.md 11.3); a party with nobody standing fails. *Done when:* the bot plays levels through this API
+and the completion rate matches the dungeon report for the same settings.
+
+**M3.3 Persistence.** `ISaveStore` on SQLite (one file on a volume), save = choices, progress, resources, mode, seed and RNG state,
+content version (architecture 6.3). Checkpoints: room cleared, level ended. Combat logs stored after each fight. A crash mid-fight
+resumes from the last checkpoint. Save migration hook (versioned, empty for now). *Done when:* killing the server mid-level and
+reconnecting resumes at the last checkpoint.
+
+**M3.4 Protocol and server modes.** Dungeon snapshot (discovered rooms only, cleared state, current room, surge pool, loot,
+essence, loot at stake), commands `MoveToRoom`, `SpendSurges`, `LeaveLevel`, `EnterBoss`; mode machine Dungeon ⇄ Combat →
+LevelResult. A sandbox `StartSandboxLevel` replaces the sandbox encounter for testing. Fog by omission. *Done when:* protocol
+tests pass and a test checks that undiscovered rooms are never sent.
+
+**M3.5 Dungeon screen live.** Replace the M1.11 mock view model with a live one: move between rooms, enter fights, spend surges (choice of hero), leave level with the
+loot at stake, boss door progress, rail footer with the surge pool. *Done when:* the user walks a level and fights its rooms.
+
+**M3.6 Gate boss warning.** `GateBossIlluminated`: Level 3 frame in Danger over the dimmed dungeon screen, three facts as
+Level 1 frames with tips (party HP with Wounds taken off, reward, surges), "Enter the boss room" as the one primary. Shown
+before a final boss only (levels 10, 14, 19, 24, 30). *Done when:* it matches the board and appears before a final boss.
+
+**M3.7 Level result.** `LevelResultIlluminated` and `LevelFailedIlluminated`: rewards, Wounds gained (gold rows), cure
+estimate (Wounds × cure price + visit fee), next-step bar. Next step until M4 and M5 exist: "next level" or "back to the
+sandbox"; level up is M5 (problem P11). *Done when:* both match their boards with live data.
+
+**M3.8 End-to-end and review.** A headless bot clears a level against the server. The user plays a level. *Done when:* the user
+accepts M3.
+
+## 6. M4: town
+
+| Step | Title | Status |
+|---|---|---|
+| M4.1 | Campaign state: world, dungeons, levels, money | todo |
+| M4.2 | World map | todo |
+| M4.3 | Town and temple | todo |
+| M4.4 | Equipment and runes in Rules | todo |
+| M4.5 | Hero sheet overlay | todo |
+| M4.6 | Party hall and respec | todo |
+| M4.7 | Forge and stash | todo |
+| M4.8 | Full loop and milestone review | todo |
+
+**M4.1 Campaign state.** Five dungeons after the prologue (levels 6–10, 11–14, 15–19, 20–24, 25–30), a dungeon opens when the
+final boss before it falls, current level, loot and essence totals, the party's Wounds. Server modes World ⇄ Town, Town ⇄
+PartyHall, etc. (architecture 6.2). Checkpoint on entering town. *Done when:* the mode machine has tests for every legal and
+illegal transition.
+
+**M4.2 World map.** `WorldIlluminated` (and `LookWorldTown`): medallions for town and dungeons (Current, Normal, Locked), bright
+and faint trails, detail panel (progress, rooms, boss door, surge pool on entry, loot at stake), Wounds warning (Level 1 Danger),
+"Enter level n" as the one primary. *Done when:* it matches the board and enters a level.
+
+**M4.3 Town and temple.** Town tiles (Temple, Forge, Party hall, Stash, Leave town), the visit fee paid on arrival (1.5 × the
+creature cost; boss-and-town.md 5), `TempleIlluminated`: per-hero rows, cure price 0.5 × creature cost per Wound, Cure all as the
+primary, Cure disabled with the reason when the party cannot pay. *Done when:* it matches the board and curing changes max HP.
+
+**M4.4 Equipment and runes in Rules.** Armor in three pieces with a defence-rune socket each, weapon types and their socket
+(rules.md 5.4, powers-and-runes.md 2), power sockets and shape runes with categories and the one-per-category rule, tiers and
+essence prices (powers-and-runes.md 3–5), the gear gate (attributes). Much of this is design only in the simulator (problem P9).
+*Done when:* rules tests cover socketing, the category rule, the gear gate and the computed sheet.
+
+**M4.5 Hero sheet overlay.** `HeroIlluminated`: three columns (who, what she wears, what she can do), computed numbers with a
+breakdown from `GetHeroSheet`, sockets as diamonds, dim rows with a reason for runes that cannot go in, Move, Break, Socket as
+secondary and ghost buttons. Available in every mode as an overlay. *Done when:* it matches the board for a mock hero and
+shows live data.
+
+**M4.6 Party hall and respec.** `PartyHallIlluminated`: hero tabs, attribute rows with steppers, after-the-change panel (green
+better, red worse), gear warning template filled from the server's list of failing items, undo note in three states, respec price
+1.5 × creature cost per hero (rules.md 5.2). *Done when:* it matches the board and a respec that drops gear moves it to the stash.
+
+**M4.7 Forge and stash.** `ForgeIlluminated`: stash (Level 2 with Level 1 rows), forge list by category with coloured diamonds,
+detail panel with the one primary (Forge), price = weight × essence of a fair fight (tier I × 4, II × 12, III × 41), break returns
+50 %, move is free; disabled with the missing amount in the tip. *Done when:* it matches the board and forging spends essence.
+
+**M4.8 Full loop and review.** World → Dungeon → Result → Town → World on a saved campaign, from a sandbox party at level 6.
+*Done when:* the user plays two levels and a town visit and accepts M4.
+
+## 7. M5: the rest
+
+| Step | Title | Status |
+|---|---|---|
+| M5.1 | Main menu, new game, continue, takeover | todo |
+| M5.2 | New hero | todo |
+| M5.3 | Level up | todo |
+| M5.4 | Prologue and a hero joins | todo |
+| M5.5 | Epilogue (placeholder) | todo |
+| M5.6 | Convert grid, turn bar, map, cards to Illuminated | todo |
+| M5.7 | Content pass: names and art | todo |
+| M5.8 | Options, journal, full log view | todo |
+| M5.9 | Packaging and deployment | todo |
+
+**M5.1 Main menu.** `MainMenuIlluminated`: Continue (the one primary; hidden with no world, then New game is primary), New
+game with confirm (replaces the world), Options, Quit, world card (Level 3), connection row (Level 1). Takeover message when
+another device had the world. Removes the sandbox entry points from normal play.
+
+**M5.2 New hero.** `CreateHeroIlluminated`: four Level 2 steps (race and aura, class, attributes, name), picked option is the
+Current Level 1 frame, live starting numbers, Recruit disabled until every step is done. Pool of 9 points at level 1, floor 2
+(rules.md 5.2). `CreateHero(picks)` on the server.
+
+**M5.3 Level up.** `LevelUpIlluminated`: class path of medallions, upgrade pick at levels 8, 12, 18, 23 (one socket on a power, up
+to 6), attribute steppers, what changes (green), Confirm and Decide later; free re-move of points until the next room
+(level-progression.md). Plugs into the result flow (result → level up → town or next level).
+
+**M5.4 Prologue.** Authored levels 1–5 (dungeon-runs.md 10): 1, 2, 3, 4, 4 heroes, minion rooms, no Wounds, free retry, HP
+restored between levels, town reached after the level 5 boss. `PrologueIlluminated` and `HeroJoinsIlluminated`. Heroes join
+in a **fixed order** (decision **D9**), the player does not choose; the "Undecided" note on the HeroJoins board is dropped. Which
+class each joiner has, given the player's own first hero, is decision D18.
+
+**M5.5 Epilogue.** `EpilogueIlluminated` as a placeholder with journey numbers from the save; content per **D14**.
+
+**M5.6 Convert the remaining components.** Combat grid, turn bar, dungeon map, creature and power cards move to the Illuminated
+look once the canvas has their conversion (DSUsage rollout order; **D4**).
+
+**M5.7 Content pass.** Names for content added after M2.0 (names.md); real portraits, tokens, room and power art through the asset
+manifest with the placeholder fallback (architecture 5; assets.md).
+
+**M5.8 Options, journal, full log.** Options screen (not designed yet), Journal (hidden until now, decision **D15**: define what
+it is, then design and build it, or drop it), full combat-log popup (architecture 13.1).
+
+**M5.9 Packaging.** Docker image and compose for the server, published Avalonia client, asset pack build.
+
+## 8. Change log
+
+| Date | Change |
+|---|---|
+| 2026-11-20 | First draft. |
+| 2026-11-20 | Integrated D2 (M1 = design system, shell, rail, Combat, Dungeon), D5 (real server in M2), D6 (16 × 16 rooms: M1.8, M2.6), D7 (reactions asked: M2.5). Added D17 (doors). |
+| 2026-11-20 | Integrated D1 (mock view models: M1, M1.7, M2.10, M3.5), D3 (scaled 1600 × 900: M1.7), D4 (look as shown: M1.8, M1.10), D8 (rules-backed room types: M1.11, M3.1), D9 (fixed join order: M5.4), D10 (read the canvas, no copy: sources, M1.2, M1.12), D11 (new PRNG, re-baseline: M2.2), D12 (dev-only sandbox: M2), D13 (naming pass before M2: new step M2.0, M2.7, M5.7), D15 (Journal hidden: M1.7, M5.8), D16 (string table: M1.6), D17 (wall ring with doors: M1.8, M2.6, M3.1). Added D18. D14 stays open. |

@@ -1,0 +1,139 @@
+# Blaze UI implementation: problems and risks
+
+Companion of [plan.md](plan.md). Problems found while planning (2026-11-20) and during steps. Each has an id, where it hits, and
+what to do. When a problem is solved, set its status to `solved` with the step and date; do not delete it.
+
+| Id | Problem | Hits | Status |
+|---|---|---|---|
+| P1 | Avalonia on .NET 11 | M1.1 | open |
+| P2 | CSS effects have no direct Avalonia equivalent | M1.4–M1.11 | open |
+| P3 | No image export of the canvas | M1.2, M1.12 | open |
+| P4 | The engine is one bot loop | M2.3 | open |
+| P5 | `System.Random` cannot be saved | M2.2, M3.3 | open |
+| P6 | Room size and doors differ from the simulator | M1.8, M2.6 | open (size settled by D6; doors D17) |
+| P7 | A level has no layout | M3.1 | open |
+| P8 | Fixture data before Content exists | M1.7 | solved by D1 (mock view models), 2026-11-20 |
+| P9 | Equipment, runes and sockets are mostly design only | M4.4 | open |
+| P10 | Creatures have no names or art | M1, M5.7 | open |
+| P11 | Level up comes late in the plan | M3.7, M4 | open |
+| P12 | Static mutable switches in the engine | M2.2, M2.8 | open |
+| P13 | Display text and the catalog are needed earlier | M1.6, M2.7 | open |
+| P14 | Undesigned screens and buttons | M1.7, M5.8 | open |
+| P15 | Reactions pause the engine mid-action | M2.5 | open |
+| P16 | Illuminated frames eat space | M1.9, M1.10 | open |
+| P17 | Fog and unseen neighbours | M3.4 | open |
+| P18 | Tooltip timing differs from Avalonia's tooltips | M1.6 | open |
+| P19 | The design's numbers are made up | all | open |
+
+## P1. Avalonia on .NET 11
+
+The repo targets `net11.0` (SDK 11.0.100). Check which Avalonia release supports it (packages built for an earlier target run on
+.NET 11, but the headless test package and the designer must be checked). Decide in M1.1 and record the version here.
+
+## P2. CSS effects have no direct Avalonia equivalent
+
+The boards draw frames with CSS masks (`radial-gradient` scooped corners), `clip-path` polygons (cut corners), stacked
+`box-shadow` (glows, rings), `repeating-linear-gradient` (hatched no-LOS and enemy-aura tiles) and dashed borders. In Avalonia:
+frames as `StreamGeometry` built per size (the DSFrames note already describes them as nested shapes inset 1–3 px), hatch as a
+tiled `DrawingBrush` or drawn lines in the grid's `Render`, glows as `BoxShadow`/`DropShadowEffect`. Expect pixel differences; M1.12
+accepts small ones.
+
+## P3. No image export of the canvas
+
+The canvas renders `.dc.html` files with its own runtime on claude.ai; the files cannot be opened locally. Reference images for
+side-by-side checks need either screenshots of each artboard in the browser (the user signed in; each board has an
+`#artboard-<name>` link) or a manual export by the user. M1.2 picks one and records it.
+
+D10 (2026-11-20): the boards are read from the canvas each session and not copied into the repo. So any screenshots are working
+files in the session's scratch folder, and each step records the canvas version it used. Risk: the canvas changes during a
+milestone; a step that finds a newer version than the one its milestone started with notes the changed boards here.
+
+## P4. The engine is one bot loop
+
+`Encounter.Run()` plays a whole fight in one call; the greedy bot picks every move inside `TakeTurn`. The game needs a stepped
+engine that waits for the player's commands (M2.3). Keep the bot as the monster AI and as the simulator's hero driver, so the
+simulator and the game stay one engine (architecture 10).
+
+## P5. `System.Random` cannot be saved
+
+Saves need the RNG state (architecture 6.3), and `System.Random` does not expose it. A small PRNG (for example xoshiro256**) with
+a saveable state replaces it. Every simulator number moves within noise (decision D11).
+
+## P6. Room size and doors differ from the simulator
+
+The design is 12 × 12 with 4-wide doors; the simulator is 16 × 16 without doors, and the docs' calibration was measured on 16.
+**D6 answered: 16 × 16.** Consequences: tiles drop from 48 to 36 px (or 32 px if a door ring is drawn, D17), so tokens, HP bars,
+step numbers and hit-chance chips must stay readable at that size; the canvas boards stay 12 × 12, so the grid is checked by
+look, not tile for tile; the canvas may get a 16 × 16 board later (ask the user before changing it). Doors: D17.
+
+## P7. A level has no layout
+
+The simulator's `DungeonLevel` is a list of rooms and a boss. The map needs positions, corridors, doors that match combat rooms,
+fog and the "at least 6 fights on every path to the boss" rule (the design note). M3.1 is a new generator.
+
+## P8. Fixture data before Content exists
+
+M1 needs believable numbers (HP, defences, hit chances) before `Content` is extracted (M2.1). Proposal: a `--fixtures` report in
+the simulator that writes sample heroes and creatures at a given level as JSON in the snapshot shape. The canvas numbers are not
+copied (P19).
+
+**Solved by D1 (2026-11-20):** M1 uses hard-coded mock view models; real numbers arrive with the live data in M2. The mock values
+are throwaway and never move into content or tests.
+
+## P9. Equipment, runes and sockets are mostly design only
+
+Armor pieces, weapon types and defence runes were measured; shape runes, essence prices and the forge actions are on paper
+(powers-and-runes.md). M4.4 is engine work of its own, not only UI.
+
+## P10. Creatures have no names or art
+
+Simulator monsters are templates. The creature card shows a name, tier, portrait, powers and threat. Placeholder names from ids
+until M5.7 (decision D13); the portrait uses the placeholder (assets.md).
+
+## P11. Level up comes late in the plan
+
+The flow is result → level up → town or next level, but level up is M5.3. Until then the sandbox sets the party's level per
+level, and the result screen's next step skips level up.
+
+## P12. Static mutable switches in the engine
+
+About 49 static settable properties (`Encounter.WindMode`, `BattleMap.DefaultSize`, `BattleMap.Density`, …) configure the
+simulator. A server runs many sessions in one process, so they must become a per-session `RulesConfig` (M2.2) before M2.8.
+
+## P13. Display text and the catalog are needed earlier
+
+`Client.Core` references `Protocol` only, so names and descriptions of powers, statuses and creatures must come from the generated
+catalog (architecture 4), which the architecture puts "later". The Avalonia client needs it in M2. Build a minimal catalog
+in M2.7 (ids, names, descriptions of what M2 shows). Rules text in tips (status effects, map key) lives in the client's string
+table (D16).
+
+## P14. Undesigned screens and buttons
+
+Journal and Options appear as buttons without a board (D15). Full combat-log view is postponed (architecture 13.1). Room types
+without rules (D8).
+
+## P15. Reactions pause the engine mid-action
+
+If the player is asked (D7), a monster's action stops between the attack roll and its effect, waits for an answer, and resumes.
+With a boss's two actions and several heroes able to react, the engine needs a clear pending-input state, and the server needs
+a rule for a client that never answers (reconnect shows the prompt again from the snapshot).
+
+## P16. Illuminated frames eat space
+
+The look studies note that the frame takes about 20 px per side and that long names and three-line effect texts need checking.
+M1.9 and M1.10 test the longest power and creature names from content.
+
+## P17. Fog and unseen neighbours
+
+Fog is enforced by omission, but the map shows "?" for unseen rooms next to known ones. The snapshot must carry door stubs of
+unseen neighbours without their content or type.
+
+## P18. Tooltip timing differs from Avalonia's tooltips
+
+The hover pattern (0.15 s tip, 2.5 s details in the same box, a progress line, Shift opens at once) is not Avalonia's `ToolTip`.
+A custom popup behaviour with its own timer state machine is needed (M1.6).
+
+## P19. The design's numbers are made up
+
+Text, names, counts and prices on the canvas are for layout review only. Builders must not copy them into content, names.md, the
+string table or tests (the throwaway M1 mock view models may show them for side-by-side comparison). Rules come from `docs/blaze` and the simulator.
