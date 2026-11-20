@@ -1,0 +1,38 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:Ww.Blaze.Client.Avalonia.Controls">
+  <Style Selector="c|BzButton">
+    <Setter Property="Padding" Value="22,0" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <ContentPresenter Content="{TemplateBinding Content}"
+                          Padding="{TemplateBinding Padding}"
+                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                          RecognizesAccessKey="False" />
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <!-- Button text: Alegreya SC bold, letter-spacing .04 em, colour from the button. -->
+  <Style Selector="c|BzButton ContentPresenter > TextBlock">
+    <Setter Property="FontFamily" Value="{DynamicResource BzTitleFont}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="LetterSpacing" Value="0.68" />
+    <Setter Property="FontSize" Value="{Binding FontSize, RelativeSource={RelativeSource AncestorType=c:BzButton}}" />
+    <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=c:BzButton}}" />
+  </Style>
+
+  <!-- Chips: text only, italic 14, colour by meaning. -->
+  <Style Selector="TextBlock.chip">
+    <Setter Property="FontStyle" Value="Italic" />
+    <Setter Property="FontSize" Value="14" /><Setter Property="LineHeight" Value="20" />
+    <Setter Property="Padding" Value="4,1" />
+    <Setter Property="Foreground" Value="{DynamicResource BzMutedBrush}" />
+  </Style>
+  <Style Selector="TextBlock.chip.encounter"><Setter Property="Foreground" Value="{DynamicResource BzEncounterTextBrush}" /></Style>
+  <Style Selector="TextBlock.chip.ally"><Setter Property="Foreground" Value="{DynamicResource BzGreenBrush}" /></Style>
+  <Style Selector="TextBlock.chip.enemy"><Setter Property="Foreground" Value="{DynamicResource BzDangerTextBrush}" /></Style>
+</Styles>

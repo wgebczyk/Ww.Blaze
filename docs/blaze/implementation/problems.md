@@ -154,3 +154,13 @@ rendered gallery (`FramesPage`, `renders/frames-page.png`), but not yet side by 
 pane needs the user's claude.ai sign-in (P3). Known differences to look for then: glow on Current is a drop-shadow effect over
 the whole control (as the board's CSS filter); level 3 draws its ornament 8 px above and a diamond 3 px below its bounds, so the
 parent must not clip it.
+
+**M1.5 notes (2026-11-20).** Kit controls in `Controls/Kit.cs`: `BzButton`, `BzBar`, `BzPips` (diamonds and Wound drops), `BzMedallion`,
+`BzPortrait`, `BzDivider`, `BzStepper`; chips are `TextBlock` classes (`chip`, `encounter`, `ally`, `enemy`). Gallery `KitPage`
+(`renders/kit-page.png`); pixel tests pass; no side-by-side with `DSKit` yet (P3: browser pane sign-in).
+- **Assumption, to confirm:** HP bar colour by fraction. The board shows only 80 % green, 45 % gold, 15 % red. `BzBar.HealthColour`
+  uses green above 50 %, gold above 25 %, red at or below 25 %. The simulator and rules define no such thresholds.
+- Not on `DSKit` as a stand-alone sample, so built from the rules in the plan text: small-caps table headers (`caption` text style, caller
+  writes capitals), rune diamonds (`BzPips` with `Shape = Diamond` and a category brush; the category colours come with M4.5).
+- Button hover and pressed look is a light overlay of my own (the board shows only static buttons).
+- Stepper look is my own reading of the Level 1 "Might 12 − +" row: two Level 1 cells, locked at the limits.

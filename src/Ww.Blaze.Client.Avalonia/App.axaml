@@ -6,5 +6,6 @@
     <SimpleTheme />
     <StyleInclude Source="avares://Ww.Blaze.Client.Avalonia/Theme/BlazeTheme.axaml" />
     <StyleInclude Source="avares://Ww.Blaze.Client.Avalonia/Theme/Frame.axaml" />
+    <StyleInclude Source="avares://Ww.Blaze.Client.Avalonia/Theme/Kit.axaml" />
   </Application.Styles>
 </Application>
