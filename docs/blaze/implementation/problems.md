@@ -148,3 +148,9 @@ string table or tests (the throwaway M1 mock view models may show them for side-
 tests use `Avalonia.Headless.XUnit` 12.1.5 + `Avalonia.Skia` on xunit.v3 3.2.2 (PNG rendering works: `window.CaptureRenderedFrame()` with Skia and
 `UseHeadlessDrawing = false`, checked in M1.3; renders go to `bin/.../renders/`). `Directory.Build.props` holds the shared target framework and nullable settings. Solution file:
 `Ww.Blaze.slnx`.
+
+**M1.4 note (2026-11-20).** `BzFrame` is checked by pixel tests (line, gap, filet, scooped corner, state colours, flat locked fill) and a
+rendered gallery (`FramesPage`, `renders/frames-page.png`), but not yet side by side with the `DSFrames` board, because the browser
+pane needs the user's claude.ai sign-in (P3). Known differences to look for then: glow on Current is a drop-shadow effect over
+the whole control (as the board's CSS filter); level 3 draws its ornament 8 px above and a diamond 3 px below its bounds, so the
+parent must not clip it.
