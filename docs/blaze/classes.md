@@ -48,7 +48,7 @@ Notes:
 - **Cleric** has standard HP (a support that dies early is of little use) and so does not share the frail mages' adjustment.
 - **Weapon of choice** is flavor and the class's allowed weapon family for v0. The weapon's numbers stay the tier table in
   rules.md 5.4 (damage tier and accuracy) until it is decided whether weapon types should differ in numbers.
-- HP adjustments are the three values in rules.md 5.3: frail −10, standard 0, sturdy +10.
+- HP adjustments are the three values in rules.md 5.3: frail × 0.85, standard × 1, sturdy × 1.15 *(decided 2026-11-20; it was −10, 0, +10)*. The table's "(−10)" and "(+10)" read as frail and sturdy.
 
 ### 3.1 Class pages
 
@@ -94,4 +94,4 @@ Following rules.md 5.2–5.5 (the numbers there stay as they are):
 2. ~~Whether weapon types differ in numbers~~ decided 2026-11-20 (section 5, point 6); the spear's reach and the rune lists are not simulated.
 3. How many sockets class powers have, and whether a class has an affinity for a rune category (powers-and-runes.md 9).
 4. Whether a fourth archetype is ever needed; with three classes per archetype it should not be.
-5. Class selection at later levels (multiclass or respec), not decided.
+5. Class selection at later levels: **no multiclass** (decided 2026-11-20); the class is fixed, and a respec changes attribute points and Upgrade picks only (rules.md 5.2).

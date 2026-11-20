@@ -49,7 +49,7 @@ Findings:
 
 - A **surge** heals **25 %** of the hero's maximum HP and also revives a downed hero *(tunable)*. It is a percentage, so it
   keeps its value at every level, including the HP regime change at level 17.
-- Surges are spent **between fights only**; none in combat in v0.
+- Surges are spent between fights, **and one per hero per fight as a standard action** (heals 25 %, decided 2026-11-20, section 12).
 - Sources: **1 free surge** after every fight (party-wide, not banked), plus a **pool per level**, shared by the party:
   **5 per hero** for 10 rooms, a bit more for longer levels *(tunable)*.
 - Spending: always on the hero with the lowest HP fraction; pool surges only below 75 % HP, with no limit before the boss fight.
@@ -368,3 +368,48 @@ Proposal: **a failed level keeps half the loot of the rooms already cleared**; t
 - 11.1 (one dungeon level per hero level, five dungeons) and 11.3 (a failed level keeps half the loot) are **confirmed**; 11.2 is measured on the generic party only.
 - The last boss of the game (level 30) is the same rule as a dungeon's final boss; a harder or multi-phase fight is a content decision.
 - How fast a hero levels (one level per completed dungeon level) is an assumption of all the loot and essence tables.
+
+## 12. Combat action economy: surges in a fight (decided 2026-11-20)
+
+Roadmap item 23 (new). Section 4 says "none in combat in v0". New simulator switches `--wind off|minor|standard`, `--windat x`, `--windrevive`: a hero at or below 35 % of its maximum HP may spend **one pool surge** during the fight
+(heals 25 % of max HP), **once per hero per fight**; the surge is a **minor action** (the hero still moves and attacks) or a **standard action** (it costs the hero's turn). `--windrevive` lets a hero next to a downed ally revive it the same way.
+Generic party, short route (6 rooms and the boss), 800 runs per cell; the level completed / wipe in a room / wipe at the boss, and Wounds per run (of which the boss):
+
+| Level | Rule | Done | Wipe room / boss | Wounds | Full clear (10) |
+|---|---|---|---|---|---|
+| 6 | none | 81 % | 8 / 10 | 4.1 (1.2) | 35 % |
+| | minor | 85 % | 4 / 11 | 3.2 (1.1) | 39 % |
+| | **standard** | 79 % | 7 / 13 | 3.6 (1.2) | 35 % |
+| | minor + revive | 87 % | 3 / 10 | 2.5 (0.9) | 41 % |
+| | standard + revive | 81 % | 7 / 12 | 2.9 (1.0) | 34 % |
+| 10 | none | 91 % | 2 / 7 | 3.4 (1.0) | 51 % |
+| | minor | 93 % | 1 / 6 | 2.3 (0.9) | 54 % |
+| | **standard** | 90 % | 2 / 7 | 2.8 (1.0) | 46 % |
+| | minor + revive | 94 % | 1 / 5 | 1.7 (0.6) | 57 % |
+| | standard + revive | 92 % | 3 / 6 | 2.0 (0.8) | 47 % |
+| 20 | none | 78 % | 2 / 20 | 3.4 (1.7) | 42 % |
+| | minor | 87 % | 0 / 12 | 1.9 (0.9) | 45 % |
+| | **standard** | 84 % | 1 / 15 | 2.2 (1.0) | 39 % |
+| | minor + revive | 88 % | 0 / 12 | 1.5 (0.8) | 46 % |
+| | standard + revive | 83 % | 1 / 16 | 1.8 (1.0) | 40 % |
+| 30 | none | 95 % | 0 / 4 | 2.2 (0.9) | 62 % |
+| | minor | 97 % | 0 / 3 | 1.3 (0.6) | 67 % |
+| | **standard** | 96 % | 0 / 4 | 1.4 (0.7) | 63 % |
+| | minor + revive | 97 % | 0 / 3 | 0.9 (0.3) | 68 % |
+| | standard + revive | 96 % | 0 / 4 | 1.0 (0.4) | 64 % |
+
+Pool use barely changes (88 to 98 % of the pool in every row): the surges move from between fights into the fight, they do not add.
+
+Findings:
+
+- **The effect is on Wounds, not on completion.** A minor-action surge cuts Wounds per level by 25 to 45 % (level 10: 3.4 to 2.3) and adds 2 to 9 points of completion (the most at level 20, where the boss fight was the weak spot). That would undo the
+  Wound calibration of dungeon-runs.md 6 (about one Wound per hero per level) and the town economy of boss-and-town.md 3.
+- **A standard-action surge** (the hero gives up its attack) is calibration-neutral on completion (−2 to +6 points, level 10: 90 against 91) and still cuts Wounds by 15 to 35 %. It is a real decision (heal or attack), which is the reason to prefer it.
+- **Revive** (a hero next to a downed ally) is worth another 0.4 to 0.8 Wounds per level, but it needs adjacency (positioning on the screen) and is the stronger of the two; leave it out of v0.
+
+Decided 2026-11-20: **a hero may spend one pool surge during a fight as its standard action (heals 25 % of max HP), once per hero per fight; no revive in a fight.** Wounds fall by about a fifth to a third (level 10: 3.4 to 2.8 per run, 0.7 per hero), which is within the
+accepted range of dungeon-runs.md 6, so the Wound penalty and the cure price are left as they are.
+
+Interface consequences: the hero's turn has one more action button (use a surge) that replaces the attack, the surge pool is visible in combat, and the action is greyed out for a hero that already used it this fight.
+
+Not measured: the minor action as a general action type (only the Minor action rune of powers-and-runes.md 3.1 mentions it; no rule defines it), reactions, and a smarter bot (the bot surges at 35 % HP without looking at the enemy's damage). The threshold 35 % is not tuned.

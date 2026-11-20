@@ -153,7 +153,7 @@ public sealed class GenericHero
             Name: _name ?? $"{(_race is null ? "" : char.ToUpperInvariant(_race.Name[0]) + _race.Name[1..] + " ")}{char.ToUpperInvariant(_archetype.Name[0])}{_archetype.Name[1..]} L{_level} ({_distribution})",
             Level: _level,
             Cost: Baseline.Cost(_level),
-            HitPoints: Math.Max(1, Baseline.HitPoints(_level) + _archetype.HitPointAdjustment),
+            HitPoints: Baseline.AdjustedHp(_level, _archetype.HitPointAdjustment),
             Defenses: new Defenses(ac, 10 + attrs.Might, 10 + attrs.Agility, 10 + attrs.Mind),
             Movement: new Movement(_race?.Speed ?? Baseline.DefaultSpeed),
             Attacks: attacks,

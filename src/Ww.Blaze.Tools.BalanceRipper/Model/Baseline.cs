@@ -47,6 +47,29 @@ public static class Baseline
         _ => 15 * level - 145
     };
 
+    /// <summary>Experiment (tool switch <c>--hpmode</c>): how the frail (-10) and sturdy (+10) adjustment is applied. flat = rules.md 3.1 (a flat 10);
+    /// pct = a share of the baseline HP (<see cref="HpPercent"/>); floor = flat 10 for sturdy and for frail at most down to <see cref="HpFloor"/> HP;
+    /// hybrid = flat up to level 10, a percentage from level 11 (continuous at level 10).</summary>
+    public static string HpMode { get; set; } = "pct";
+    public static double HpPercent { get; set; } = 0.15;
+    public static int HpFloor { get; set; } = 10;
+
+    /// <summary>Baseline HP of a hero with the class adjustment (-10 frail, 0 standard, +10 sturdy) applied by <see cref="HpMode"/>.</summary>
+    public static int AdjustedHp(int level, int adjustment)
+    {
+        int b = HitPoints(level);
+        if (adjustment == 0) return b;
+        int sign = Math.Sign(adjustment);
+        double delta = HpMode switch
+        {
+            "pct" => sign * HpPercent * b,
+            "hybrid" => level <= 10 ? adjustment : sign * (10.0 / HitPoints(10)) * b,
+            "floor" => sign > 0 ? adjustment : -Math.Min(10, Math.Max(0, b - HpFloor)),
+            _ => adjustment
+        };
+        return Math.Max(1, (int)Math.Round(b + delta, MidpointRounding.AwayFromZero));
+    }
+
     /// <summary>Median cost, linearly interpolated between the table levels.</summary>
     public static int Cost(int level)
     {

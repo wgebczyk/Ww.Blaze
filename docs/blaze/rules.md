@@ -187,8 +187,23 @@ How the pool is built:
 At level 1 that is 6 + 1 + 2 = 9 points (for example Might 5, Agility 2, Mind 2).
 
 **Soft cap.** The primary attribute should not exceed **L + 5** and a hero may respend (respec) points at some cost
-*(never free; possibly only when levelling up; exact cost not decided, v0 does not model it)*. The cap is a guideline: the simulator accepts any distribution and just
+*(never free; only in town; see the Respec rule below; v0 does not model it)*. The cap is a guideline: the simulator accepts any distribution and just
 reports drift. Equipment minimums (5.4) enforce spreading in practice.
+
+**Respec** *(decided 2026-11-20; priced on paper against the loot tables of dungeon-runs.md, not simulated)*:
+
+| Part | Rule |
+|---|---|
+| What can change | the hero's **attribute points** (all of them, within the floor, and the level-gated gear), and the **Upgrade picks** (which power holds the extra socket). **Not** class, race, powers or passives: there is no multiclass |
+| Where | **in town only**, per hero |
+| Price | **1.5 × the level-typical creature cost** per hero (loot units), the same size as the town visit fee; a whole party costs 6 ×. Equals **12 to 13 % of one short route's loot** at levels 5, 10, 20 and 30 (22 of 188, 54 of 441, 248 of 1953, 608 of 4852) |
+| Undo window | the 3 points of the level just gained can be re-spent **free until the next room is entered** |
+| Runes | unaffected: moving, stashing and breaking follow powers-and-runes.md 5.3 |
+| Gear that no longer fits | stays in the stash and cannot be worn until the requirement is met again (armor pieces and weapon, rules.md 5.4); the screen shows the new AC, saves and attack **before** the player confirms |
+| Wounds | unchanged |
+
+Reason: attributes are the one build choice with no other undo, and a stacked build is the intended prize (dungeon-runs.md 6.2, +7 to +18 points of completion), so a mistake must be fixable but not free. The price is near the visit fee,
+so a respec is a decision that is made at a town visit, not a reflex before each fight; a party respec is half a level of income, which is a reason to do it once per dungeon, not per level.
 
 **Balanced build** (the reference distribution used for testing): primary **L + 3**, secondaries **L + 2** and **L + 1**
 (sum = 3L + 6). That gives defenses of about L + 13, L + 12 and L + 11, each within drift of the baseline 12 + L.
@@ -199,7 +214,7 @@ reports drift. Equipment minimums (5.4) enforce spreading in practice.
 |---|---|
 | Fort / Ref / Will | 10 + attribute (+ race / class / gear extras, flat) |
 | Armor Class | **10 + armor + shield** (AC is pure gear: attributes do not add to it); armor value depends on its family (5.4) |
-| Hit points | baseline HP(L) + class adjustment (frail −10, standard 0, sturdy +10) |
+| Hit points | baseline HP(L) **× 0.85 (frail), × 1 (standard) or × 1.15 (sturdy)**, rounded *(decided 2026-11-20, class-balance-review.md 8.10; it was a flat −10 / 0 / +10, which is −67 % at level 1)* |
 | Speed | 6 + race adjustment (−1 to +2) |
 | Attack bonus | **attack attribute + weapon accuracy** (the attribute is set by the attack kind, see 5.1) |
 | Hit damage, basic | the weapon's damage tier (5.5) |
@@ -321,7 +336,7 @@ given the level median plus the same extras so heroes and creatures can be compa
 
 ## 7. Open points (to settle while tuning)
 
-1. Cost of a respec (never free; maybe only allowed on level-up).
+1. ~~Cost of a respec~~ **Decided 2026-11-20** (5.2): in town only, 1.5 × creature cost per hero, a free undo of the last level-up's points.
 2. Shield and weapon-family requirement pairs: not decided, for the future (v0: the shield follows its armor tier).
 3. Number of class and race powers per level and the full class and race lists.
 4. AC-boosting class powers (a boostable shield, evasion): flat packages cover only about half of the cloth gap; decide

@@ -11,6 +11,8 @@ public sealed record FightResult(Outcome Outcome, int Rounds, IReadOnlyList<Comb
 /// west side, enemies start on random open squares of the east half. Empty mode (<c>--map empty</c>): the legacy empty grid, heroes in the
 /// first column, enemies in the last, no line of sight rules. Every creature gets 1 move (up to speed) and 1 attack per turn.
 /// </summary>
+public sealed class SurgeBudget { public int Left; public int Used; }
+
 public sealed class Encounter
 {
     private readonly Random _rng;
@@ -23,8 +25,42 @@ public sealed class Encounter
     /// <summary>Tool switch <c>--smartheals</c>: the bot holds an encounter heal power (not a self heal) until it would restore at least one full heal's worth of HP in total
     /// (a player does not spend Mass Renewal on one scratched ally), or until round 5. Default off: the greedy bot casts a heal power as soon as it is the best damage option.</summary>
     public static bool SmartHeals { get; set; }
+    /// <summary>Experiment (tool switch <c>--wind</c>): a hero may spend a healing surge during the fight. off = none (v0 rule); minor = the surge is a minor action (the hero still moves and attacks);
+    /// standard = it costs the hero's whole turn. Self: a hero at or below <see cref="WindThreshold"/> of max HP heals <see cref="WindFraction"/> of max HP, once per hero per fight.
+    /// With <see cref="WindRevive"/> a hero next to a downed ally revives it the same way instead.</summary>
+    public static string WindMode { get; set; } = "standard";
+    public static double WindThreshold { get; set; } = 0.35;
+    public static double WindFraction { get; set; } = 0.25;
+    public static bool WindRevive { get; set; }
+
+    /// <summary>The party's surge pool for this fight (null = no in-fight surges).</summary>
+    public SurgeBudget? Surges { get; set; }
+
     private readonly List<Combatant> _all = new();
     private readonly FightClock _clock = new();
+    private readonly HashSet<Combatant> _windUsed = new();
+
+    /// <summary>In-fight surge: true when the hero used its turn on it (standard mode); minor mode returns false after healing (the turn goes on).</summary>
+    private bool TryWind(Combatant c)
+    {
+        if (WindMode == "off" || Surges is null || Surges.Left <= 0 || !c.IsHero || !c.Alive) return false;
+        int amount = Math.Max(1, (int)Math.Ceiling(WindFraction * c.MaxHp));
+        if (!_windUsed.Contains(c) && c.Hp <= WindThreshold * c.MaxHp)
+        {
+            _windUsed.Add(c); Surges.Left--; Surges.Used++; c.Heal(amount);
+            return WindMode == "standard";
+        }
+        if (WindRevive)
+        {
+            var down = _all.FirstOrDefault(a => a.IsHero && !a.Alive && a.Pos.DistanceTo(c.Pos) <= 1);
+            if (down is not null)
+            {
+                Surges.Left--; Surges.Used++; down.Heal(Math.Max(1, (int)Math.Ceiling(WindFraction * down.MaxHp)));
+                return WindMode == "standard";
+            }
+        }
+        return false;
+    }
 
     /// <summary>Called before every turn (positions and who is alive change): sets the combatants' modifiers, e.g. from auras.
     /// Null = no modifiers at all, the pre-race behavior.</summary>
@@ -91,7 +127,8 @@ public sealed class Encounter
                 if (c.Alive) c.TickOngoing();
                 if (c.Alive && c.Def.SaveAtStart) c.SaveAgainstStatusesAtStart(_rng);
                 bool stunnedBoss = c.Def.Actions > 1 && c.HasStatus(Status.Stunned) && !c.HasStatus(Status.Dominated); // a Stun costs it one action, not the turn
-                if (c.Alive && (!c.LosesTurn || stunnedBoss))
+                bool spentOnWind = c.Alive && !c.LosesTurn && TryWind(c);
+                if (c.Alive && !spentOnWind && (!c.LosesTurn || stunnedBoss))
                 {
                     TakeTurn(c);
                     for (int extra = 1; extra < c.Def.Actions && c.Alive && !c.LosesTurn && Check() is null; extra++) TakeTurn(c, extraAction: true);

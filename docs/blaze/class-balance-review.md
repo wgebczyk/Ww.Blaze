@@ -543,3 +543,18 @@ remove the ongoing from the at-will, this one keeps Kindling alive from level 1 
 The Sorcerer now stands in the top group with Scout, Bard and Marshal at every level (level 5: Scout +18, Sorcerer +14, Duelist +10; level 20 rush: Marshal +19.5, Scout and Bard +19, Sorcerer +19; clear all
 level 20: Sorcerer +52.5, Bard +52.5, Scout +47, Marshal +45). **Left over:** at level 10 it is still ahead (rush +15.0 against Scout +12.6; clear all +40.3 against Scout +31), where Smoldering Bolt (ongoing 10)
 and Immolate overlap (ongoing does not stack); sorcerer.md 5 flags it. The rest of the class table (parties, the other classes) was not re-run after the change.
+
+### 8.10 Frail and sturdy: a flat ±10 or a percentage (roadmap item 8, 2026-11-20)
+
+New switches `--hpmode flat|pct|floor|hybrid`, `--hppct`, `--hpfloor`. Baseline HP 15, 40, 65, 155, 305 at levels 1, 5, 10, 20, 30; frail HP: flat 5, 30, 55, 145, 295; **±15 %: 13, 34, 55, 132, 259**; ±20 %: 12, 32, 52, 124, 244;
+floor (frail not below 10 HP): 10, 30, 55, 145, 295. The two fighters of the generic party are sturdy and the mage is frail, so a percentage raises the generic party's total HP a little at the top.
+
+- **Class ranking:** own-slot win points of Wizard, Sorcerer, Cleric, Duelist, Berserker and Assassin at levels 5, 10, 20 and 30 do not move beyond the noise (±2 to 3) with ±15 % or ±20 % (Wizard 20.1 → 20.8 at level 20 and 22.7 → 20.6 at 30; Sorcerer 18.2 → 20.4 and 12.0 → 11.5; Duelist 10.7 → 10.1 and 1.9 → 1.5).
+  The Cleric's own value jumps (5.4 → 14.7 at level 20) and is the one noisy row to watch. The frail penalty is not what separates the classes.
+- **Dungeon calibration:** short-route completion, flat → ±15 %: level 6 80 → 81 %, level 10 91 → 91, level 20 84 → 78 (the known dip), level 30 94 → 95. With ±20 % the generic party's one-fight win at level 30 rises from 70 to 81 %, so ±15 % is the neutral choice.
+- **Level 1 (the real problem):** with the prologue's softened level 1 the frail casters finish 82, 85 and 86 % (Mage, Sorcerer, Wizard) under flat, **99 to 100 %** under ±15 %. With a harder level 1 (monsters at half HP and damage × 0.5) flat gives 16, 22 and 24 %, ±15 % 78 to 83 %,
+  and the floor 63 to 72 % (the floor does not touch the sturdy classes, ±15 % lowers them: Fighter 89 → 72 %, Duelist 92 → 77 %, because +10 becomes +2 at level 1).
+- **Prologue:** with ±15 % it finishes the same: first-try completion 94, 94, 94, 91, 93 % (flat: 95, 90, 93, 94, 92), expected attempts 5.36. The prologue softening of level 1 could be reduced for the casters but then the sturdy fighters would need a little more; leave it.
+
+Decided 2026-11-20: **frail × 0.85, sturdy × 1.15** (the simulator default since then; `--hpmode flat` gives the earlier rule, so tables measured before this date used the flat ±10). It is one number, keeps frail and sturdy meaningful at levels 20 to 30 (−23 and −46 HP at 20 and 30 against −10 flat, but with no change in the class results above), and removes the 5-HP hero. The floor is the narrower
+alternative (it changes only level 1) if the percentage is thought too much at the top.

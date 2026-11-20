@@ -59,6 +59,7 @@ public sealed class RunResult
     public double HpFractionAtBoss { get; set; }
     public int AliveAtBoss { get; set; }
     public int PoolUsed { get; set; }
+    public int WindUsed { get; set; }           // ... of which spent during fights (--wind)
     public int FreeUsed { get; set; }
     public int Downs { get; set; }              // times a hero dropped to 0 HP
     public int BossDowns { get; set; }          // ... of which in the boss fight
@@ -104,8 +105,8 @@ public static class DungeonRun
         {
             if (hp.All(h => h == 0)) return Finish(EndState.Exhausted);
 
-            if (!Fight(eff, hp, wounds, isOut, level.Rooms[r].Enemies, rng, res, cfg, Refresh, boss: false))
-                return Finish(EndState.WipedInRoom);
+            bool won = Fight(eff, hp, wounds, isOut, level.Rooms[r].Enemies, rng, res, cfg, Refresh, boss: false, ref pool);
+            if (!won) return Finish(EndState.WipedInRoom);
             int cleared = r + 1;
             res.RoomsCleared = cleared;
             res.Reward += level.Rooms[r].Cost;
@@ -128,16 +129,20 @@ public static class DungeonRun
         res.AliveAtBoss = hp.Count(h => h > 0);
         res.HpFractionAtBoss = hp.Sum() / (double)maxHp.Sum();
 
-        if (!Fight(eff, hp, wounds, isOut, level.Boss.Enemies, rng, res, cfg, Refresh, boss: true))
+        if (!Fight(eff, hp, wounds, isOut, level.Boss.Enemies, rng, res, cfg, Refresh, boss: true, ref pool))
             return Finish(EndState.WipedAtBoss);
         res.Reward += level.Boss.Cost * (cfg.FinalBoss ? cfg.FinalBossRewardFactor : cfg.BossRewardFactor);
         return Finish(EndState.Completed);
     }
 
     private static bool Fight(CreatureDefinition[] eff, int[] hp, int[] wounds, bool[] isOut, IReadOnlyList<CreatureDefinition> enemies,
-        Random rng, RunResult res, DungeonConfig cfg, Action<int> refresh, bool boss)
+        Random rng, RunResult res, DungeonConfig cfg, Action<int> refresh, bool boss, ref int pool)
     {
-        var fight = new Encounter(eff, enemies, rng, hp).Run();
+        var budget = new SurgeBudget { Left = pool };
+        var fight = new Encounter(eff, enemies, rng, hp) { Surges = budget }.Run();
+        pool = budget.Left;
+        res.PoolUsed += budget.Used;
+        res.WindUsed += budget.Used;
         for (int i = 0; i < eff.Length; i++) // combatants are listed heroes first
         {
             int after = fight.Combatants[i].Hp;

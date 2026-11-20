@@ -49,9 +49,9 @@ to the Duelist page, races.md and rules.md.
 5. ~~Healing budget~~ **Decided:** no budget rule; sources add up and Cleric is not over-budget.
 6. ~~Two-handed weapons versus a shield~~ **Decided:** shields allowed; revisit with weapon types (item 10).
 7. ~~Weak-save coverage for the Rogue classes~~ **Decided:** no rule; every archetype pays about the same on its weak save.
-8. Frail and sturdy as flat ±10 versus a percentage or minimum (rules.md 3.1).
+8. ~~Frail and sturdy as flat ±10 versus a percentage or minimum~~ **Decided 2026-11-20:** ±15 % of the baseline HP (class-balance-review.md 8.10): fixes level 1 (frail 5 → 13 HP), keeps the class ranking and the dungeon calibration.
 9. Stacked pair at level 20 and above (rules.md 7.5).
-10. Weapon types with different numbers; respec and multiclass; a fourth archetype (never decided). **Armor split into three pieces with a defense-rune socket each: decided and measured 2026-11-20** (rules.md 5.4, powers-and-runes.md 2.1 and 8.5); **weapon types decided and measured 2026-11-20** (two-handed +4 damage −1 accuracy no shield; finesse −2 damage +1 accuracy; a rune list per type; rules.md 5.4, powers-and-runes.md 2.2 and 8.6); respec and multiclass are still open (a fourth archetype: drop).
+10. Weapon types with different numbers; respec and multiclass; a fourth archetype (never decided). **Armor split into three pieces with a defense-rune socket each: decided and measured 2026-11-20** (rules.md 5.4, powers-and-runes.md 2.1 and 8.5); **weapon types decided and measured 2026-11-20** (two-handed +4 damage −1 accuracy no shield; finesse −2 damage +1 accuracy; a rune list per type; rules.md 5.4, powers-and-runes.md 2.2 and 8.6); **respec decided 2026-11-20** (rules.md 5.2: town only, 1.5 × creature cost per hero, free undo of the last level-up; no multiclass); a fourth archetype: drop.
 
 ### 2.3 Races and auras
 
@@ -75,6 +75,7 @@ to the Duelist page, races.md and rules.md.
     Ongoing on encounter powers is worth about 1.5 times its price (candidate 7 / 11 / 30); Stunned and Dominated: *decided 2026-11-19* (powers-and-runes.md 8.4: Dominated is no rune, the Stunned rune is a one-turn stun on encounter powers at the floor hit price; Reality Warp (Wizard, level 20) was worth about 8 win points and 10 points of party HP more than a plain power and is *repriced 2026-11-19* (powers-and-runes.md 8.4, wizard.md; the Wizard now stands with the top group), Silent Kill measured +1 to +2 and is unchanged); statuses are worth more at higher levels while their price is flat; Push, Pull and Slide
     need terrain to have a value. Then the cross-category check.
 21. ~~Upgrade gives +1 socket: check essence income against four extra sockets~~ **Checked 2026-11-20** (powers-and-runes.md 5.4): affordable, +6 to 15 points of spend if each socket is filled once; tight (spend 105–120 % of income, one to two levels behind) only if runes are re-forged at the tier steps, with a pinch at levels 18–20. No change proposed; needs play data.
+23. **Combat action economy (surge decided 2026-11-20, dungeon-runs.md 12):** a pool surge as a standard action in a fight, once per hero per fight, no revive; the minor action as a general action type, reactions and a revive-in-fight rule are not decided.
 22. Level-progression checks: passive 2 at level 3 must stay small, the level-26 attack and level-29 passive are first proposals,
     and moving the +10 step to level 9 costs about 20 % hit damage at levels 7–8.
 
