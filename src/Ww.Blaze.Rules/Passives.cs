@@ -1,6 +1,7 @@
-using Ww.Blaze.Tools.BalanceRipper.Model;
+using Ww.Blaze.Content;
+using static Ww.Blaze.Content.PassiveIds;
 
-namespace Ww.Blaze.Tools.BalanceRipper.Simulation;
+namespace Ww.Blaze.Rules;
 
 /// <summary>Shared counters of one fight: the round, and a sequence number that grows with every turn (who hit whom since when).</summary>
 public sealed class FightClock
@@ -17,19 +18,7 @@ public sealed class FightClock
 /// </summary>
 public static class Passives
 {
-    /// <summary>Tool switch <c>--nopassives</c>: heroes are built without passives (the baseline for measuring them).</summary>
-    public static bool Enabled { get; set; } = true;
 
-    public const string BloodiedFury = "bloodied-fury", SavageResolve = "savage-resolve", AdrenalineRush = "adrenaline-rush", DeathDefiance = "death-defiance";
-    public const string Opportunist = "opportunist", SlipAway = "slip-away", ShadowStep = "shadow-step", DeadlyPrecision = "deadly-precision";
-    public const string ExploitOpening = "exploit-opening", CommandersCalm = "commanders-calm", InspireGreatness = "inspire-greatness", LeadersPresence = "leaders-presence";
-    public const string Riposte = "riposte", PerfectParry = "perfect-parry", SteadyStance = "steady-stance", DuelistsPoise = "duelists-poise";
-    public const string DuckAndWeave = "duck-and-weave", ClearShot = "clear-shot", EvasiveRoll = "evasive-roll";
-    public const string SpellMastery = "spell-mastery";
-    public const string Counterpoint = "counterpoint", ExploitSnare = "exploit-snare", ExploitWeakness = "exploit-weakness", EncouragingWord = "encouraging-word", LastingRefrain = "lasting-refrain";
-    public const string SpellFocus = "spell-focus", ShimmeringBarrier = "shimmering-barrier", GreaterBarrier = "greater-barrier";
-    public const string Kindling = "kindling", ArcaneWard = "arcane-ward", Overcharge = "overcharge", SmolderingCore = "smoldering-core";
-    public const string Zeal = "zeal", WardingPrayer = "warding-prayer", LastRite = "last-rite", BeaconOfFaith = "beacon-of-faith";
 
     public const int AllyRange = 5;
 
@@ -103,15 +92,15 @@ public static class Passives
         int b = 0;
         if (t.Def.Passives is not null)
         {
-            if (t.Has(DuckAndWeave) && d == Model.Defense.ArmorClass && k == AttackKind.Ranged) b += 2;
-            if (t.Has(ShimmeringBarrier) && d == Model.Defense.Reflex && (IsAoe(k) || (k == AttackKind.Ranged && t.Has(GreaterBarrier))))
+            if (t.Has(DuckAndWeave) && d == Content.Defense.ArmorClass && k == AttackKind.Ranged) b += 2;
+            if (t.Has(ShimmeringBarrier) && d == Content.Defense.Reflex && (IsAoe(k) || (k == AttackKind.Ranged && t.Has(GreaterBarrier))))
                 b += t.Has(GreaterBarrier) ? 4 : 2;
-            if (t.Has(SavageResolve) && d == Model.Defense.Will && t.Bloodied) b += 2;
-            if (t.Has(CommandersCalm) && d == Model.Defense.Will && IsAoe(k)) b += 2;
+            if (t.Has(SavageResolve) && d == Content.Defense.Will && t.Bloodied) b += 2;
+            if (t.Has(CommandersCalm) && d == Content.Defense.Will && IsAoe(k)) b += 2;
             // Duelist: +2 Will against attacks from enemies it has marked (Steady Stance); +2 to every defense from level 29 (Duelist's Poise)
-            if (c.Attacker.IsMarkedBy(t) && (t.Has(DuelistsPoise) || (t.Has(SteadyStance) && d == Model.Defense.Will))) b += 2;
+            if (c.Attacker.IsMarkedBy(t) && (t.Has(DuelistsPoise) || (t.Has(SteadyStance) && d == Content.Defense.Will))) b += 2;
         }
-        if (d == Model.Defense.Will && t.Allies().Any(m => m.Has(LeadersPresence) && m.Pos.DistanceTo(t.Pos) <= AllyRange)) b += 2;
+        if (d == Content.Defense.Will && t.Allies().Any(m => m.Has(LeadersPresence) && m.Pos.DistanceTo(t.Pos) <= AllyRange)) b += 2;
         return b;
     }
 
@@ -176,7 +165,7 @@ public static class Passives
     public static bool TryDeflect(in AttackContext c, int margin)
     {
         var t = c.Target;
-        if (c.Attack.AttackHit.Defense == Model.Defense.ArmorClass)
+        if (c.Attack.AttackHit.Defense == Content.Defense.ArmorClass)
         {
             if (t.Has(SlipAway) && margin < 2 && t.TryUseReaction(SlipAway)) return true;
             if (t.Has(ArcaneWard) && margin < (t.Def.Level >= 10 ? 4 : 2) && t.TryUseReaction(ArcaneWard)) return true;

@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Text;
-using Ww.Blaze.Tools.BalanceRipper.Model;
+using Ww.Blaze.Content;
 
 namespace Ww.Blaze.Tools.BalanceRipper.Analysis;
 

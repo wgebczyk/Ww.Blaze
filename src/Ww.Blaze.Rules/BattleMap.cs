@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 
-namespace Ww.Blaze.Tools.BalanceRipper.Simulation;
+namespace Ww.Blaze.Rules;
 
 public enum Tile : byte
 {

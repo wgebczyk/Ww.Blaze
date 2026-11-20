@@ -1,6 +1,6 @@
-using Ww.Blaze.Tools.BalanceRipper.Model;
+using Ww.Blaze.Content;
 
-namespace Ww.Blaze.Tools.BalanceRipper.Simulation;
+namespace Ww.Blaze.Rules;
 
 /// <summary>Result of one campaign: a party playing several dungeon levels in a row with Wounds carried over.</summary>
 public sealed class CampaignResult

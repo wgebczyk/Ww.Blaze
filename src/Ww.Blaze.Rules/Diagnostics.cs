@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 
-namespace Ww.Blaze.Tools.BalanceRipper.Simulation;
+namespace Ww.Blaze.Rules;
 
 /// <summary>
 /// Tool switch <c>--diag &lt;class&gt;</c>: counts what the heroes of one class do (attacks used, hits, damage, heals, reactions) over all fights of the run,

@@ -25,6 +25,7 @@ what to do. When a problem is solved, set its status to `solved` with the step a
 | P18 | Tooltip timing differs from Avalonia's tooltips | M1.6 | solved 2026-11-20: own overlay tip (`Hover.Tip`), not Avalonia's ToolTip |
 | P19 | The design's numbers are made up | all | open |
 | P20 | M1.12 side-by-side check blocked by sign-in; differences list | M1.12 | solved 2026-11-20: boards compared from exports; M1 accepted, remaining differences recorded |
+| P21 | Content and Rules were one tangle; how M2.1 cut it | M2.1 | solved 2026-11-20; leftovers for M2.2 and M2.3 recorded |
 
 ## P1. Avalonia on .NET 11
 
@@ -273,3 +274,24 @@ All board exports in `blaze-img` have now been looked at except `CombatGrid` and
   one-line texts under each icon, ours shows icon and name only (the texts are in the tips); wrapped lines in cards break differently because the fonts differ; the aura board's
   side panel (aura explanations) is not part of the grid control (the Combat screen does not show it either, as `CombatIlluminated` does not).
 - Grid boards: 16 × 16 against 12 × 12 by decision (P6), aura radius, hatch and colours look the same.
+
+## P21. M2.1 extraction: how Content and Rules were cut
+
+**Done (2026-11-20).** `src/Ww.Blaze.Content` (was `Model/`) and `src/Ww.Blaze.Rules` (was `Simulation/`); `BalanceRipper` keeps `Analysis/` and `Program.cs` and references both.
+Namespaces are now `Ww.Blaze.Content` and `Ww.Blaze.Rules`. Behaviour is unchanged: with fixed seeds (`--classes --runs 100`, `--dungeon --level 5/10/20 --runs 200`, `--prologue --runs 300`,
+`--races --runs 50`, seed 7) every report is byte-identical to the output before the move (the "Done in" line aside). New `tests/Ww.Blaze.Rules.Tests` (7 tests) covers the ids.
+
+**The two folders referenced each other**, so the line is not exactly the folder line. Moved into **Content** besides `Model/*`: `AllyEffects.cs` (the `AllyEffect` data, scope and kind enums), `Statuses.cs` (the `Status` enum and prices) and a new
+`PassiveIds.cs` (the passive id constants, split out of `Rules/Passives.cs`, which keeps the rule logic). The hero and creature builders in Content read tool switches (`Statuses.Enabled`, `AllyEffects.Enabled`,
+`PassiveIds.Enabled`, `Baseline.*`, `HeroClasses.*` modes); those static switches stay as they are and are **replaced by `RulesConfig` in M2.2 (P12)**, which will let the builders take a config instead.
+
+**Ids added** (names and ids in `docs/blaze/names.md`, code in `Content/ContentIds.cs`): class and race ids are their existing lower-case `Name` (`HeroArchetype.Id`, `Race.Id`); the 54 class powers have `class.power-name`
+(`PowerSlot.Id`, copied to `AttackDefinition.PowerId` on built heroes; the positional attack ids `melee-1` etc. are unchanged because diagnostics and the once-per-fight bookkeeping use them); monsters are
+`dungeon.role` (`ContentIds.MonsterId`), bosses `dungeon.boss-lNN` and `dungeon.final` (`BossId`). A test compares the dungeon, town and boss ids in names.md with the ids the code produces.
+
+**Not done, left on purpose:**
+- Built creatures still get the old ids (`generic-L10`) and names (`Brute L10`); `DungeonFactory.Monster` does not use `ContentIds.MonsterId` yet. Hooking it in changes the creature `Id` the engine sees, so it comes with M2.3 (step engine), where
+  ids reach the protocol. Display names are not in the code yet: the catalog of M2.7 reads them from names.md data.
+- Class and power display names live only in the code comments and `classes/*.md`; the M2.7 catalog needs them as data.
+- `Encounter` and `Combatant` are in `Rules` as they were (one bot loop, P4; `System.Random`, P5): M2.2 and M2.3.
+

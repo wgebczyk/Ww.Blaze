@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace Ww.Blaze.Tools.BalanceRipper.Model;
+namespace Ww.Blaze.Content;
 
 public enum Defense { ArmorClass, Fortitude, Reflex, Will }
 public enum AttackKind { Melee, Ranged, Close, Area }
@@ -38,12 +38,13 @@ public sealed record AttackDefinition(
     CloseShape? CloseAttackKind = null,
     int? AreaRadius = null,
     int Hits = 1,
-    IReadOnlyList<Simulation.AllyEffect>? AllyEffects = null,
+    IReadOnlyList<AllyEffect>? AllyEffects = null,
     int ShiftBefore = 0,
     int ShiftAfter = 0,
     bool CounterBasic = false,
     ForcedMove? Forced = null,
-    bool MinorAction = false);
+    bool MinorAction = false,
+    string? PowerId = null);
 
 /// <summary>Forced movement of a target that is hit (powers-and-runes.md 3.1 movement runes): push it away from the attacker, pull it toward the attacker,
 /// slide it anywhere. The bot picks the square (see Encounter.ForceMove). Distance in squares.</summary>

@@ -1,9 +1,12 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Ww.Blaze.Client.Avalonia/Ww.Blaze.Client.Avalonia.csproj" />
+    <Project Path="src/Ww.Blaze.Content/Ww.Blaze.Content.csproj" />
+    <Project Path="src/Ww.Blaze.Rules/Ww.Blaze.Rules.csproj" />
     <Project Path="src/Ww.Blaze.Tools.BalanceRipper/Ww.Blaze.Tools.BalanceRipper.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Ww.Blaze.Client.Avalonia.Tests/Ww.Blaze.Client.Avalonia.Tests.csproj" />
+    <Project Path="tests/Ww.Blaze.Rules.Tests/Ww.Blaze.Rules.Tests.csproj" />
   </Folder>
 </Solution>

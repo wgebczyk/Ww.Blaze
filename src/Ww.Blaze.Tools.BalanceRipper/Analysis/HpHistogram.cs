@@ -1,5 +1,5 @@
-using Ww.Blaze.Tools.BalanceRipper.Model;
-using Ww.Blaze.Tools.BalanceRipper.Simulation;
+using Ww.Blaze.Content;
+using Ww.Blaze.Rules;
 
 namespace Ww.Blaze.Tools.BalanceRipper.Analysis;
 

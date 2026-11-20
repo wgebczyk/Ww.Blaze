@@ -1,6 +1,6 @@
-using Ww.Blaze.Tools.BalanceRipper.Model;
+using Ww.Blaze.Content;
 
-namespace Ww.Blaze.Tools.BalanceRipper.Simulation;
+namespace Ww.Blaze.Rules;
 
 /// <summary>One attack being valued or resolved: who, against whom, which attack, from how far.</summary>
 public readonly record struct AttackContext(Combatant Attacker, Combatant Target, AttackDefinition Attack, int Distance);

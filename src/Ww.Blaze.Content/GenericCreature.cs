@@ -1,4 +1,4 @@
-namespace Ww.Blaze.Tools.BalanceRipper.Model;
+namespace Ww.Blaze.Content;
 
 /// <summary>
 /// Builds a typical creature of a given level from <see cref="Baseline"/>.
@@ -93,8 +93,8 @@ public sealed class AttackSpec
     private bool _counter, _minor;
     private int _runeHit, _runeBonus;
     private (int Value, int Hit, int Bonus)? _runeOngoing;
-    private readonly List<Simulation.Status> _statuses = new();
-    private readonly List<Simulation.AllyEffect> _ally = new();
+    private readonly List<Status> _statuses = new();
+    private readonly List<AllyEffect> _ally = new();
 
     internal AttackSpec(AttackKind kind, bool isBasic)
     {
@@ -104,6 +104,9 @@ public sealed class AttackSpec
 
     public AttackKind Kind { get; }
     public bool IsBasic { get; }
+
+    /// <summary>Stable id of the class power this attack was built from (<c>class.power-name</c>); null for basic attacks and ad-hoc attacks.</summary>
+    public string? PowerId { get; set; }
 
     public AttackSpec Named(string name) { _name = name; return this; }
     public AttackSpec AtWill() { _usage = AttackUsage.AtWill; return this; }
@@ -133,10 +136,10 @@ public sealed class AttackSpec
     public AttackSpec Bonus(int adjust) { _bonusAdjust = adjust; return this; }
 
     /// <summary>The attack adds a status on a hit (save ends). Its price is already in <see cref="HitDamage"/>; ignored with <c>--nostatuses</c>.</summary>
-    public AttackSpec Status(Simulation.Status status) { _statuses.Add(status); return this; }
+    public AttackSpec Status(Status status) { _statuses.Add(status); return this; }
 
     /// <summary>The attack does something for the user's side when it hits (buff, heal, ally attack). Its price is already in <see cref="HitDamage"/>; ignored with <c>--nobuffs</c>.</summary>
-    public AttackSpec Ally(Simulation.AllyEffectKind kind, int value, Simulation.AllyScope scope, int range = 5, double scale = 1) { _ally.Add(new Simulation.AllyEffect(kind, value, scope, range, scale)); return this; }
+    public AttackSpec Ally(AllyEffectKind kind, int value, AllyScope scope, int range = 5, double scale = 1) { _ally.Add(new AllyEffect(kind, value, scope, range, scale)); return this; }
 
     /// <summary>The user shifts up to <paramref name="squares"/> before the attack (a shift does not use up the move). Its price is already in <see cref="HitDamage"/>.</summary>
     public AttackSpec ShiftBefore(int squares) { _shiftBefore = squares; return this; }
@@ -163,10 +166,10 @@ public sealed class AttackSpec
 
     /// <summary>The power's hit damage is the floor of 5 (the price of the Stunned rune, powers-and-runes.md 8.4).</summary>
     public AttackSpec FloorHit() { _floorHit = true; return this; }
-    private readonly List<Simulation.Status> _briefStatuses = new();
+    private readonly List<Status> _briefStatuses = new();
 
     /// <summary>The attack adds a status on a hit that ends at the end of the target's next turn, with no save (a one-turn Stun).</summary>
-    public AttackSpec StatusBrief(Simulation.Status status) { _briefStatuses.Add(status); return this; }
+    public AttackSpec StatusBrief(Status status) { _briefStatuses.Add(status); return this; }
 
     /// <summary>Movement rune: the target that is hit is pushed, pulled or slid up to <paramref name="distance"/> squares.</summary>
     public AttackSpec Forced(ForcedKind kind, int distance) { _forced = new ForcedMove(kind, distance); return this; }
@@ -178,7 +181,7 @@ public sealed class AttackSpec
     public AttackSpec RuneOngoing(int value, int hit, int bonus) { _runeOngoing = (value, hit, bonus); return this; }
 
     /// <summary>Heal rune: on a hit the most hurt ally within 5 regains <paramref name="amount"/>.</summary>
-    public AttackSpec RuneHeal(int amount, int hit, int bonus) { Ally(Simulation.AllyEffectKind.Heal, amount, Simulation.AllyScope.OneAlly); return Pay(hit, bonus); }
+    public AttackSpec RuneHeal(int amount, int hit, int bonus) { Ally(AllyEffectKind.Heal, amount, AllyScope.OneAlly); return Pay(hit, bonus); }
 
     /// <summary>Multi-attack rune: two attacks, each with the reduced hit damage (modelled as one attack with double damage).</summary>
     public AttackSpec RuneMulti(int hit, int bonus) { _multi = 2; return Pay(hit, bonus); }
@@ -231,9 +234,9 @@ public sealed class AttackSpec
 
         var results = new List<AttackResult> { new(ResultKind.Damage, Math.Max(5, damage) * _multi) };
         if (_ongoing || _runeOngoing is not null) results.Add(new AttackResult(ResultKind.OngoingDamage, ongoing, _ongoingKind, _ongoingBrief ? "EndOfNextTurn" : "SavingThrow"));
-        if (Simulation.Statuses.Enabled)
+        if (Statuses.Enabled)
             foreach (var s in _statuses) results.Add(new AttackResult(ResultKind.Status, 0, s.ToString(), "SavingThrow"));
-        if (Simulation.Statuses.Enabled)
+        if (Statuses.Enabled)
             foreach (var s in _briefStatuses) results.Add(new AttackResult(ResultKind.Status, 0, s.ToString(), "EndOfNextTurn"));
 
         return new AttackDefinition(
@@ -248,11 +251,12 @@ public sealed class AttackSpec
             CloseAttackKind: shape,
             AreaRadius: radius,
             Hits: _multi,
-            AllyEffects: Simulation.AllyEffects.Enabled && _ally.Count > 0 ? _ally.ToArray() : null,
+            AllyEffects: AllyEffects.Enabled && _ally.Count > 0 ? _ally.ToArray() : null,
             ShiftBefore: _shiftBefore,
             ShiftAfter: _shiftAfter,
             CounterBasic: _counter,
             Forced: _forced,
-            MinorAction: _minor);
+            MinorAction: _minor,
+            PowerId: PowerId);
     }
 }

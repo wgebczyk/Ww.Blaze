@@ -12,4 +12,9 @@
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\Ww.Blaze.Content\Ww.Blaze.Content.csproj" />
+    <ProjectReference Include="..\Ww.Blaze.Rules\Ww.Blaze.Rules.csproj" />
+  </ItemGroup>
+
 </Project>

@@ -1,6 +1,6 @@
-using Ww.Blaze.Tools.BalanceRipper.Model;
+using Ww.Blaze.Content;
 
-namespace Ww.Blaze.Tools.BalanceRipper.Simulation;
+namespace Ww.Blaze.Rules;
 
 public enum Outcome { HeroesWin, EnemiesWin, Draw }
 
@@ -185,7 +185,7 @@ public sealed class Encounter
         foreach (var a in attacks) shiftMax = Math.Max(shiftMax, a.ShiftBefore);
         int reach = speed + shiftMax;
         // Spell Mastery: once per fight one Close or Area attack is one size larger; the bot spends it the first time it hits more enemies that way
-        bool masteryReady = self.Has(Passives.SpellMastery) && !self.UsedInFight(Passives.SpellMastery);
+        bool masteryReady = self.Has(PassiveIds.SpellMastery) && !self.UsedInFight(PassiveIds.SpellMastery);
 
         // rooms: walking cost to every square within reach (walls, rubble, living enemies in the way) and the walking distance to the enemy
         int[]? costs = null, toFoe = null;
@@ -258,10 +258,10 @@ public sealed class Encounter
         {
             bool shifted = false;
             foreach (var f in foes)
-                if (f.Has(Passives.EvasiveRoll) && !f.LosesTurn && bestDest.DistanceTo(f.Pos) <= 1)
+                if (f.Has(PassiveIds.EvasiveRoll) && !f.LosesTurn && bestDest.DistanceTo(f.Pos) <= 1)
                 {
                     var square = SafestSquare(f, 2);
-                    if (square != f.Pos && f.TryUseReaction(Passives.EvasiveRoll)) { f.Pos = square; shifted = true; }
+                    if (square != f.Pos && f.TryUseReaction(PassiveIds.EvasiveRoll)) { f.Pos = square; shifted = true; }
                 }
             if (shifted && bestAttack >= 0)
             {
@@ -278,7 +278,7 @@ public sealed class Encounter
 
         var attack = attacks[bestAttack];
         self.MarkUsed(attack);
-        if (bestMastery) self.TryUseOncePerFight(Passives.SpellMastery);
+        if (bestMastery) self.TryUseOncePerFight(PassiveIds.SpellMastery);
         Combatant? firstHit = null;
         for (int f = 0; f < foes.Length; f++)
             if ((bestMask & (1 << f)) != 0 && Resolve(self, attack, foes[f])) firstHit ??= foes[f];
@@ -471,7 +471,7 @@ public sealed class Encounter
                     default:
                         // Lasting Refrain: a Bard's attack and defense bonuses last one more round
                         bool bonus = e.Kind != AllyEffectKind.Resist;
-                        t.AddBuff(e.Kind, e.Kind == AllyEffectKind.Resist ? (int)Math.Round(e.Value * AllyEffects.ResistMultiplier) : e.Value, bonus && self.Has(Passives.LastingRefrain) ? 2 : 1, self);
+                        t.AddBuff(e.Kind, e.Kind == AllyEffectKind.Resist ? (int)Math.Round(e.Value * AllyEffects.ResistMultiplier) : e.Value, bonus && self.Has(PassiveIds.LastingRefrain) ? 2 : 1, self);
                         if (Diagnostics.Tracks(self)) Diagnostics.Add($"buff {e.Kind}: allies given");
                         break;
                 }

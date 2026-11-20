@@ -1,6 +1,6 @@
-using Ww.Blaze.Tools.BalanceRipper.Model;
+using Ww.Blaze.Content;
 
-namespace Ww.Blaze.Tools.BalanceRipper.Simulation;
+namespace Ww.Blaze.Rules;
 
 public static class Rules
 {
@@ -264,15 +264,15 @@ public sealed class Combatant
         if (!Alive && IsHero)
         {
             // Last Rite: once per fight a Cleric within 5 squares brings a downed ally back (the heal amount, 20 from level 13)
-            var cleric = Field.FirstOrDefault(m => m != this && m.IsHero == IsHero && m.Alive && m.Has(Passives.LastRite) && m.Pos.DistanceTo(Pos) <= Passives.AllyRange);
-            if (cleric is not null && cleric.TryUseOncePerFightReaction(Passives.LastRite)) { Hp = Math.Min(MaxHp, Passives.HealAmount(cleric.Def.Level)); if (Diagnostics.Tracks(cleric)) Diagnostics.Add("Last Rite: allies brought back"); return; }
+            var cleric = Field.FirstOrDefault(m => m != this && m.IsHero == IsHero && m.Alive && m.Has(PassiveIds.LastRite) && m.Pos.DistanceTo(Pos) <= Passives.AllyRange);
+            if (cleric is not null && cleric.TryUseOncePerFightReaction(PassiveIds.LastRite)) { Hp = Math.Min(MaxHp, Passives.HealAmount(cleric.Def.Level)); if (Diagnostics.Tracks(cleric)) Diagnostics.Add("Last Rite: allies brought back"); return; }
         }
         else if (Alive && !wasBloodied && Bloodied)
         {
-            if (Has(Passives.AdrenalineRush) && TryUseOncePerFight(Passives.AdrenalineRush)) Heal(Passives.HealAmount(Def.Level));
+            if (Has(PassiveIds.AdrenalineRush) && TryUseOncePerFight(PassiveIds.AdrenalineRush)) Heal(Passives.HealAmount(Def.Level));
             // Encouraging Word: once per fight a Bard within 5 squares gives an ally that is first bloodied +2 to all defenses
-            var bard = Allies().FirstOrDefault(m => m.Has(Passives.EncouragingWord) && m.Pos.DistanceTo(Pos) <= Passives.AllyRange);
-            if (bard is not null && bard.TryUseOncePerFightReaction(Passives.EncouragingWord)) AddBuff(AllyEffectKind.AllDefensesBonus, 2, 1, bard);
+            var bard = Allies().FirstOrDefault(m => m.Has(PassiveIds.EncouragingWord) && m.Pos.DistanceTo(Pos) <= Passives.AllyRange);
+            if (bard is not null && bard.TryUseOncePerFightReaction(PassiveIds.EncouragingWord)) AddBuff(AllyEffectKind.AllDefensesBonus, 2, 1, bard);
         }
         if (!Alive) { _ongoing.Clear(); _status.Clear(); DownedInFight = true; }
     }

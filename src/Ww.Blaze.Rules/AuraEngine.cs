@@ -1,6 +1,6 @@
-using Ww.Blaze.Tools.BalanceRipper.Model;
+using Ww.Blaze.Content;
 
-namespace Ww.Blaze.Tools.BalanceRipper.Simulation;
+namespace Ww.Blaze.Rules;
 
 /// <summary>
 /// Turns race auras (docs/blaze/races.md 3) into <see cref="Modifier"/>s. Before every turn every combatant's modifiers are
@@ -91,7 +91,7 @@ public static class AuraEngine
         return modifier;
     }
 
-    private static bool IsEnemyAura(string aura) => Model.Race.All.Any(r => r.Enemy.Name == aura);
+    private static bool IsEnemyAura(string aura) => Race.All.Any(r => r.Enemy.Name == aura);
 
     private static Modifier? Plain(string aura, Combatant bearer, int L, int thorn, Func<int, int> V)
     {

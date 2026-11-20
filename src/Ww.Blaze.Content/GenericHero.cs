@@ -1,4 +1,4 @@
-namespace Ww.Blaze.Tools.BalanceRipper.Model;
+namespace Ww.Blaze.Content;
 
 public enum Distribution
 {
@@ -90,7 +90,11 @@ public sealed class GenericHero
     /// <summary>Adds the archetype's preset attacks that the hero has at its level.</summary>
     public GenericHero DefaultPowers()
     {
-        foreach (var slot in _archetype.DefaultPowers.Where(p => p.Level <= _level)) Attack(slot.Kind, slot.Configure);
+        foreach (var slot in _archetype.DefaultPowers.Where(p => p.Level <= _level))
+        {
+            Attack(slot.Kind, slot.Configure);
+            _powers[^1].PowerId = slot.Id;
+        }
         return this;
     }
 
@@ -158,7 +162,7 @@ public sealed class GenericHero
             Movement: new Movement(_race?.Speed ?? Baseline.DefaultSpeed),
             Attacks: attacks,
             Aura: _race?.Aura(_auraSide),
-            Passives: Simulation.Passives.Enabled ? _archetype.Passives?.Where(p => p.Level <= _level).Select(p => p.Id).ToArray() : null);
+            Passives: PassiveIds.Enabled ? _archetype.Passives?.Where(p => p.Level <= _level).Select(p => p.Id).ToArray() : null);
 
         return new HeroBuild(def, _archetype, _distribution, attrs, _archetype.Armor, armorTier, _shield && armorTier > 0, weaponTier, _race, _race?.Aura(_auraSide));
     }

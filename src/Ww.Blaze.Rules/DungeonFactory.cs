@@ -1,6 +1,6 @@
-using Ww.Blaze.Tools.BalanceRipper.Model;
+using Ww.Blaze.Content;
 
-namespace Ww.Blaze.Tools.BalanceRipper.Simulation;
+namespace Ww.Blaze.Rules;
 
 /// <summary>Builds parties (from <see cref="GenericHero"/>) and dungeon levels (from <see cref="GenericCreature"/>).</summary>
 public static class DungeonFactory

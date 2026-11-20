@@ -1,9 +1,10 @@
-namespace Ww.Blaze.Tools.BalanceRipper.Model;
+namespace Ww.Blaze.Content;
 
 public enum Attribute { Might, Agility, Mind }
 
-/// <summary>A class power: gained at <paramref name="Level"/> (classes.md / level-progression.md schedule), built by <paramref name="Configure"/>.</summary>
-public sealed record PowerSlot(int Level, AttackKind Kind, Action<AttackSpec>? Configure);
+/// <summary>A class power: gained at <paramref name="Level"/> (classes.md / level-progression.md schedule), built by <paramref name="Configure"/>.
+/// <paramref name="Id"/> is the power's stable id, <c>class.power-name</c> (null for the generic archetypes' plain slots).</summary>
+public sealed record PowerSlot(string? Id, int Level, AttackKind Kind, Action<AttackSpec>? Configure);
 
 public sealed record HeroAttributes(int Might, int Agility, int Mind)
 {
@@ -37,6 +38,9 @@ public sealed record HeroArchetype(
     bool Shield = true,
     IReadOnlyList<(int Level, string Id)>? Passives = null)
 {
+    /// <summary>Stable id: the lower-case name.</summary>
+    public string Id => Name;
+
     public static (Attribute, Attribute) ArmorPair(ArmorFamily family) => family switch
     {
         ArmorFamily.Heavy => (Attribute.Might, Attribute.Agility),
@@ -53,7 +57,7 @@ public sealed record HeroArchetype(
             [AttackKind.Close] = Attribute.Might, [AttackKind.Area] = Attribute.Might
         },
         ImplementWeapon: false,
-        DefaultPowers: [new(1, AttackKind.Melee, null)]);
+        DefaultPowers: [new(null, 1, AttackKind.Melee, null)]);
 
     /// <summary>Mage: Mind primary, cloth armor, frail, ranged basic attack through a class-provided implement.</summary>
     public static HeroArchetype Mage { get; } = new(
@@ -64,7 +68,7 @@ public sealed record HeroArchetype(
             [AttackKind.Close] = Attribute.Mind, [AttackKind.Area] = Attribute.Mind
         },
         ImplementWeapon: true,
-        DefaultPowers: [new(1, AttackKind.Area, a => a.Area(radius: 1, within: 10))]);
+        DefaultPowers: [new(null, 1, AttackKind.Area, a => a.Area(radius: 1, within: 10))]);
 
     /// <summary>Rogue: Agility primary, light armor, standard HP, finesse melee.</summary>
     public static HeroArchetype Rogue { get; } = new(
@@ -75,5 +79,5 @@ public sealed record HeroArchetype(
             [AttackKind.Close] = Attribute.Agility, [AttackKind.Area] = Attribute.Agility
         },
         ImplementWeapon: false,
-        DefaultPowers: [new(1, AttackKind.Melee, a => a.WithOngoing())]);
+        DefaultPowers: [new(null, 1, AttackKind.Melee, a => a.WithOngoing())]);
 }

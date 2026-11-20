@@ -1,4 +1,4 @@
-namespace Ww.Blaze.Tools.BalanceRipper.Simulation;
+namespace Ww.Blaze.Content;
 
 /// <summary>
 /// Statuses of powers-and-runes.md 3.1. The docs price them but do not define them, so the effects below are **sim proposals**:
@@ -26,7 +26,7 @@ public static class Statuses
     /// is worth what the rule charges for it: the plain encounter hit of the attacker's level minus the floor of 5.</summary>
     public static double Value(Status s, bool brief, int level) =>
         Overrides.TryGetValue(s, out var o) ? o
-        : brief && s == Status.Stunned ? Model.Baseline.WeaponDamage(Model.Baseline.WeaponTierForLevel(level)) + 2 - 5
+        : brief && s == Status.Stunned ? Baseline.WeaponDamage(Baseline.WeaponTierForLevel(level)) + 2 - 5
         : Price0(s);
 
     public static double Price(Status s) => Overrides.TryGetValue(s, out var o) ? o : Price0(s);

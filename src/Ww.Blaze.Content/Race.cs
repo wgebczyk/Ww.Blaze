@@ -1,4 +1,4 @@
-namespace Ww.Blaze.Tools.BalanceRipper.Model;
+namespace Ww.Blaze.Content;
 
 public enum AuraSide { Ally, Enemy }
 
@@ -12,6 +12,9 @@ public sealed record AuraOption(string Name, AuraSide Side);
 /// </summary>
 public sealed record Race(string Name, Attribute First, Attribute Second, int Speed, AuraOption Ally, AuraOption Enemy)
 {
+    /// <summary>Stable id: the lower-case name.</summary>
+    public string Id => Name;
+
     public AuraOption Aura(AuraSide side) => side == AuraSide.Ally ? Ally : Enemy;
 
     public static Race Human { get; } = new("human", Attribute.Might, Attribute.Agility, 6, new("Rally", AuraSide.Ally), new("Provoke", AuraSide.Enemy));

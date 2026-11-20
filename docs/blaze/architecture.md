@@ -268,7 +268,7 @@ moving a target.
 
 1. **Now:** this document, plus the protocol and event explain-data on paper. No code.
 2. **After roadmap steps 2 and 3** (schedule, map with line of sight and positioning): extract `Rules` and `Content` from
-   `BalanceRipper/Simulation` and `Model`. The engine API is roughly `Create(seed, setup)`, `Apply(command) → events`,
+   `BalanceRipper/Simulation` and `Model` (moved to `Ww.Blaze.Rules` and `Ww.Blaze.Content` in M2.1). The engine API is roughly `Create(seed, setup)`, `Apply(command) → events`,
    `LegalActions()`, `Preview…`. The simulator becomes a consumer, which also checks that the extraction broke nothing.
 3. **Vertical slice:** login, start a room fight, move, attack, events, checkpoint, with a console client over the WebSocket.
 4. **Avalonia:** combat first, then dungeon, then town and hero screens.

@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace Ww.Blaze.Tools.BalanceRipper.Model;
+namespace Ww.Blaze.Content;
 
 /// <summary>One measure of a hero compared with the baseline of its level.</summary>
 public sealed record DriftItem(string Name, double Actual, double Baseline, double Tolerance)

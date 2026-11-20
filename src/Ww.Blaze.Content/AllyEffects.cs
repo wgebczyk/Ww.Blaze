@@ -1,4 +1,4 @@
-namespace Ww.Blaze.Tools.BalanceRipper.Simulation;
+namespace Ww.Blaze.Content;
 
 /// <summary>What a power does for the hero's side when it hits (class pages: "allies in the burst get +2 attack", "one ally regains the heal amount").</summary>
 public enum AllyEffectKind

@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using Ww.Blaze.Tools.BalanceRipper.Analysis;
-using Ww.Blaze.Tools.BalanceRipper.Model;
-using Ww.Blaze.Tools.BalanceRipper.Simulation;
+using Ww.Blaze.Content;
+using Ww.Blaze.Rules;
 
 const string Usage = """
     Ww.Blaze.Tools.BalanceRipper - encounter balance checker
@@ -229,7 +229,7 @@ try
             case "--opening": Passives.Opening = Enum.Parse<Passives.OpeningMode>(Next(), ignoreCase: true); break;
             case "--combobot": Passives.ComboBot = true; break;
             case "--inspire": Passives.Inspire = Enum.Parse<Passives.InspireMode>(Next(), ignoreCase: true); break;
-            case "--nopassives": Passives.Enabled = false; break;
+            case "--nopassives": PassiveIds.Enabled = false; break;
             case "--noauras": AuraEngine.Enabled = false; break;
             case "--dungeon": dungeon = true; break;
             case "--onereaction": Combatant.OneReactionPerRound = true; break;

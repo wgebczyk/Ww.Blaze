@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Ww.Blaze.Rules</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Ww.Blaze.Content\Ww.Blaze.Content.csproj" />
+  </ItemGroup>
+
+</Project>
