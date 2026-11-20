@@ -49,6 +49,18 @@ public sealed class BattleMap
                 _los[a * n + b] = _los[b * n + a] = Trace(a, b);
     }
 
+    /// <summary>A hand-made field for tests and fixed rooms: one string per row from the top, <c>#</c> wall, <c>r</c> rubble, anything else floor. Square, with line of sight.</summary>
+    public static BattleMap FromRows(params string[] rows)
+    {
+        int size = rows.Length;
+        if (rows.Any(r => r.Length != size)) throw new ArgumentException("The field must be square.", nameof(rows));
+        var tiles = new Tile[size * size];
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+                tiles[y * size + x] = rows[y][x] switch { '#' => Tile.Wall, 'r' => Tile.Rubble, _ => Tile.Floor };
+        return new BattleMap(size, tiles, true);
+    }
+
     public static BattleMap Empty(int size) => Empties.GetOrAdd(size, s => new BattleMap(s, new Tile[s * s], false));
 
     /// <summary>A map for one fight: a random layout from the pool (consumes the RNG), or the empty field (does not).</summary>
@@ -140,30 +152,46 @@ public sealed class BattleMap
         return CanStep(from.X, from.Y, dx, dy, out int next) ? EnterCost(next) : null;
     }
 
+    /// <summary>The cost to every square within <paramref name="budget"/> of <paramref name="from"/> and, for each, the square the cheapest way came from
+    /// (-1 for the start and for squares out of reach). <paramref name="blocked"/> marks squares that cannot be entered (living enemies). The same walk as <see cref="MoveCosts"/>.</summary>
+    public (int[] Cost, int[] From) MoveField(Pos from, int budget, bool[] blocked)
+    {
+        var dist = new int[Size * Size];
+        var prev = new int[Size * Size];
+        Array.Fill(dist, int.MaxValue);
+        Array.Fill(prev, -1);
+        int start = Index(from);
+        dist[start] = 0;
+        var queue = new Queue<int>();
+        queue.Enqueue(start);
+        while (queue.Count > 0)
+        {
+            int cur = queue.Dequeue();
+            int cx = cur % Size, cy = cur / Size;
+            for (int dx = -1; dx <= 1; dx++)
+            for (int dy = -1; dy <= 1; dy++)
+            {
+                if ((dx == 0 && dy == 0) || !CanStep(cx, cy, dx, dy, out int next) || blocked[next]) continue;
+                int nd = dist[cur] + EnterCost(next);
+                if (nd <= budget && nd < dist[next]) { dist[next] = nd; prev[next] = cur; queue.Enqueue(next); }
+            }
+        }
+        return (dist, prev);
+    }
+
     /// <summary>A cheapest path from <paramref name="from"/> to <paramref name="to"/> within <paramref name="budget"/> (the squares after the start, in order), or null when
     /// there is none. <paramref name="blocked"/> marks squares that cannot be entered (living enemies).</summary>
     public List<Pos>? PathTo(Pos from, Pos to, int budget, bool[] blocked)
     {
-        var dist = MoveCosts(from, budget, blocked);
-        int end = Index(to);
-        if (dist[end] == int.MaxValue) return null;
+        var (cost, prev) = MoveField(from, budget, blocked);
+        int cur = Index(to), start = Index(from);
+        if (cost[cur] == int.MaxValue) return null;
         var path = new List<Pos>();
-        int cur = end;
-        while (cur != Index(from))
+        while (cur != start)
         {
             path.Add(At(cur));
-            int cx = cur % Size, cy = cur / Size, prev = -1;
-            for (int dx = -1; dx <= 1 && prev < 0; dx++)
-            for (int dy = -1; dy <= 1 && prev < 0; dy++)
-            {
-                if (dx == 0 && dy == 0) continue;
-                int px = cx + dx, py = cy + dy;
-                if (!InBounds(px, py)) continue;
-                int p = py * Size + px;
-                if (dist[p] != int.MaxValue && (p == Index(from) || !blocked[p]) && StepCost(new Pos(px, py), At(cur)) is { } c && dist[p] + c == dist[cur]) prev = p;
-            }
-            if (prev < 0) return null;
-            cur = prev;
+            cur = prev[cur];
+            if (cur < 0) return null;
         }
         path.Reverse();
         return path;

@@ -28,6 +28,7 @@ what to do. When a problem is solved, set its status to `solved` with the step a
 | P21 | Content and Rules were one tangle; how M2.1 cut it | M2.1 | solved 2026-11-20; leftovers for M2.2 and M2.3 recorded |
 | P22 | New RNG and RulesConfig: effect on the simulator numbers | M2.2 | solved 2026-11-20 (P5 and P12 solved by it) |
 | P23 | M2.3 step engine: what it does, what it leaves for M2.4 and M2.5 | M2.3 | solved 2026-11-20; follow-ups listed |
+| P24 | M2.4 previews: what they cover and what they leave out | M2.4 | solved 2026-11-21; leftovers listed |
 
 ## P1. Avalonia on .NET 11
 
@@ -325,4 +326,16 @@ Namespaces are now `Ww.Blaze.Content` and `Ww.Blaze.Rules`. Behaviour is unchang
 - **Not changed on purpose:** the bot's plan after Evasive Roll is not repeated for heroes (enemies with that passive are heroes' classes, so no hero ever faces one; if monsters get passives, the player simply sees the changed board and decides again). A player's `UseSurge` may be used at any HP below max; the 35 % threshold is the bot's own.
 
 **Left for the next steps:** `PreviewMove` (reachable squares, cost, predecessor) and `PreviewPower` are M2.4 (`BattleMap.PathTo` and `StepCost` are the first pieces); reactions asked of the player are M2.5 (the engine still resolves Iron Counter and the passives itself); the dungeon runner (`DungeonRun`) still uses `Run()` and would use `Apply` only when the server needs it (M3).
+
+## P24. M2.4: previews and legal actions
+
+**Done (2026-11-21).** Read-only questions on the stepped `Encounter` (`Encounter.Preview.cs`, types in `Previews.cs`); none rolls a die or changes state.
+- `PreviewMove(shiftForPower?)`: every square the current hero can reach with the speed left (plus the shift of a power), with the **cost** and the **predecessor** (`MoveTile`), and whether it can stop there (an ally's square can be walked through, not stopped on). `MovePreview.PathTo(square)` gives the squares for a `MoveCommand`. A dazed hero that attacked, or one that owes a power after a shift, gets budget 0. Built on the new `BattleMap.MoveField` (cost and predecessor in one walk; `PathTo` now uses it).
+- `PreviewPower(attackId, mastery)`: usable now or why not, and for every way to aim it (`PowerOption`: a target, a blast corner or an area centre; a burst has one) the creatures it would touch with **line-of-sight flag, hit chance, damage (min and max, equal today: no dice), ongoing damage and statuses**. A target or origin without line of sight is listed but `Valid = false`. Area: every visible walkable square in range (49 centres for range 6 in a corner, at most 256 on a 16 x 16 field). Blast: every square of the right size that touches the hero (16 for a 3 x 3). Damage already includes the target's resist; reactions such as Perfect Parry are not previewed.
+- `GetLegalActions()`: for each power whether it is usable and why not (`PowerUsed`, `ActionSpent`, `Dazed`, `NotAllowed`), the walk, the surge, Spell Mastery. `DoPower` and the previews share one check.
+- `GetAuraZones()`: for each aura bearer the squares within the aura's radius (walls do not stop it, as the engine does it) and the creatures of the aura's side in it.
+- `FightSetup.Layout` (`FightLayout`: a `BattleMap` and the starting squares) fixes the field for tests and for the combat rooms of M2.6; `BattleMap.FromRows` builds a field from text (`#` wall, `r` rubble).
+- **Tests** (`PreviewTests`, 15): costs on a field with a wall and rubble worked out by hand (the corner-cutting rule, rubble 2, an enemy in the way, an ally), a ranged target behind a wall, melee reach, the 5 / 95 % limits, a burst with a hidden creature, an area on 49 centres, an area around a wall, the 16 blast squares and which of them hold which foe (3 and 5), used and spent powers, aura zones; and 25 whole fights in which every move and attack of the hero bot is checked against the preview (cost, who is hit, the hit chance the roll was made against). I could not open the canvas boards here, so the hand-computed cases follow the boards' rules (rubble, line of sight, blast square, area centres) rather than being read off their screenshots.
+
+**Not covered, left for later:** the previews do not know about reactions asked of the player (M2.5); `PreviewPower` for a power that needs a pre-attack walk (Skirmish Shot) is the power from where the hero stands, the client previews the walk with `PreviewMove(shiftForPower)` first. The protocol records for these answers are M2.7.
 

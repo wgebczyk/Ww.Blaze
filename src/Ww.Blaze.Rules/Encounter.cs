@@ -30,12 +30,17 @@ public sealed partial class Encounter
 
     /// <param name="heroHp">Optional starting hit points per hero (dungeon runs carry damage between fights; 0 = down).</param>
     public Encounter(IReadOnlyList<CreatureDefinition> heroes, IReadOnlyList<CreatureDefinition> enemies, Rng rng, RulesConfig config,
-        IReadOnlyList<int>? heroHp = null)
+        IReadOnlyList<int>? heroHp = null, FightLayout? layout = null)
     {
         _rng = rng;
         _config = config;
-        _map = BattleMap.Pick(rng, config);
-        if (_map.HasObstacles)
+        _map = layout?.Map ?? BattleMap.Pick(rng, config);
+        if (layout is not null)
+        {
+            Place(heroes, isHero: true, layout.HeroSquares.ToList(), heroHp);
+            Place(enemies, isHero: false, layout.EnemySquares.ToList(), null);
+        }
+        else if (_map.HasObstacles)
         {
             Place(heroes, isHero: true, Shuffled(_map.HeroSpawns(heroes.Count)), heroHp);
             Place(enemies, isHero: false, Shuffled(_map.EnemySpawns()), null);

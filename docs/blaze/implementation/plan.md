@@ -182,7 +182,7 @@ in-process mode.
 | M2.1 | Extract Rules and Content from the simulator | done 2026-11-20 |
 | M2.2 | Deterministic, serializable RNG and configuration | done 2026-11-20 |
 | M2.3 | Step engine: commands in, events out | done 2026-11-20 |
-| M2.4 | Previews and legal actions | todo |
+| M2.4 | Previews and legal actions | done 2026-11-21 |
 | M2.5 | Reactions as interrupts | todo |
 | M2.6 | Combat maps for play | todo |
 | M2.7 | Protocol for combat | todo |
@@ -407,3 +407,4 @@ it is, then design and build it, or drop it), full combat-log popup (architectur
 | 2026-11-20 | M2.1 done: `Ww.Blaze.Content` and `Ww.Blaze.Rules` extracted, stable ids added, reports unchanged (see problems.md P21). |
 | 2026-11-20 | M2.2 done: `Rng` (xoshiro256**, saveable state) and `RulesConfig` replace `System.Random` and the static switches; reports statistically unchanged (problems.md P22). |
 | 2026-11-20 | M2.3 done: stepped `Encounter` (`Create`, `Apply`, `CurrentActor`, `IsOver`, events), hero bot through commands, 2400-fight golden test (problems.md P23). |
+| 2026-11-21 | M2.4 done: `PreviewMove`, `PreviewPower`, `GetLegalActions`, `GetAuraZones` on `Encounter`, fixed layouts for tests (problems.md P24). |

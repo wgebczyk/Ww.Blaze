@@ -5,8 +5,12 @@ namespace Ww.Blaze.Rules;
 /// <summary>What a fight is made of (plan M2.3: <c>Create(seed, setup)</c>).</summary>
 /// <param name="HeroHp">Optional starting hit points per hero (dungeon runs carry damage between fights; 0 = down).</param>
 /// <param name="Surges">The party's pool surges available during the fight (null = none).</param>
+/// <param name="Layout">A fixed field and fixed squares (tests, the combat rooms of M2.6); null = a random layout and random squares from the seed.</param>
 public sealed record FightSetup(IReadOnlyList<CreatureDefinition> Heroes, IReadOnlyList<CreatureDefinition> Enemies, RulesConfig Rules,
-    IReadOnlyList<int>? HeroHp = null, SurgeBudget? Surges = null);
+    IReadOnlyList<int>? HeroHp = null, SurgeBudget? Surges = null, FightLayout? Layout = null);
+
+/// <summary>A field with the starting squares of every hero and enemy (in the order of the setup's lists).</summary>
+public sealed record FightLayout(BattleMap Map, IReadOnlyList<Pos> HeroSquares, IReadOnlyList<Pos> EnemySquares);
 
 /// <summary>
 /// The stepped fight. Monsters (and bosses with several actions) are played by the bot inside <see cref="Apply"/>; a hero's turn waits for commands
@@ -29,7 +33,7 @@ public sealed partial class Encounter
 
     /// <summary>A fight from a seed and a setup. The seed decides the map, the placement, the initiative and every roll.</summary>
     public static Encounter Create(long seed, FightSetup setup) =>
-        new(setup.Heroes, setup.Enemies, new Rng(seed), setup.Rules, setup.HeroHp) { Surges = setup.Surges };
+        new(setup.Heroes, setup.Enemies, new Rng(seed), setup.Rules, setup.HeroHp, setup.Layout) { Surges = setup.Surges };
 
     /// <summary>Record structured events (see <see cref="GameEvent"/>); set before the first command. Off by default: the simulator plays millions of fights.</summary>
     public bool RecordEvents
@@ -269,11 +273,12 @@ public sealed partial class Encounter
         detail = null;
         var attack = FindAttack(c, u.AttackId);
         if (attack is null) return Refusal.UnknownPower;
-        if (!c.CanUse(attack)) return Refusal.PowerUsed;
-        if (SlotUsed(attack)) return Refusal.ActionSpent;
-        if (_turn.PendingShift is not null && _turn.PendingShift != attack.Id) { detail = "use " + _turn.PendingShift + " first"; return Refusal.NotAllowed; }
-        if (c.HasStatus(Status.Dazed) && _turn.Moved && _turn.PendingShift is null) return Refusal.Dazed; // dazed: move or attack, not both
-        if (u.Mastery && !(c.Has(PassiveIds.SpellMastery) && !c.UsedInFight(PassiveIds.SpellMastery) && attack.Kind is AttackKind.Close or AttackKind.Area)) return Refusal.NotAllowed;
+        var check = CheckPower(c, attack, u.Mastery);
+        if (check != Refusal.None)
+        {
+            if (_turn.PendingShift is not null && _turn.PendingShift != attack.Id) detail = "use " + _turn.PendingShift + " first";
+            return check;
+        }
 
         var foes = _all.Where(f => f.Alive && f.IsHero != c.IsHero).ToArray();
         var shape = u.Mastery ? Enlarged(attack) : attack;
