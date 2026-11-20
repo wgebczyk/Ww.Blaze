@@ -86,7 +86,7 @@ every other screen is built in the milestone that makes it playable.
 | M1.3 | Fonts and theme | done 2026-11-20 (canvas 1795201558-2a89) |
 | M1.4 | Frame control | done 2026-11-20 (canvas 1795201558-2a89); side-by-side with the board pending, see P3 |
 | M1.5 | Kit: buttons, chips, bars, medallion, portrait | done 2026-11-20 (canvas 1795201558-2a89); side-by-side with the board pending, see P3 |
-| M1.6 | Hover and long hover, status icons | todo |
+| M1.6 | Hover and long hover, status icons | done 2026-11-20 (canvas 1795201558-2a89); side-by-side with the board pending, see P3 |
 | M1.7 | Shell, top bar, party rail | todo |
 | M1.8 | Combat grid control (static) | todo |
 | M1.9 | Combat screen | todo |

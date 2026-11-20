@@ -22,7 +22,7 @@ what to do. When a problem is solved, set its status to `solved` with the step a
 | P15 | Reactions pause the engine mid-action | M2.5 | open |
 | P16 | Illuminated frames eat space | M1.9, M1.10 | open |
 | P17 | Fog and unseen neighbours | M3.4 | open |
-| P18 | Tooltip timing differs from Avalonia's tooltips | M1.6 | open |
+| P18 | Tooltip timing differs from Avalonia's tooltips | M1.6 | solved 2026-11-20: own overlay tip (`Hover.Tip`), not Avalonia's ToolTip |
 | P19 | The design's numbers are made up | all | open |
 
 ## P1. Avalonia on .NET 11
@@ -164,3 +164,12 @@ parent must not clip it.
   writes capitals), rune diamonds (`BzPips` with `Shape = Diamond` and a category brush; the category colours come with M4.5).
 - Button hover and pressed look is a light overlay of my own (the board shows only static buttons).
 - Stepper look is my own reading of the Level 1 "Might 12 − +" row: two Level 1 cells, locked at the limits.
+
+**M1.6 notes (2026-11-20).** `Hover.Tip="<id>"` (namespace `Interaction`) on any control; text from `UiStrings` (`<id>.tip`, `<id>.detail`),
+English, M1 sample text registered in `MockStrings` (canvas text, made up). Timing lives in `HoverStateMachine` (unit-tested without a clock):
+tip at 150 ms, details 2.5 s after the tip (the board's CSS delays 0.15 s + 2.5 s = 2.65 s from entering), Shift opens the details at once,
+focus shows the tip at once. The box is drawn in the overlay layer below the target, or above when there is no room. Not done and not
+on the M1.6 list: click to pin (comes with the creature card, M1.10). Not checked: the real-time timer path (tests drive the state machine
+and focus, not 2.5 s of wall clock). Status row: `BzStatusRow` / `BzStatusChip`; the board's three cases plus a fourth (more than six: first five
+and `+N`) render in `StatusPage`. Icon-to-status pairing is by order on the board (Slowed, Immobilized, Dazed, Weakened, Stunned, Blinded,
+Dominated, Marked); tips for statuses without text on the board (Immobilized, Dazed, Blinded, Dominated) come from the legend lines.
