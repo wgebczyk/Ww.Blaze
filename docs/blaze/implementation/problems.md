@@ -187,3 +187,17 @@ layout at 1280 × 720, 1920 × 1200 and 2560 × 1440 (rail edge follows the scal
 - Colours added to the theme (not among the 13): chrome line `#4a3d22`, top bar and rail gradients, screen glow (`BzChromeLine`, `BzTopBar`,
   `BzRail`, `BzScreen`).
 - Hero tile hover tips (HP, aura, Wounds) are not wired yet; the strings and the aura line come with the Combat screen (M1.9).
+
+**M1.8 notes (2026-11-20).** `BzCombatGrid` (`Controls/BzCombatGrid.cs`) draws a plain `CombatGridState` (`Models/CombatGridState.cs`); `MockCombatGrid`
+(`Mock/`) builds a made-up 16 × 16 room with its wall ring (18 × 18 drawn, 4-wide doors in the ring, entry door on the left) and four modes
+(plain, attack, move, aura). Renders: `grid-page.png`, `grid-attack.png`, `grid-move.png`, `grid-aura.png`, `grid-plain.png` in the test output.
+- **Scale (P6):** everything scales by tile/48 (tile 32 gives 0.67): token 25 px, HP bar 3 px, borders 2 px, step badge and chip text have
+  floors (badge 14 px, text 10-11 px) so they stay readable. At 1600 × 900 logical size the step numbers are 10 px; if that is too small in
+  the live check, raise the floors or the tile size (it is a property).
+- **Pieces the boards show that are not in the control:** the "Barracks" and "Entrance" side labels (map key as small tips, M1.9) and the
+  board's outer frame (the Combat screen's Level 2 frame, M1.9).
+- **Mock rules, M1 only:** reach with rubble costing 2 and no corner cutting; line of sight by sampling; aura radius 5 not stopped by walls (the
+  aura board lists that as an assumption). The real previews come from the server in M2.4. Heroes and creatures are the board's sample ones.
+- Chip placement (hit chance beside the attacker, "no LOS" at a hidden square, move chip beside the destination) follows the board's offsets, scaled;
+  it can overlap tokens, to be tuned against the live Combat screen (M1.9).
+- Not checked against the board pixel for pixel (P3: sign-in; and the grid is 16 × 16 against the board's 12 × 12 anyway).
