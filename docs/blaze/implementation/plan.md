@@ -90,7 +90,7 @@ every other screen is built in the milestone that makes it playable.
 | M1.7 | Shell, top bar, party rail | done 2026-11-20 (canvas 1795201558-2a89); side-by-side with the board pending, see P3 |
 | M1.8 | Combat grid control (static) | done 2026-11-20 (canvas 1795201558-2a89); compared by look with the boards only, see P3 and P6 |
 | M1.9 | Combat screen | done 2026-11-20 (canvas 1795201558-2a89); compared by look only, see P3 |
-| M1.10 | Creature card and power card | todo |
+| M1.10 | Creature card and power card | done 2026-11-20 (canvas 1795201558-2a89); compared by look only, see P3 |
 | M1.11 | Dungeon map control and Dungeon screen | todo |
 | M1.12 | Visual check and milestone review | todo |
 

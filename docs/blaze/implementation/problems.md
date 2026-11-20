@@ -215,3 +215,14 @@ screen (breadcrumb without counters; the rail footer shows the round). Renders: 
 - **Log:** shows the mock round's six rows; the "latest 20-25 rows" rule (and scrolling) is for the live log, M2.10.
 - **Differences from the board to look at in the live check:** the grid is 16 × 16 at 32 px in the board's 770 × 626 field, so it sits in the same place with a
   larger wall ring; the side labels use my offsets; the board's targeting heading text is "TARGETS IN THE AREA" in ember and so is mine.
+
+**M1.10 notes (2026-11-20).** `BzCreatureCard`, `BzPowerCard` and `BzCardStrip` (`Controls/Cards.cs`), models in `Models/CardModels.cs`, mock cards in `Mock/MockCards.cs`
+(the canvas's sample creatures and powers), galleries in `Gallery/CardPages.cs`: `cards-creature-states.png`, `cards-creature-tiers.png`, `cards-pinned-tray.png`,
+`cards-power.png`. Built in the earlier (Clean) look as the boards show it (D4); conversion is M5.6.
+- **Done:** compact (280 / 300 px, "hold to expand" line with a fill) and expanded (380 / 360 px) views, pinned (2 px ember frame, no shadow), four tiers (frame colour and
+  width, double crimson frame with glow for the final boss, header tint, token size and ring, badge with 1-3 diamonds, HP bar height, tick marks at 50 % or 33 % and 66 %, power
+  block title and colours), threat row, power card with tint on the top edge, chips by kind (encounter, ally aura, enemy aura), socket rows (filled solid cyan, empty dashed), pricing.
+- **Not wired (M2.10):** the behaviour itself. The card as a hover target (compact after the tip delay, expanded after the hold, pin by click, docking in the tray, older pins
+  folding to strips) is not connected to `Hover` yet; the wait line shows a fixed fraction from the model. The tray (`PinnedTrayPage`) is a static arrangement.
+- **Differences:** the CSS "4px double" frame is two 1.4 px lines with a gap; the board's card tail pointing at the creature (`tail="right"`) is not drawn; badge diamonds are
+  drawn shapes (the font has no ◆ glyph); creature and power texts are the canvas's sample, made up.
