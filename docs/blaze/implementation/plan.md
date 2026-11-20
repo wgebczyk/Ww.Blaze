@@ -92,7 +92,7 @@ every other screen is built in the milestone that makes it playable.
 | M1.9 | Combat screen | done 2026-11-20 (canvas 1795201558-2a89); compared by look only, see P3 |
 | M1.10 | Creature card and power card | done 2026-11-20 (canvas 1795201558-2a89); compared by look only, see P3 |
 | M1.11 | Dungeon map control and Dungeon screen | done 2026-11-20 (canvas 1795201558-2a89); compared by look only, see P3 |
-| M1.12 | Visual check and milestone review | todo |
+| M1.12 | Visual check and milestone review | done 2026-11-20 (user accepted M1; differences in P20) |
 
 **M1.1 Solution skeleton.** Add a solution file with `Client.Avalonia` and its headless test project (`Protocol` and
 `Client.Core` come in M2).
@@ -402,3 +402,4 @@ it is, then design and build it, or drop it), full combat-log popup (architectur
 | 2026-11-20 | First draft. |
 | 2026-11-20 | Integrated D2 (M1 = design system, shell, rail, Combat, Dungeon), D5 (real server in M2), D6 (16 × 16 rooms: M1.8, M2.6), D7 (reactions asked: M2.5). Added D17 (doors). |
 | 2026-11-20 | Integrated D1 (mock view models: M1, M1.7, M2.10, M3.5), D3 (scaled 1600 × 900: M1.7), D4 (look as shown: M1.8, M1.10), D8 (rules-backed room types: M1.11, M3.1), D9 (fixed join order: M5.4), D10 (read the canvas, no copy: sources, M1.2, M1.12), D11 (new PRNG, re-baseline: M2.2), D12 (dev-only sandbox: M2), D13 (naming pass before M2: new step M2.0, M2.7, M5.7), D15 (Journal hidden: M1.7, M5.8), D16 (string table: M1.6), D17 (wall ring with doors: M1.8, M2.6, M3.1). Added D18. D14 stays open. |
+| 2026-11-20 | M1 accepted by the user (M1.12 done). Next: M2.0 naming pass. |

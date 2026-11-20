@@ -160,7 +160,9 @@ public class BzDungeonMap : Control
     {
         var box = new Rect(OriginX + room.Col * Tile, OriginY + room.Row * Tile, Tile, Tile);
         // Glow, a dark gap, and the 4 px ember frame.
-        ctx.DrawRectangle(null, new Pen(new SolidColorBrush(C("#e8833a"), 0.22), 10), box.Inflate(5));
+        for (var i = 0; i < 6; i++) // soft glow: rings that fade outward
+            ctx.DrawRectangle(null, new Pen(new SolidColorBrush(C("#e8833a"), 0.20 - i * 0.03), 3),
+                box.Inflate(2 + i * 2.5), 4 + i * 2, 4 + i * 2);
         ctx.DrawRectangle(null, new Pen(B("#14110f"), 2), box.Inflate(1));
         ctx.DrawRectangle(null, new Pen(B("#e8833a"), 4), box.Deflate(2), 2, 2);
         var tints = new[] { "#e2b857", "#6fb0d6", "#7fc9a0", "#e2b857" };

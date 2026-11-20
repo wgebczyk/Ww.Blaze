@@ -32,7 +32,11 @@ public class BzFrame : ContentControl
         PaddingProperty.Changed.AddClassHandler<BzFrame>((f, _) => f.UpdateInner());
     }
 
-    public BzFrame() => UpdateInner();
+    public BzFrame()
+    {
+        ClipToBounds = false; // the Current glow and the level 3 ornament draw outside the bounds
+        UpdateInner();
+    }
 
     public int Level { get => GetValue(LevelProperty); set => SetValue(LevelProperty, value); }
     public FrameState State { get => GetValue(StateProperty); set => SetValue(StateProperty, value); }
@@ -125,6 +129,13 @@ public class BzFrame : ContentControl
         var outer = Brush(pal.Outer);
         var inner = Brush(pal.Inner);
         var gap = Brush("FrameGap");
+
+        // Current: ember glow around the shape (the boards' CSS glow), drawn first so the frame covers its inner half.
+        if (State == FrameState.Current)
+        {
+            var glow = new BoxShadows(new BoxShadow { Blur = 14, Spread = 0, Color = Color.FromArgb(0x59, 0xe8, 0x7b, 0x2c) });
+            ctx.DrawRectangle(gap, null, new RoundedRect(box, LinesOf(level)[0].Radius), glow);
+        }
 
         // Gaps (levels 2 and 3) are painted in the gap colour so the lines read as separate filets.
         foreach (var (inset, r) in GapsOf(level))

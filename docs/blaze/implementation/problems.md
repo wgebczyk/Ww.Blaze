@@ -24,6 +24,7 @@ what to do. When a problem is solved, set its status to `solved` with the step a
 | P17 | Fog and unseen neighbours | M3.4 | open |
 | P18 | Tooltip timing differs from Avalonia's tooltips | M1.6 | solved 2026-11-20: own overlay tip (`Hover.Tip`), not Avalonia's ToolTip |
 | P19 | The design's numbers are made up | all | open |
+| P20 | M1.12 side-by-side check blocked by sign-in; differences list | M1.12 | solved 2026-11-20: boards compared from exports; M1 accepted, remaining differences recorded |
 
 ## P1. Avalonia on .NET 11
 
@@ -237,3 +238,38 @@ visited list. `dotnet run --project src/Ww.Blaze.Client.Avalonia -- --screen=dun
   (my choice, the board's bar is the kit bar); the map panel is the Clean look in a Level 2 frame as the board shows it (D4). Surge pool "Spend surges" / "Leave level" buttons have tips
   (`dungeon.spend`, `dungeon.leave`) but do nothing yet (M3.5). The Leave note repeats the canvas's sample numbers (42 of 85), made up.
 - **Open for M3.1:** the generator's map must give each room a column and row on this 10 × 8 tile area (P7); the control does not lay rooms out itself.
+
+## P20. M1.12 visual check and remaining differences
+
+**Done (2026-11-20).** `dotnet test` passes (85 tests) and writes 28 PNGs to `tests/Ww.Blaze.Client.Avalonia.Tests/bin/Debug/net11.0/renders/` (not committed):
+shell at four sizes, Combat (plain and with the reaction prompt), seven turn-bar states, Dungeon, map with fog on and off, grid in four modes, frames, kit, status, type, cards.
+The renders were read one by one for layout faults (overlap, clipping, missing parts); none found in Combat and Dungeon.
+
+**Not done: the side-by-side with the canvas boards.** The browser pane still shows "Sign in to view this page" for the canvas (P3), and sign-in is the user's to do.
+Until then the comparison is by look against the step notes above. To finish: the user signs in once in the pane (or exports the boards by hand), then the
+boards `CombatIlluminated`, `DungeonIlluminated`, `DungeonMapFull`, `TurnBarStates`, `DSFrames`, `DSKit`, `StatusIcons`, `CreatureCard*`, `PowerCards` are screenshotted next to the renders.
+
+**Differences known from the step notes, none fixed, all accepted for M1 unless the user says otherwise:**
+- Grid is 16 × 16 at 32 px with a wall ring, the boards are 12 × 12 (P6, by decision).
+- Combat: side labels and offsets are my own; step numbers are 10 px at 1600 × 900 (raise if too small); chips can overlap tokens.
+- Cards: "4px double" frame drawn as two lines; no card tail; hover, expand and pin behaviour not wired (M2.10); rail hover tips missing.
+- Dungeon: five room types only (D8); surge bar green; buttons do nothing yet (M3.5).
+- Guesses to confirm: HP bar colour thresholds (50 % / 25 %), downed hero as a Locked frame, button hover look, stepper look.
+
+**P20 update (2026-11-20, boards exported by the user to `C:\Users\wojci\Downloads\blaze-img`, not copied into the repo).** Compared by eye with the renders:
+`CombatIlluminated`, `DungeonIlluminated`, `TurnBarStates`, `DSFrames`, `DSKit`. Not yet compared: `StatusIcons`, `CreatureCard*`, `PowerCards`, `CombatGrid*`, `DungeonMapFull`.
+- **Fixed:** the Current frame had no glow, and `BzFrame` clipped its own level 3 top ornament and bottom diamond. Now an ember glow is drawn for Current and
+  the control does not clip to its bounds (`BzFrame.cs`). Frames now match `DSFrames` closely.
+- **Not a defect:** the board exports use fallback fonts (bold serif headings, Inter-like body), not Alegreya; ours follows the tokens.
+- **Remaining, recorded:** level 1 corners are rounded on ours and notched on the board; level 3 text in the board is centred (gallery sample choice, not the control); the board's
+  turn bar overflows its panel at the right (surge and end turn clipped), ours fits; the board's Dungeon map draws cross-shaped corridor tiles between rooms, ours thin lines
+  between the tiles; the board shows shrine, fountain and other types we leave out (D8); the board's HP/log text sizes are about 1 px larger.
+
+**P20 update 2 (2026-11-20, rest of the boards).** Compared `StatusIcons`, `DungeonMapFull`, `CreatureCardStates`, `CreatureCardTiers`, `PowerCards`, `CombatGridAura` with the renders.
+All board exports in `blaze-img` have now been looked at except `CombatGrid` and `CombatGridMove` (same control as the aura board, same size difference).
+- **Fixed:** the dungeon map's current-room marker had a hard-edged halo; it is now a soft fading glow like the board.
+- **Match:** status icons (shapes, colours, the three row cases), creature card states and four tiers (frame colours, tints, pips, tick marks, hit-chance chips), power cards (all five, hover and expanded).
+- **Remaining, recorded:** the Final boss card's red outer glow is faint or missing in the render (CSS shadow in a `Border`); the board's status page also shows a legend row with names and
+  one-line texts under each icon, ours shows icon and name only (the texts are in the tips); wrapped lines in cards break differently because the fonts differ; the aura board's
+  side panel (aura explanations) is not part of the grid control (the Combat screen does not show it either, as `CombatIlluminated` does not).
+- Grid boards: 16 × 16 against 12 × 12 by decision (P6), aura radius, hatch and colours look the same.
