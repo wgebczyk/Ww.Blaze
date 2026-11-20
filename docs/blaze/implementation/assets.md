@@ -20,13 +20,13 @@ SVG into a resource dictionary as `StreamGeometry`); **raster** (PNG or WebP in 
 
 | Id | Asset | Kind | Source | Used by | Step | State |
 |---|---|---|---|---|---|---|
-| F1 | Alegreya SC 500 | font | Google Fonts (SIL OFL) | small-caps titles, buttons | M1.3 | needed |
-| F2 | Alegreya SC 700 | font | Google Fonts (SIL OFL) | screen and panel titles | M1.3 | needed |
-| F3 | Alegreya Sans 400 | font | Google Fonts (SIL OFL) | body, tips | M1.3 | needed |
-| F4 | Alegreya Sans 500 | font | Google Fonts (SIL OFL) | labels | M1.3 | needed |
-| F5 | Alegreya Sans 700 | font | Google Fonts (SIL OFL) | numbers, emphasis | M1.3 | needed |
-| F6 | OFL licence text for F1–F5 | text | Google Fonts | shipped with the client | M1.3 | needed |
-| F7 | Alegreya Sans 400 italic | font | Google Fonts (SIL OFL) | voice lines, chips, statuses (italic 13–15 on DSKit, DSFrames) | M1.3 | needed (found in M1.2) |
+| F1 | Alegreya SC 500 | font | Google Fonts (SIL OFL) | small-caps titles, buttons | M1.3 | not used by any board read so far; optional, user may supply `AlegreyaSC-Medium.ttf` / `AlegreyaSans-Medium.ttf` |
+| F2 | Alegreya SC 700 | font | Google Fonts (SIL OFL) | screen and panel titles | M1.3 | done (M1.3) |
+| F3 | Alegreya Sans 400 | font | Google Fonts (SIL OFL) | body, tips | M1.3 | done (M1.3) |
+| F4 | Alegreya Sans 500 | font | Google Fonts (SIL OFL) | labels | M1.3 | not used by any board read so far; optional, user may supply `AlegreyaSC-Medium.ttf` / `AlegreyaSans-Medium.ttf` |
+| F5 | Alegreya Sans 700 | font | Google Fonts (SIL OFL) | numbers, emphasis | M1.3 | done (M1.3) |
+| F6 | OFL licence text for F1–F5 | text | Google Fonts | shipped with the client | M1.3 | done (M1.3), assets/fonts/OFL.txt |
+| F7 | Alegreya Sans 400 italic | font | Google Fonts (SIL OFL) | voice lines, chips, statuses (italic 13–15 on DSKit, DSFrames) | M1.3 | done (M1.3) |
 
 ## Design-system shapes (geometry)
 
@@ -96,3 +96,6 @@ Defense cyan. Status icon colours: from the StatusIcons table (copy in M1.6).
 | R7 | Room-type art | dungeon map, room panel | M5.7 | needed |
 | R8 | Backgrounds: main menu, world map, town | those screens | M5.7 | needed |
 | R9 | Asset manifest (key → file, size, hash) and generic fallback token | client asset cache | M5.7 | needed |
+
+
+Font files live in `assets/fonts/` (copied from the user's Ww.Band repo, same OFL fonts) and are embedded as Avalonia resources.

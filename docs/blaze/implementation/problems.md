@@ -145,6 +145,6 @@ Text, names, counts and prices on the canvas are for layout review only. Builder
 string table or tests (the throwaway M1 mock view models may show them for side-by-side comparison). Rules come from `docs/blaze` and the simulator.
 
 **P1 solved (M1.1, 2026-11-20).** Avalonia **12.1.5** (`Avalonia`, `Avalonia.Desktop`, `Avalonia.Themes.Simple`) runs on `net11.0`;
-tests use `Avalonia.Headless.XUnit` 12.1.5 + `Avalonia.Skia` on xunit.v3 3.2.2 (PNG rendering is not yet tried; M1.3 or M1.12 checks it; test app uses
-`UseHeadlessDrawing = false`). `Directory.Build.props` holds the shared target framework and nullable settings. Solution file:
+tests use `Avalonia.Headless.XUnit` 12.1.5 + `Avalonia.Skia` on xunit.v3 3.2.2 (PNG rendering works: `window.CaptureRenderedFrame()` with Skia and
+`UseHeadlessDrawing = false`, checked in M1.3; renders go to `bin/.../renders/`). `Directory.Build.props` holds the shared target framework and nullable settings. Solution file:
 `Ww.Blaze.slnx`.

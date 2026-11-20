@@ -1,0 +1,18 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Ww.Blaze.Client.Avalonia.Gallery.TypePage">
+  <!-- Test page for M1.3: every text style and the 13 colours, like DSUsage / DSKit "Type". -->
+  <StackPanel Background="{StaticResource BzGroundBrush}" Spacing="6" Margin="32">
+    <TextBlock Classes="title" Text="Title 30" />
+    <TextBlock Classes="heading" Text="Heading 23" />
+    <TextBlock Classes="frame-title" Text="Frame title 21" />
+    <TextBlock Classes="kit-heading" Text="Kit heading 18" />
+    <TextBlock Text="Body 16, Alegreya Sans" />
+    <TextBlock Classes="voice" Text="Voice 15, italic, for lines and descriptions" />
+    <TextBlock Classes="tip" Text="Tip 15" />
+    <TextBlock Classes="tip-detail" Text="Tip detail 14" />
+    <TextBlock Classes="status" Text="Status 13 italic" />
+    <TextBlock Classes="caption" Text="CAPTION 12 CAPS" />
+    <WrapPanel x:Name="Swatches" Margin="0,16,0,0" />
+  </StackPanel>
+</UserControl>

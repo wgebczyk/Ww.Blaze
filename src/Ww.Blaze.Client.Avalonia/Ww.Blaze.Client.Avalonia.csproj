@@ -13,4 +13,9 @@
     <PackageReference Include="Avalonia.Themes.Simple" Version="12.1.5" />
   </ItemGroup>
 
+  <ItemGroup>
+    <AvaloniaResource Include="..\..\assets\fonts\*.ttf" Link="Assets\Fonts\%(Filename)%(Extension)" />
+    <None Include="..\..\assets\fonts\OFL.txt" Link="Assets\Fonts\OFL.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

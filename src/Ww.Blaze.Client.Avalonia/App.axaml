@@ -4,5 +4,6 @@
              RequestedThemeVariant="Dark">
   <Application.Styles>
     <SimpleTheme />
+    <StyleInclude Source="avares://Ww.Blaze.Client.Avalonia/Theme/BlazeTheme.axaml" />
   </Application.Styles>
 </Application>
