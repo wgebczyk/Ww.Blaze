@@ -178,7 +178,7 @@ in-process mode.
 
 | Step | Title | Status |
 |---|---|---|
-| M2.0 | Naming pass | todo |
+| M2.0 | Naming pass | done 2026-11-20 (user approved names.md) |
 | M2.1 | Extract Rules and Content from the simulator | todo |
 | M2.2 | Deterministic, serializable RNG and configuration | todo |
 | M2.3 | Step engine: commands in, events out | todo |
@@ -403,3 +403,4 @@ it is, then design and build it, or drop it), full combat-log popup (architectur
 | 2026-11-20 | Integrated D2 (M1 = design system, shell, rail, Combat, Dungeon), D5 (real server in M2), D6 (16 × 16 rooms: M1.8, M2.6), D7 (reactions asked: M2.5). Added D17 (doors). |
 | 2026-11-20 | Integrated D1 (mock view models: M1, M1.7, M2.10, M3.5), D3 (scaled 1600 × 900: M1.7), D4 (look as shown: M1.8, M1.10), D8 (rules-backed room types: M1.11, M3.1), D9 (fixed join order: M5.4), D10 (read the canvas, no copy: sources, M1.2, M1.12), D11 (new PRNG, re-baseline: M2.2), D12 (dev-only sandbox: M2), D13 (naming pass before M2: new step M2.0, M2.7, M5.7), D15 (Journal hidden: M1.7, M5.8), D16 (string table: M1.6), D17 (wall ring with doors: M1.8, M2.6, M3.1). Added D18. D14 stays open. |
 | 2026-11-20 | M1 accepted by the user (M1.12 done). Next: M2.0 naming pass. |
+| 2026-11-20 | M2.0 started: `docs/blaze/names.md` drafted (6 dungeons, 8 creature roles per dungeon, 30 bosses, 48 hero names). Approved by the user the same day: M2.0 done. Next: M2.1. |
