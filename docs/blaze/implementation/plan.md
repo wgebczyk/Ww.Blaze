@@ -81,7 +81,7 @@ every other screen is built in the milestone that makes it playable.
 
 | Step | Title | Status |
 |---|---|---|
-| M1.1 | Solution skeleton | todo |
+| M1.1 | Solution skeleton | done 2026-11-20 |
 | M1.2 | Design tokens | todo |
 | M1.3 | Fonts and theme | todo |
 | M1.4 | Frame control | todo |

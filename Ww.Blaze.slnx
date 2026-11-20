@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Ww.Blaze.Client.Avalonia/Ww.Blaze.Client.Avalonia.csproj" />
+    <Project Path="src/Ww.Blaze.Tools.BalanceRipper/Ww.Blaze.Tools.BalanceRipper.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Ww.Blaze.Client.Avalonia.Tests/Ww.Blaze.Client.Avalonia.Tests.csproj" />
+  </Folder>
+</Solution>

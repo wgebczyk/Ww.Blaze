@@ -1,0 +1,7 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Ww.Blaze.Client.Avalonia.MainWindow"
+        Title="Blaze" Width="1600" Height="900">
+  <!-- Screen host: empty until M1.7 (shell) and M1.9 (Combat screen). -->
+  <ContentControl x:Name="ScreenHost" />
+</Window>

@@ -5,7 +5,7 @@ what to do. When a problem is solved, set its status to `solved` with the step a
 
 | Id | Problem | Hits | Status |
 |---|---|---|---|
-| P1 | Avalonia on .NET 11 | M1.1 | open |
+| P1 | Avalonia on .NET 11 | M1.1 | solved 2026-11-20: Avalonia 12.1.5 |
 | P2 | CSS effects have no direct Avalonia equivalent | M1.4–M1.11 | open |
 | P3 | No image export of the canvas | M1.2, M1.12 | open |
 | P4 | The engine is one bot loop | M2.3 | open |
@@ -137,3 +137,8 @@ A custom popup behaviour with its own timer state machine is needed (M1.6).
 
 Text, names, counts and prices on the canvas are for layout review only. Builders must not copy them into content, names.md, the
 string table or tests (the throwaway M1 mock view models may show them for side-by-side comparison). Rules come from `docs/blaze` and the simulator.
+
+**P1 solved (M1.1, 2026-11-20).** Avalonia **12.1.5** (`Avalonia`, `Avalonia.Desktop`, `Avalonia.Themes.Simple`) runs on `net11.0`;
+tests use `Avalonia.Headless.XUnit` 12.1.5 + `Avalonia.Skia` on xunit.v3 3.2.2 (PNG rendering is not yet tried; M1.3 or M1.12 checks it; test app uses
+`UseHeadlessDrawing = false`). `Directory.Build.props` holds the shared target framework and nullable settings. Solution file:
+`Ww.Blaze.slnx`.
