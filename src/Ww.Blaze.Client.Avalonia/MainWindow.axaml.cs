@@ -9,8 +9,12 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        Shell = new AppShell(MockCombatScreen.TopBar, MockCombatScreen.Rail());
-        Shell.ScreenHost.Content = new BzCombatScreen(MockCombatScreen.Screen());
+        var dungeon = Environment.GetCommandLineArgs().Contains("--screen=dungeon");
+        Shell = dungeon
+            ? new AppShell(MockShell.TopBar, MockShell.Rail())
+            : new AppShell(MockCombatScreen.TopBar, MockCombatScreen.Rail());
+        // M1 shows one mock screen at a time: Combat by default, Dungeon with --screen=dungeon (the flow between them comes with M3).
+        Shell.ScreenHost.Content = dungeon ? new BzDungeonScreen(MockDungeon.Screen()) : new BzCombatScreen(MockCombatScreen.Screen());
         Content = Shell;
     }
 

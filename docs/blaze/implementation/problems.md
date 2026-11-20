@@ -226,3 +226,14 @@ screen (breadcrumb without counters; the rail footer shows the round). Renders: 
   folding to strips) is not connected to `Hover` yet; the wait line shows a fixed fraction from the model. The tray (`PinnedTrayPage`) is a static arrangement.
 - **Differences:** the CSS "4px double" frame is two 1.4 px lines with a gap; the board's card tail pointing at the creature (`tail="right"`) is not drawn; badge diamonds are
   drawn shapes (the font has no ◆ glyph); creature and power texts are the canvas's sample, made up.
+
+**M1.11 notes (2026-11-20).** `BzDungeonMap` (768 × 624 area, 76 px tiles), `BzDungeonMapPanel` (the 800 × 796 panel with heading, seed and foot note) and
+`BzDungeonScreen` (`Controls/BzDungeonMap.cs`, `Controls/DungeonScreen.cs`); state in `Models/DungeonModels.cs` (`DungeonMapState`: rooms with visibility Seen, Visited or
+Revealed, links with a door offset); mock level in `Mock/MockDungeon.cs`: the canvas's layout without fountain, chest, shrine, trap hall and stairs down (D8), fog worked out from the
+visited list. `dotnet run --project src/Ww.Blaze.Client.Avalonia -- --screen=dungeon` opens the Dungeon screen (default is Combat). Renders: `dungeon-screen.png`,
+`dungeon-map-fog-on.png`, `dungeon-map-fog-off.png`.
+- **Fog by omission:** with fog on, the state holds only visited rooms and their neighbours (drawn "?"); tests check that unseen rooms (boss, far rooms) are not in the list at all.
+- **Differences from the board:** the room-type legend has five rows (start, easy, normal, hard, boss) with made-up one-line texts (no "double essence" etc.); the surge bar is green
+  (my choice, the board's bar is the kit bar); the map panel is the Clean look in a Level 2 frame as the board shows it (D4). Surge pool "Spend surges" / "Leave level" buttons have tips
+  (`dungeon.spend`, `dungeon.leave`) but do nothing yet (M3.5). The Leave note repeats the canvas's sample numbers (42 of 85), made up.
+- **Open for M3.1:** the generator's map must give each room a column and row on this 10 × 8 tile area (P7); the control does not lay rooms out itself.

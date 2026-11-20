@@ -1,0 +1,108 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Ww.Blaze.Client.Avalonia.Interaction;
+using Ww.Blaze.Client.Avalonia.Models;
+
+namespace Ww.Blaze.Client.Avalonia.Controls;
+
+/// <summary>
+/// The Dungeon screen (DungeonIlluminated): the level map in a Level 2 frame; on the right the surge pool, the boss door progress, the
+/// "you are here" panel (Current), the room-type legend (only the rules-backed types, D8) and the Spend surges and Leave level buttons.
+/// </summary>
+public sealed class BzDungeonScreen : UserControl
+{
+    public BzDungeonScreen(DungeonScreenModel m)
+    {
+        Model = m;
+
+        var mapFrame = new BzFrame { Level = 2, Width = 810, Content = new BzDungeonMapPanel(m.Map) };
+        MapPanel = (BzDungeonMapPanel)mapFrame.Content;
+
+        // Surge pool.
+        var poolHead = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        poolHead.Children.Add(CardUi.Text("Surge pool", 19, 23, CardUi.Res("Parchment"), FontWeight.Bold, title: true));
+        poolHead.Children.Add(CardUi.Place(CardUi.Text($"{m.Surges.Left} of {m.Surges.Max} left", 19, 23, CardUi.Res("Parchment"), FontWeight.Bold), 1));
+        var pool = new StackPanel
+        {
+            Children =
+            {
+                poolHead,
+                new BzBar { Fraction = (double)m.Surges.Left / m.Surges.Max, Width = 200, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 6), Fill = ShellRes.Brush("Green") },
+                CardUi.Text(m.Surges.Note, 14, 20, CardUi.Res("Muted"), style: FontStyle.Italic),
+            },
+        };
+        Hover.SetTip(pool, "dungeon.surges");
+
+        // Boss door.
+        var bossHead = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        bossHead.Children.Add(CardUi.Text("Boss door", 19, 23, CardUi.Res("Parchment"), FontWeight.Bold, title: true));
+        var progress = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center,
+            Children =
+            {
+                CardUi.Text($"{m.BossDoor.Cleared} of {m.BossDoor.Needed} rooms cleared", 15, 20, CardUi.Res("Muted")),
+                new BzPips { Total = m.BossDoor.Needed, Filled = Math.Min(m.BossDoor.Cleared, m.BossDoor.Needed), Shape = PipShape.Diamond, VerticalAlignment = VerticalAlignment.Center },
+            },
+        };
+        bossHead.Children.Add(CardUi.Place(progress, 1));
+        var boss = new StackPanel { Children = { bossHead, new TextBlock { Text = m.BossDoor.Note, Margin = new Thickness(0, 4, 0, 0), Classes = { "voice" } } } };
+        Hover.SetTip(boss, "dungeon.bossdoor");
+
+        // You are here.
+        var here = new StackPanel
+        {
+            Children =
+            {
+                CardUi.Text("YOU ARE HERE", 12, 15, CardUi.Res("Ember"), spacing: 0.96, title: true),
+                CardUi.Text(m.HereTitle, 25, 29, CardUi.Res("Parchment"), FontWeight.Bold, title: true),
+                CardUi.Text(m.HereText, 15, 21, CardUi.Res("Muted"), style: FontStyle.Italic, wrap: true),
+            },
+        };
+
+        // Legend.
+        var legend = new StackPanel { Children = { PanelText.Caps("Room types") } };
+        legend.Children[0].Margin = new Thickness(0, 0, 0, 4);
+        foreach (var row in m.Legend)
+        {
+            var g = new Grid { ColumnDefinitions = new ColumnDefinitions("92,*"), ColumnSpacing = 8 };
+            g.Children.Add(CardUi.Text(row.Name, 14, 20, CardUi.Res("Parchment"), FontWeight.Bold));
+            g.Children.Add(CardUi.Place(CardUi.Text(row.Text, 14, 20, CardUi.Res("Muted"), style: FontStyle.Italic), 1));
+            legend.Children.Add(g);
+        }
+
+        // Buttons with notes under them.
+        SpendButton = new BzButton { Content = "Spend surges", Kind = ButtonKind.Secondary, HorizontalAlignment = HorizontalAlignment.Stretch };
+        LeaveButton = new BzButton { Content = "Leave level", Kind = ButtonKind.Ghost, HorizontalAlignment = HorizontalAlignment.Stretch };
+        Hover.SetTip(SpendButton, "dungeon.spend");
+        Hover.SetTip(LeaveButton, "dungeon.leave");
+        var buttons = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), ColumnSpacing = 12, Width = 420 };
+        buttons.Children.Add(new StackPanel { Spacing = 4, Children = { SpendButton, CardUi.Text("Heal the party between fights.", 14, 20, CardUi.Res("Muted"), style: FontStyle.Italic) } });
+        buttons.Children.Add(CardUi.Place(new StackPanel { Spacing = 4, Children = { LeaveButton, CardUi.Text(m.LeaveNote, 14, 20, CardUi.Res("Muted"), style: FontStyle.Italic, wrap: true) } }, 1));
+
+        var right = new StackPanel
+        {
+            Spacing = 10, Margin = new Thickness(0, 14, 22, 14), Width = 420,
+            Children =
+            {
+                Panel2(pool, FrameState.Normal),
+                Panel2(boss, FrameState.Normal),
+                Panel2(here, FrameState.Current, new Thickness(16, 10)),
+                new BzFrame { Level = 1, Width = 420, Padding = new Thickness(14, 8), Content = legend, HorizontalAlignment = HorizontalAlignment.Left },
+                buttons,
+            },
+        };
+
+        Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { new Border { Padding = new Thickness(16, 14, 16, 0), Child = mapFrame }, right } };
+    }
+
+    public DungeonScreenModel Model { get; }
+    public BzDungeonMapPanel MapPanel { get; }
+    public BzButton SpendButton { get; }
+    public BzButton LeaveButton { get; }
+
+    private static BzFrame Panel2(Control content, FrameState state, Thickness? padding = null) =>
+        new() { Level = 2, State = state, Width = 420, Padding = padding ?? new Thickness(16, 10), Content = content, HorizontalAlignment = HorizontalAlignment.Left };
+}

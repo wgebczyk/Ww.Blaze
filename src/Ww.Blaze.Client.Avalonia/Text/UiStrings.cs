@@ -64,6 +64,12 @@ internal static class MockStrings
         Tip("log.4", "Brann uses Provoke.", "Enemies in range have -2 on attacks against anyone but Brann.");
         Tip("log.5", "Cinder Acolyte attacks Isolde: d20 12 + 5 against Reflex 14, hit.", "11 damage. Isolde is Dazed.");
         Tip("log.6", "Isolde saves against Dazed: d20 13, saved.", "Dazed ends.");
+        UiStrings.Set("room.start.name", "Stairs up"); UiStrings.Set("room.easy.name", "Guard post"); UiStrings.Set("room.normal.name", "Barracks");
+        UiStrings.Set("room.hard.name", "Elite lair"); UiStrings.Set("room.boss.name", "Boss room"); UiStrings.Set("room.hall.name", "Hall");
+        Tip("dungeon.surges", "Surges heal 25% of a hero's max HP and get a downed hero back up.", "The pool is shared by the party: 5 per hero on a 10-room level. It is the clock of the level: when it runs low, head for the boss or go home.");
+        Tip("dungeon.bossdoor", "The boss door opens after 6 cleared rooms.", "Clear rooms in any order. Rooms you skip do not count.");
+        Tip("dungeon.spend", "Spend surges: heal the party between fights.", "The lowest HP goes first unless you pick. A surge heals 25% of max HP and revives a downed hero.");
+        Tip("dungeon.leave", "Leave the level and keep half the loot.", "Essence is kept too. The level counts as not cleared.");
         UiStrings.Set("wounds.tip", "2 Wounds: max HP is lower until cured.");
         UiStrings.Set("wounds.detail", "Each Wound takes 10% of base HP off the maximum. Cure them at the temple, or in town for a fee. A hero holds at most 3.");
     }

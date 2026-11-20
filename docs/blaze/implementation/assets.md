@@ -99,3 +99,5 @@ Defense cyan. Status icon colours: from the StatusIcons table (copy in M1.6).
 
 
 Font files live in `assets/fonts/` (the official family the user downloaded from Google Fonts) and are embedded as Avalonia resources.
+
+M1.11: only the rules-backed room icons are drawn (stairs up, easy fight = guard post, normal = barracks, hard = elite lair, boss); I24 and I32 stay deferred (D8). Check, party marker and door shapes are geometry.
