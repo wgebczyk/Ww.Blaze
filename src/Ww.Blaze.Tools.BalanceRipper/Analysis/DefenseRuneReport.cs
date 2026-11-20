@@ -38,7 +38,7 @@ public static class DefenseRuneReport
             CreatureDefinition[] Heroes(Action<AttackSpec>? basic, Func<CreatureDefinition, int, CreatureDefinition>? mod)
                 => archs.Select((a, i) =>
                 {
-                    var h = GenericHero.AtLevel(level).As(a).Balanced();
+                    var h = GenericHero.AtLevel(level, cfg.Rules).As(a).Balanced();
                     if (basic is not null) h = h.Basic(basic);
                     var b = h.DefaultPowers().Build();
                     return mod is null ? b.Definition : mod(b.Definition, WeakSaveOf(b));
@@ -49,7 +49,7 @@ public static class DefenseRuneReport
             var rooms = DungeonReport.LadderRooms(lcfg, classes.Length, seed, 4);
             (double Lost, double Win) Play(CreatureDefinition[] heroes)
             {
-                var ladder = DungeonReport.Ladder(heroes, rooms, runs, seed, threads);
+                var ladder = DungeonReport.Ladder(cfg.Rules, heroes, rooms, runs, seed, threads);
                 return (ladder.Where(s => s.Name != "boss room").Average(s => s.HpLost) * 100,
                         ladder.Where(s => s.Name is "2 monsters" or "3 monsters" or "4 monsters").Average(s => s.Win) * 100);
             }

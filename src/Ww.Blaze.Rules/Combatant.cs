@@ -29,6 +29,8 @@ public sealed class Combatant
     private readonly HashSet<string> _usedEncounter = new();
 
     /// <param name="startHp">Hit points at the start of the fight (default: full). 0 = already down, takes no part.</param>
+    public required RulesConfig Config { get; init; }
+
     public Combatant(CreatureDefinition def, bool isHero, Pos pos, int? startHp = null)
     {
         Def = def;
@@ -67,21 +69,19 @@ public sealed class Combatant
     /// <summary>Once per round: true and spent if the reaction is still free this round.</summary>
     public bool TryUseReaction(string id)
     {
-        if (OneReactionPerRound && _anyReactionRound == Clock.Round) return false;
+        if (Config.OneReactionPerRound && _anyReactionRound == Clock.Round) return false;
         if (_reactionRound.TryGetValue(id, out var r) && r == Clock.Round) return false;
         _reactionRound[id] = Clock.Round;
         _anyReactionRound = Clock.Round;
         return true;
     }
 
-    /// <summary>Experiment (tool switch <c>--onereaction</c>): a creature has one reaction per round in all (the general rule of the turn structure); default: each reaction power has its own limit.</summary>
-    public static bool OneReactionPerRound { get; set; } = true;
     private int _anyReactionRound = -1;
 
-    /// <summary>A once-per-fight reaction (Perfect Parry, Last Rite, Encouraging Word): also spends the round's reaction under <see cref="OneReactionPerRound"/>.</summary>
+    /// <summary>A once-per-fight reaction (Perfect Parry, Last Rite, Encouraging Word): also spends the round's reaction under <see cref="RulesConfig.OneReactionPerRound"/>.</summary>
     public bool TryUseOncePerFightReaction(string id)
     {
-        if (OneReactionPerRound && _anyReactionRound == Clock.Round) return false;
+        if (Config.OneReactionPerRound && _anyReactionRound == Clock.Round) return false;
         if (!_usedInFight.Add(id)) return false;
         _anyReactionRound = Clock.Round;
         return true;
@@ -99,7 +99,7 @@ public sealed class Combatant
     public bool IsMarkedBy(Combatant source) => _status.TryGetValue(Status.Marked, out var m) && m.Source == source;
 
     private readonly HashSet<Combatant> _auraRuneFrom = new();
-    /// <summary>Once per bearer per fight: true the first time (an aura's status rune in <see cref="AuraEngine.EnemyRuneOnce"/> mode).</summary>
+    /// <summary>Once per bearer per fight: true the first time (an aura's status rune in <see cref="RulesConfig.EnemyRuneOnce"/> mode).</summary>
     public bool TryUseAuraRune(Combatant bearer) => _auraRuneFrom.Add(bearer);
 
     // ---------------------------------------------------------------- statuses (see Statuses)
@@ -126,14 +126,14 @@ public sealed class Combatant
     public int MarkPenaltyAgainst(Combatant target) => _status.TryGetValue(Status.Marked, out var m) && m.Source != target ? Statuses.MarkedPenalty : 0;
 
     /// <summary>Start of turn (bosses with <see cref="CreatureDefinition.SaveAtStart"/>): a saving throw against each status except Marked, so Stunned and Dominated cost the boss less than a whole turn.</summary>
-    public void SaveAgainstStatusesAtStart(Random rng)
+    public void SaveAgainstStatusesAtStart(Rng rng)
     {
         foreach (var key in _status.Keys.ToArray())
             if (key != Status.Marked && !_brief.Contains(key) && rng.Next(1, 21) >= Rules.SaveThreshold) _status.Remove(key);
     }
 
     /// <summary>End of turn: a saving throw against each status. Marked ends now without a save (until the end of its next turn).</summary>
-    public void SaveAgainstStatuses(Random rng)
+    public void SaveAgainstStatuses(Rng rng)
     {
         if (_status.Count == 0) return;
         _status.Remove(Status.Marked);
@@ -156,13 +156,13 @@ public sealed class Combatant
         _buffs.Add((kind, value, turns, source));
     }
 
-    /// <summary>The bonus of a kind: the highest one, or the sum with <see cref="AllyEffects.Stack"/>.</summary>
+    /// <summary>The bonus of a kind: the highest one, or the sum with <see cref="RulesConfig.StackBuffs"/>.</summary>
     public int BuffValue(AllyEffectKind kind)
     {
         int best = 0, sum = 0;
         foreach (var b in _buffs)
             if (b.Kind == kind) { sum += b.Value; best = Math.Max(best, b.Value); }
-        return AllyEffects.Stack ? sum : best;
+        return Config.StackBuffs ? sum : best;
     }
 
     /// <summary>Allies of <paramref name="owner"/> deal extra damage to this combatant until the end of the owner's next turn.</summary>
@@ -178,7 +178,7 @@ public sealed class Combatant
         foreach (var f in _focus)
             if (f.Owner.Alive && f.Owner != attacker && f.Owner.IsHero == attacker.IsHero && f.Owner.TurnsTaken < f.ExpireAtOwnTurns)
             { sum += f.Value; best = Math.Max(best, f.Value); }
-        return AllyEffects.Stack ? sum : best;
+        return Config.StackBuffs ? sum : best;
     }
 
     /// <summary>The end of this combatant's turn: buffs with this turn used up expire.</summary>
@@ -220,7 +220,7 @@ public sealed class Combatant
     public static int AttackRoll(in AttackContext c)
     {
         int aura = c.Attacker.AttackBonus(c), buff = c.Attacker.BuffValue(AllyEffectKind.AttackBonus);
-        int fromOthers = AllyEffects.AttackCap is { } cap ? Math.Min(aura, 0) + Math.Min(cap, Math.Max(aura, 0) + buff) : aura + buff;
+        int fromOthers = c.Attacker.Config.AttackCap is { } cap ? Math.Min(aura, 0) + Math.Min(cap, Math.Max(aura, 0) + buff) : aura + buff;
         return c.Attack.AttackHit.AttackModifier + fromOthers + Passives.Attack(c) - (c.Attacker.HasStatus(Status.Blinded) ? Statuses.BlindedPenalty : 0) - c.Attacker.MarkPenaltyAgainst(c.Target);
     }
     /// <summary>Defense the attack is rolled against: the target's defense plus the target's modifiers.</summary>
@@ -292,7 +292,7 @@ public sealed class Combatant
     }
 
     /// <summary>End of turn: saving throw against each ongoing effect.</summary>
-    public void SaveAgainstOngoing(Random rng)
+    public void SaveAgainstOngoing(Rng rng)
     {
         if (_ongoing.Count == 0) return;
         foreach (var key in _ongoing.Keys.ToArray())

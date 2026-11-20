@@ -1,0 +1,108 @@
+namespace Ww.Blaze.Content;
+
+/// <summary>How a Stun power is built (the two level-20 powers with a Stun, powers-and-runes.md 8.4). AsWritten: a save-ends Stun at the written hit damage; Rune: the one-turn Stunned rune price; Plain: no Stun.</summary>
+public enum StunMode { AsWritten, Rune, Plain }
+
+/// <summary>The Marshal's Exploit Opening. Flat (the tuned rule): +5 at every level against a target an ally damaged since the Marshal's last turn. Step: +5, +10 from level 9. Bloodied / BloodiedFlat: against a bloodied target. None: no bonus.</summary>
+public enum OpeningMode { Step, Flat, Bloodied, BloodiedFlat, None }
+
+/// <summary>The Marshal's Inspire Greatness (level 15). Default: once per round, +5/+10 on an ally's hit. Flat: +5 at every level. Fight: once per fight. FlatFight: both.</summary>
+public enum InspireMode { Default, Flat, Fight, FlatFight }
+
+/// <summary>
+/// Every tunable of the rules in one object, passed into the builders and the engine (it replaces the static tool switches of the simulator; plan M2.2, problem P12).
+/// A session owns one instance and never changes it while a fight runs; a server can hold many sessions with different configs in one process.
+/// The defaults are the decided rules; the simulator's command line sets the experiment values (see its usage text for what each flag means).
+/// </summary>
+public sealed class RulesConfig
+{
+    // ---- hit points and gear (rules.md 5.3, 5.4)
+    /// <summary>Frail and sturdy HP: flat | pct | floor | hybrid (<c>--hpmode</c>).</summary>
+    public string HpMode { get; set; } = "pct";
+    public double HpPercent { get; set; } = 0.15;
+    public int HpFloor { get; set; } = 10;
+    /// <summary>A hero cannot use gear above the tier typical for its level (<c>--nogate</c> turns it off).</summary>
+    public bool LevelGateGear { get; set; } = true;
+    /// <summary>Added to every armor and weapon attribute requirement (<c>--reqshift</c>).</summary>
+    public int GearRequirementShift { get; set; }
+    /// <summary>Weapon type per class (<c>--wprofile</c>): damage and accuracy steps and whether a shield may be carried.</summary>
+    public Dictionary<string, (int Damage, int Accuracy, bool Shield)> WeaponProfiles { get; private set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    // ---- powers, statuses, passives, ally effects
+    /// <summary>False: powers apply no statuses (<c>--nostatuses</c>).</summary>
+    public bool StatusesEnabled { get; set; } = true;
+    /// <summary>What the bot counts for a status, instead of its design price (<c>--statusvalue</c>).</summary>
+    public Dictionary<Status, double> StatusOverrides { get; private set; } = new();
+    /// <summary>False: heroes are built without class passives (<c>--nopassives</c>).</summary>
+    public bool PassivesEnabled { get; set; } = true;
+    /// <summary>False: powers give their side no buffs, heals or ally attacks (<c>--nobuffs</c>).</summary>
+    public bool AllyEffectsEnabled { get; set; } = true;
+    /// <summary>Bonuses of one kind from different sources add up (<c>--stackbuffs</c>); default: the highest counts.</summary>
+    public bool StackBuffs { get; set; }
+    /// <summary>Cap on the attack bonus from other creatures (<c>--attackcap</c>); null = no cap.</summary>
+    public int? AttackCap { get; set; }
+    public double HealMultiplier { get; set; } = 1;
+    public double ResistMultiplier { get; set; } = 1;
+    public int MassRenewalBurst { get; set; } = 4;
+    public double MassRenewalScale { get; set; } = 2;
+    public StunMode Stun { get; set; } = StunMode.AsWritten;
+    public StunMode Warp { get; set; } = StunMode.Rune;
+    /// <summary>The Sorcerer's power list experiment (<c>--ablate</c>); default = the class page.</summary>
+    public string Ablate { get; set; } = "surgeongoing";
+
+    // passive tuning experiments
+    public bool ComboBot { get; set; }
+    public bool Gate { get; set; }
+    public OpeningMode Opening { get; set; } = OpeningMode.Flat;
+    public InspireMode Inspire { get; set; }
+    public bool OncePerTurn { get; set; }
+
+    // ---- race auras (races.md)
+    /// <summary>False: auras are carried but have no effect and no formation (<c>--noauras</c>).</summary>
+    public bool AurasEnabled { get; set; } = true;
+    /// <summary>False: auras give no modifiers but the bot keeps its formation.</summary>
+    public bool AuraEffectsEnabled { get; set; } = true;
+    public double FormationWeight { get; set; } = 3;
+    public int AuraRadiusBonus { get; set; }
+    /// <summary>Aura value overrides by name (<c>--auraval</c>).</summary>
+    public Dictionary<string, int> AuraValues { get; private set; } = new();
+    public Status? EnemyRune { get; set; }
+    public bool EnemyRuneOnce { get; set; } = true;
+
+    // ---- the field
+    /// <summary>Side of the square field in squares (<c>--mapsize</c>); decision D6: 16.</summary>
+    public int MapSize { get; set; } = 16;
+    public double MapDensity { get; set; } = 1;
+    /// <summary>False: the empty field without obstacles and line of sight (<c>--map empty</c>).</summary>
+    public bool Obstacles { get; set; } = true;
+
+    // ---- the fight
+    /// <summary>A creature has one reaction per round in all (decided 2026-11-20).</summary>
+    public bool OneReactionPerRound { get; set; } = true;
+    public bool PreferPowers { get; set; }
+    public bool SmartHeals { get; set; }
+    /// <summary>A hero spends a pool surge during a fight: off | minor | standard (decided 2026-11-20: standard).</summary>
+    public string WindMode { get; set; } = "standard";
+    public double WindThreshold { get; set; } = 0.35;
+    public double WindFraction { get; set; } = 0.25;
+    public bool WindRevive { get; set; }
+    public int WindReviveRange { get; set; } = 1;
+
+    /// <summary>A copy that can be changed without touching this one (the dictionaries are copied too).</summary>
+    public RulesConfig Clone()
+    {
+        var c = (RulesConfig)MemberwiseClone();
+        c.WeaponProfiles = new(WeaponProfiles, StringComparer.OrdinalIgnoreCase);
+        c.StatusOverrides = new(StatusOverrides);
+        c.AuraValues = new(AuraValues);
+        return c;
+    }
+
+    /// <summary>A changed copy: <c>rules.With(c => c.AurasEnabled = false)</c>.</summary>
+    public RulesConfig With(Action<RulesConfig> change)
+    {
+        var c = Clone();
+        change(c);
+        return c;
+    }
+}

@@ -73,7 +73,7 @@ public static class MatchupRunner
         return result;
     }
 
-    public static MatchupResult[] RunAll(IReadOnlyList<CreatureDefinition> creatures, int runs, int seed, int? maxParallelism = null)
+    public static MatchupResult[] RunAll(RulesConfig rules, IReadOnlyList<CreatureDefinition> creatures, int runs, int seed, int? maxParallelism = null)
     {
         var matchups = BuildMatchups(creatures.Count);
         var results = new MatchupResult[matchups.Count];
@@ -82,12 +82,12 @@ public static class MatchupRunner
         Parallel.For(0, matchups.Count, opts, i =>
         {
             var (h, e) = matchups[i];
-            results[i] = RunMatchup(creatures, h, e, runs, new Random(unchecked(seed * 1_000_003 + i)));
+            results[i] = RunMatchup(rules, creatures, h, e, runs, new Rng(unchecked(seed * 1_000_003 + i)));
         });
         return results;
     }
 
-    private static MatchupResult RunMatchup(IReadOnlyList<CreatureDefinition> creatures, int[] heroes, int[] enemies, int runs, Random rng)
+    private static MatchupResult RunMatchup(RulesConfig rules, IReadOnlyList<CreatureDefinition> creatures, int[] heroes, int[] enemies, int runs, Rng rng)
     {
         var heroDefs = heroes.Select(i => creatures[i]).ToArray();
         var enemyDefs = enemies.Select(i => creatures[i]).ToArray();
@@ -103,7 +103,7 @@ public static class MatchupRunner
 
         for (int r = 0; r < runs; r++)
         {
-            var fight = new Encounter(heroDefs, enemyDefs, rng).Run();
+            var fight = new Encounter(heroDefs, enemyDefs, rng, rules).Run();
             res.TotalRounds += fight.Rounds;
             switch (fight.Outcome)
             {

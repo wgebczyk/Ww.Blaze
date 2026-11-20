@@ -36,8 +36,8 @@ public static class PartyReport
         var scores = new Score[parties.Length];
         Parallel.For(0, parties.Length, new ParallelOptions { MaxDegreeOfParallelism = threads ?? Environment.ProcessorCount }, i =>
         {
-            var defs = DungeonFactory.Party(cfg.Level, parties[i], dist).Select(b => b.Definition).ToArray();
-            scores[i] = Measure(DungeonReport.Ladder(defs, rooms, runs, seed, threads));
+            var defs = DungeonFactory.Party(cfg.Rules, cfg.Level, parties[i], dist).Select(b => b.Definition).ToArray();
+            scores[i] = Measure(DungeonReport.Ladder(cfg.Rules, defs, rooms, runs, seed, threads));
         });
         return scores;
     }
@@ -88,11 +88,9 @@ public static class PartyReport
         var multi = Enumerable.Range(0, parties.Length).Where(i => parties[i].Count(c => buffers.Contains(c)) >= 2).ToArray();
         if (multi.Length > 0)
         {
-            bool stack = AllyEffects.Stack;
-            try
+            bool stack = cfg.Rules.StackBuffs;
             {
-                AllyEffects.Stack = !stack;
-                var other = PlayAll(cfg, multi.Select(i => parties[i]).ToArray(), dist, rooms, runs, seed, threads);
+                var other = PlayAll(cfg with { Rules = cfg.Rules.With(c => c.StackBuffs = !stack) }, multi.Select(i => parties[i]).ToArray(), dist, rooms, runs, seed, threads);
                 double dWin = multi.Select((i, k) => (other[k].Win - scores[i].Win) * 100).Average();
                 double dHp = multi.Select((i, k) => (other[k].HpLost - scores[i].HpLost) * 100).Average();
                 w.WriteLine();
@@ -101,7 +99,6 @@ public static class PartyReport
                 foreach (var i in multi.Select((i, k) => (i, k)).OrderByDescending(x => Math.Abs(other[x.k].Win - scores[x.i].Win)).Take(3))
                     w.WriteLine($"  largest: {string.Join(" + ", parties[i.i]),-40}{(other[i.k].Win - scores[i.i].Win) * 100,+7:+0.0;-0.0} win");
             }
-            finally { AllyEffects.Stack = stack; }
         }
     }
 }

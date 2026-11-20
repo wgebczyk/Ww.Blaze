@@ -71,13 +71,13 @@ public static class PrologueReport
         foreach (var s in specs)
         {
             var cfg = Config(basis, s);
-            var party = DungeonFactory.Party(s.Level, partyOrder.Take(s.PartySize), dist).Select(b => b.Definition).ToArray();
+            var party = DungeonFactory.Party(cfg.Rules, s.Level, partyOrder.Take(s.PartySize), dist).Select(b => b.Definition).ToArray();
             var policy = new DungeonPolicy("prologue", s.Rooms);
             var results = new RunResult[runs];
             Parallel.For(0, runs, opts, i =>
             {
-                var level = DungeonFactory.Level(cfg, party.Length, new Random(unchecked(seed * 7919 + i)));
-                results[i] = DungeonRun.Play(party, cfg, level, policy, new Random(Seed(seed, i, s.Level)));
+                var level = DungeonFactory.Level(cfg, party.Length, new Rng(unchecked(seed * 7919 + i)));
+                results[i] = DungeonRun.Play(party, cfg, level, policy, new Rng(Seed(seed, i, s.Level)));
             });
 
             double done = results.Count(r => r.Completed) / (double)runs;

@@ -87,7 +87,7 @@ public class ContentIdTests
     [Fact]
     public void Built_heroes_carry_the_power_id_on_their_attacks()
     {
-        var hero = GenericHero.AtLevel(30).As(HeroClasses.All.First(c => c.Id == "cleric")).DefaultPowers().Build();
+        var hero = GenericHero.AtLevel(30, new RulesConfig()).As(HeroClasses.All.First(c => c.Id == "cleric")).DefaultPowers().Build();
         var ids = hero.Definition.Attacks.Where(a => !a.IsBasic).Select(a => a.PowerId).ToList();
         Assert.Equal(6, ids.Count);
         Assert.All(ids, id => Assert.StartsWith("cleric.", id));

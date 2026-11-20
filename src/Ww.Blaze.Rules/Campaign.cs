@@ -20,7 +20,7 @@ public static class Campaign
 {
     /// <param name="townThreshold">Go to town (cure all Wounds, pay the price) before a level when any hero has this many Wounds; 0 = only after a failed level.</param>
     public static CampaignResult Play(IReadOnlyList<CreatureDefinition> party, DungeonConfig cfg, DungeonPolicy policy,
-        int townThreshold, int levels, Random layoutRng, Random fightRng)
+        int townThreshold, int levels, Rng layoutRng, Rng fightRng)
     {
         var res = new CampaignResult { Levels = levels };
         var wounds = new int[party.Count];

@@ -28,12 +28,10 @@ public static class ClassReport
         var slots = basePlain.Select((c, i) => (Class: c, Index: i)).GroupBy(x => x.Class).Select(g => g.First()).ToArray();
         var rooms = DungeonReport.LadderRooms(cfg, baseParty.Length, seed, 4);
 
-        bool auras = AuraEngine.Enabled;
-        try
+        var rules = cfg.Rules.With(c => c.AurasEnabled = true);
         {
-            AuraEngine.Enabled = true;
-            var plainBuilds = DungeonFactory.Party(cfg.Level, basePlain, dist);
-            var plain = Measure(DungeonReport.Ladder(plainBuilds.Select(b => b.Definition).ToArray(), rooms, runs, seed, threads));
+            var plainBuilds = DungeonFactory.Party(rules, cfg.Level, basePlain, dist);
+            var plain = Measure(DungeonReport.Ladder(rules, plainBuilds.Select(b => b.Definition).ToArray(), rooms, runs, seed, threads));
             w.WriteLine();
             w.WriteLine($"Classes: base party {string.Join(",", basePlain)} at level {cfg.Level}, mix {cfg.Mix}, {runs} fights per room, distribution {dist}.");
             w.WriteLine($"Base party: win {plain.Win:P0} (mean over 2-4 monsters), HP lost {plain.HpLost:P0} (mean over 1-4 monsters).");
@@ -51,8 +49,8 @@ public static class ClassReport
             {
                 int ci = j / slots.Length, si = j % slots.Length;
                 var party = basePlain.Select((c, i) => i == slots[si].Index ? chosen[ci].Name : c).ToArray();
-                var defs = DungeonFactory.Party(cfg.Level, party, dist).Select(b => b.Definition).ToArray();
-                scores[ci, si] = Measure(DungeonReport.Ladder(defs, rooms, runs, seed, threads));
+                var defs = DungeonFactory.Party(rules, cfg.Level, party, dist).Select(b => b.Definition).ToArray();
+                scores[ci, si] = Measure(DungeonReport.Ladder(rules, defs, rooms, runs, seed, threads));
             });
 
             for (int ci = 0; ci < chosen.Length; ci++)
@@ -70,6 +68,5 @@ public static class ClassReport
                 w.WriteLine($"{cls.Name,-10}{Family(cls),-8}{hpAdj,5:+0;-0;0}{ownWin}{ownHp}  |{"",19}" + string.Join(" ", wins.Select(x => Num(x, 8))) + $"  {Num(wins.Average(), 7)}");
             }
         }
-        finally { AuraEngine.Enabled = auras; }
     }
 }

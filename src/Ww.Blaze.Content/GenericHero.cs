@@ -48,13 +48,16 @@ public sealed class GenericHero
     private Race? _race;
     private AuraSide _auraSide = AuraSide.Ally;
 
-    private GenericHero(int level)
+    private readonly RulesConfig _config;
+
+    private GenericHero(int level, RulesConfig config)
     {
+        _config = config;
         Baseline.CheckLevel(level);
         _level = level;
     }
 
-    public static GenericHero AtLevel(int level) => new(level);
+    public static GenericHero AtLevel(int level, RulesConfig config) => new(level, config);
 
     public GenericHero As(HeroArchetype archetype) { _archetype = archetype; _shield = archetype.Shield; return this; }
     /// <summary>Race: sets speed and records the chosen aura (not simulated yet). Attribute totals are unchanged: the race point is in the pool.</summary>
@@ -81,7 +84,7 @@ public sealed class GenericHero
     /// <summary>Non-basic attack. Attack bonus and damage come from the hero's attribute and weapon.</summary>
     public GenericHero Attack(AttackKind kind, Action<AttackSpec>? configure = null)
     {
-        var spec = new AttackSpec(kind, isBasic: false);
+        var spec = new AttackSpec(kind, isBasic: false, _config);
         configure?.Invoke(spec);
         _powers.Add(spec);
         return this;
@@ -111,8 +114,8 @@ public sealed class GenericHero
         // armor: the best tier whose requirement both attributes of the family pair meet
         var (p1, p2) = HeroArchetype.ArmorPair(_archetype.Armor);
         int armorTier = 0;
-        for (int k = Baseline.LevelGateGear ? Baseline.ArmorTierForLevel(_level) : 10; k >= 1; k--)
-            if (attrs.Get(p1) >= Baseline.ArmorRequirement(k) && attrs.Get(p2) >= Baseline.ArmorRequirement(k)) { armorTier = k; break; }
+        for (int k = _config.LevelGateGear ? Baseline.ArmorTierForLevel(_level) : 10; k >= 1; k--)
+            if (attrs.Get(p1) >= Baseline.ArmorRequirement(_config, k) && attrs.Get(p2) >= Baseline.ArmorRequirement(_config, k)) { armorTier = k; break; }
         int armor = armorTier == 0 ? 0 : Baseline.ArmorValue(_archetype.Armor, armorTier);
         int ac = 10 + armor + (_shield && armorTier > 0 ? Baseline.ShieldValue : 0);
 
@@ -124,12 +127,12 @@ public sealed class GenericHero
         {
             int main = attrs.Get(basicAttribute);
             int other = Enum.GetValues<Attribute>().Where(a => a != basicAttribute).Max(attrs.Get);
-            for (int t = Baseline.LevelGateGear ? Baseline.WeaponTierForLevel(_level) : 6; t >= 1; t--)
-                if (main >= Baseline.WeaponPrimaryRequirement(t) && other >= Baseline.WeaponSecondaryRequirement(t)) { weaponTier = t; break; }
+            for (int t = _config.LevelGateGear ? Baseline.WeaponTierForLevel(_level) : 6; t >= 1; t--)
+                if (main >= Baseline.WeaponPrimaryRequirement(_config, t) && other >= Baseline.WeaponSecondaryRequirement(_config, t)) { weaponTier = t; break; }
         }
         int weaponDamage = Baseline.WeaponDamage(weaponTier);
         int accuracy = Baseline.WeaponAccuracy(weaponTier);
-        if (Baseline.WeaponProfiles.TryGetValue(_archetype.Name, out var profile))
+        if (_config.WeaponProfiles.TryGetValue(_archetype.Name, out var profile))
         {
             weaponDamage += profile.Damage;
             accuracy += profile.Accuracy;
@@ -137,7 +140,7 @@ public sealed class GenericHero
         }
 
         // attacks: the basic one first, then the powers
-        var basicSpec = new AttackSpec(_archetype.BasicKind, isBasic: true);
+        var basicSpec = new AttackSpec(_archetype.BasicKind, isBasic: true, _config);
         _basicConfigure?.Invoke(basicSpec);
         var specs = new List<AttackSpec> { basicSpec };
         specs.AddRange(_powers);
@@ -157,12 +160,12 @@ public sealed class GenericHero
             Name: _name ?? $"{(_race is null ? "" : char.ToUpperInvariant(_race.Name[0]) + _race.Name[1..] + " ")}{char.ToUpperInvariant(_archetype.Name[0])}{_archetype.Name[1..]} L{_level} ({_distribution})",
             Level: _level,
             Cost: Baseline.Cost(_level),
-            HitPoints: Baseline.AdjustedHp(_level, _archetype.HitPointAdjustment),
+            HitPoints: Baseline.AdjustedHp(_config, _level, _archetype.HitPointAdjustment),
             Defenses: new Defenses(ac, 10 + attrs.Might, 10 + attrs.Agility, 10 + attrs.Mind),
             Movement: new Movement(_race?.Speed ?? Baseline.DefaultSpeed),
             Attacks: attacks,
             Aura: _race?.Aura(_auraSide),
-            Passives: PassiveIds.Enabled ? _archetype.Passives?.Where(p => p.Level <= _level).Select(p => p.Id).ToArray() : null);
+            Passives: _config.PassivesEnabled ? _archetype.Passives?.Where(p => p.Level <= _level).Select(p => p.Id).ToArray() : null);
 
         return new HeroBuild(def, _archetype, _distribution, attrs, _archetype.Armor, armorTier, _shield && armorTier > 0, weaponTier, _race, _race?.Aura(_auraSide));
     }

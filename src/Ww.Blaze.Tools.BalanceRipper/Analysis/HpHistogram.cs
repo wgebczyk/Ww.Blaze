@@ -19,7 +19,7 @@ public static class HpHistogram
         public double Rounds;
     }
 
-    public static void Run(IReadOnlyList<CreatureDefinition> cs, string[] heroIds, int runs, int seed, int? threads, TextWriter w)
+    public static void Run(RulesConfig rules, IReadOnlyList<CreatureDefinition> cs, string[] heroIds, int runs, int seed, int? threads, TextWriter w)
     {
         var heroIdx = heroIds.Select(id => cs.ToList().FindIndex(c => c.Id.Equals(id, StringComparison.OrdinalIgnoreCase))).ToArray();
         if (heroIdx.Any(i => i < 0)) throw new ArgumentException($"Unknown hero id in '{string.Join(',', heroIds)}'. Known: {string.Join(", ", cs.Select(c => c.Id))}");
@@ -34,12 +34,12 @@ public static class HpHistogram
         Parallel.For(0, combos.Count, new ParallelOptions { MaxDegreeOfParallelism = threads ?? Environment.ProcessorCount }, ci =>
         {
             var c = combos[ci];
-            var rng = new Random(unchecked(seed * 1_000_003 + ci));
+            var rng = new Rng(unchecked(seed * 1_000_003 + ci));
             var foeDefs = c.Enemies.Select(i => cs[i]).ToArray();
             int foeMaxHp = foeDefs.Sum(d => d.HitPoints);
             for (int r = 0; r < runs; r++)
             {
-                var f = new Encounter(heroDefs, foeDefs, rng).Run();
+                var f = new Encounter(heroDefs, foeDefs, rng, rules).Run();
                 int hp = f.Combatants.Where(x => x.IsHero).Sum(x => x.Hp);
                 int foeHp = f.Combatants.Where(x => !x.IsHero).Sum(x => x.Hp);
                 c.Hist[hp == 0 ? 0 : Math.Min(Bins, 1 + (hp - 1) * Bins / heroMaxHp)]++;

@@ -15,24 +15,9 @@ public sealed class SurgeBudget { public int Left; public int Used; }
 
 public sealed class Encounter
 {
-    private readonly Random _rng;
+    private readonly Rng _rng;
+    private readonly RulesConfig _config;
     private readonly BattleMap _map;
-
-    /// <summary>Tool switch <c>--powerties</c>: when a class power is worth exactly as much to the bot as the basic attack (a status rider is valued at its design price,
-    /// so Marking Strike, Snaring Shot and the like tie with a plain hit), the power is used. Default off: the first attack in the list, the basic one, wins ties.</summary>
-    public static bool PreferPowers { get; set; }
-
-    /// <summary>Tool switch <c>--smartheals</c>: the bot holds an encounter heal power (not a self heal) until it would restore at least one full heal's worth of HP in total
-    /// (a player does not spend Mass Renewal on one scratched ally), or until round 5. Default off: the greedy bot casts a heal power as soon as it is the best damage option.</summary>
-    public static bool SmartHeals { get; set; }
-    /// <summary>Experiment (tool switch <c>--wind</c>): a hero may spend a healing surge during the fight. off = none (v0 rule); minor = the surge is a minor action (the hero still moves and attacks);
-    /// standard = it costs the hero's whole turn. Self: a hero at or below <see cref="WindThreshold"/> of max HP heals <see cref="WindFraction"/> of max HP, once per hero per fight.
-    /// With <see cref="WindRevive"/> a hero next to a downed ally revives it the same way instead.</summary>
-    public static string WindMode { get; set; } = "standard";
-    public static double WindThreshold { get; set; } = 0.35;
-    public static double WindFraction { get; set; } = 0.25;
-    public static bool WindRevive { get; set; }   // decided 2026-11-20: off (dungeon-runs.md 12.1)
-    public static int WindReviveRange { get; set; } = 1;
 
     /// <summary>The party's surge pool for this fight (null = no in-fight surges).</summary>
     public SurgeBudget? Surges { get; set; }
@@ -44,20 +29,20 @@ public sealed class Encounter
     /// <summary>In-fight surge: true when the hero used its turn on it (standard mode); minor mode returns false after healing (the turn goes on).</summary>
     private bool TryWind(Combatant c)
     {
-        if (WindMode == "off" || Surges is null || Surges.Left <= 0 || !c.IsHero || !c.Alive) return false;
-        int amount = Math.Max(1, (int)Math.Ceiling(WindFraction * c.MaxHp));
-        if (!_windUsed.Contains(c) && c.Hp <= WindThreshold * c.MaxHp)
+        if (_config.WindMode == "off" || Surges is null || Surges.Left <= 0 || !c.IsHero || !c.Alive) return false;
+        int amount = Math.Max(1, (int)Math.Ceiling(_config.WindFraction * c.MaxHp));
+        if (!_windUsed.Contains(c) && c.Hp <= _config.WindThreshold * c.MaxHp)
         {
             _windUsed.Add(c); Surges.Left--; Surges.Used++; c.Heal(amount);
-            return WindMode == "standard";
+            return _config.WindMode == "standard";
         }
-        if (WindRevive)
+        if (_config.WindRevive)
         {
-            var down = _all.FirstOrDefault(a => a.IsHero && !a.Alive && a.Pos.DistanceTo(c.Pos) <= WindReviveRange);
+            var down = _all.FirstOrDefault(a => a.IsHero && !a.Alive && a.Pos.DistanceTo(c.Pos) <= _config.WindReviveRange);
             if (down is not null)
             {
-                Surges.Left--; Surges.Used++; down.Heal(Math.Max(1, (int)Math.Ceiling(WindFraction * down.MaxHp)));
-                return WindMode == "standard";
+                Surges.Left--; Surges.Used++; down.Heal(Math.Max(1, (int)Math.Ceiling(_config.WindFraction * down.MaxHp)));
+                return _config.WindMode == "standard";
             }
         }
         return false;
@@ -68,11 +53,12 @@ public sealed class Encounter
     public Action<IReadOnlyList<Combatant>>? RefreshModifiers { get; set; }
 
     /// <param name="heroHp">Optional starting hit points per hero (dungeon runs carry damage between fights; 0 = down).</param>
-    public Encounter(IReadOnlyList<CreatureDefinition> heroes, IReadOnlyList<CreatureDefinition> enemies, Random rng,
+    public Encounter(IReadOnlyList<CreatureDefinition> heroes, IReadOnlyList<CreatureDefinition> enemies, Rng rng, RulesConfig config,
         IReadOnlyList<int>? heroHp = null)
     {
         _rng = rng;
-        _map = BattleMap.Pick(rng);
+        _config = config;
+        _map = BattleMap.Pick(rng, config);
         if (_map.HasObstacles)
         {
             Place(heroes, isHero: true, Shuffled(_map.HeroSpawns(heroes.Count)), heroHp);
@@ -104,7 +90,7 @@ public sealed class Encounter
     {
         if (squares.Count < defs.Count) throw new InvalidOperationException($"Map has room for {squares.Count} of {defs.Count} creatures.");
         for (int i = 0; i < defs.Count; i++)
-            _all.Add(new Combatant(defs[i], isHero, squares[i], startHp?[i]) { Field = _all, Clock = _clock });
+            _all.Add(new Combatant(defs[i], isHero, squares[i], startHp?[i]) { Field = _all, Clock = _clock, Config = _config });
     }
 
     public FightResult Run()
@@ -237,8 +223,8 @@ public sealed class Encounter
                     ? 0.01 * nearest                                   // ranged: kite, keep distance
                     : -0.001 * dest.DistanceTo(self.Pos);              // others: don't walk more than needed
                 // any attack scores > 0 and beats "no attack" (score <= 0); among attacks take the best
-                // ties: with PreferPowers a class power beats the basic attack when they are worth the same (a player uses the at-will with the rider)
-                bool better = atk < 0 || s + tie > score || (PreferPowers && !attacks[a].IsBasic && attacks[atk].IsBasic && s + tie >= score - 1e-6);
+                // ties: with _config.PreferPowers a class power beats the basic attack when they are worth the same (a player uses the at-will with the rider)
+                bool better = atk < 0 || s + tie > score || (_config.PreferPowers && !attacks[a].IsBasic && attacks[atk].IsBasic && s + tie >= score - 1e-6);
                 if (better) { score = s + tie; atk = a; mask = m; mast = useMastery; }
             }
 
@@ -358,7 +344,7 @@ public sealed class Encounter
     /// <summary>--smartheals: true when the attack has a heal for allies that would restore less than one full heal now and the fight is young.</summary>
     private bool HoldHeal(Combatant self, AttackDefinition atk, Combatant foe)
     {
-        if (!SmartHeals || atk.AllyEffects is null || _clock.Round >= 5) return false;
+        if (!_config.SmartHeals || atk.AllyEffects is null || _clock.Round >= 5) return false;
         double potential = 0;
         bool hasHeal = false;
         foreach (var e in atk.AllyEffects)
@@ -424,7 +410,7 @@ public sealed class Encounter
 
     private static AttackDefinition? BasicAttackOf(Combatant c) => c.Def.Attacks.FirstOrDefault(a => a.IsBasic);
 
-    private static int HealOf(AllyEffect e, Combatant user) => (int)Math.Round((e.Value > 0 ? e.Value : Passives.HealAmount(user.Def.Level)) * e.Scale * AllyEffects.HealMultiplier);
+    private static int HealOf(AllyEffect e, Combatant user) => (int)Math.Round((e.Value > 0 ? e.Value : Passives.HealAmount(user.Def.Level)) * e.Scale * user.Config.HealMultiplier);
 
     /// <summary>Value of the ally effects of an attack for the bot, in damage: heals count what they restore, bonuses and resist what the power
     /// paid for them (a +2 is worth 2 per ally, resist 10 is worth 2), a damage mark half its size per ally, an ally attack its expected damage.</summary>
@@ -471,7 +457,7 @@ public sealed class Encounter
                     default:
                         // Lasting Refrain: a Bard's attack and defense bonuses last one more round
                         bool bonus = e.Kind != AllyEffectKind.Resist;
-                        t.AddBuff(e.Kind, e.Kind == AllyEffectKind.Resist ? (int)Math.Round(e.Value * AllyEffects.ResistMultiplier) : e.Value, bonus && self.Has(PassiveIds.LastingRefrain) ? 2 : 1, self);
+                        t.AddBuff(e.Kind, e.Kind == AllyEffectKind.Resist ? (int)Math.Round(e.Value * self.Config.ResistMultiplier) : e.Value, bonus && self.Has(PassiveIds.LastingRefrain) ? 2 : 1, self);
                         if (Diagnostics.Tracks(self)) Diagnostics.Add($"buff {e.Kind}: allies given");
                         break;
                 }
@@ -565,7 +551,7 @@ public sealed class Encounter
         }
         double expected = Math.Min(p * (direct + ongoing), target.Hp);
         foreach (var r in atk.Results)
-            if (r.Kind == ResultKind.Status && Enum.Parse<Status>(r.DamageKind!) is var s && !target.HasStatus(s)) expected += p * Statuses.Value(s, r.EndOn == "EndOfNextTurn", c.Attacker.Def.Level);
+            if (r.Kind == ResultKind.Status && Enum.Parse<Status>(r.DamageKind!) is var s && !target.HasStatus(s)) expected += p * Statuses.Value(c.Attacker.Config, s, r.EndOn == "EndOfNextTurn", c.Attacker.Def.Level);
         expected += p * AllyValue(c);
         if (atk.CounterBasic && BasicAttackOf(c.Attacker) is { } counter)
             expected += 0.7 * Rules.HitChance(Combatant.AttackRoll(new AttackContext(c.Attacker, target, counter, 1)), Combatant.DefenseValue(new AttackContext(c.Attacker, target, counter, 1)))

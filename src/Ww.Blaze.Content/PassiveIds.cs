@@ -3,8 +3,6 @@ namespace Ww.Blaze.Content;
 /// <summary>Stable ids of the class passives (docs/blaze/classes/*.md section 4). The rules that evaluate them are in <c>Ww.Blaze.Rules.Passives</c>.</summary>
 public static class PassiveIds
 {
-    /// <summary>Tool switch <c>--nopassives</c>: heroes are built without passives (the baseline for measuring them).</summary>
-    public static bool Enabled { get; set; } = true;
 
     public const string BloodiedFury = "bloodied-fury", SavageResolve = "savage-resolve", AdrenalineRush = "adrenaline-rush", DeathDefiance = "death-defiance";
     public const string Opportunist = "opportunist", SlipAway = "slip-away", ShadowStep = "shadow-step", DeadlyPrecision = "deadly-precision";

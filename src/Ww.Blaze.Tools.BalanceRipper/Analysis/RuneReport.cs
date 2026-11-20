@@ -115,8 +115,7 @@ public static class RuneReport
         w.WriteLine("d* = the plain hit-damage change that costs the party the same HP as the rune: 0 = priced right, + = rune worth more than its price, - = overpriced.");
         w.WriteLine("'rel' = d* / hit damage of the plain power. 'worth' = the rune's effect in hit-damage points (price + d*). Noise on d* is roughly 5-10 % of the hit damage.");
 
-        bool allyEffects = AllyEffects.Enabled; AllyEffects.Enabled = true;
-        try
+        var rules = cfg.Rules.With(c => c.AllyEffectsEnabled = true);
         {
             foreach (bool atWill in new[] { true, false })
             {
@@ -133,8 +132,8 @@ public static class RuneReport
                         var rooms = DungeonReport.LadderRooms(lcfg, classes.Length, seed, 4);
                         (double Lost, double Win) Play(Action<AttackSpec> variant)
                         {
-                            var defs = classes.Select((c, i) => Build(level, c, atWill, OnlyFirst && i > 0 ? (_ => { }) : variant)).ToArray();
-                            var ladder = DungeonReport.Ladder(defs, rooms, runs, seed, threads);
+                            var defs = classes.Select((c, i) => Build(rules, level, c, atWill, OnlyFirst && i > 0 ? (_ => { }) : variant)).ToArray();
+                            var ladder = DungeonReport.Ladder(rules, defs, rooms, runs, seed, threads);
                             return (ladder.Where(s => s.Name != "boss room").Average(s => s.HpLost) * 100,
                                     ladder.Where(s => s.Name is "2 monsters" or "3 monsters" or "4 monsters").Average(s => s.Win) * 100);
                         }
@@ -154,14 +153,13 @@ public static class RuneReport
                     }
             }
         }
-        finally { AllyEffects.Enabled = allyEffects; }
     }
 
     /// <summary>The party member as a level-<paramref name="level"/> generic hero without default powers, carrying the test power.</summary>
-    private static CreatureDefinition Build(int level, string cls, bool atWill, Action<AttackSpec> variant)
+    private static CreatureDefinition Build(RulesConfig rules, int level, string cls, bool atWill, Action<AttackSpec> variant)
     {
         var arch = DungeonFactory.Archetype(cls);
-        var hero = GenericHero.AtLevel(level).As(arch).Balanced();
+        var hero = GenericHero.AtLevel(level, rules).As(arch).Balanced();
         hero = atWill ? hero.Basic(variant) : hero.Attack(arch.BasicKind, s => { s.Encounter(); variant(s); });
         return hero.Build().Definition;
     }

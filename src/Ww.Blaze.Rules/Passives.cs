@@ -22,42 +22,20 @@ public static class Passives
 
     public const int AllyRange = 5;
 
-    /// <summary>Tool switch <c>--combobot</c>: the bot knows the combo. An attack that creates the condition of the hero's own passive
-    /// (Exploit Snare: slowed or immobilized; Kindling: ongoing damage) is valued for the bonus the next attacks will get, about 45% of the
-    /// package (the chance the effect is still on after the target's save). Without it the greedy bot rarely chains the two, so it understates
-    /// how often a player would trigger the passive on purpose.</summary>
-    public static bool ComboBot { get; set; }
-
     /// <summary>Extra value of an attack that creates the condition of the attacker's own passive, for the bot.</summary>
     public static double ComboValue(in AttackContext c)
     {
-        if (!ComboBot) return 0;
         var (a, t, atk) = (c.Attacker, c.Target, c.Attack);
+        var cfg = a.Config;
+        if (!cfg.ComboBot) return 0;
         // under --gate a condition made by the hero's own at-will does not count, so it is worth nothing to the passive
-        if (Gate && atk.Usage == AttackUsage.AtWill) return 0;
+        if (cfg.Gate && atk.Usage == AttackUsage.AtWill) return 0;
         double v = 0, future = Step(a.Def.Level) * 0.45;
         if (a.Has(ExploitSnare) && !t.HasSlowOrImmobilize(a, true)
             && atk.Results.Any(r => r.Kind == ResultKind.Status && r.DamageKind is nameof(Status.Slowed) or nameof(Status.Immobilized))) v += future;
         if (a.Has(Kindling) && !t.HasOngoingFrom(a) && atk.Results.Any(r => r.Kind == ResultKind.OngoingDamage)) v += future;
         return v;
     }
-
-    /// <summary>Tool switch <c>--gate</c>: Kindling, Exploit Snare and Exploit Weakness do not count a condition that the hero's own at-will
-    /// attack created (class-balance-review.md 1: "a condition the at-will cannot create itself"). Statuses from allies and from encounter powers count.</summary>
-    public static bool Gate { get; set; }
-
-    /// <summary>Tool switch <c>--opening</c>: the Marshal's Exploit Opening. Flat (default, the tuned rule): +5 at every level against a target an ally damaged
-    /// since the Marshal's last turn. Step: the original +5, +10 from level 9, same condition. Bloodied: +5/+10 against a bloodied target (review option "narrow to a bloodied target"). BloodiedFlat: both. None: no bonus.</summary>
-    public enum OpeningMode { Step, Flat, Bloodied, BloodiedFlat, None }
-    public static OpeningMode Opening { get; set; } = OpeningMode.Flat;
-
-    /// <summary>Tool switch <c>--inspire</c>: the Marshal's Inspire Greatness (level 15). Default: once per round, +5/+10 on an ally's hit.
-    /// Flat: +5 at every level. Fight: once per fight. FlatFight: both.</summary>
-    public enum InspireMode { Default, Flat, Fight, FlatFight }
-    public static InspireMode Inspire { get; set; }
-
-    /// <summary>Tool switch <c>--onceperturn</c>: conditional damage packages apply once per turn (class-balance-review.md 1, proposal).</summary>
-    public static bool OncePerTurn { get; set; }
 
     /// <summary>Conditional damage package (rules.md 3.4): +5, +10 from level 9.</summary>
     public static int Step(int level) => level >= 9 ? 10 : 5;
@@ -116,35 +94,36 @@ public static class Passives
     public static int Damage(in AttackContext c, bool consume)
     {
         var (a, t) = (c.Attacker, c.Target);
+        var cfg = a.Config;
         int step = Step(a.Def.Level), b = 0, once = 0;
         if (a.Def.Passives is not null)
         {
             if (a.Has(BloodiedFury) && a.Bloodied) b += step;
             if (a.Has(Opportunist) && t.Bloodied) b += step;
-            if (a.Has(ExploitOpening) && Opening != OpeningMode.None
-                && (Opening is OpeningMode.Bloodied or OpeningMode.BloodiedFlat ? t.Bloodied : t.HitByAllySince(a)))
-                b += Opening is OpeningMode.Flat or OpeningMode.BloodiedFlat ? 5 : step;
-            if (a.Has(Kindling) && t.HasOngoingFrom(a, !Gate)) b += step;
-            if (a.Has(ExploitSnare) && t.HasSlowOrImmobilize(a, !Gate)) b += step;
-            if (a.Has(ExploitWeakness) && t.HasStatusFrom(a, !Gate)) b += step;
+            if (a.Has(ExploitOpening) && cfg.Opening != OpeningMode.None
+                && (cfg.Opening is OpeningMode.Bloodied or OpeningMode.BloodiedFlat ? t.Bloodied : t.HitByAllySince(a)))
+                b += cfg.Opening is OpeningMode.Flat or OpeningMode.BloodiedFlat ? 5 : step;
+            if (a.Has(Kindling) && t.HasOngoingFrom(a, !cfg.Gate)) b += step;
+            if (a.Has(ExploitSnare) && t.HasSlowOrImmobilize(a, !cfg.Gate)) b += step;
+            if (a.Has(ExploitWeakness) && t.HasStatusFrom(a, !cfg.Gate)) b += step;
             if (a.Has(Zeal) && a.Allies().Any(x => x.Bloodied && a.Pos.DistanceTo(x.Pos) <= AllyRange)) b += step;
             if (consume && a.Has(Overcharge) && a.TryUseOncePerFight(Overcharge)) once = a.Def.Level >= 20 ? 20 : 10; // one hit, whatever the attack
         }
         // Optional rule (--onceperturn): the conditional packages above apply once per turn, to the first hit only (not every target
         // of a Close or Area attack, not both hits of a multi-attack). Focus Fire's mark is a power's effect, not a passive: not limited.
         int hits = c.Attack.Hits, focus = t.FocusDamageFor(a);
-        if (OncePerTurn && consume)
+        if (cfg.OncePerTurn && consume)
         {
             if (a.ConditionalTurnSeq == a.Clock.Seq) b = 0;
             else if (b > 0) a.ConditionalTurnSeq = a.Clock.Seq;
         }
-        int total = (OncePerTurn ? b + focus * hits : (b + focus) * hits) + once;
+        int total = (cfg.OncePerTurn ? b + focus * hits : (b + focus) * hits) + once;
         if (consume)
             foreach (var m in a.Allies())
                 if (m.Has(InspireGreatness) && m.Pos.DistanceTo(a.Pos) <= AllyRange
-                    && (Inspire is not (InspireMode.Fight or InspireMode.FlatFight) || m.TryUseOncePerFight(InspireGreatness))
+                    && (cfg.Inspire is not (InspireMode.Fight or InspireMode.FlatFight) || m.TryUseOncePerFight(InspireGreatness))
                     && m.TryUseReaction(InspireGreatness))
-                { total += Inspire is InspireMode.Flat or InspireMode.FlatFight ? 5 : Step(m.Def.Level); break; }
+                { total += cfg.Inspire is InspireMode.Flat or InspireMode.FlatFight ? 5 : Step(m.Def.Level); break; }
         return total;
     }
 

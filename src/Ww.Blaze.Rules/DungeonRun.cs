@@ -32,7 +32,11 @@ public sealed record DungeonConfig(
     double MonsterDamageFactor = 1.0,
     bool FinalBoss = false,           // the boss of a dungeon's last level: more HP, a second area attack, immune to Stunned and Dominated (boss-and-town.md 2.5)
     double FinalBossHpFactor = -1,  // -1: the rule (Baseline.FinalBossHpFactor)
-    double FinalBossRewardFactor = 5.0); // hit damage of room monsters and the boss (prologue: weaker attackers while the party is short)   // the boss hits for the party's own damage tier (and ongoing value), not the tier of its higher level   // extra factor on the boss HP on top of BossHpFactor (prologue, per level)    // the boss's Close burst with ongoing damage is at-will, not once per fight              // monster mix: all, ac, save (see DungeonFactory.Templates)           // true: a hero downed at the cap is out for the level; false (default): further downs add nothing
+    double FinalBossRewardFactor = 5.0) // hit damage of room monsters and the boss (prologue: weaker attackers while the party is short)   // the boss hits for the party's own damage tier (and ongoing value), not the tier of its higher level   // extra factor on the boss HP on top of BossHpFactor (prologue, per level)    // the boss's Close burst with ongoing damage is at-will, not once per fight              // monster mix: all, ac, save (see DungeonFactory.Templates)           // true: a hero downed at the cap is out for the level; false (default): further downs add nothing
+{
+    /// <summary>The rules switches every fight of this run is played under (one object per session).</summary>
+    public required RulesConfig Rules { get; init; }
+}
 
 /// <summary>What the party does between rooms.</summary>
 /// <param name="ClearRooms">Rooms to clear before taking the boss door (at least <c>BossDoorAfter</c>).</param>
@@ -78,7 +82,7 @@ public static class DungeonRun
     public static double CureCost(DungeonConfig cfg, int wounds) => wounds * cfg.WoundCureFactor * Baseline.Cost(cfg.Level);
 
     public static RunResult Play(IReadOnlyList<CreatureDefinition> party, DungeonConfig cfg, DungeonLevel level,
-        DungeonPolicy policy, Random rng, int[]? startWounds = null)
+        DungeonPolicy policy, Rng rng, int[]? startWounds = null)
     {
         int n = party.Count;
         var wounds = startWounds is null ? new int[n] : (int[])startWounds.Clone();
@@ -136,10 +140,10 @@ public static class DungeonRun
     }
 
     private static bool Fight(CreatureDefinition[] eff, int[] hp, int[] wounds, bool[] isOut, IReadOnlyList<CreatureDefinition> enemies,
-        Random rng, RunResult res, DungeonConfig cfg, Action<int> refresh, bool boss, ref int pool)
+        Rng rng, RunResult res, DungeonConfig cfg, Action<int> refresh, bool boss, ref int pool)
     {
         var budget = new SurgeBudget { Left = pool };
-        var fight = new Encounter(eff, enemies, rng, hp) { Surges = budget }.Run();
+        var fight = new Encounter(eff, enemies, rng, cfg.Rules, hp) { Surges = budget }.Run();
         pool = budget.Left;
         res.PoolUsed += budget.Used;
         res.WindUsed += budget.Used;

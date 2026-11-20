@@ -96,7 +96,7 @@ const string Usage = """
         --size <n>      party size for --parties (default 4)
       --only <list>     with --races or --classes: only these races or race:side (e.g. human,sylvaren:enemy)
       --auraval <list>  experiment: aura value overrides, name=value (e.g. thornbark=3,rally=1,befuddlinghaze=1; name without spaces;
-                        a value replaces the aura's number at every level; tuned values: see AuraEngine.Values)
+                        a value replaces the aura's number at every level; tuned values: see rules.AuraValues)
       --auraradius <n>  experiment: added to every aura radius (usual 2/3/4/5 by level band)
       --aurarune <s>    experiment: a status rune (slowed, immobilized, dazed, weakened, stunned, blinded) in every enemy aura: enemies in range have it while in range;
                         combine with --auraval to cut the aura's own number and price the rune (races.md 4)
@@ -119,6 +119,7 @@ string party = "fighter,mage,rogue,fighter", dist = "balanced", mix = "all";
 double visitFee = 1.5, bossHp = 1.0, monsterHp = 1.0;
 int bossOffset = -1;   // -1: the rule (Baseline.BossLevelOffset: +3 up to level 19, +6 from level 20)
 var plevels = new List<string>();
+var rules = new RulesConfig();
 bool finalBoss = false, defRunes = false;
 double finalHp = -1;
 int bossActions = 2;
@@ -134,7 +135,7 @@ try
             case "--data": dataDir = Next(); break;
             case "--runs": runs = int.Parse(Next()); runsSet = true; break;
             case "--map":
-                BattleMap.Obstacles = Next().ToLowerInvariant() switch
+                rules.Obstacles = Next().ToLowerInvariant() switch
                 {
                     "rooms" => true,
                     "empty" => false,
@@ -144,14 +145,14 @@ try
             case "--massrenewal":
             {
                 var mr = Next().Split(',');
-                HeroClasses.MassRenewalBurst = int.Parse(mr[0]);
-                if (mr.Length > 1) HeroClasses.MassRenewalScale = double.Parse(mr[1], System.Globalization.CultureInfo.InvariantCulture);
+                rules.MassRenewalBurst = int.Parse(mr[0]);
+                if (mr.Length > 1) rules.MassRenewalScale = double.Parse(mr[1], System.Globalization.CultureInfo.InvariantCulture);
                 break;
             }
-            case "--healmult": AllyEffects.HealMultiplier = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
-            case "--resistmult": AllyEffects.ResistMultiplier = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
+            case "--healmult": rules.HealMultiplier = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
+            case "--resistmult": rules.ResistMultiplier = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
             case "--diag": Diagnostics.Class = Next().ToLowerInvariant(); break;
-            case "--smartheals": Encounter.SmartHeals = true; break;
+            case "--smartheals": rules.SmartHeals = true; break;
             case "--visitfee": visitFee = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
             case "--bosshp": bossHp = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
             case "--bossactions": bossActions = int.Parse(Next()); break;
@@ -163,42 +164,42 @@ try
             case "--bosspartydamage": bossPartyDamage = true; break;
             case "--nobosspartydamage": bossPartyDamage = false; break;
             case "--bossburst": bossBurst = true; break;
-            case "--powerties": Encounter.PreferPowers = true; break;
-            case "--attackcap": AllyEffects.AttackCap = int.Parse(Next()); break;
+            case "--powerties": rules.PreferPowers = true; break;
+            case "--attackcap": rules.AttackCap = int.Parse(Next()); break;
             case "--aurarunemode":
-                AuraEngine.EnemyRuneOnce = Next().ToLowerInvariant() switch
+                rules.EnemyRuneOnce = Next().ToLowerInvariant() switch
                 {
                     "once" => true,
                     "while" => false,
                     var m => throw new ArgumentException($"--aurarunemode expects while or once, got '{m}'.")
                 };
                 break;
-            case "--density": BattleMap.Density = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
+            case "--density": rules.MapDensity = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
             case "--mapsize":
-                BattleMap.DefaultSize = int.Parse(Next());
-                if (BattleMap.DefaultSize is < 8 or > 32) throw new ArgumentException("--mapsize must be 8 to 32.");
+                rules.MapSize = int.Parse(Next());
+                if (rules.MapSize is < 8 or > 32) throw new ArgumentException("--mapsize must be 8 to 32.");
                 break;
             case "--showmap":
             {
                 int layout = int.Parse(Next());
-                var map = BattleMap.Pool(BattleMap.DefaultSize)[layout];
+                var map = BattleMap.Pool(rules.MapSize)[layout];
                 for (int y = 0; y < map.Size; y++)
                     Console.WriteLine(string.Concat(Enumerable.Range(0, map.Size).Select(x => map.TileAt(x, y) switch { Tile.Wall => '#', Tile.Rubble => 'r', _ => '.' })));
                 return 0;
             }
-            case "--formation": AuraEngine.FormationWeight = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
+            case "--formation": rules.FormationWeight = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
             case "--auraval":
                 foreach (var kv in Next().Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
                 {
                     var parts = kv.Split('=');
                     if (parts.Length != 2) throw new ArgumentException($"--auraval expects name=value pairs, got '{kv}'.");
-                    AuraEngine.Values[AuraEngine.Key(parts[0])] = int.Parse(parts[1]);
+                    rules.AuraValues[AuraEngine.Key(parts[0])] = int.Parse(parts[1]);
                 }
                 break;
-            case "--auraradius": AuraEngine.RadiusBonus = int.Parse(Next()); break;
+            case "--auraradius": rules.AuraRadiusBonus = int.Parse(Next()); break;
             case "--aurarune":
-                AuraEngine.EnemyRune = Enum.Parse<Status>(Next(), ignoreCase: true);
-                if (AuraEngine.EnemyRune is Status.Marked or Status.Dominated) throw new ArgumentException("--aurarune: Marked and Dominated need a source and cannot sit in an aura.");
+                rules.EnemyRune = Enum.Parse<Status>(Next(), ignoreCase: true);
+                if (rules.EnemyRune is Status.Marked or Status.Dominated) throw new ArgumentException("--aurarune: Marked and Dominated need a source and cannot sit in an aura.");
                 break;
             case "--only": only = Next().Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries); break;
             case "--races": dungeon = true; races = true; break;
@@ -212,41 +213,41 @@ try
                 foreach (var kv in Next().Split(','))
                 {
                     var parts = kv.Split('=');
-                    Statuses.Overrides[Enum.Parse<Status>(parts[0], ignoreCase: true)] = double.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture);
+                    rules.StatusOverrides[Enum.Parse<Status>(parts[0], ignoreCase: true)] = double.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture);
                 }
                 break;
-            case "--stunmode": HeroClasses.Stun = Enum.Parse<HeroClasses.StunMode>(Next(), ignoreCase: true); break;
-            case "--warpmode": HeroClasses.Warp = Enum.Parse<HeroClasses.StunMode>(Next(), ignoreCase: true); break;
-            case "--ablate": HeroClasses.Ablate = Next().ToLowerInvariant(); break;
+            case "--stunmode": rules.Stun = Enum.Parse<StunMode>(Next(), ignoreCase: true); break;
+            case "--warpmode": rules.Warp = Enum.Parse<StunMode>(Next(), ignoreCase: true); break;
+            case "--ablate": rules.Ablate = Next().ToLowerInvariant(); break;
             case "--runeone": RuneReport.OnlyFirst = true; break;
             case "--runeusage": RuneReport.Usage = Next().ToLowerInvariant(); break;
             case "--size": partySize = int.Parse(Next()); break;
-            case "--nobuffs": AllyEffects.Enabled = false; break;
-            case "--stackbuffs": AllyEffects.Stack = true; break;
-            case "--nostatuses": Statuses.Enabled = false; break;
-            case "--onceperturn": Passives.OncePerTurn = true; break;
-            case "--gate": Passives.Gate = true; break;
-            case "--opening": Passives.Opening = Enum.Parse<Passives.OpeningMode>(Next(), ignoreCase: true); break;
-            case "--combobot": Passives.ComboBot = true; break;
-            case "--inspire": Passives.Inspire = Enum.Parse<Passives.InspireMode>(Next(), ignoreCase: true); break;
-            case "--nopassives": PassiveIds.Enabled = false; break;
-            case "--noauras": AuraEngine.Enabled = false; break;
+            case "--nobuffs": rules.AllyEffectsEnabled = false; break;
+            case "--stackbuffs": rules.StackBuffs = true; break;
+            case "--nostatuses": rules.StatusesEnabled = false; break;
+            case "--onceperturn": rules.OncePerTurn = true; break;
+            case "--gate": rules.Gate = true; break;
+            case "--opening": rules.Opening = Enum.Parse<OpeningMode>(Next(), ignoreCase: true); break;
+            case "--combobot": rules.ComboBot = true; break;
+            case "--inspire": rules.Inspire = Enum.Parse<InspireMode>(Next(), ignoreCase: true); break;
+            case "--nopassives": rules.PassivesEnabled = false; break;
+            case "--noauras": rules.AurasEnabled = false; break;
             case "--dungeon": dungeon = true; break;
-            case "--onereaction": Combatant.OneReactionPerRound = true; break;
-            case "--perpowerreaction": Combatant.OneReactionPerRound = false; break;
-            case "--wind": Encounter.WindMode = Next().ToLowerInvariant(); break;
-            case "--windat": Encounter.WindThreshold = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
-            case "--windreviverange": Encounter.WindReviveRange = int.Parse(Next()); Encounter.WindRevive = true; break;
-            case "--windrevive": Encounter.WindRevive = true; break;
-            case "--hpmode": Baseline.HpMode = Next().ToLowerInvariant(); break;
-            case "--hppct": Baseline.HpPercent = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
-            case "--hpfloor": Baseline.HpFloor = int.Parse(Next()); break;
+            case "--onereaction": rules.OneReactionPerRound = true; break;
+            case "--perpowerreaction": rules.OneReactionPerRound = false; break;
+            case "--wind": rules.WindMode = Next().ToLowerInvariant(); break;
+            case "--windat": rules.WindThreshold = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
+            case "--windreviverange": rules.WindReviveRange = int.Parse(Next()); rules.WindRevive = true; break;
+            case "--windrevive": rules.WindRevive = true; break;
+            case "--hpmode": rules.HpMode = Next().ToLowerInvariant(); break;
+            case "--hppct": rules.HpPercent = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
+            case "--hpfloor": rules.HpFloor = int.Parse(Next()); break;
             case "--wprofile":
                 foreach (var kv in Next().Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
                 {
                     var parts = kv.Split('=');   // class=damage:accuracy[:noshield]
                     var v = parts[1].Split(':');
-                    Baseline.WeaponProfiles[parts[0]] = (int.Parse(v[0]), int.Parse(v[1]), !(v.Length > 2 && v[2] == "noshield"));
+                    rules.WeaponProfiles[parts[0]] = (int.Parse(v[0]), int.Parse(v[1]), !(v.Length > 2 && v[2] == "noshield"));
                 }
                 break;
             case "--defrunes": dungeon = true; defRunes = true; break;
@@ -267,8 +268,8 @@ try
             case "--nowounds": noWounds = true; break;
             case "--hardcap": hardCap = true; break;
             case "--mix": mix = Next(); break;
-            case "--nogate": Baseline.LevelGateGear = false; break;
-            case "--reqshift":Baseline.GearRequirementShift = int.Parse(Next()); break;
+            case "--nogate": rules.LevelGateGear = false; break;
+            case "--reqshift":rules.GearRequirementShift = int.Parse(Next()); break;
             case "--wound": woundPenalty = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
             case "--cure": woundCure = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
             case "--boss":bossBudget = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
@@ -297,10 +298,10 @@ if (dungeon)
     {
         if (!runsSet) runs = 300; // a run is a whole level, much heavier than one fight
         var distribution = Enum.Parse<Distribution>(dist, ignoreCase: true);
-        var builds = DungeonFactory.Party(level, party.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries), distribution);
+        var builds = DungeonFactory.Party(rules, level, party.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries), distribution);
         var cfg = new DungeonConfig(level, rooms, Math.Min(door, rooms), surge, free, pool, BossBudgetFactor: bossBudget, RoomScale: roomScale,
             WoundsEnabled: !noWounds, WoundPenalty: woundPenalty, WoundCureFactor: woundCure, OutAtCap: hardCap, Mix: mix,
-            VisitFeeFactor: visitFee, BossHpFactor: bossHp, BossActions: bossActions, BossSaveAtStart: bossSave, BossImmuneDominated: bossImmune, BossBurstAtWill: bossBurst, BossLevelOffset: bossOffset, BossPartyDamage: bossPartyDamage, MonsterHpFactor: monsterHp, FinalBoss: finalBoss, FinalBossHpFactor: finalHp);
+            VisitFeeFactor: visitFee, BossHpFactor: bossHp, BossActions: bossActions, BossSaveAtStart: bossSave, BossImmuneDominated: bossImmune, BossBurstAtWill: bossBurst, BossLevelOffset: bossOffset, BossPartyDamage: bossPartyDamage, MonsterHpFactor: monsterHp, FinalBoss: finalBoss, FinalBossHpFactor: finalHp) { Rules = rules };
         if (defRunes)
         {
             if (!runsSet) runs = 1500;
@@ -379,7 +380,7 @@ Console.WriteLine(string.Join(", ", creatures.Select(c => $"{c.Name} (cost {c.Co
 
 if (heroes is not null)
 {
-    try { HpHistogram.Run(creatures, heroes.Split(',', StringSplitOptions.TrimEntries), runs, seed, threads, Console.Out); }
+    try { HpHistogram.Run(rules, creatures, heroes.Split(',', StringSplitOptions.TrimEntries), runs, seed, threads, Console.Out); }
     catch (ArgumentException ex) { Console.Error.WriteLine(ex.Message); return 2; }
     return 0;
 }
@@ -388,7 +389,7 @@ int matchupCount =MatchupRunner.BuildMatchups(creatures.Count).Count;
 Console.WriteLine($"{matchupCount} matchups x {runs} runs = {(long)matchupCount * runs:N0} fights on {threads ?? Environment.ProcessorCount} threads, seed {seed}");
 
 var sw = Stopwatch.StartNew();
-var results = MatchupRunner.RunAll(creatures, runs, seed, threads);
+var results = MatchupRunner.RunAll(rules, creatures, runs, seed, threads);
 sw.Stop();
 Console.WriteLine($"Done in {sw.Elapsed.TotalSeconds:F1}s");
 

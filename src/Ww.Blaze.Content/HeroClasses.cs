@@ -27,28 +27,12 @@ public static class HeroClasses
 
     private const Attribute M = Attribute.Might, A = Attribute.Agility, I = Attribute.Mind;
 
-    /// <summary>Tool switch <c>--massrenewal burst,scale</c>: Mass Renewal's burst radius (rule: 4) and heal scale (rule: 2, twice the heal amount), to price the power on its own.</summary>
-    public static int MassRenewalBurst { get; set; } = 4;
-    public static double MassRenewalScale { get; set; } = 2;
-
-    /// <summary>Tool switches <c>--stunmode</c> (Silent Kill) and <c>--warpmode</c> (Reality Warp): the two level-20 powers with a Stun. aswritten: a save-ends Stun for hit -1 / -4 (the class pages
-    /// before 2026-11-19); rune: the Stunned rune price of powers-and-runes.md 8.4 (a one-turn Stun, hit damage 5, -2 attack); plain: a plain encounter power without the Stun.
-    /// Reality Warp is repriced to the rune rule since 2026-11-19 (default rune); Silent Kill stays as written.</summary>
-    public enum StunMode { AsWritten, Rune, Plain }
-    public static StunMode Stun { get; set; } = StunMode.AsWritten;
-    public static StunMode Warp { get; set; } = StunMode.Rune;
-
     private static AttackSpec Stunning(AttackSpec a, StunMode mode, int writtenHit, int plainHit) => mode switch
     {
         StunMode.AsWritten => a.HitDamage(writtenHit).Status(Status.Stunned),
         StunMode.Rune => a.FloorHit().Bonus(-2).StatusBrief(Status.Stunned),
         _ => a.HitDamage(plainHit)
     };
-
-    /// <summary>Tool switch <c>--ablate</c>: the Sorcerer's power list. Default <c>surgeongoing</c> = the class page since 2026-11-19 (class-balance-review.md 8.9: no ongoing damage on the at-will;
-    /// the at-will is a plain ranged attack versus Reflex and the level-1 encounter power carries the ongoing). <c>none</c> = the page before (at-will Smoldering Bolt with ongoing) and experiments: none; boltplain (Smoldering Bolt without its ongoing damage, a plain ranged at-will versus Reflex);
-    /// boltac (Smoldering Bolt versus AC instead of Reflex); surgeongoing (the Bolt is a plain at-will, Arcane Surge carries the ongoing); boltbrief (the Bolt's ongoing lasts until the end of the target's next turn, one tick); boltpay3 / boltpay5 (the Bolt pays 3 / 5 more hit damage and 1 / 2 attack bonus); noongoing (no ongoing damage on Smoldering Bolt and Immolate); onlybolt (only the at-will Smoldering Bolt, no other power).</summary>
-    public static string Ablate { get; set; } = "surgeongoing";
 
     // ------------------------------------------------------------------ Fighter
 
@@ -94,7 +78,7 @@ public static class HeroClasses
         Melee("assassin.bleeding-strike", 1, a => a.WithOngoing()),                                 // Bleeding Strike
         Melee("assassin.vanishing-strike", 5, a => a.HitDamage(0).ShiftAfter(2)),                   // Vanishing Strike (shift 2 after)
         Melee("assassin.twin-fangs", 10, a => a.HitDamage(-2).Bonus(-1).Multi(2)),             // Twin Fangs
-        Melee("assassin.silent-kill", 20, a => Stunning(a, Stun, -1, +2)),                                // Silent Kill (stunned)
+        Melee("assassin.silent-kill", 20, a => Stunning(a, a.Config.Stun, -1, +2)),                                // Silent Kill (stunned)
         Melee("assassin.lethal-garrote", 26, a => a.WithOngoing()),                                // Lethal Garrote
     ],
     Passives: [(1, PassiveIds.Opportunist), (3, PassiveIds.SlipAway), (15, PassiveIds.ShadowStep), (29, PassiveIds.DeadlyPrecision)]);
@@ -129,7 +113,7 @@ public static class HeroClasses
         Area("wizard.binding-mist", 1, a => a.Area(radius: 1, within: 8).HitDamage(-2).Status(Status.Immobilized)),       // Binding Mist (immobilized)
         Area("wizard.gravity-well", 5, a => a.Area(radius: 2, within: 8).Versus(Defense.Fortitude).HitDamage(-2)), // Gravity Well (pull)
         Close("wizard.withering-wave", 10, a => a.Blast(4).Versus(Defense.Fortitude).HitDamage(-3).Bonus(-2).Status(Status.Weakened)), // Withering Wave (weakened)
-        Area("wizard.reality-warp", 20, a => Stunning(a.Area(radius: 3, within: 10).Versus(Defense.Will), Warp, -4, -1)), // Reality Warp (stunned)
+        Area("wizard.reality-warp", 20, a => Stunning(a.Area(radius: 3, within: 10).Versus(Defense.Will), a.Config.Warp, -4, -1)), // Reality Warp (stunned)
         Area("wizard.singularity", 26, a => a.Area(radius: 3, within: 10).HitDamage(-3).Status(Status.Immobilized)),     // Singularity (pull, immobilized)
     ],
     Passives: [(1, PassiveIds.SpellFocus), (3, PassiveIds.ShimmeringBarrier), (15, PassiveIds.SpellMastery), (29, PassiveIds.GreaterBarrier)]);
@@ -138,16 +122,16 @@ public static class HeroClasses
     [
         Ranged("sorcerer.searing-bolt", 1, a =>
         {
-            if (Ablate is "boltplain" or "noongoing" or "surgeongoing") a.AtWill().Versus(Defense.Reflex);
-            else if (Ablate == "boltac") a.AtWill().WithOngoing();
-            else if (Ablate == "boltbrief") a.AtWill().Versus(Defense.Reflex).WithOngoing().BriefOngoing();   // one tick of ongoing, no save, same price
-            else if (Ablate == "boltpay3") a.AtWill().Versus(Defense.Reflex).WithOngoing().Pay(3, -1);   // priced as if alone: 3 more hit damage, the +1 bonus of the ongoing rune cancelled
-            else if (Ablate == "boltpay5") a.AtWill().Versus(Defense.Reflex).WithOngoing().Pay(5, -2);
+            if (a.Config.Ablate is "boltplain" or "noongoing" or "surgeongoing") a.AtWill().Versus(Defense.Reflex);
+            else if (a.Config.Ablate == "boltac") a.AtWill().WithOngoing();
+            else if (a.Config.Ablate == "boltbrief") a.AtWill().Versus(Defense.Reflex).WithOngoing().BriefOngoing();   // one tick of ongoing, no save, same price
+            else if (a.Config.Ablate == "boltpay3") a.AtWill().Versus(Defense.Reflex).WithOngoing().Pay(3, -1);   // priced as if alone: 3 more hit damage, the +1 bonus of the ongoing rune cancelled
+            else if (a.Config.Ablate == "boltpay5") a.AtWill().Versus(Defense.Reflex).WithOngoing().Pay(5, -2);
             else a.AtWill().Versus(Defense.Reflex).WithOngoing();
         }), // Searing Bolt (at-will, plain, versus Reflex); the earlier Smoldering Bolt with ongoing is --ablate none
-        Ranged("sorcerer.smoldering-bolt", 1, a => { if (Ablate == "surgeongoing") a.WithOngoing(); else if (Ablate != "onlybolt") a.HitDamage(0); else a.HitDamage(-99); }),                                 // Smoldering Bolt (encounter, ongoing); the earlier plain Arcane Surge is --ablate none
-        Ranged("sorcerer.frost-lance", 5, a => { if (Ablate != "onlybolt") a.Versus(Defense.Fortitude).HitDamage(-1).Status(Status.Slowed); else a.HitDamage(-99); }),      // Frost Lance (slowed)
-        Ranged("sorcerer.immolate", 10, a => { if (Ablate == "noongoing") a.Versus(Defense.Reflex); else if (Ablate == "onlybolt") a.HitDamage(-99); else a.Versus(Defense.Reflex).WithOngoing(); }),        // Immolate
+        Ranged("sorcerer.smoldering-bolt", 1, a => { if (a.Config.Ablate == "surgeongoing") a.WithOngoing(); else if (a.Config.Ablate != "onlybolt") a.HitDamage(0); else a.HitDamage(-99); }),                                 // Smoldering Bolt (encounter, ongoing); the earlier plain Arcane Surge is --ablate none
+        Ranged("sorcerer.frost-lance", 5, a => { if (a.Config.Ablate != "onlybolt") a.Versus(Defense.Fortitude).HitDamage(-1).Status(Status.Slowed); else a.HitDamage(-99); }),      // Frost Lance (slowed)
+        Ranged("sorcerer.immolate", 10, a => { if (a.Config.Ablate == "noongoing") a.Versus(Defense.Reflex); else if (a.Config.Ablate == "onlybolt") a.HitDamage(-99); else a.Versus(Defense.Reflex).WithOngoing(); }),        // Immolate
         Ranged("sorcerer.twin-bolts", 20, a => a.HitDamage(-4).Bonus(-1).Multi(2)),            // Twin Bolts
         Ranged("sorcerer.disintegrate", 26, a => a.HitDamage(0)),                                // Disintegrate
     ],
@@ -159,7 +143,7 @@ public static class HeroClasses
         Ranged("cleric.healing-smite", 1, a => a.Range(6).Versus(Defense.Will).HitDamage(-2).Bonus(+1).Ally(AllyEffectKind.Heal, 0, AllyScope.OneAlly, scale: 2)), // Healing Smite (heals twice the heal amount)
         Close("cleric.radiant-burst", 5, a => a.Burst(2).Versus(Defense.Will).HitDamage(-1)),   // Radiant Burst
         Ranged("cleric.shielding-prayer", 10, a => a.Range(6).Versus(Defense.Will).HitDamage(-2).Ally(AllyEffectKind.Resist, 10, AllyScope.OneAlly)), // Shielding Prayer (ward)
-        Close("cleric.mass-renewal", 20, a => a.Burst(MassRenewalBurst).Versus(Defense.Will).HitDamage(-3).Bonus(+1).Ally(AllyEffectKind.Heal, 0, AllyScope.Burst, MassRenewalBurst, scale: MassRenewalScale)), // Mass Renewal (heals twice the heal amount)
+        Close("cleric.mass-renewal", 20, a => a.Burst(a.Config.MassRenewalBurst).Versus(Defense.Will).HitDamage(-3).Bonus(+1).Ally(AllyEffectKind.Heal, 0, AllyScope.Burst, a.Config.MassRenewalBurst, scale: a.Config.MassRenewalScale)), // Mass Renewal (heals twice the heal amount)
         Close("cleric.sanctuary", 26, a => a.Burst(4).Versus(Defense.Will).HitDamage(-4).Ally(AllyEffectKind.Resist, 15, AllyScope.Burst, 4)),  // Sanctuary (ward)
     ],
     Passives: [(1, PassiveIds.Zeal), (3, PassiveIds.WardingPrayer), (15, PassiveIds.LastRite), (29, PassiveIds.BeaconOfFaith)]);

@@ -18,13 +18,16 @@ public sealed class GenericCreature
     private int? _reach;
     private bool _canFly;
 
-    private GenericCreature(int level)
+    private readonly RulesConfig _config;
+
+    private GenericCreature(int level, RulesConfig config)
     {
+        _config = config;
         Baseline.CheckCreatureLevel(level);
         _level = level;
     }
 
-    public static GenericCreature AtLevel(int level) => new(level);
+    public static GenericCreature AtLevel(int level, RulesConfig config) => new(level, config);
 
     public GenericCreature Named(string name) { _name = name; return this; }
     public GenericCreature Speed(int speed, bool canFly = false) { _speed = speed; _canFly = canFly; return this; }
@@ -35,7 +38,7 @@ public sealed class GenericCreature
     {
         if (kind is not (AttackKind.Melee or AttackKind.Ranged))
             throw new ArgumentException("A basic attack is Melee or Ranged.", nameof(kind));
-        var spec = new AttackSpec(kind, isBasic: true);
+        var spec = new AttackSpec(kind, isBasic: true, _config);
         configure?.Invoke(spec);
         _attacks.Add(spec);
         return this;
@@ -44,7 +47,7 @@ public sealed class GenericCreature
     /// <summary>Non-basic attack. Defaults: Encounter use; versus Reflex for Close and Area, versus AC otherwise.</summary>
     public GenericCreature Attack(AttackKind kind, Action<AttackSpec>? configure = null)
     {
-        var spec = new AttackSpec(kind, isBasic: false);
+        var spec = new AttackSpec(kind, isBasic: false, _config);
         configure?.Invoke(spec);
         _attacks.Add(spec);
         return this;
@@ -96,11 +99,15 @@ public sealed class AttackSpec
     private readonly List<Status> _statuses = new();
     private readonly List<AllyEffect> _ally = new();
 
-    internal AttackSpec(AttackKind kind, bool isBasic)
+    internal AttackSpec(AttackKind kind, bool isBasic, RulesConfig config)
     {
+        Config = config;
         Kind = kind;
         IsBasic = isBasic;
     }
+
+    /// <summary>The rules config the attack is built under (power lambdas read their experiment switches from it).</summary>
+    public RulesConfig Config { get; }
 
     public AttackKind Kind { get; }
     public bool IsBasic { get; }
@@ -234,9 +241,9 @@ public sealed class AttackSpec
 
         var results = new List<AttackResult> { new(ResultKind.Damage, Math.Max(5, damage) * _multi) };
         if (_ongoing || _runeOngoing is not null) results.Add(new AttackResult(ResultKind.OngoingDamage, ongoing, _ongoingKind, _ongoingBrief ? "EndOfNextTurn" : "SavingThrow"));
-        if (Statuses.Enabled)
+        if (Config.StatusesEnabled)
             foreach (var s in _statuses) results.Add(new AttackResult(ResultKind.Status, 0, s.ToString(), "SavingThrow"));
-        if (Statuses.Enabled)
+        if (Config.StatusesEnabled)
             foreach (var s in _briefStatuses) results.Add(new AttackResult(ResultKind.Status, 0, s.ToString(), "EndOfNextTurn"));
 
         return new AttackDefinition(
@@ -251,7 +258,7 @@ public sealed class AttackSpec
             CloseAttackKind: shape,
             AreaRadius: radius,
             Hits: _multi,
-            AllyEffects: AllyEffects.Enabled && _ally.Count > 0 ? _ally.ToArray() : null,
+            AllyEffects: Config.AllyEffectsEnabled && _ally.Count > 0 ? _ally.ToArray() : null,
             ShiftBefore: _shiftBefore,
             ShiftAfter: _shiftAfter,
             CounterBasic: _counter,

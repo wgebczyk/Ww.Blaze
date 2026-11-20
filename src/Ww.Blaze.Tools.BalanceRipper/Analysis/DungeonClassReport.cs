@@ -29,20 +29,20 @@ public static class DungeonClassReport
         int pool = DungeonRun.PoolSize(cfg, basePlain.Length);
 
         // parties: 0 = base, then every (class, slot)
-        var parties = new List<(string Name, CreatureDefinition[] Party)> { ("base", DungeonFactory.Party(cfg.Level, basePlain, dist).Select(b => b.Definition).ToArray()) };
+        var parties = new List<(string Name, CreatureDefinition[] Party)> { ("base", DungeonFactory.Party(cfg.Rules, cfg.Level, basePlain, dist).Select(b => b.Definition).ToArray()) };
         foreach (var cls in chosen)
             foreach (var slot in slots)
-                parties.Add(($"{cls.Name}@{slot.Class}", DungeonFactory.Party(cfg.Level, basePlain.Select((c, i) => i == slot.Index ? cls.Name : c), dist).Select(b => b.Definition).ToArray()));
+                parties.Add(($"{cls.Name}@{slot.Class}", DungeonFactory.Party(cfg.Rules, cfg.Level, basePlain.Select((c, i) => i == slot.Index ? cls.Name : c), dist).Select(b => b.Definition).ToArray()));
 
         var results = new RunResult[policies.Length][][]; // [policy][party][run]
         for (int p = 0; p < policies.Length; p++) { results[p] = new RunResult[parties.Count][]; for (int q = 0; q < parties.Count; q++) results[p][q] = new RunResult[runs]; }
         var opts = new ParallelOptions { MaxDegreeOfParallelism = threads ?? Environment.ProcessorCount };
         Parallel.For(0, runs, opts, i =>
         {
-            var level = DungeonFactory.Level(cfg, basePlain.Length, new Random(unchecked(seed * 7919 + i)));   // the same dungeon for every party and policy
+            var level = DungeonFactory.Level(cfg, basePlain.Length, new Rng(unchecked(seed * 7919 + i)));   // the same dungeon for every party and policy
             for (int p = 0; p < policies.Length; p++)
                 for (int q = 0; q < parties.Count; q++)
-                    results[p][q][i] = DungeonRun.Play(parties[q].Party, cfg, level, policies[p], new Random(Seed(seed, i, p)));
+                    results[p][q][i] = DungeonRun.Play(parties[q].Party, cfg, level, policies[p], new Rng(Seed(seed, i, p)));
         });
 
         Score Of(int p, int q)

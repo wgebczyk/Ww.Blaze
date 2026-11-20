@@ -47,24 +47,17 @@ public static class Baseline
         _ => 15 * level - 145
     };
 
-    /// <summary>Experiment (tool switch <c>--hpmode</c>): how the frail (-10) and sturdy (+10) adjustment is applied. flat = rules.md 3.1 (a flat 10);
-    /// pct = a share of the baseline HP (<see cref="HpPercent"/>); floor = flat 10 for sturdy and for frail at most down to <see cref="HpFloor"/> HP;
-    /// hybrid = flat up to level 10, a percentage from level 11 (continuous at level 10).</summary>
-    public static string HpMode { get; set; } = "pct";
-    public static double HpPercent { get; set; } = 0.15;
-    public static int HpFloor { get; set; } = 10;
-
-    /// <summary>Baseline HP of a hero with the class adjustment (-10 frail, 0 standard, +10 sturdy) applied by <see cref="HpMode"/>.</summary>
-    public static int AdjustedHp(int level, int adjustment)
+    /// <summary>Baseline HP of a hero with the class adjustment (-10 frail, 0 standard, +10 sturdy) applied by <see cref="RulesConfig.HpMode"/>.</summary>
+    public static int AdjustedHp(RulesConfig cfg, int level, int adjustment)
     {
         int b = HitPoints(level);
         if (adjustment == 0) return b;
         int sign = Math.Sign(adjustment);
-        double delta = HpMode switch
+        double delta = cfg.HpMode switch
         {
-            "pct" => sign * HpPercent * b,
+            "pct" => sign * cfg.HpPercent * b,
             "hybrid" => level <= 10 ? adjustment : sign * (10.0 / HitPoints(10)) * b,
-            "floor" => sign > 0 ? adjustment : -Math.Min(10, Math.Max(0, b - HpFloor)),
+            "floor" => sign > 0 ? adjustment : -Math.Min(10, Math.Max(0, b - cfg.HpFloor)),
             _ => adjustment
         };
         return Math.Max(1, (int)Math.Round(b + delta, MidpointRounding.AwayFromZero));
@@ -144,19 +137,10 @@ public static class Baseline
     public const int ShieldValue = 2;
 
     /// <summary>Both attributes of the armor family pair must be at least this for a tier: 3k - 1.</summary>
-    public static int ArmorRequirement(int tier) => 3 * tier - 1 + GearRequirementShift;
-
-    /// <summary>Rule (rules.md 5.4): a hero cannot use an armor or weapon tier above the one typical for his level. Tool switch <c>--nogate</c> turns it off.</summary>
-    public static bool LevelGateGear { get; set; } = true;
-
-    /// <summary>Experiment knob (tool only, <c>--reqshift</c>): added to every armor and weapon attribute requirement. Rules value: 0.</summary>
-    public static int GearRequirementShift { get; set; }
+    public static int ArmorRequirement(RulesConfig cfg, int tier) => 3 * tier - 1 + cfg.GearRequirementShift;
 
     /// <summary>Weapon damage tier 1..6 (levels 1-5, 6-10, 11-14, 15-19, 20-24, 25-30): 10, 15, 20, 25, 30, 35.</summary>
     public static int WeaponDamage(int tier) => 5 + 5 * tier;
-
-    /// <summary>Experiment (tool switch <c>--wprofile</c>): per class weapon type profile (damage change, accuracy change, shield allowed). Rules value: none (every weapon of a tier is the same).</summary>
-    public static Dictionary<string, (int Damage, int Accuracy, bool Shield)> WeaponProfiles { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Weapon accuracy by damage tier: +1, +1, +2, +2, +3, +3.</summary>
     public static int WeaponAccuracy(int tier) => (tier + 1) / 2;
@@ -168,10 +152,10 @@ public static class Baseline
     public static int WeaponTierFirstLevel(int tier) => tier switch { 1 => 1, 2 => 6, 3 => 11, 4 => 15, 5 => 20, _ => 25 };
 
     /// <summary>Attack attribute needed for a weapon tier: typical first level + 3.</summary>
-    public static int WeaponPrimaryRequirement(int tier) => WeaponTierFirstLevel(tier) + 3 + GearRequirementShift;
+    public static int WeaponPrimaryRequirement(RulesConfig cfg, int tier) => WeaponTierFirstLevel(tier) + 3 + cfg.GearRequirementShift;
 
     /// <summary>The other required attribute for a weapon tier: typical first level + 1.</summary>
-    public static int WeaponSecondaryRequirement(int tier) => WeaponTierFirstLevel(tier) + 1 + GearRequirementShift;
+    public static int WeaponSecondaryRequirement(RulesConfig cfg, int tier) => WeaponTierFirstLevel(tier) + 1 + cfg.GearRequirementShift;
 
     /// <summary>Balanced reference build: primary L + 3, secondaries L + 2 and L + 1 (sum = pool).</summary>
     public static (int Primary, int Second, int Third) BalancedAttributes(int level) => (level + 3, level + 2, level + 1);

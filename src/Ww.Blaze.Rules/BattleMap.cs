@@ -1,3 +1,5 @@
+using Ww.Blaze.Content;
+
 using System.Collections.Concurrent;
 
 namespace Ww.Blaze.Rules;
@@ -23,14 +25,6 @@ public enum Tile : byte
 /// </summary>
 public sealed class BattleMap
 {
-    /// <summary>Side of the square field, in squares. Not tied to the 12 x 12 of the UI mock; 16 keeps the earlier calibration comparable.</summary>
-    public static int DefaultSize { get; set; } = 16;
-
-    /// <summary>Tool switch <c>--density x</c>: multiplies the number of pillars, wall segments and rubble patches of a generated layout (default 1; 2 to 3 is a dense map).</summary>
-    public static double Density { get; set; } = 1;
-
-    /// <summary>False = the legacy empty field (<c>--map empty</c>).</summary>
-    public static bool Obstacles { get; set; } = true;
 
     private const int LayoutsPerSize = 32;
     private static readonly ConcurrentDictionary<(int, int), BattleMap[]> Pools = new();
@@ -58,13 +52,13 @@ public sealed class BattleMap
     public static BattleMap Empty(int size) => Empties.GetOrAdd(size, s => new BattleMap(s, new Tile[s * s], false));
 
     /// <summary>A map for one fight: a random layout from the pool (consumes the RNG), or the empty field (does not).</summary>
-    public static BattleMap Pick(Random rng)
+    public static BattleMap Pick(Rng rng, RulesConfig cfg)
     {
-        int size = DefaultSize;
-        return Obstacles ? Pool(size)[rng.Next(LayoutsPerSize)] : Empty(size);
+        int size = cfg.MapSize;
+        return cfg.Obstacles ? Pool(size, cfg.MapDensity)[rng.Next(LayoutsPerSize)] : Empty(size);
     }
 
-    public static BattleMap[] Pool(int size) => Pools.GetOrAdd((size, (int)Math.Round(Density * 100)), key =>
+    public static BattleMap[] Pool(int size, double density = 1) => Pools.GetOrAdd((size, (int)Math.Round(density * 100)), key =>
     {
         var maps = new BattleMap[LayoutsPerSize];
         double density = key.Item2 / 100.0;

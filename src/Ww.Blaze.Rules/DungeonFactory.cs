@@ -19,14 +19,14 @@ public static class DungeonFactory
                  ?? throw new ArgumentException($"Unknown class '{name}' (fighter, mage, rogue, {string.Join(", ", HeroClasses.All.Select(c => c.Name))}).")
     };
 
-    public static List<HeroBuild> Party(int level, IEnumerable<string> classes, Distribution dist)
+    public static List<HeroBuild> Party(RulesConfig rules, int level, IEnumerable<string> classes, Distribution dist)
     {
         var party = new List<HeroBuild>();
         foreach (var entry in classes)
         {
             // "fighter" or "fighter:dwarf" or "fighter:dwarf:enemy" (class, race, aura side; default ally)
             var parts = entry.Split(':', StringSplitOptions.TrimEntries);
-            var hero = GenericHero.AtLevel(level).As(Archetype(parts[0]));
+            var hero = GenericHero.AtLevel(level, rules).As(Archetype(parts[0]));
             if (parts.Length > 1)
                 hero = hero.Race(Race.Parse(parts[1]), parts.Length > 2 ? Enum.Parse<AuraSide>(parts[2], ignoreCase: true) : AuraSide.Ally);
             hero = dist switch
@@ -40,7 +40,7 @@ public static class DungeonFactory
         return party;
     }
 
-    public static DungeonLevel Level(DungeonConfig cfg, int partySize, Random rng)
+    public static DungeonLevel Level(DungeonConfig cfg, int partySize, Rng rng)
     {
         var rooms = new List<Room>();
         for (int r = 0; r < cfg.Rooms; r++)
@@ -49,7 +49,7 @@ public static class DungeonFactory
             double v = (d < 3 ? EasyFactor : d < 5 ? NormalFactor : HardFactor) * partySize * cfg.RoomScale;
             int count = Math.Max(1, (int)v + (rng.NextDouble() < v - (int)v ? 1 : 0));
             var enemies = new List<CreatureDefinition>();
-            for (int i = 0; i < count; i++) enemies.Add(Scaled(Monster(cfg.Level, Templates(cfg.Mix)[rng.Next(Templates(cfg.Mix).Length)]), cfg.MonsterHpFactor, cfg.MonsterDamageFactor));
+            for (int i = 0; i < count; i++) enemies.Add(Scaled(Monster(cfg.Rules, cfg.Level, Templates(cfg.Mix)[rng.Next(Templates(cfg.Mix).Length)]), cfg.MonsterHpFactor, cfg.MonsterDamageFactor));
             rooms.Add(new Room(enemies));
         }
         return new DungeonLevel(rooms, Boss(cfg, partySize));
@@ -81,21 +81,21 @@ public static class DungeonFactory
         return m with { HitPoints = Math.Max(1, (int)Math.Round(m.HitPoints * f)), Cost = Math.Max(1, (int)Math.Round(m.Cost * f)), Attacks = attacks };
     }
 
-    public static CreatureDefinition Monster(int level, int template) => template switch
+    public static CreatureDefinition Monster(RulesConfig rules, int level, int template) => template switch
     {
-        4 => GenericCreature.AtLevel(level).Named($"Fort-spitter L{level}").Basic()
+        4 => GenericCreature.AtLevel(level, rules).Named($"Fort-spitter L{level}").Basic()
                 .Attack(AttackKind.Close, a => a.Blast(3).Versus(Defense.Fortitude).WithOngoing()).Build(),
-        5 => GenericCreature.AtLevel(level).Named($"Will-caster L{level}").Basic(AttackKind.Ranged)
+        5 => GenericCreature.AtLevel(level, rules).Named($"Will-caster L{level}").Basic(AttackKind.Ranged)
                 .Attack(AttackKind.Area, a => a.Area(radius: 1, within: 10).Versus(Defense.Will)).Build(),
-        6 => GenericCreature.AtLevel(level).Named($"Fort-caster L{level}").Basic(AttackKind.Ranged)
+        6 => GenericCreature.AtLevel(level, rules).Named($"Fort-caster L{level}").Basic(AttackKind.Ranged)
                 .Attack(AttackKind.Area, a => a.Area(radius: 1, within: 10).Versus(Defense.Fortitude)).Build(),
-        7 => GenericCreature.AtLevel(level).Named($"Reflex-caster L{level}").Basic(AttackKind.Ranged)
+        7 => GenericCreature.AtLevel(level, rules).Named($"Reflex-caster L{level}").Basic(AttackKind.Ranged)
                 .Attack(AttackKind.Area, a => a.Area(radius: 1, within: 10).Versus(Defense.Reflex)).Build(),
-        0 => GenericCreature.AtLevel(level).Named($"Brute L{level}").Basic().Build(),
-        1 => GenericCreature.AtLevel(level).Named($"Archer L{level}").Basic(AttackKind.Ranged).Build(),
-        2 => GenericCreature.AtLevel(level).Named($"Spitter L{level}").Basic()
+        0 => GenericCreature.AtLevel(level, rules).Named($"Brute L{level}").Basic().Build(),
+        1 => GenericCreature.AtLevel(level, rules).Named($"Archer L{level}").Basic(AttackKind.Ranged).Build(),
+        2 => GenericCreature.AtLevel(level, rules).Named($"Spitter L{level}").Basic()
                 .Attack(AttackKind.Close, a => a.Blast(3).WithOngoing()).Build(),
-        _ => GenericCreature.AtLevel(level).Named($"Caster L{level}").Basic(AttackKind.Ranged)
+        _ => GenericCreature.AtLevel(level, rules).Named($"Caster L{level}").Basic(AttackKind.Ranged)
                 .Attack(AttackKind.Area, a => a.Area(radius: 1, within: 10)).Build()
     };
 
@@ -120,13 +120,13 @@ public static class DungeonFactory
     private static Room Boss(DungeonConfig cfg, int partySize)
     {
         int bossLevel = Math.Clamp(cfg.Level + (cfg.BossLevelOffset >= 0 ? cfg.BossLevelOffset : Baseline.BossLevelOffset(cfg.Level)), Baseline.MinLevel, Baseline.MaxCreatureLevel);
-        var boss = GenericCreature.AtLevel(bossLevel).Named($"Boss L{bossLevel}").Basic()
+        var boss = GenericCreature.AtLevel(bossLevel, cfg.Rules).Named($"Boss L{bossLevel}").Basic()
             .Attack(AttackKind.Close, a => { if (cfg.BossBurstAtWill) a.Burst(2).AtWill().WithOngoing(); else a.Burst(2).WithOngoing(); }).Build();
         boss = boss with { HitPoints = Math.Max(1, (int)Math.Round(boss.HitPoints * cfg.BossHpFactor * cfg.BossRoomHpFactor * (cfg.BossLevelOffset < 0 ? Baseline.BossHpStep(cfg.Level) : 1.0))), Cost = boss.Cost + 3, Actions = cfg.BossActions, SaveAtStart = cfg.BossSaveAtStart, ImmuneDominated = cfg.BossImmuneDominated };
 
         if (cfg.FinalBoss)
         {
-            var second = GenericCreature.AtLevel(bossLevel).Basic().Attack(AttackKind.Area, a => a.Area(radius: 2, within: 10)).Build().Attacks[1];
+            var second = GenericCreature.AtLevel(bossLevel, cfg.Rules).Basic().Attack(AttackKind.Area, a => a.Area(radius: 2, within: 10)).Build().Attacks[1];
             boss = boss with { HitPoints = (int)Math.Round(boss.HitPoints * (cfg.FinalBossHpFactor > 0 ? cfg.FinalBossHpFactor : Baseline.FinalBossHpFactor(cfg.Level))), Cost = boss.Cost + 5, ImmuneStunned = true, Attacks = boss.Attacks.Append(second).ToList() };
         }
         if (cfg.BossPartyDamage) boss = PartyDamage(boss, cfg.Level);
@@ -136,7 +136,7 @@ public static class DungeonFactory
         int minions = Math.Max(0, (int)Math.Round((budget - boss.Cost) / Baseline.Cost(cfg.Level), MidpointRounding.AwayFromZero));
         var enemies = new List<CreatureDefinition> { boss };
         var templates = Templates(cfg.Mix);
-        for (int i = 0; i < minions; i++) enemies.Add(Scaled(Monster(cfg.Level, templates[i % templates.Length]), cfg.MonsterHpFactor, cfg.MonsterDamageFactor));
+        for (int i = 0; i < minions; i++) enemies.Add(Scaled(Monster(cfg.Rules, cfg.Level, templates[i % templates.Length]), cfg.MonsterHpFactor, cfg.MonsterDamageFactor));
         return new Room(enemies);
     }
 }

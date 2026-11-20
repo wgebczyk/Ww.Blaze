@@ -29,7 +29,7 @@ public static class DungeonReport
         w.WriteLine($"Probe: party of {party.Length} at level {cfg.Level} (party HP {partyHp}, cost {partyCost}) vs level-typical monsters, full HP, {runs} fights each");
         w.WriteLine($"{"enemies",-10} {"cost",5} {"x party",8} {"win",5} {"HP lost",8} {"downs",6} {"rounds",7}");
 
-        foreach (var s in Ladder(party, LadderRooms(cfg, party.Length, seed, maxMonsters), runs, seed, threads))
+        foreach (var s in Ladder(cfg.Rules, party, LadderRooms(cfg, party.Length, seed, maxMonsters), runs, seed, threads))
             w.WriteLine($"{s.Name,-10} {s.Cost,5} {s.Cost / (double)partyCost,8:F2} {s.Win,5:P0} {s.HpLost,8:P0} {s.Downs,6:F1} {s.Rounds,7:F1}");
     }
 
@@ -42,17 +42,17 @@ public static class DungeonReport
         var templates = DungeonFactory.Templates(cfg.Mix);
         for (int k = 1; k <= maxMonsters; k++)
         {
-            var rng0 = new Random(seed + k);
-            rooms.Add(($"{k} monsters", new Room(Enumerable.Range(0, k).Select(_ => DungeonFactory.Monster(cfg.Level, templates[rng0.Next(templates.Length)])).ToArray())));
+            var rng0 = new Rng(seed + k);
+            rooms.Add(($"{k} monsters", new Room(Enumerable.Range(0, k).Select(_ => DungeonFactory.Monster(cfg.Rules, cfg.Level, templates[rng0.Next(templates.Length)])).ToArray())));
         }
-        rooms.Add(("boss room", DungeonFactory.Level(cfg, partySize, new Random(seed)).Boss));
+        rooms.Add(("boss room", DungeonFactory.Level(cfg, partySize, new Rng(seed)).Boss));
         return rooms;
     }
 
     /// <summary>Plays the full-HP party <paramref name="runs"/> times against each room. Runs are independent (a seed per run) and play in
     /// parallel; per-run results are summed in run order, so the output does not depend on the thread count. The seeds do not depend on
     /// the party, so two parties meet the same dice (less noise when they are compared).</summary>
-    public static List<RoomStat> Ladder(CreatureDefinition[] party, IReadOnlyList<(string Name, Room Room)> rooms, int runs, int seed, int? threads)
+    public static List<RoomStat> Ladder(RulesConfig rules, CreatureDefinition[] party, IReadOnlyList<(string Name, Room Room)> rooms, int runs, int seed, int? threads)
     {
         int partyHp = party.Sum(p => p.HitPoints);
         var roomStats = new RoomStat[rooms.Count];
@@ -67,7 +67,7 @@ public static class DungeonReport
             var roundsPer = new int[runs];
             Parallel.For(0, runs, opts, i =>
             {
-                var fight = new Encounter(party, room.Enemies, new Random(Seed(seed, i, name.Length * 31 + name[0]))).Run();
+                var fight = new Encounter(party, room.Enemies, new Rng(Seed(seed, i, name.Length * 31 + name[0])), rules).Run();
                 win[i] = fight.Outcome == Outcome.HeroesWin;
                 roundsPer[i] = fight.Rounds;
                 for (int h = 0; h < party.Length; h++)
@@ -109,7 +109,7 @@ public static class DungeonReport
             var opts = new ParallelOptions { MaxDegreeOfParallelism = threads ?? Environment.ProcessorCount };
             Parallel.For(0, campaigns, opts, i =>
                 results[i] = Campaign.Play(party, cfg, policy, t, levels,
-                    new Random(unchecked(seed * 7919 + i)), new Random(Seed(seed, i, t * 101 + Array.IndexOf(policies, policy)))));
+                    new Rng(unchecked(seed * 7919 + i)), new Rng(Seed(seed, i, t * 101 + Array.IndexOf(policies, policy)))));
 
             double total = (double)levels * campaigns;
             double done = results.Sum(r => r.Completed) / total;
@@ -147,7 +147,7 @@ public static class DungeonReport
             w.WriteLine($"  {d.Name,-24} HP {d.HitPoints,3}  AC {d.Defenses.ArmorClass}  F/R/W {d.Defenses.Fortitude}/{d.Defenses.Reflex}/{d.Defenses.Will}" +
                         $"  basic +{basic.AttackHit.AttackModifier} for {basic.Results[0].Value}   ({b.Attributes})");
         }
-        var sample = DungeonFactory.Level(cfg, party.Length, new Random(seed));
+        var sample = DungeonFactory.Level(cfg, party.Length, new Rng(seed));
         w.WriteLine($"  sample level: room costs {string.Join(" ", sample.Rooms.Select(r => r.Cost))}; " +
                     $"boss room cost {sample.Boss.Cost} ({sample.Boss.Enemies.Count} creatures, boss HP {sample.Boss.Enemies[0].HitPoints}), " +
                     $"party cost {party.Sum(p => p.Cost)}");
@@ -159,9 +159,9 @@ public static class DungeonReport
         Parallel.For(0, runs, opts, i =>
         {
             // same dungeon for every policy (paired comparison); separate dice per policy
-            var level = DungeonFactory.Level(cfg, party.Length, new Random(unchecked(seed * 7919 + i)));
+            var level = DungeonFactory.Level(cfg, party.Length, new Rng(unchecked(seed * 7919 + i)));
             for (int p = 0; p < policies.Count; p++)
-                results[p][i] = DungeonRun.Play(party, cfg, level, policies[p], new Random(Seed(seed, i, p)));
+                results[p][i] = DungeonRun.Play(party, cfg, level, policies[p], new Rng(Seed(seed, i, p)));
         });
 
         w.WriteLine();

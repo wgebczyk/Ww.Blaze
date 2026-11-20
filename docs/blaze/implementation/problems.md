@@ -9,14 +9,14 @@ what to do. When a problem is solved, set its status to `solved` with the step a
 | P2 | CSS effects have no direct Avalonia equivalent | M1.4–M1.11 | open |
 | P3 | No image export of the canvas | M1.2, M1.12 | settled 2026-11-20: view boards in the browser pane (needs the user's sign-in once) |
 | P4 | The engine is one bot loop | M2.3 | open |
-| P5 | `System.Random` cannot be saved | M2.2, M3.3 | open |
+| P5 | `System.Random` cannot be saved | M2.2, M3.3 | solved 2026-11-20 by `Rng` (M2.2) |
 | P6 | Room size and doors differ from the simulator | M1.8, M2.6 | open (size settled by D6; doors D17) |
 | P7 | A level has no layout | M3.1 | open |
 | P8 | Fixture data before Content exists | M1.7 | solved by D1 (mock view models), 2026-11-20 |
 | P9 | Equipment, runes and sockets are mostly design only | M4.4 | open |
 | P10 | Creatures have no names or art | M1, M5.7 | open |
 | P11 | Level up comes late in the plan | M3.7, M4 | open |
-| P12 | Static mutable switches in the engine | M2.2, M2.8 | open |
+| P12 | Static mutable switches in the engine | M2.2, M2.8 | solved 2026-11-20 by `RulesConfig` (M2.2); only the tool-only `Diagnostics.Class` stays static |
 | P13 | Display text and the catalog are needed earlier | M1.6, M2.7 | open |
 | P14 | Undesigned screens and buttons | M1.7, M5.8 | open |
 | P15 | Reactions pause the engine mid-action | M2.5 | open |
@@ -26,6 +26,7 @@ what to do. When a problem is solved, set its status to `solved` with the step a
 | P19 | The design's numbers are made up | all | open |
 | P20 | M1.12 side-by-side check blocked by sign-in; differences list | M1.12 | solved 2026-11-20: boards compared from exports; M1 accepted, remaining differences recorded |
 | P21 | Content and Rules were one tangle; how M2.1 cut it | M2.1 | solved 2026-11-20; leftovers for M2.2 and M2.3 recorded |
+| P22 | New RNG and RulesConfig: effect on the simulator numbers | M2.2 | solved 2026-11-20 (P5 and P12 solved by it) |
 
 ## P1. Avalonia on .NET 11
 
@@ -294,4 +295,20 @@ Namespaces are now `Ww.Blaze.Content` and `Ww.Blaze.Rules`. Behaviour is unchang
   ids reach the protocol. Display names are not in the code yet: the catalog of M2.7 reads them from names.md data.
 - Class and power display names live only in the code comments and `classes/*.md`; the M2.7 catalog needs them as data.
 - `Encounter` and `Combatant` are in `Rules` as they were (one bot loop, P4; `System.Random`, P5): M2.2 and M2.3.
+
+## P22. M2.2: the new RNG and RulesConfig
+
+**Done (2026-11-20).**
+- `Ww.Blaze.Rules.Rng`: xoshiro256** seeded through splitmix64; `Next(n)` without modulo bias, `Next(min, max)`, `NextDouble()`, `State` / `Rng.FromState` for saves. A test checks it against an independent reference.
+- The 32-layout room pool still builds its layouts with a seeded `System.Random` (a pure function of size and layout number, so the maps are exactly the ones the calibration used); it is not part of any saved state.
+- `Content/RulesConfig.cs` holds every tool switch (about 45) and is passed in: `GenericHero.AtLevel(level, rules)`, `GenericCreature.AtLevel(level, rules)`, `DungeonFactory.Party(rules, ...)`, `Encounter(..., rng, rules, ...)`, `DungeonConfig.Rules`. Power lambdas read it from `AttackSpec.Config`, combatants from `Combatant.Config`. `With(c => ...)` gives a changed copy; the race, class, party and rune reports use it instead of flipping statics.
+- **Config refactor is exact:** with the new RNG fixed, the old (static) and new (config) binaries give byte-identical output for 14 flag sets (every report type and about 40 flags).
+
+**D11 check (new RNG against `System.Random`, same flags):**
+- Dungeon completion, 3000 runs, 5 policies at levels 5, 10, 20: seed 11 mean difference -0.8 points (largest -3, level 20 "clear 8"); a second seed (23) at levels 10 and 20: -0.2 and +0.4. No consistent direction, so noise (per-row standard error of a difference is about 1 point).
+- Prologue, 3000 runs per level: within 1 point (done 100, 93, 93, 90, 92 % before; 100, 93, 93, 89, 91 % after).
+- `--classes`: the base party's win rate moves by 2 to 3 points between runs (64 to 68 %) and every class row shifts with it, because all deltas are measured against that one base. Old and new RNG at 2500 runs and seed 5 differ by +4 on every row in the opposite direction from the 400-run comparison, so this is base-party noise, not bias. **The docs' stated "noise 1-2 points" for class rows is too low; 3 to 4 is realistic at 400 runs**, so read class deltas as an order and compare classes against each other, not a delta against a doc table. The class order is unchanged apart from rows that were within that noise.
+- Decision: no doc table is re-baselined; the numbers in `class-balance-review.md`, `dungeon-runs.md` and friends stay as measured with `System.Random` and still hold within noise. Anything re-measured from now on uses the new RNG.
+
+**Left for M2.3:** `Diagnostics` (tool-only counters) is still static; the engine still plays whole fights in one `Run()` (P4).
 
