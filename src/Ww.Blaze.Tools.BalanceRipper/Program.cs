@@ -39,6 +39,8 @@ const string Usage = """
         --cure <x>     price to cure one Wound, x level-typical creature cost (default 0.5)
       --prologue        levels 1 to 5 as authored: the party grows from 1 hero to 4 (heroes join in --party order), minions, lighter boss, no Wounds, retry after a wipe;
                         prints first-try completion and expected attempts per level (dungeon-runs.md 10; --runs default 1000)
+      --wprofile <list> experiment: weapon type per class, class=damage:accuracy[:noshield] (e.g. berserker=2:-1:noshield,assassin=-2:1); rules value: none
+      --defrunes        measure candidate defense runes for armor pieces (AC, saves, Resist) in hit-damage points; --only 5,10,20 picks the levels (powers-and-runes.md 2.1)
       --finalboss       the boss is the final boss of a dungeon: HP x --finalhp (default: 1.8 up to level 19, 1.3 from level 20), a second area attack, immune to Stunned and Dominated, reward 5 x
       --plevel <spec>   with --prologue: override one level, level=rooms:minionHp:dmg:bossHp:actions:offset:budget:surge[:partySize] (repeatable)
       --campaign        like --dungeon, but the party plays --levels levels in a row (default 12; --runs = campaigns per row)
@@ -114,7 +116,7 @@ string party = "fighter,mage,rogue,fighter", dist = "balanced", mix = "all";
 double visitFee = 1.5, bossHp = 1.0, monsterHp = 1.0;
 int bossOffset = -1;   // -1: the rule (Baseline.BossLevelOffset: +3 up to level 19, +6 from level 20)
 var plevels = new List<string>();
-bool finalBoss = false;
+bool finalBoss = false, defRunes = false;
 double finalHp = -1;
 int bossActions = 2;
 bool bossPartyDamage = true, bossSave = true, bossImmune = true, bossBurst = false;
@@ -227,6 +229,15 @@ try
             case "--nopassives": Passives.Enabled = false; break;
             case "--noauras": AuraEngine.Enabled = false; break;
             case "--dungeon": dungeon = true; break;
+            case "--wprofile":
+                foreach (var kv in Next().Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+                {
+                    var parts = kv.Split('=');   // class=damage:accuracy[:noshield]
+                    var v = parts[1].Split(':');
+                    Baseline.WeaponProfiles[parts[0]] = (int.Parse(v[0]), int.Parse(v[1]), !(v.Length > 2 && v[2] == "noshield"));
+                }
+                break;
+            case "--defrunes": dungeon = true; defRunes = true; break;
             case "--finalboss": finalBoss = true; break;
             case "--finalhp": finalHp = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
             case "--plevel": plevels.Add(Next()); break;
@@ -278,6 +289,12 @@ if (dungeon)
         var cfg = new DungeonConfig(level, rooms, Math.Min(door, rooms), surge, free, pool, BossBudgetFactor: bossBudget, RoomScale: roomScale,
             WoundsEnabled: !noWounds, WoundPenalty: woundPenalty, WoundCureFactor: woundCure, OutAtCap: hardCap, Mix: mix,
             VisitFeeFactor: visitFee, BossHpFactor: bossHp, BossActions: bossActions, BossSaveAtStart: bossSave, BossImmuneDominated: bossImmune, BossBurstAtWill: bossBurst, BossLevelOffset: bossOffset, BossPartyDamage: bossPartyDamage, MonsterHpFactor: monsterHp, FinalBoss: finalBoss, FinalBossHpFactor: finalHp);
+        if (defRunes)
+        {
+            if (!runsSet) runs = 1500;
+            DefenseRuneReport.Run(cfg, party.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries), only is null ? [5, 10, 20, 25] : only.Select(int.Parse).ToArray(), runs, seed, threads, Console.Out);
+            return 0;
+        }
         if (prologue)
         {
             if (!runsSet) runs = 1000;

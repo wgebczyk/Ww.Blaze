@@ -199,7 +199,7 @@ public sealed class Combatant
     public int AttackBonus(AttackContext c) => _modifiers.Sum(m => m.Attack?.Invoke(c) ?? 0);
     public int DefenseBonus(AttackContext c) => _modifiers.Sum(m => m.Defense?.Invoke(c) ?? 0);
     public int ResistOngoing => _modifiers.Sum(m => m.ResistOngoing);
-    public int DamageReduction => _modifiers.Sum(m => m.DamageReduction) + Passives.Resist(this) + BuffValue(AllyEffectKind.Resist);
+    public int DamageReduction => Def.Resist + _modifiers.Sum(m => m.DamageReduction) + Passives.Resist(this) + BuffValue(AllyEffectKind.Resist);
 
     /// <summary>Total attack roll bonus of an attack: the attack's own modifier plus the attacker's modifiers.</summary>
     public static int AttackRoll(in AttackContext c)

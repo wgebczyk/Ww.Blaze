@@ -132,6 +132,9 @@ public static class Baseline
     /// <summary>Weapon damage tier 1..6 (levels 1-5, 6-10, 11-14, 15-19, 20-24, 25-30): 10, 15, 20, 25, 30, 35.</summary>
     public static int WeaponDamage(int tier) => 5 + 5 * tier;
 
+    /// <summary>Experiment (tool switch <c>--wprofile</c>): per class weapon type profile (damage change, accuracy change, shield allowed). Rules value: none (every weapon of a tier is the same).</summary>
+    public static Dictionary<string, (int Damage, int Accuracy, bool Shield)> WeaponProfiles { get; } = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>Weapon accuracy by damage tier: +1, +1, +2, +2, +3, +3.</summary>
     public static int WeaponAccuracy(int tier) => (tier + 1) / 2;
 

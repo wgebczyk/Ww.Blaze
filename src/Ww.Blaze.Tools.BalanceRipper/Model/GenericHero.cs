@@ -125,6 +125,12 @@ public sealed class GenericHero
         }
         int weaponDamage = Baseline.WeaponDamage(weaponTier);
         int accuracy = Baseline.WeaponAccuracy(weaponTier);
+        if (Baseline.WeaponProfiles.TryGetValue(_archetype.Name, out var profile))
+        {
+            weaponDamage += profile.Damage;
+            accuracy += profile.Accuracy;
+            if (!profile.Shield) { _shield = false; ac = 10 + armor; }
+        }
 
         // attacks: the basic one first, then the powers
         var basicSpec = new AttackSpec(_archetype.BasicKind, isBasic: true);

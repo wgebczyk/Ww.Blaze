@@ -19,6 +19,40 @@ A hero starts with powers from race and class and can add or replace some as lev
 - The basic attack has no sockets in v0 *(tunable)*. Race powers have fewer sockets than class powers *(not decided)*.
 - A power with no rune is the plain version priced in rules.md, section 3.3.
 
+### 2.1 Armor pieces and defense runes (decided 2026-11-20, measured in 8.5)
+
+Armor is three pieces (rules.md 5.4: body, helmet, belt), and **each piece has one socket**. The shield and the weapon have none for now. Shape runes do not fit armor, so armor holds
+**defense runes**: package runes, priced by what they were measured to be worth (8.5).
+
+| Defense rune | Effect | Weight | Measured worth (share of a hero's hit damage, one rune) |
+|---|---|---|---|
+| **Guard** | +1 AC | 1 | 4 to 11 % (about 1 to 3 hit-damage points) |
+| **Ward** | +1 to Fortitude, Reflex and Will | 1 | 3 to 6 % |
+| **Resist I / II / III** | damage reduction 1 / 3 / 5 against every hit | 3 | 12 to 26 % at level 5 to 9, 17 to 38 % at 10 to 15, 23 to 36 % at level 20 and above |
+
+- Resist is tiered like Ongoing (I up to level 9, II from 10, III from 20); the tier is frozen when forged (3.2).
+- **At most one rune per category on the whole armor set** (a hero wears one Guard, one Ward and one Resist at most): three Guards would give +3 AC, a free armor tier that the level gate
+  (rules.md 5.4) exists to forbid (8.5: +19 to +33 % of a hit, +14 to +16 win points).
+- A single-save rune (+2 to the weak save) was measured at 1 to 3 % and is **not offered**; with Ward it would only add a copy of the same effect.
+- Moving a rune between pieces is free (5.3), so a rune follows the hero when a piece is replaced at a tier step; only a tier change forces a re-forge.
+
+### 2.2 Weapon sockets and weapon types (decided 2026-11-20, measured in 8.6)
+
+The basic attack has no sockets of its own (section 2); the **weapon** gives it one: **one socket per weapon**, filled from the weapon type's rune list. The type fixes the list; the numbers of the type
+(rules.md 5.4) pay for it. Only runes that were measured as fairly priced on an at-will attack are on the lists (8.6):
+
+| Weapon type | Rune list |
+|---|---|
+| Two-handed | Ongoing, Push |
+| Finesse | Multi-attack, Slowed, Shift |
+| Spear (reach 2) | Slowed, Pull, Push |
+| Bow | Ongoing, Multi-attack, Slowed |
+| Implement (staff, tome, focus) | Ongoing, Slowed |
+| One-handed and shield | Slowed, Push |
+
+Immobilized, Weakened, Dazed and Blinded are **not** on any weapon list: carried by an at-will attack they are worth 3 to 8 times their price from level 10 or 15 (8.6). They stay on encounter powers,
+or come back on weapons with an at-will surcharge once it is priced. Push, Pull, Shift and Slide have no measurable value without terrain (8.3); they are on the lists for identity and cost their listed prices. At most one rune per category still applies, and the socket count adds one to every hero's essence bill (5.4: small).
+
 ## 3. Shape runes
 
 A **shape rune** changes what a power does but not how strong it is. Its price is applied to the power it sits in, so a
@@ -354,3 +388,64 @@ Readings:
    so they are left out of v0.
 7. Whether a rune may replace a power's built-in effect, or only add to it.
 8. Stash size and whether forging is possible outside town in any case.
+
+### 8.5 Defense runes (2026-11-20)
+
+`--defrunes` (the generic party fighter, mage, rogue, fighter with class powers on; 1500 to 2000 fights per room, 1 to 4 monsters, full HP). Each rune is carried by every hero; the value is
+converted to hit-damage points through a calibration line (the plain basic attack of every hero with its hit damage changed by d), the same currency as 8.1 to 8.4. Worth as a share of the basic hit damage:
+
+| Rune | Level 5 | 9/10 | 15 | 20 | 25 | 30 |
+|---|---|---|---|---|---|---|
+| Guard (+1 AC) | 11 % | 5 / 8 % | 4 % | 8 % | 8 % | 5 % |
+| Guard x3 (three pieces) | 33 % | 23 / 28 % | 19 % | 23 % | 27 % | 21 % |
+| +2 to the weak save | 1 % | 2 % | – | 1 % | 1 % | – |
+| Ward (+1 all saves) | 6 % | 4 / 5 % | 4 % | 5 % | 3 % | 3 % |
+| Resist 1 | 26 % | 12 / 9 % | 4 % | 1 % | 3 % | 15 % |
+| Resist 2 | 51 % | 26 / 20 % | 9 % | 3 % | 15 % | 18 % |
+| Resist 3 (5 from level 20) | 82 % | 38 / 38 % | 17 % | 30 % | 23 % | 36 % |
+
+Win-rate change is +4 to +6 points for one Guard, +1 to +2 for one Ward and +10 to +27 for Resist 3 at levels 5 to 10.
+
+- **Guard** is cheap and small (weight 1, like Slowed or Immobilized); **three of them equal a whole armor tier** (+3 AC: +14 to +16 win points), hence the one-per-category rule.
+- **Ward** is worth little for a slot (3 to 6 %), in line with the earlier finding that a weak save costs almost nothing (dungeon-runs.md 6.2); it is the cheap filler, not a reason to pick a slot.
+- **Resist** is the strong rune. A flat reduction is worth about 2 hit-damage points per point at every level, which is why the tiers 1, 3 and 5 are chosen: 12 to 38 % at the level it is forged, noisy at levels 15 and 20 (±5 points).
+  Resist 1 at level 20 and above (1 to 3 %) is useless, which is the reason for a tiered value.
+- **Not measured:** Resist against one damage type (the simulator has one damage kind), stacking with Cleric wards and race auras that also reduce damage (the cap decision of 2026-11-18 says ally powers of one kind do not stack, an aura adds), and monster mixes that
+  target saves more often (`--mix save`).
+- **Essence:** three armor sockets per hero and the defense weights above cost little extra: the party earns 3.0 times what the sockets need at level 30 (was 3.1), and 1.8 times if every rune is re-forged at the tier steps (was 2.1);
+  levels 10 and 18 to 20 stay the pinch (187 % and 147 % of income in the re-forge case, 5.4).
+
+### 8.6 Status and shape runes on an at-will weapon attack (2026-11-20)
+
+`--runes --runeusage atwill` (generic party, powers off, every hero's basic attack carries the rune, 1200 fights per room; worth/price near 1 is fair, ±35 % is the tolerance of 8.2):
+
+| Rune | Level 5 | 9/10 | 12/15 | 20 | 25 | Verdict at-will |
+|---|---|---|---|---|---|---|
+| Ongoing (I at 5 and 9, II at 12 and 15, III at 20 and 25) | 1.01 | 0.87 | 0.78 / 0.99 | 1.36 | 1.05 | fair |
+| Multi-attack | 1.25 | 1.38 | 0.72 | 1.24 | 0.66 | fair, noisy (0.66 to 1.38) |
+| Slowed | −0.06 | 1.27 | 1.56 | 4.33 | 1.19 | fair, strong at level 20 |
+| Immobilized | 1.23 | 3.53 | 5.77 | 8.06 | 6.20 | **strong from level 10** |
+| Weakened | 0.60 | 1.11 | 2.75 | 5.80 | 3.92 | **strong from level 15** |
+| Dazed | 0.28 | 0.65 | 1.80 | 4.20 | −0.45 | strong at 20, noisy |
+| Blinded | 0.55 | 1.24 | 0.12 | 4.33 | 1.60 | noisy, strong at 20 |
+
+So weapon lists are built from Ongoing, Multi-attack and Slowed; the other statuses need a separate at-will price before they can sit on a weapon.
+
+**Weapon type numbers** (`--wprofile`, own-slot win change in points against the generic party, 2000 fights per row, noise ±2; standard weapon first):
+
+| Class and profile | Level 5 | Level 10 | Level 20 |
+|---|---|---|---|
+| Berserker, standard | +4.2 | +8.0 | +11.7 |
+| two-handed +2 damage, −1 accuracy, no shield | +0.3 | +4.7 | +11.8 |
+| two-handed +3 damage, 0 accuracy, no shield | +6.7 | +9.8 | +15.7 |
+| **two-handed +4 damage, −1 accuracy, no shield** | **+5.4** | **+8.4** | **+15.2** |
+| Assassin, standard | +5.2 | +8.3 | +15.7 |
+| **finesse −2 damage, +1 accuracy** | **+3.0** | **+9.3** | **+15.6** |
+| finesse −1 damage, +1 accuracy | +4.5 | +9.9 | +16.6 |
+| Bard, standard | +4.0 | +13.6 | +17.9 |
+| **finesse −2 damage, +1 accuracy** | **+1.1** | **+14.1** | **+19.8** |
+| finesse −1 damage, +1 accuracy | +2.6 | +15.6 | +19.5 |
+
+- One accuracy point is worth about two hit-damage points. The shield is worth the +4 (class-balance-review.md 8.4), so the two-handed type needs about +4 damage for the lost shield and −1 accuracy: it is then within +1 to +3 of standard at levels 5 to 10 and +3.5 at level 20.
+- Finesse at −2 / +1 is within −2.2 to +1.9 of standard for the Assassin and the Bard, a fair swap; the Bard at level 5 (−2.9) is the only gap beyond the noise.
+- **Not measured:** the rune sockets on the weapons themselves, reach (the spear), and weapon types for the implement classes (they do not use a weapon tier).

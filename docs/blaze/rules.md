@@ -207,7 +207,7 @@ reports drift. Equipment minimums (5.4) enforce spreading in practice.
 
 ### 5.4 Equipment
 
-One item per slot: **armor, shield, weapon**. Some slots can be class-provided (for example an implement, which follows
+One item per slot: **armor (three pieces), shield, weapon**. The armor is split into **three pieces** (body, helmet, belt; boots and gloves are not needed): the family value is divided evenly, so each piece gives **k** (heavy), **k − 1** (light) or **k − 2** (cloth) AC at tier k, and the three together give the 3k, 3k − 3 or 3k − 6 of the table below. Total AC and every earlier measurement are unchanged. A piece has the tier and the attribute pair of its family; each piece holds **one rune socket** (powers-and-runes.md 2.1). *(decided 2026-11-20)* Some slots can be class-provided (for example an implement, which follows
 the weapon rules but is free of requirements and always at the tier typical for the hero's level).
 Equipment gives numbers only; **powers come from class** (1–2 additional from race).
 
@@ -250,6 +250,17 @@ shield power for a caster, evasion or a reaction for a rogue) fill part of the g
 | Accuracy | +1 | +1 | +2 | +2 | +3 | +3 |
 | Attack attribute ≥ (typical first level + 3) | 4 | 9 | 14 | 18 | 23 | 28 |
 | One more attribute ≥ (typical first level + 1) | 2 | 7 | 12 | 16 | 21 | 26 |
+
+**Weapon types** (decided 2026-11-20, measured with `--wprofile`, classes.md 5 and powers-and-runes.md 2.2). A weapon type is a small plus and minus on the tier table, chosen so that the type is a style, not a better weapon
+(each within about ±3 win points of the standard weapon for its class at levels 5, 10 and 20):
+
+| Type | Damage | Accuracy | Shield | Classes (weapon of choice) |
+|---|---|---|---|---|
+| Standard | tier | tier | yes | Duelist (one-handed), Marshal (spear, reach 2: not simulated), Scout (bow), the implement classes |
+| Two-handed | +4 | −1 | **no** | Berserker |
+| Finesse | −2 | +1 | yes | Assassin, Bard |
+
+Exchange rate found: one point of accuracy is worth about two points of hit damage, and the shield is worth about 4 win points at levels 5 to 15, so a two-handed weapon needs about +4 damage to pay for the shield and −1 accuracy.
 
 **Level gate:** a hero cannot use an armor or weapon tier above the one typical for his level (the "typical levels" rows
 above); the attribute requirements apply on top. A balanced build qualifies for the typical tier of every level. Stacking

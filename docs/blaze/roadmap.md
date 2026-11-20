@@ -51,7 +51,7 @@ to the Duelist page, races.md and rules.md.
 7. ~~Weak-save coverage for the Rogue classes~~ **Decided:** no rule; every archetype pays about the same on its weak save.
 8. Frail and sturdy as flat ±10 versus a percentage or minimum (rules.md 3.1).
 9. Stacked pair at level 20 and above (rules.md 7.5).
-10. Weapon types with different numbers; respec and multiclass; a fourth archetype (never decided).
+10. Weapon types with different numbers; respec and multiclass; a fourth archetype (never decided). **Armor split into three pieces with a defense-rune socket each: decided and measured 2026-11-20** (rules.md 5.4, powers-and-runes.md 2.1 and 8.5); **weapon types decided and measured 2026-11-20** (two-handed +4 damage −1 accuracy no shield; finesse −2 damage +1 accuracy; a rune list per type; rules.md 5.4, powers-and-runes.md 2.2 and 8.6); respec and multiclass are still open (a fourth archetype: drop).
 
 ### 2.3 Races and auras
 
