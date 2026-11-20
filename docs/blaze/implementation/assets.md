@@ -26,6 +26,7 @@ SVG into a resource dictionary as `StreamGeometry`); **raster** (PNG or WebP in 
 | F4 | Alegreya Sans 500 | font | Google Fonts (SIL OFL) | labels | M1.3 | needed |
 | F5 | Alegreya Sans 700 | font | Google Fonts (SIL OFL) | numbers, emphasis | M1.3 | needed |
 | F6 | OFL licence text for F1–F5 | text | Google Fonts | shipped with the client | M1.3 | needed |
+| F7 | Alegreya Sans 400 italic | font | Google Fonts (SIL OFL) | voice lines, chips, statuses (italic 13–15 on DSKit, DSFrames) | M1.3 | needed (found in M1.2) |
 
 ## Design-system shapes (geometry)
 

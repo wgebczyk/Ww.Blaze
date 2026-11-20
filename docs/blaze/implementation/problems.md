@@ -7,7 +7,7 @@ what to do. When a problem is solved, set its status to `solved` with the step a
 |---|---|---|---|
 | P1 | Avalonia on .NET 11 | M1.1 | solved 2026-11-20: Avalonia 12.1.5 |
 | P2 | CSS effects have no direct Avalonia equivalent | M1.4–M1.11 | open |
-| P3 | No image export of the canvas | M1.2, M1.12 | open |
+| P3 | No image export of the canvas | M1.2, M1.12 | settled 2026-11-20: view boards in the browser pane (needs the user's sign-in once) |
 | P4 | The engine is one bot loop | M2.3 | open |
 | P5 | `System.Random` cannot be saved | M2.2, M3.3 | open |
 | P6 | Room size and doors differ from the simulator | M1.8, M2.6 | open (size settled by D6; doors D17) |
@@ -43,6 +43,12 @@ accepts small ones.
 The canvas renders `.dc.html` files with its own runtime on claude.ai; the files cannot be opened locally. Reference images for
 side-by-side checks need either screenshots of each artboard in the browser (the user signed in; each board has an
 `#artboard-<name>` link) or a manual export by the user. M1.2 picks one and records it.
+
+**Settled in M1.2 (2026-11-20).** A board is viewed in the Claude desktop app's browser pane at
+`https://claude.ai/artifact/NUWvtUb2bNXKqojT2XfqTe#artboard-<Name>` (for example `#artboard-DSFrames`) and screenshotted there next to a
+headless render of the app. The pane showed "Sign in to view this page", so the **user signs in once in the pane** (its sign-ins
+persist); until then M1.4 and later compare against the board source and geometry values in `docs/design/tokens.md`. Fallback: the user
+exports or screenshots boards by hand. Locally saved `.dc.html` files cannot be rendered (they need the canvas runtime).
 
 D10 (2026-11-20): the boards are read from the canvas each session and not copied into the repo. So any screenshots are working
 files in the session's scratch folder, and each step records the canvas version it used. Risk: the canvas changes during a
