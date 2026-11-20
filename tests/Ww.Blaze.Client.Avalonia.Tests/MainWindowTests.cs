@@ -7,12 +7,12 @@ namespace Ww.Blaze.Client.Avalonia.Tests;
 public class MainWindowTests
 {
     [AvaloniaFact]
-    public void Window_opens_with_an_empty_screen_host()
+    public void Window_opens_with_the_shell_and_the_combat_screen()
     {
         var window = new MainWindow();
         window.Show();
 
-        Assert.Null(window.Shell.ScreenHost.Content);
+        Assert.IsType<Ww.Blaze.Client.Avalonia.Controls.BzCombatScreen>(window.Shell.ScreenHost.Content);
         Assert.Equal(1280, window.MinWidth);
         Assert.Equal("Blaze", window.Title);
     }

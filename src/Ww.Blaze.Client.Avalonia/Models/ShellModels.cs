@@ -23,9 +23,10 @@ public sealed record RailFooterModel(string Label, string Value);
 
 public sealed record PartyRailModel(int PartyLevel, IReadOnlyList<HeroTileModel> Heroes, RailFooterModel Footer);
 
+/// <summary>Top bar state. The loot and essence counters are shown only on screens that have them (Dungeon, World); Combat has none.</summary>
 public sealed record TopBarModel(
     string Breadcrumb,
-    string LootLabel,
-    int Loot,
-    string EssenceLabel,
-    int Essence);
+    string? LootLabel = null,
+    int Loot = 0,
+    string? EssenceLabel = null,
+    int Essence = 0);

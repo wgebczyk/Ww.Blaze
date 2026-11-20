@@ -138,16 +138,10 @@ public sealed class BzTopBar : UserControl
         var crumb = new TextBlock { Text = m.Breadcrumb, Classes = { "voice" }, FontSize = 16, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 3) };
         var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18, VerticalAlignment = VerticalAlignment.Center, Children = { mark, crumb } };
 
-        var right = new StackPanel
-        {
-            Orientation = Orientation.Horizontal, Spacing = 28, VerticalAlignment = VerticalAlignment.Center,
-            Children =
-            {
-                Counter(m.LootLabel, Coin(), m.Loot),
-                Counter(m.EssenceLabel, EssenceGem(), m.Essence),
-                new BzButton { Content = "Menu", Kind = ButtonKind.Ghost, Size = ButtonSize.Small },
-            },
-        };
+        var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 28, VerticalAlignment = VerticalAlignment.Center };
+        if (m.LootLabel is not null) right.Children.Add(Counter(m.LootLabel, Coin(), m.Loot));
+        if (m.EssenceLabel is not null) right.Children.Add(Counter(m.EssenceLabel, EssenceGem(), m.Essence));
+        right.Children.Add(new BzButton { Content = "Menu", Kind = ButtonKind.Ghost, Size = ButtonSize.Small });
 
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(48, 0) };
         row.Children.Add(left);

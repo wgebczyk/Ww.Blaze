@@ -1,0 +1,49 @@
+namespace Ww.Blaze.Client.Avalonia.Models;
+
+/// <summary>State of one action chip in the turn bar. Used actions are struck out; Unavailable ones (no minor action power) are dim.</summary>
+public enum ActionChipState { Ready, Used, Unavailable }
+
+public enum ActionKind { Move, Standard, Minor, Reaction }
+
+public enum PowerSlotState { Available, Selected, Used }
+
+/// <summary>A power slot 1-4 of the turn bar: the icon path (24 px grid), state and rune sockets (filled = socketed).</summary>
+public sealed record PowerSlotModel(int Number, string IconPath, PowerSlotState State, int Sockets, int SocketsFilled, string HoverId);
+
+/// <summary>Everything the turn bar shows (TurnBar and TurnBarStates boards). A plain object; the live one comes from the server's legal actions (M2.10).</summary>
+public sealed record TurnBarModel(
+    string HeroLetter,
+    string HeroTint,
+    ActionChipState Move,
+    ActionChipState Standard,
+    ActionChipState Minor,
+    ActionChipState Reaction,
+    IReadOnlyList<PowerSlotModel> Powers,
+    bool SurgeAvailable,
+    int SurgesLeft,
+    string? LostTitle = null,
+    string? LostText = null);
+
+public sealed record TargetRowModel(string Name, string Text, bool HasLineOfSight);
+
+/// <summary>The targeting panel: the creatures in the aimed area with hit chance, or "no line of sight"; Cancel and Confirm.</summary>
+public sealed record TargetsModel(string Heading, IReadOnlyList<TargetRowModel> Rows);
+
+public enum LogTone { Hit, Miss, Hurt, Note, Good }
+
+public sealed record LogRowModel(string Text, string Result, LogTone Tone, string HoverId);
+
+/// <summary>The combat log: rows of one round, newest last; the dice go in the tip, the consequence in the long hover.</summary>
+public sealed record CombatLogModel(int Round, IReadOnlyList<LogRowModel> Rows);
+
+/// <summary>A reaction the player is asked about (ReactionPrompt board).</summary>
+public sealed record ReactionPromptModel(string HeroName, string ReactionName, string Situation);
+
+public sealed record CombatScreenModel(
+    int Round,
+    string RoomLabel,
+    TurnBarModel TurnBar,
+    CombatGridState Grid,
+    TargetsModel? Targets,
+    CombatLogModel Log,
+    ReactionPromptModel? Reaction = null);

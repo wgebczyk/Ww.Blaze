@@ -201,3 +201,17 @@ layout at 1280 × 720, 1920 × 1200 and 2560 × 1440 (rail edge follows the scal
 - Chip placement (hit chance beside the attacker, "no LOS" at a hidden square, move chip beside the destination) follows the board's offsets, scaled;
   it can overlap tokens, to be tuned against the live Combat screen (M1.9).
 - Not checked against the board pixel for pixel (P3: sign-in; and the grid is 16 × 16 against the board's 12 × 12 anyway).
+
+**M1.9 notes (2026-11-20).** `BzCombatScreen` (`Controls/CombatScreen.cs`) from `CombatIlluminated`, with `BzTurnBar` (`Controls/TurnBar.cs`: action chips, move, four
+power slots with rune sockets, surge, end turn, stunned or down overlay), `BzTargetsPanel` (Current Level 2 frame, locked row for "no line of sight",
+Cancel as Ghost and Confirm as the one primary), `BzCombatLog` (Level 1 rows with hover ids: dice in the tip, consequence in the long hover),
+`BzMapKey`, `BzRoomMarker` and `BzReactionPrompt` (as the ReactionPrompt board shows it, the earlier Clean look: D4). Mock view models in
+`Mock/MockCombatScreen.cs`; state records in `Models/CombatScreenModels.cs`; extra mock strings in `MockStrings`. The window now opens on the Combat
+screen (breadcrumb without counters; the rail footer shows the round). Renders: `combat-screen.png`, `combat-reaction.png`, `turnbar-*.png` (7 states).
+- **Turn bar states:** Start, Moved, Attacked, Surge used, Stunned, Dazed (same look as Start; the board changes only the tips), Down. Reaction used (a state on the
+  `TurnBar` board but not on `TurnBarStates`) is the chip state Used and is covered by the model, not by a mock case.
+- **Not built:** hover tips on turn bar slots are generic ("Power 1."): real power text comes with Content (M2). The turn bar is Clean-styled (D4); its
+  conversion is M5.6. Targeting rows are not interactive yet, nor is anything else on the screen (M2.10). Rail tile hover tips (HP, aura, Wounds) still missing.
+- **Log:** shows the mock round's six rows; the "latest 20-25 rows" rule (and scrolling) is for the live log, M2.10.
+- **Differences from the board to look at in the live check:** the grid is 16 × 16 at 32 px in the board's 770 × 626 field, so it sits in the same place with a
+  larger wall ring; the side labels use my offsets; the board's targeting heading text is "TARGETS IN THE AREA" in ember and so is mine.

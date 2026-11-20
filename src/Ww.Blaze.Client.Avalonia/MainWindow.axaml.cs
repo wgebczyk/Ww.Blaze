@@ -9,7 +9,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        Shell = new AppShell(MockShell.TopBar, MockShell.Rail());
+        Shell = new AppShell(MockCombatScreen.TopBar, MockCombatScreen.Rail());
+        Shell.ScreenHost.Content = new BzCombatScreen(MockCombatScreen.Screen());
         Content = Shell;
     }
 

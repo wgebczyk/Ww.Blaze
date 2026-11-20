@@ -45,8 +45,33 @@ internal static class MockStrings
         Status("blinded", "Blinded", "Blinded: attacks have a penalty. Save ends.", null);
         Status("dominated", "Dominated", "Dominated: acts for the other side. Save ends.", null);
         Status("marked", "Marked", "Marked: takes a penalty on attacks against others.", "Until the end of the marker's next turn.");
+        Tip("turn.move", "Move up to your speed, 7 squares.", "Moves go in 8 directions. A diagonal costs 1 but cannot cut a wall corner. Rubble costs 2 per tile. Allies can be passed, enemies block the way.");
+        Tip("turn.standard", "One standard action: an attack, or a surge.", "Using a surge costs the standard action. You may do it once per fight.");
+        Tip("turn.minor", "No minor action power. Only a power with the Minor action rune can use it.", "A minor action comes in addition to your standard action and does not use your move.");
+        Tip("turn.reaction", "One reaction per round.", "It covers every reaction power you have. It can happen on anyone's turn, and resets at the start of your turn.");
+        Tip("turn.movebutton", "Move: pick a square to walk to.", null);
+        Tip("turn.surge", "Use a surge: heal 25% of max HP as your standard action.", "Once per hero per fight. A hero who is down cannot do it. The surge comes out of the shared pool.");
+        Tip("turn.surge.used", "Isolde already used her surge this fight.", "Each hero may use one surge per fight.");
+        Tip("turn.end", "End turn.", null);
+        Tip("power.1", "Power 1.", null); Tip("power.2", "Power 2.", null); Tip("power.3", "Power 3, selected.", null); Tip("power.4", "Power 4, used this fight.", null);
+        Tip("reaction.once", "Orm has not used his reaction this round.", "Any reaction power counts: using one now means no other reaction until his next turn.");
+        Tip("key.wall", "Wall: blocks movement and sight.", null); Tip("key.door", "Door: where the party enters.", null);
+        Tip("key.rubble", "Rubble: costs 2 to cross.", null); Tip("key.reach", "Reach: squares you can walk to.", null);
+        Tip("key.area", "Area: squares an attack covers.", null); Tip("key.hatched", "Hatched: no line of sight, or an enemy aura.", null);
+        Tip("log.1", "Cinder Brute attacks Brann: d20 11 + 7 against Reflex 15, hit.", "15 damage.");
+        Tip("log.2", "Orm attacks the Cinder Brute: d20 14 + 6 against Reflex 16, hit.", "13 damage.");
+        Tip("log.3", "Kess attacks the Cinder Acolyte: d20 4 + 6 against Reflex 14, miss.", null);
+        Tip("log.4", "Brann uses Provoke.", "Enemies in range have -2 on attacks against anyone but Brann.");
+        Tip("log.5", "Cinder Acolyte attacks Isolde: d20 12 + 5 against Reflex 14, hit.", "11 damage. Isolde is Dazed.");
+        Tip("log.6", "Isolde saves against Dazed: d20 13, saved.", "Dazed ends.");
         UiStrings.Set("wounds.tip", "2 Wounds: max HP is lower until cured.");
         UiStrings.Set("wounds.detail", "Each Wound takes 10% of base HP off the maximum. Cure them at the temple, or in town for a fee. A hero holds at most 3.");
+    }
+
+    private static void Tip(string id, string tip, string? detail)
+    {
+        UiStrings.Set(id + ".tip", tip);
+        if (detail is not null) UiStrings.Set(id + ".detail", detail);
     }
 
     private static void Status(string id, string name, string tip, string? detail)
