@@ -12,9 +12,8 @@ public class MainWindowTests
         var window = new MainWindow();
         window.Show();
 
-        var host = window.FindControl<ContentControl>("ScreenHost");
-        Assert.NotNull(host);
-        Assert.Null(host!.Content);
+        Assert.Null(window.Shell.ScreenHost.Content);
+        Assert.Equal(1280, window.MinWidth);
         Assert.Equal("Blaze", window.Title);
     }
 }

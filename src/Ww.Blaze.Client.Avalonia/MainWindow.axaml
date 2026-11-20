@@ -1,7 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="Ww.Blaze.Client.Avalonia.MainWindow"
-        Title="Blaze" Width="1600" Height="900">
-  <!-- Screen host: empty until M1.7 (shell) and M1.9 (Combat screen). -->
-  <ContentControl x:Name="ScreenHost" />
+        Title="Blaze" Width="1600" Height="900" MinWidth="1280" MinHeight="720"
+        Background="{DynamicResource BzGroundBrush}">
+  <!-- Content is the AppShell, set in code: it needs the mock view models (D1) until the live ones exist (M2.10). -->
 </Window>

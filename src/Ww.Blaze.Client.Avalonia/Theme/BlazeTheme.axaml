@@ -59,6 +59,23 @@
     <Color x:Key="BzPrimaryBottomColor">#c9601f</Color>
     <SolidColorBrush x:Key="BzPrimaryBottomBrush" Color="{StaticResource BzPrimaryBottomColor}" />
 
+    <!-- Shell chrome (DungeonIlluminated): top bar and rail lines, gradients, screen glow. -->
+    <Color x:Key="BzChromeLineColor">#4a3d22</Color>
+    <SolidColorBrush x:Key="BzChromeLineBrush" Color="{StaticResource BzChromeLineColor}" />
+    <LinearGradientBrush x:Key="BzTopBarBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+      <GradientStop Offset="0" Color="#1d1712" />
+      <GradientStop Offset="1" Color="#14110f" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="BzRailBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+      <GradientStop Offset="0" Color="#1d1712" />
+      <GradientStop Offset="1" Color="#16120e" />
+    </LinearGradientBrush>
+    <RadialGradientBrush x:Key="BzScreenBrush" Center="50%,30%" GradientOrigin="50%,30%" RadiusX="90%" RadiusY="70%">
+      <GradientStop Offset="0" Color="#221a12" />
+      <GradientStop Offset="0.7" Color="#14110f" />
+      <GradientStop Offset="1" Color="#14110f" />
+    </RadialGradientBrush>
+
     <RadialGradientBrush x:Key="BzPanelGradientBrush" Center="30%,0%" GradientOrigin="30%,0%" RadiusX="120%" RadiusY="90%">
       <GradientStop Offset="0" Color="#33291d" />
       <GradientStop Offset="0.6" Color="#1d1712" />

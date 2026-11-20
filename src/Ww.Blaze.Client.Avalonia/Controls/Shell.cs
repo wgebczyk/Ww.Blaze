@@ -1,0 +1,229 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Documents;
+using Avalonia.Controls.Shapes;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Ww.Blaze.Client.Avalonia.Models;
+
+namespace Ww.Blaze.Client.Avalonia.Controls;
+
+internal static class ShellRes
+{
+    public static IBrush Brush(string name) => (IBrush)Application.Current!.FindResource($"Bz{name}Brush")!;
+}
+
+/// <summary>One hero in the party rail (DungeonIlluminated): a Level 2 frame, Current for the active hero, with portrait, name,
+/// class and level, HP bar and numbers, status row and Wound pips.</summary>
+public sealed class BzHeroTile : UserControl
+{
+    public const double TileWidth = 264;
+
+    public BzHeroTile(HeroTileModel m)
+    {
+        Model = m;
+        Width = TileWidth;
+        var frame = new BzFrame
+        {
+            Level = 2,
+            State = m.IsDown ? FrameState.Locked : m.IsActive ? FrameState.Current : FrameState.Normal,
+            Padding = new Thickness(8, 8, 12, 6),
+        };
+
+        var name = new TextBlock { Text = m.Name, Classes = { "frame-title" }, FontSize = 20, LineHeight = 23, TextTrimming = TextTrimming.CharacterEllipsis };
+        var cls = new TextBlock { Text = $"{m.ClassName} · level {m.Level}", Classes = { "voice" }, FontSize = 13, LineHeight = 16 };
+
+        var hpText = new TextBlock { FontSize = 14, VerticalAlignment = VerticalAlignment.Center };
+        hpText.Inlines!.Add(new Run(m.Hp.ToString()) { FontWeight = FontWeight.Bold, Foreground = ShellRes.Brush("Parchment") });
+        hpText.Inlines.Add(new Run("/" + m.MaxHp) { Foreground = ShellRes.Brush("Muted") });
+        var bar = new BzBar { Fraction = m.HpFraction, Height = 9, VerticalAlignment = VerticalAlignment.Center };
+        var hpRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 3, 0, 0), ColumnSpacing = 6 };
+        hpRow.Children.Add(bar);
+        Grid.SetColumn(hpText, 1);
+        hpRow.Children.Add(hpText);
+
+        var text = new StackPanel { Children = { name, cls, hpRow } };
+        var top = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 10 };
+        top.Children.Add(new BzPortrait { ClassBrush = new SolidColorBrush(Color.Parse(m.PortraitColour)), VerticalAlignment = VerticalAlignment.Center, Size = 46 });
+        Grid.SetColumn(text, 1);
+        top.Children.Add(text);
+
+        var statuses = new BzStatusRow { Statuses = m.Statuses, VerticalAlignment = VerticalAlignment.Bottom };
+        var pips = new BzPips { Total = 3, Filled = m.Wounds, Shape = PipShape.Drop, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 4) };
+        var bottom = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 6, 0, 0), MinHeight = 22, ColumnSpacing = 6 };
+        bottom.Children.Add(statuses);
+        Grid.SetColumn(pips, 1);
+        bottom.Children.Add(pips);
+
+        frame.Content = new StackPanel { Children = { top, bottom } };
+        Content = frame;
+    }
+
+    public HeroTileModel Model { get; }
+}
+
+/// <summary>The party rail: header, a tile per hero, empty slots dashed, and a footer row that changes with the mode.</summary>
+public sealed class BzPartyRail : UserControl
+{
+    public const double RailWidth = 288;
+
+    public BzPartyRail(PartyRailModel m)
+    {
+        Width = RailWidth;
+        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(4, 0) };
+        header.Children.Add(new TextBlock
+        {
+            Text = "Party",
+            FontFamily = (FontFamily)Application.Current!.FindResource("BzTitleFont")!,
+            FontWeight = FontWeight.Bold, FontSize = 23, LineHeight = 27,
+            Foreground = ShellRes.Brush("Ember"),
+        });
+        var level = new TextBlock { Text = $"Level {m.PartyLevel}", Classes = { "voice" }, FontSize = 14, VerticalAlignment = VerticalAlignment.Bottom };
+        Grid.SetColumn(level, 1);
+        header.Children.Add(level);
+
+        var tiles = new StackPanel { Spacing = 12 };
+        foreach (var h in m.Heroes) tiles.Children.Add(new BzHeroTile(h));
+
+        var footer = new BzFrame
+        {
+            Level = 1,
+            Width = BzHeroTile.TileWidth,
+            Padding = new Thickness(12, 8),
+            Content = FooterRow(m.Footer),
+        };
+
+        var root = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto"), RowSpacing = 12, Margin = new Thickness(12, 16) };
+        root.Children.Add(header);
+        Grid.SetRow(tiles, 1);
+        root.Children.Add(tiles);
+        Grid.SetRow(footer, 3);
+        root.Children.Add(footer);
+
+        Content = new Border
+        {
+            Background = ShellRes.Brush("Rail"),
+            BorderBrush = ShellRes.Brush("ChromeLine"),
+            BorderThickness = new Thickness(0, 0, 1, 0),
+            Child = root,
+        };
+    }
+
+    private static Control FooterRow(RailFooterModel f)
+    {
+        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        g.Children.Add(new TextBlock { Text = f.Label, FontSize = 15, Foreground = ShellRes.Brush("Muted"), VerticalAlignment = VerticalAlignment.Center });
+        var v = new TextBlock { Text = f.Value, FontSize = 19, FontWeight = FontWeight.Bold, Foreground = ShellRes.Brush("Parchment") };
+        Grid.SetColumn(v, 1);
+        g.Children.Add(v);
+        return g;
+    }
+}
+
+/// <summary>The top bar: game mark, breadcrumb, loot and essence counters, Menu button. No Journal button (decision D15).</summary>
+public sealed class BzTopBar : UserControl
+{
+    public const double BarHeight = 64;
+
+    public BzTopBar(TopBarModel m)
+    {
+        Height = BarHeight;
+        var mark = new TextBlock
+        {
+            Text = "Blaze",
+            FontFamily = (FontFamily)Application.Current!.FindResource("BzTitleFont")!,
+            FontWeight = FontWeight.Bold, FontSize = 30, LineHeight = 34, LetterSpacing = 1.2,
+            Foreground = ShellRes.Brush("Ember"),
+        };
+        var crumb = new TextBlock { Text = m.Breadcrumb, Classes = { "voice" }, FontSize = 16, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 3) };
+        var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18, VerticalAlignment = VerticalAlignment.Center, Children = { mark, crumb } };
+
+        var right = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 28, VerticalAlignment = VerticalAlignment.Center,
+            Children =
+            {
+                Counter(m.LootLabel, Coin(), m.Loot),
+                Counter(m.EssenceLabel, EssenceGem(), m.Essence),
+                new BzButton { Content = "Menu", Kind = ButtonKind.Ghost, Size = ButtonSize.Small },
+            },
+        };
+
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(48, 0) };
+        row.Children.Add(left);
+        Grid.SetColumn(right, 1);
+        row.Children.Add(right);
+
+        Content = new Border
+        {
+            Background = ShellRes.Brush("TopBar"),
+            BorderBrush = ShellRes.Brush("ChromeLine"),
+            BorderThickness = new Thickness(0, 0, 0, 1),
+            Child = row,
+        };
+    }
+
+    private static Control Counter(string label, Control icon, int value) => new StackPanel
+    {
+        Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center,
+        Children =
+        {
+            new TextBlock { Text = label, FontSize = 17, Foreground = ShellRes.Brush("Muted"), VerticalAlignment = VerticalAlignment.Center },
+            icon,
+            new TextBlock { Text = value.ToString(), FontSize = 17, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center },
+        },
+    };
+
+    /// <summary>Loot: a gold ring, 18 px (circle r 6.5 on a 16 grid, stroke 2).</summary>
+    private static Control Coin() => new Ellipse
+    {
+        Width = 14.6, Height = 14.6, Margin = new Thickness(1.7), StrokeThickness = 2.25,
+        Stroke = ShellRes.Brush("Gold"), VerticalAlignment = VerticalAlignment.Center,
+    };
+
+    /// <summary>Essence: a cyan diamond, 18 px.</summary>
+    private static Control EssenceGem() => new Polygon
+    {
+        Width = 18, Height = 18, Fill = ShellRes.Brush("Cyan"), VerticalAlignment = VerticalAlignment.Center,
+        Points = [new Point(9, 1.1), new Point(15.75, 9), new Point(9, 16.9), new Point(2.25, 9)],
+    };
+}
+
+/// <summary>
+/// The shell: a fixed 1600 × 900 layout scaled uniformly to the window and letterboxed (decision D3). Top bar over a party rail
+/// and the screen host. Screens go into <see cref="ScreenHost"/>.
+/// </summary>
+public sealed class AppShell : UserControl
+{
+    public const double LogicalWidth = 1600;
+    public const double LogicalHeight = 900;
+
+    public AppShell(TopBarModel topBar, PartyRailModel rail)
+    {
+        ScreenHost = new ContentControl();
+        var grid = new Grid
+        {
+            Width = LogicalWidth, Height = LogicalHeight,
+            Background = ShellRes.Brush("Screen"),
+            RowDefinitions = new RowDefinitions($"{BzTopBar.BarHeight},*"),
+            ColumnDefinitions = new ColumnDefinitions($"{BzPartyRail.RailWidth},*"),
+        };
+        var bar = new BzTopBar(topBar);
+        Grid.SetColumnSpan(bar, 2);
+        grid.Children.Add(bar);
+        var railControl = new BzPartyRail(rail);
+        Grid.SetRow(railControl, 1);
+        grid.Children.Add(railControl);
+        Grid.SetRow(ScreenHost, 1);
+        Grid.SetColumn(ScreenHost, 1);
+        grid.Children.Add(ScreenHost);
+
+        Content = new Border
+        {
+            Background = ShellRes.Brush("Ground"),
+            Child = new Viewbox { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.Both, Child = grid },
+        };
+    }
+
+    public ContentControl ScreenHost { get; }
+}

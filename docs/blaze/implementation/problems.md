@@ -173,3 +173,17 @@ on the M1.6 list: click to pin (comes with the creature card, M1.10). Not checke
 and focus, not 2.5 s of wall clock). Status row: `BzStatusRow` / `BzStatusChip`; the board's three cases plus a fourth (more than six: first five
 and `+N`) render in `StatusPage`. Icon-to-status pairing is by order on the board (Slowed, Immobilized, Dazed, Weakened, Stunned, Blinded,
 Dominated, Marked); tips for statuses without text on the board (Immobilized, Dazed, Blinded, Dominated) come from the legend lines.
+
+**M1.7 notes (2026-11-20).** Built from `DungeonIlluminated` (top bar and rail) with the mock view models in `Mock/MockShell.cs` and plain
+state records in `Models/ShellModels.cs`. `AppShell` is a 1600 × 900 grid in a `Viewbox` (uniform, letterboxed on Ground); tests check the
+layout at 1280 × 720, 1920 × 1200 and 2560 × 1440 (rail edge follows the scale) and render each to PNG. Minimum window size 1280 × 720
+(scale 0.8, 12 px captions become about 10 px).
+- Tile: Level 2 frame (Current for the active hero), portrait 46 px (`BzPortrait.Size`), name 20, class line 13 italic, HP bar 9 px with
+  `49/68`, status row, three Wound drops. The old (Clean) `PartyRail` board has a "DOWN" tag; the Illuminated board shows no downed hero, so a
+  downed hero is drawn as a Locked frame (my guess, not on a board). Empty slots (dashed "Empty") and the prologue's "A hero joins at level n"
+  text are not built yet: M5.4.
+- Footer: Level 1 frame, label and bold value (surge pool in the dungeon). The mode-dependent footers (Wounds in party for world and
+  town, prologue) come with their screens.
+- Colours added to the theme (not among the 13): chrome line `#4a3d22`, top bar and rail gradients, screen glow (`BzChromeLine`, `BzTopBar`,
+  `BzRail`, `BzScreen`).
+- Hero tile hover tips (HP, aura, Wounds) are not wired yet; the strings and the aura line come with the Combat screen (M1.9).

@@ -117,7 +117,7 @@ public class BzBar : Control
     public static string HealthColour(double fraction) => fraction > 0.5 ? "Green" : fraction > 0.25 ? "Gold" : "Red";
 
     protected override Size MeasureOverride(Size available) =>
-        new(double.IsInfinity(available.Width) ? 200 : available.Width, 12);
+        new(double.IsInfinity(available.Width) ? 200 : available.Width, Math.Min(12, available.Height));
 
     public override void Render(DrawingContext ctx)
     {
@@ -241,14 +241,25 @@ public class BzPortrait : Control
 
     private static readonly Geometry Bust = Geometry.Parse("M7 54 C7 41 16 35.5 27 35.5 C38 35.5 47 41 47 54 Z");
 
-    static BzPortrait() => AffectsRender<BzPortrait>(ClassBrushProperty);
+    public static readonly StyledProperty<double> SizeProperty = AvaloniaProperty.Register<BzPortrait, double>(nameof(Size), 58);
+
+    static BzPortrait()
+    {
+        AffectsRender<BzPortrait>(ClassBrushProperty, SizeProperty);
+        AffectsMeasure<BzPortrait>(SizeProperty);
+    }
+
+    /// <summary>Edge length in px: 58 in the kit, 46 in the party rail. Everything scales with it.</summary>
+    public double Size { get => GetValue(SizeProperty); set => SetValue(SizeProperty, value); }
 
     public IBrush? ClassBrush { get => GetValue(ClassBrushProperty); set => SetValue(ClassBrushProperty, value); }
 
-    protected override Size MeasureOverride(Size available) => new(58, 58);
+    protected override Size MeasureOverride(Size available) => new(Size, Size);
 
     public override void Render(DrawingContext ctx)
     {
+        var k0 = Size / 58;
+        using var scale = ctx.PushTransform(Matrix.CreateScale(k0, k0));
         var box = new Rect(0, 0, 58, 58);
         ctx.DrawGeometry(this.Brush("Gold"), null, Kit.CutCorners(box, 0, 8));
         ctx.DrawGeometry(this.Brush("FrameGap"), null, Kit.CutCorners(box, 2, 6));
