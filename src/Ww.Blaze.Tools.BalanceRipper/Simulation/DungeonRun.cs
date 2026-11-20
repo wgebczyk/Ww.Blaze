@@ -11,7 +11,7 @@ public sealed record DungeonConfig(
     int FreeSurgesPerFight = 1,       // party-wide, available after each fight, not banked
     double PoolSurgesPerHero = 5.0,   // per level, shared by the party, spent only between fights
     double BossRewardFactor = 3.0,    // boss reward = boss encounter cost x factor
-    double BossBudgetFactor = 0.5,    // boss encounter cost = party size x level cost x factor (0.5 = boss + 1 minion at 4 heroes)
+    double BossBudgetFactor = 0.0,    // boss encounter cost = party size x level cost x factor (0.5 = boss + 1 minion at 4 heroes)
     double RoomScale = 1.0,           // multiplies the number of monsters per room
     bool WoundsEnabled = true,        // a hero dropped to 0 HP gains a Wound (once per fight)
     double WoundPenalty = 0.10,       // each Wound lowers max HP by this part of the base HP
@@ -20,11 +20,19 @@ public sealed record DungeonConfig(
     bool OutAtCap = false,
     string Mix = "all",
     double VisitFeeFactor = 1.5,      // a town visit costs this x the level-typical creature cost, on top of the cure price (campaign); decided 2026-11-18: 1 to 2
-    double BossHpFactor = 1.25,       // boss HP = champion HP x this (decided 2026-11-18; it was 2)
+    double BossHpFactor = 1.0,       // boss HP = champion HP x this (decided 2026-11-18; it was 2)
     int BossActions = 2,              // attacks per turn of the boss, the extra ones do not move (decided 2026-11-18; it was 1)
     bool BossSaveAtStart = true,      // the boss also rolls its saves against statuses at the start of its turn (decided 2026-11-18)
     bool BossImmuneDominated = true,  // the boss cannot be Dominated; a Stun costs it at most one action (decided 2026-11-18)
-    bool BossBurstAtWill = false);    // the boss's Close burst with ongoing damage is at-will, not once per fight              // monster mix: all, ac, save (see DungeonFactory.Templates)           // true: a hero downed at the cap is out for the level; false (default): further downs add nothing
+    bool BossBurstAtWill = false,
+    int BossLevelOffset = -1,          // the level boss is a champion this many levels above the party (-1 = the rule, Baseline.BossLevelOffset)
+    double MonsterHpFactor = 1.0,     // room monsters have this share of the typical HP (and cost): minions for a party of 1 to 3 in the prologue
+    double BossRoomHpFactor = 1.0,
+    bool BossPartyDamage = true,
+    double MonsterDamageFactor = 1.0,
+    bool FinalBoss = false,           // the boss of a dungeon's last level: more HP, a second area attack, immune to Stunned and Dominated (boss-and-town.md 2.5)
+    double FinalBossHpFactor = -1,  // -1: the rule (Baseline.FinalBossHpFactor)
+    double FinalBossRewardFactor = 5.0); // hit damage of room monsters and the boss (prologue: weaker attackers while the party is short)   // the boss hits for the party's own damage tier (and ongoing value), not the tier of its higher level   // extra factor on the boss HP on top of BossHpFactor (prologue, per level)    // the boss's Close burst with ongoing damage is at-will, not once per fight              // monster mix: all, ac, save (see DungeonFactory.Templates)           // true: a hero downed at the cap is out for the level; false (default): further downs add nothing
 
 /// <summary>What the party does between rooms.</summary>
 /// <param name="ClearRooms">Rooms to clear before taking the boss door (at least <c>BossDoorAfter</c>).</param>
@@ -122,7 +130,7 @@ public static class DungeonRun
 
         if (!Fight(eff, hp, wounds, isOut, level.Boss.Enemies, rng, res, cfg, Refresh, boss: true))
             return Finish(EndState.WipedAtBoss);
-        res.Reward += level.Boss.Cost * cfg.BossRewardFactor;
+        res.Reward += level.Boss.Cost * (cfg.FinalBoss ? cfg.FinalBossRewardFactor : cfg.BossRewardFactor);
         return Finish(EndState.Completed);
     }
 

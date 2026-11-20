@@ -90,7 +90,7 @@ marks or positioning (Duelist Steady Stance and Poise, Scout Evasive Roll, Wizar
 
 ## 8. Needs checking
 
-1. **Upgrade value.** A socket is worth nothing without essence; check essence income against four extra sockets (powers-and-runes.md 5).
+1. ~~**Upgrade value.**~~ **Checked 2026-11-20** (powers-and-runes.md 5.4): essence income covers the four extra sockets (6 to 15 points of spend); with re-forging at the tier steps levels 18 to 20 are tight. No change.
 2. **Attack 6 at 26** adds an encounter power at the levels the simulator covers least; price it with the level-25+ weapon table.
 3. **Passive 2 at level 3** must stay small; the current level-5 passives (Slip Away, Warding Prayer, Steady Stance) may be too good
    for level 3 in Light and Cloth armor, where they fill the AC gap.

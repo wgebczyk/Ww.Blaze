@@ -31,12 +31,16 @@ const string Usage = """
         --free <n>      free surges per fight, party-wide (default 1)
         --pool <x>      pool surges per hero per level (default 5)
         --surge <x>     part of max HP a surge heals (default 0.25)
-        --boss <x>      boss encounter budget, x party cost (default 0.5)
+        --boss <x>      boss encounter budget, x party cost; minions are added only when the budget exceeds the boss (default 0: the boss comes alone)
         --roomscale <x> multiplies the monsters per room (default 1)
         --nowounds      switch the Wound rule off (a downed hero is just revived by a surge)
         --wound <x>     max HP lost per Wound, part of base HP (default 0.10); cap is 3
         --hardcap       a hero downed at 3 Wounds is out for the level until cured (default: a further down adds nothing)
         --cure <x>     price to cure one Wound, x level-typical creature cost (default 0.5)
+      --prologue        levels 1 to 5 as authored: the party grows from 1 hero to 4 (heroes join in --party order), minions, lighter boss, no Wounds, retry after a wipe;
+                        prints first-try completion and expected attempts per level (dungeon-runs.md 10; --runs default 1000)
+      --finalboss       the boss is the final boss of a dungeon: HP x --finalhp (default: 1.8 up to level 19, 1.3 from level 20), a second area attack, immune to Stunned and Dominated, reward 5 x
+      --plevel <spec>   with --prologue: override one level, level=rooms:minionHp:dmg:bossHp:actions:offset:budget:surge[:partySize] (repeatable)
       --campaign        like --dungeon, but the party plays --levels levels in a row (default 12; --runs = campaigns per row)
                         with Wounds carried over, comparing town-visit rules (--cure sets the price)
       --map <m>         battle field: rooms (default: random layouts with walls, rubble and line of sight, 32 per size) | empty (the earlier
@@ -47,11 +51,15 @@ const string Usage = """
       --diag <class>    count what the heroes of one class do (attacks, hits, damage, heals, reactions) per fight; prints after the run
       --smartheals      experiment: the bot holds an encounter heal until it would restore a full heal's worth (or until round 5)
       --visitfee <x>    campaign: every town visit costs x the level-typical creature cost on top of the cure price (default 1.5)
-      --bosshp <x>      boss HP = champion HP x this (default 1.25)
+      --bosshp <x>      boss HP = champion HP x this (default 1.0)
       --bossactions <n> attacks per turn of the boss; the extra ones do not move (default 2)
       --bosssave        the boss also rolls its saves against statuses at the start of its turn (default on; the boss is also immune to Dominated and a Stun costs it one action)
       --nobosssave      switch that off (no start-of-turn save, Dominated works)
       --oldboss         the boss of before 2026-11-18: HP x2, one action, no resistances
+      --bossoffset <n>  the level boss is a champion n levels above the party (default: +3 up to level 19, +6 from level 20; not capped at 30)
+      --monsterhp <x>   room monsters (and boss minions) have x of the typical HP and cost (default 1; minions for small parties)
+      --bosspartydamage the boss keeps the stats of its higher level but hits for the damage tier and ongoing value of the party level (default on)
+      --nobosspartydamage the boss hits for the damage tier of its own level
       --bossburst       the boss's Close burst with ongoing damage is at-will, not once per fight
       --powerties       experiment: a class power wins a tie with the basic attack (default: the basic attack, first in the list, wins)
       --attackcap <n>   experiment: attack bonus from other creatures (aura bonuses such as Rally plus ally buffs) capped at +n in total
@@ -94,18 +102,22 @@ const string Usage = """
 
 string? dataDir = null, csv = null, heroes = null;
 int runs = 1000, seed = 12345;
-bool runsSet = false, dungeon = false, probe = false, races = false, classes = false, parties = false, runesMode = false, dungeonClasses = false;
+bool runsSet = false, prologue = false, dungeon = false, probe = false, races = false, classes = false, parties = false, runesMode = false, dungeonClasses = false;
 int partySize = 4;
 string[]? only = null;
 int? threads = null;
 int level = 10, rooms = 10, door = 6, free = 1;
-double pool = 5.0, surge = 0.25, bossBudget = 0.5, roomScale = 1.0, woundPenalty = 0.10, woundCure = 0.5;
+double pool = 5.0, surge = 0.25, bossBudget = 0.0, roomScale = 1.0, woundPenalty = 0.10, woundCure = 0.5;
 bool noWounds = false, campaign = false, hardCap = false;
 int levels = 12;
 string party = "fighter,mage,rogue,fighter", dist = "balanced", mix = "all";
-double visitFee = 1.5, bossHp = 1.25;
+double visitFee = 1.5, bossHp = 1.0, monsterHp = 1.0;
+int bossOffset = -1;   // -1: the rule (Baseline.BossLevelOffset: +3 up to level 19, +6 from level 20)
+var plevels = new List<string>();
+bool finalBoss = false;
+double finalHp = -1;
 int bossActions = 2;
-bool bossSave = true, bossImmune = true, bossBurst = false;
+bool bossPartyDamage = true, bossSave = true, bossImmune = true, bossBurst = false;
 
 try
 {
@@ -140,7 +152,11 @@ try
             case "--bossactions": bossActions = int.Parse(Next()); break;
             case "--bosssave": bossSave = true; break;
             case "--nobosssave": bossSave = false; bossImmune = false; break;
-            case "--oldboss": bossHp = 2.0; bossActions = 1; bossSave = false; bossImmune = false; break;
+            case "--oldboss": bossHp = 2.0; bossActions = 1; bossBudget = 0.5; bossOffset = 3; bossPartyDamage = false; bossSave = false; bossImmune = false; break;
+            case "--bossoffset": bossOffset = int.Parse(Next()); break;
+            case "--monsterhp": monsterHp = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
+            case "--bosspartydamage": bossPartyDamage = true; break;
+            case "--nobosspartydamage": bossPartyDamage = false; break;
             case "--bossburst": bossBurst = true; break;
             case "--powerties": Encounter.PreferPowers = true; break;
             case "--attackcap": AllyEffects.AttackCap = int.Parse(Next()); break;
@@ -211,6 +227,10 @@ try
             case "--nopassives": Passives.Enabled = false; break;
             case "--noauras": AuraEngine.Enabled = false; break;
             case "--dungeon": dungeon = true; break;
+            case "--finalboss": finalBoss = true; break;
+            case "--finalhp": finalHp = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
+            case "--plevel": plevels.Add(Next()); break;
+            case "--prologue": dungeon = true; prologue = true; break;
             case "--campaign": dungeon = true; campaign = true; break;
             case "--levels": levels = int.Parse(Next()); break;
             case "--probe":dungeon = true; probe = true; break;
@@ -257,7 +277,13 @@ if (dungeon)
         var builds = DungeonFactory.Party(level, party.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries), distribution);
         var cfg = new DungeonConfig(level, rooms, Math.Min(door, rooms), surge, free, pool, BossBudgetFactor: bossBudget, RoomScale: roomScale,
             WoundsEnabled: !noWounds, WoundPenalty: woundPenalty, WoundCureFactor: woundCure, OutAtCap: hardCap, Mix: mix,
-            VisitFeeFactor: visitFee, BossHpFactor: bossHp, BossActions: bossActions, BossSaveAtStart: bossSave, BossImmuneDominated: bossImmune, BossBurstAtWill: bossBurst);
+            VisitFeeFactor: visitFee, BossHpFactor: bossHp, BossActions: bossActions, BossSaveAtStart: bossSave, BossImmuneDominated: bossImmune, BossBurstAtWill: bossBurst, BossLevelOffset: bossOffset, BossPartyDamage: bossPartyDamage, MonsterHpFactor: monsterHp, FinalBoss: finalBoss, FinalBossHpFactor: finalHp);
+        if (prologue)
+        {
+            if (!runsSet) runs = 1000;
+            PrologueReport.Run(cfg, party.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries), PrologueReport.Override(PrologueReport.Default, plevels), distribution, runs, seed, threads, Console.Out);
+            return 0;
+        }
         if (campaign)
         {
             DungeonReport.RunCampaign(cfg, builds, levels, runsSet ? runs : 200, seed, threads, Console.Out);

@@ -103,6 +103,39 @@ This keeps "how many fights to afford the next rune" about constant across level
 | Move to the stash | town | free |
 | Break a rune | town | returns **50 %** of its forge price as essence *(tunable)* |
 
+### 5.4 Income against the four Upgrade sockets (checked 2026-11-20, roadmap item 21)
+
+Paper model, not simulated (the simulator has no essence). Income per level of a party of 4 on the short route (6 rooms and the boss, the 2026-11-20 boss rule,
+dungeon-runs.md 6.4): 1.37 creatures per room at cost ÷ 4 each, plus the boss at × 5, counted at 90 % completion, from level 6 (prologue income ignored).
+Spending: the socket tables of level-progression.md 3 (base sockets 2, 1, 2, 5 and 6 at levels 1, 5, 10, 20 and 26; Upgrades +1 each at levels 8, 12, 18 and 23),
+four heroes, each socket filled once at the tier price of its level (weight × 4 below level 10, × 12 from 10 to 15, × 41 from 16), average rune weight 1, 2 or 3.
+
+| Level | Income per level (short route) | One rune, weight 2 (4 heroes ≈ one Upgrade socket for the party) | As a share of one level's income |
+|---|---|---|---|
+| 8 | 115 | 8 | 28 % |
+| 12 | 209 | 24 | 46 % |
+| 18 | 498 | 82 | 66 % |
+| 23 | 939 | 82 | 35 % |
+
+Cumulative spend as a share of cumulative income, weight 2 (sockets filled once, no re-forging): at levels 10, 20 and 30 the base sockets alone take 55, 48 and 27 %, and the four
+Upgrade sockets add **6 to 15 points** (the party's 16 Upgrade runes cost 784 against 14 457 earned by level 30). Weight 1 adds 3 to 8 points, weight 3 adds 8 to 24.
+
+**Frozen tiers are the real sink.** If each rune is also re-forged at the tier steps (levels 10 and 16, refund 50 %), spending reaches **122 %** of income at level 10 and **106 to 117 %**
+at levels 18 to 20 (weight 2), and the Upgrade sockets add 21 to 38 points of it (weight 3: 184 % and 159 %). The party is then **one to two levels of income behind** at those steps
+(level 10: about 110 essence, 0.7 levels; level 18: about 1100 essence, 2 levels), and the Upgrade socket forged at level 18 is the dearest single step (a tier-III rune of weight 2 costs 82 per hero).
+
+Findings:
+
+- **The four extra sockets are affordable** if the player fills each once; they never dominate the budget (6 to 15 points).
+- **They are not free in the re-forge case**, and the cost is lumpy: the sockets of levels 8 and 12 are cheap (8 and 24 per rune), those of 18 and 23 are priced at tier III (82 per rune at weight 2).
+- Levels 18 to 20 are the pinch (the level-18 Upgrade, the level-20 attack with 5 sockets, and the re-forge to tier III all fall within three levels).
+- Open and needs play data: the average rune weight, how often players re-forge, and whether essence from a failed level is kept (here: no).
+
+Seen from the other side (the target that the party should gather **2 to 3 times** the essence it needs): total income against all sockets with the Upgrades is **3.1 times** at level 30 with weight 2 and no re-forging, **2.1 times** with re-forging at the tier steps, and **1.4 times** for weight 3 with re-forging. Early, at levels 10 and 18 to 20, the ratio is below 1 to 2 in the re-forge case. So the target holds at the end but not at the pinch levels.
+
+If this proves tight in play, in order of side effects: raise the break refund from 50 % to 75 %; let an Upgrade socket come with a discount on its first rune; move the level-18 Upgrade to 17 or 19 (away from the level-20 attack).
+No change is proposed now.
+
 ## 6. Design intent
 
 - Customization changes the **shape** of a power. Power growth stays with level, weapon and gear tiers.

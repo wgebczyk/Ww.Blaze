@@ -101,6 +101,7 @@ public sealed class Combatant
     public void ApplyStatus(Status s, Combatant source, bool atWill = false, bool brief = false)
     {
         if (s == Status.Dominated && Def.ImmuneDominated) return; // bosses cannot be Dominated
+        if (s == Status.Stunned && Def.ImmuneStunned) return;     // the final boss of a dungeon cannot be Stunned either
         // a creature is marked by one source at a time: a new mark from another creature replaces the old one
         if (s == Status.Marked) { if (!_status.TryGetValue(s, out var old) || old.Source != source) _status[s] = (source, atWill); return; }
         if (!_status.ContainsKey(s)) { _status[s] = (source, atWill); if (brief) _brief.Add(s); }

@@ -63,7 +63,8 @@ public sealed record CreatureDefinition(
     IReadOnlyList<string>? Passives = null,
     int Actions = 1,
     bool SaveAtStart = false,
-    bool ImmuneDominated = false)
+    bool ImmuneDominated = false,
+    bool ImmuneStunned = false)
 {
     public int Reach => Traits?.Reach ?? 1;
 }

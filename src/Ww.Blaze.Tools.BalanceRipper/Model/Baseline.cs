@@ -8,6 +8,8 @@ public static class Baseline
 {
     public const int MinLevel = 1;
     public const int MaxLevel = 30;
+    /// <summary>Creatures (bosses above all) may sit above the hero cap: a boss is the party level + an offset, not capped at 30.</summary>
+    public const int MaxCreatureLevel = 40;
     public const int DefaultSpeed = 6;
 
     private static readonly (int Level, int Cost)[] CostMedians =
@@ -17,6 +19,21 @@ public static class Baseline
     {
         if (level is < MinLevel or > MaxLevel)
             throw new ArgumentOutOfRangeException(nameof(level), level, $"Level must be {MinLevel}..{MaxLevel}.");
+    }
+
+    /// <summary>Levels above the party for a level boss: 3 up to level 19, 6 from level 20 (the party has its fifth and sixth attack by then). Calibrated for about 90 % completion (dungeon-runs.md 2).</summary>
+    public static int BossLevelOffset(int partyLevel) => partyLevel >= 20 ? 6 : 3;
+
+    /// <summary>Extra boss HP factor of the rule: 1 up to level 24, 1.15 from level 25 (the heroes' sixth attack at 26 and the level-29 passive).</summary>
+    public static double BossHpStep(int partyLevel) => partyLevel >= 25 ? 1.15 : 1.0;
+
+    /// <summary>HP factor of a dungeon's final boss on top of the level-boss rule: 1.8 up to level 19, 1.3 from level 20 (where the boss is already +6 levels). Calibrated for about 55-60 % completion.</summary>
+    public static double FinalBossHpFactor(int partyLevel) => partyLevel >= 20 ? 1.3 : 1.8;
+
+    public static void CheckCreatureLevel(int level)
+    {
+        if (level is < MinLevel or > MaxCreatureLevel)
+            throw new ArgumentOutOfRangeException(nameof(level), level, $"Creature level must be {MinLevel}..{MaxCreatureLevel}.");
     }
 
     public static int Save(int level) => 12 + level;

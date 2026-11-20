@@ -63,6 +63,8 @@ neutralize one big creature. Two actions do not change that (95 to 100 %). The o
 
 ### 2.5 The final boss of a dungeon
 
+*Measured 2026-11-20 (dungeon-runs.md 11.2): HP x 1.8 up to level 19 and x 1.3 from level 20 gives a fresh generic party 44 to 66 % completion.*
+
 Not measured: the same shape with a higher stake. Proposal: **2 actions, HP × 1.5**, a second area attack, and no stun or domination at all; reward 5 × the boss room cost (a level boss pays 3 ×).
 It should be the one fight where a wipe is a real possibility (win about 50 to 60 % at the party's level), and the player should know it before entering.
 
@@ -128,6 +130,7 @@ Recommendation: **the visit fee**, because it is one number, it is measured, and
 | Boss and control | **A save against statuses at the start of its turn as well as the end, immune to Dominated, and a Stun costs it at most one action.** Only the save was measured on its own (mild); the immunity and the one-action stun are in the simulator but not measured against control parties. |
 | Town visit | **A fixed fee per visit of 1 to 2 × the level-typical creature cost**, on top of the cure price; the simulator uses **1.5 ×** (54 at level 10). *(tunable)* |
 | Party size | **Always 4 heroes.** Smaller parties are out of scope; rooms and boss are tuned for four. |
+| **Revised 2026-11-20** (roadmap 17, dungeon-runs.md 6.4) | The boss comes **alone** (no minion), HP x 1.0 (x 1.15 from level 25), **+3 levels up to level 19 and +6 from level 20 (no cap at 30), hitting for the damage tier of the party's level**. Completion on the short route is 83 to 95 % (was 33 to 97 %), a wipe at the boss 5 to 10 %. The two actions, the start-of-turn save and the Dominated immunity stay. Levels 1 to 5 are an authored prologue (dungeon-runs.md 10); a party is 4 heroes from level 6. |
 | Open for later | The number of levels and dungeons, the final boss (2.5 is a proposal only), loot on failure, levels 1 and 25 to 30. |
 
 The simulator follows these decisions by default (`--oldboss` and `--visitfee 0` give the earlier behavior). With the new boss: level completed 58, 74 and 76 % at levels 5, 10 and 20 on the

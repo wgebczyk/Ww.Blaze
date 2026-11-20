@@ -63,10 +63,10 @@ to the Duelist page, races.md and rules.md.
 
 14. ~~Boss design~~ **Decided 2026-11-18:** 2 actions, HP × 1.25, a save at the start of its turn, immune to Dominated, a Stun costs one action (boss-and-town.md 2 and 5).
 15. ~~What makes a town rest costly~~ **Decided 2026-11-18:** a fixed fee per visit of 1 to 2 × the creature cost (simulator 1.5 ×), on top of the cure price (boss-and-town.md 3 and 5).
-16. ~~Parties of 2–3 are wiped~~ **Decided 2026-11-18:** a party is always 4 heroes.
-17. Levels 25–30 are too easy; level 1 is too harsh; 10–30 % of levels still end in a wipe.
+16. ~~Parties of 2–3 are wiped~~ **Decided 2026-11-18:** a party is always 4 heroes (**except in the prologue, levels 1 to 5**, 2026-11-20).
+17. ~~Levels 25–30 are too easy; level 1 is too harsh; 10–30 % of levels still end in a wipe~~ **Decided 2026-11-20:** levels 1 to 5 are an authored prologue (one hero grows to a party of four, no Wounds, free retry; dungeon-runs.md 10); from level 6 the boss comes alone, +3 levels (+6 from level 20) with the party's damage tier, which lowers boss wipes to 5–10 % and brings levels 25–30 in line (dungeon-runs.md 6.4). Left over: the rooms of 25–30 (monsters need more powers), levels 20–21 and 6 a few points low, the frail penalty at level 1 (item 8).
 18. Cost is not additive in the rules (dungeon-runs.md 3).
-19. Level count, the final dungeon boss, and the loot rule on failure.
+19. ~~Level count, the final dungeon boss, and the loot rule on failure~~ **Decided 2026-11-20** (dungeon-runs.md 11): five dungeons after the prologue (levels 6–10, 11–14, 15–19, 20–24, 25–30) each ending in a final boss (second area attack, immune to Stunned and Dominated, 44–66 % completion for a fresh party), and a failed level keeps half the loot.
 
 ### 2.5 Runes, essence and progression
 
@@ -74,7 +74,7 @@ to the Duelist page, races.md and rules.md.
     Multi-attack measured and repriced 2026-11-19 (8.1, 8.2); status and movement runes measured the same day (8.3). Open from it:
     Ongoing on encounter powers is worth about 1.5 times its price (candidate 7 / 11 / 30); Stunned and Dominated: *decided 2026-11-19* (powers-and-runes.md 8.4: Dominated is no rune, the Stunned rune is a one-turn stun on encounter powers at the floor hit price; Reality Warp (Wizard, level 20) was worth about 8 win points and 10 points of party HP more than a plain power and is *repriced 2026-11-19* (powers-and-runes.md 8.4, wizard.md; the Wizard now stands with the top group), Silent Kill measured +1 to +2 and is unchanged); statuses are worth more at higher levels while their price is flat; Push, Pull and Slide
     need terrain to have a value. Then the cross-category check.
-21. Upgrade gives +1 socket: check essence income against four extra sockets (level-progression.md 8.1).
+21. ~~Upgrade gives +1 socket: check essence income against four extra sockets~~ **Checked 2026-11-20** (powers-and-runes.md 5.4): affordable, +6 to 15 points of spend if each socket is filled once; tight (spend 105–120 % of income, one to two levels behind) only if runes are re-forged at the tier steps, with a pinch at levels 18–20. No change proposed; needs play data.
 22. Level-progression checks: passive 2 at level 3 must stay small, the level-26 attack and level-29 passive are first proposals,
     and moving the +10 step to level 9 costs about 20 % hit damage at levels 7–8.
 

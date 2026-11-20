@@ -20,7 +20,7 @@ public sealed class GenericCreature
 
     private GenericCreature(int level)
     {
-        Baseline.CheckLevel(level);
+        Baseline.CheckCreatureLevel(level);
         _level = level;
     }
 

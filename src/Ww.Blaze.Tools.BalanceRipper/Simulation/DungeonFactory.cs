@@ -49,7 +49,7 @@ public static class DungeonFactory
             double v = (d < 3 ? EasyFactor : d < 5 ? NormalFactor : HardFactor) * partySize * cfg.RoomScale;
             int count = Math.Max(1, (int)v + (rng.NextDouble() < v - (int)v ? 1 : 0));
             var enemies = new List<CreatureDefinition>();
-            for (int i = 0; i < count; i++) enemies.Add(Monster(cfg.Level, Templates(cfg.Mix)[rng.Next(Templates(cfg.Mix).Length)]));
+            for (int i = 0; i < count; i++) enemies.Add(Scaled(Monster(cfg.Level, Templates(cfg.Mix)[rng.Next(Templates(cfg.Mix).Length)]), cfg.MonsterHpFactor, cfg.MonsterDamageFactor));
             rooms.Add(new Room(enemies));
         }
         return new DungeonLevel(rooms, Boss(cfg, partySize));
@@ -70,6 +70,17 @@ public static class DungeonFactory
         _ => throw new ArgumentException($"Unknown mix '{mix}' (all, ac, save, fort, will, areafort, areareflex, areawill).")
     };
 
+    /// <summary>A minion: the same attacks with a share of the HP and cost (1 = the typical monster).</summary>
+    public static CreatureDefinition Scaled(CreatureDefinition m, double f, double damage = 1.0)
+    {
+        if (f == 1.0 && damage == 1.0) return m;
+        var attacks = damage == 1.0 ? m.Attacks : m.Attacks.Select(a => a with
+        {
+            Results = a.Results.Select(r => r.Kind is ResultKind.Damage or ResultKind.OngoingDamage ? r with { Value = Math.Max(1, (int)Math.Round(r.Value * damage, MidpointRounding.AwayFromZero)) } : r).ToList()
+        }).ToList();
+        return m with { HitPoints = Math.Max(1, (int)Math.Round(m.HitPoints * f)), Cost = Math.Max(1, (int)Math.Round(m.Cost * f)), Attacks = attacks };
+    }
+
     public static CreatureDefinition Monster(int level, int template) => template switch
     {
         4 => GenericCreature.AtLevel(level).Named($"Fort-spitter L{level}").Basic()
@@ -88,19 +99,44 @@ public static class DungeonFactory
                 .Attack(AttackKind.Area, a => a.Area(radius: 1, within: 10)).Build()
     };
 
+    /// <summary>The boss keeps the attack bonus, defenses and HP of its level but hits for the damage tier (and the ongoing value) of the party level.</summary>
+    public static CreatureDefinition PartyDamage(CreatureDefinition boss, int partyLevel)
+    {
+        double hit = Baseline.BasicDamage(partyLevel) / (double)Baseline.BasicDamage(boss.Level);
+        int ongoing = Baseline.OngoingDamage(partyLevel);
+        var attacks = boss.Attacks.Select(a => a with
+        {
+            Results = a.Results.Select(r => r.Kind switch
+            {
+                ResultKind.Damage => r with { Value = (int)Math.Round(r.Value * hit, MidpointRounding.AwayFromZero) },
+                ResultKind.OngoingDamage => r with { Value = ongoing },
+                _ => r
+            }).ToList()
+        }).ToList();
+        return boss with { Attacks = attacks };
+    }
+
     /// <summary>A champion three levels up with double HP (+3 cost), plus minions up to the boss budget.</summary>
     private static Room Boss(DungeonConfig cfg, int partySize)
     {
-        int bossLevel = Math.Min(Baseline.MaxLevel, cfg.Level + 3);
+        int bossLevel = Math.Clamp(cfg.Level + (cfg.BossLevelOffset >= 0 ? cfg.BossLevelOffset : Baseline.BossLevelOffset(cfg.Level)), Baseline.MinLevel, Baseline.MaxCreatureLevel);
         var boss = GenericCreature.AtLevel(bossLevel).Named($"Boss L{bossLevel}").Basic()
             .Attack(AttackKind.Close, a => { if (cfg.BossBurstAtWill) a.Burst(2).AtWill().WithOngoing(); else a.Burst(2).WithOngoing(); }).Build();
-        boss = boss with { HitPoints = (int)Math.Round(boss.HitPoints * cfg.BossHpFactor), Cost = boss.Cost + 3, Actions = cfg.BossActions, SaveAtStart = cfg.BossSaveAtStart, ImmuneDominated = cfg.BossImmuneDominated };
+        boss = boss with { HitPoints = Math.Max(1, (int)Math.Round(boss.HitPoints * cfg.BossHpFactor * cfg.BossRoomHpFactor * (cfg.BossLevelOffset < 0 ? Baseline.BossHpStep(cfg.Level) : 1.0))), Cost = boss.Cost + 3, Actions = cfg.BossActions, SaveAtStart = cfg.BossSaveAtStart, ImmuneDominated = cfg.BossImmuneDominated };
+
+        if (cfg.FinalBoss)
+        {
+            var second = GenericCreature.AtLevel(bossLevel).Basic().Attack(AttackKind.Area, a => a.Area(radius: 2, within: 10)).Build().Attacks[1];
+            boss = boss with { HitPoints = (int)Math.Round(boss.HitPoints * (cfg.FinalBossHpFactor > 0 ? cfg.FinalBossHpFactor : Baseline.FinalBossHpFactor(cfg.Level))), Cost = boss.Cost + 5, ImmuneStunned = true, Attacks = boss.Attacks.Append(second).ToList() };
+        }
+        if (cfg.BossPartyDamage) boss = PartyDamage(boss, cfg.Level);
+        if (cfg.MonsterDamageFactor != 1.0) boss = Scaled(boss, 1.0, cfg.MonsterDamageFactor);
 
         double budget = cfg.BossBudgetFactor * partySize * Baseline.Cost(cfg.Level);
         int minions = Math.Max(0, (int)Math.Round((budget - boss.Cost) / Baseline.Cost(cfg.Level), MidpointRounding.AwayFromZero));
         var enemies = new List<CreatureDefinition> { boss };
         var templates = Templates(cfg.Mix);
-        for (int i = 0; i < minions; i++) enemies.Add(Monster(cfg.Level, templates[i % templates.Length]));
+        for (int i = 0; i < minions; i++) enemies.Add(Scaled(Monster(cfg.Level, templates[i % templates.Length]), cfg.MonsterHpFactor, cfg.MonsterDamageFactor));
         return new Room(enemies);
     }
 }

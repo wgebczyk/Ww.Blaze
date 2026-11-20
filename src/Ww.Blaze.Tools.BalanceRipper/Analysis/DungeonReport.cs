@@ -203,6 +203,20 @@ public static class DungeonReport
             }
         }
 
+        {
+            double price0 = cfg.WoundsEnabled ? cfg.WoundCureFactor * Baseline.Cost(cfg.Level) : 0;
+            w.WriteLine();
+            w.WriteLine("Loot rule on failure (net per run = loot kept minus the cure price of the Wounds gained; keep = share of the loot of a failed level that the party keeps):");
+            w.WriteLine($"{"policy",-30} {"done",5} {"keep 0",8} {"keep 50%",9} {"keep 100%",10} {"loot at stake",13}");
+            for (int p = 0; p < policies.Count; p++)
+            {
+                var rs = results[p];
+                double won = rs.Where(r => r.Completed).Sum(r => r.Reward) / runs;
+                double lost = rs.Where(r => !r.Completed).Sum(r => r.Reward) / runs;
+                double cure = rs.Average(r => r.WoundsGained) * price0;
+                w.WriteLine($"{policies[p].Name,-30} {rs.Count(r => r.Completed) / (double)runs,5:P0} {won - cure,8:F0} {won + 0.5 * lost - cure,9:F0} {won + lost - cure,10:F0} {lost,13:F0}");
+            }
+        }
         w.WriteLine();
         w.WriteLine("done = level completed (boss killed); boss = boss fight reached; wipe/exh = how failed runs ended (exh = nobody could be revived);");
         w.WriteLine("banked = average reward over ALL runs, counted only if completed (loot lost on failure); if done = average reward of completed runs;");

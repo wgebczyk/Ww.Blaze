@@ -9,8 +9,8 @@ Powers and runes are out of scope here (see [powers-and-runes.md](powers-and-run
 A party goes through a **dungeon level**: a row of rooms and a level boss. HP is **not** restored between rooms. The party heals
 with **surges**, a limited resource. A hero who drops to 0 HP gains a **Wound**, a lasting penalty that is cured in town or at
 the temple for a price. The boss can be reached before the whole level is cleared, so the party decides how many rooms to clear
-for loot against the risk of losing. Several levels make a dungeon with a final big boss; the first levels of the game are
-custom (tutorial, town) and are not covered by these numbers.
+for loot against the risk of losing. Several levels make a dungeon with a final big boss; **levels 1 to 5 are a prologue** (section 10): the party grows from one hero to four and
+reaches town. The rules of sections 2 to 9 apply from level 6.
 
 ## 2. Level structure
 
@@ -19,7 +19,7 @@ custom (tutorial, town) and are not covered by these numbers.
 | Rooms | **8–12** per level, simulated with 10 and 12 *(tunable)* |
 | Boss door | opens after **6** rooms are cleared *(tunable)*; the party may clear more rooms before using it |
 | Room content | level-typical creatures only, **1–2 monsters for a party of 4** (see 3) |
-| Boss room | a champion three levels above the party plus a minion; total cost about **0.5 × party cost** *(tunable)*. **Since 2026-11-18 the boss has 2 actions per turn and HP × 1.25 (it was double HP and one action), a start-of-turn save and immunity to Dominated** (boss-and-town.md); the tables below were measured with the old boss |
+| Boss room | **Since 2026-11-20 (roadmap item 17):** the boss comes **alone** (no minion), **2 actions per turn**, a start-of-turn save and immunity to Dominated (boss-and-town.md). It has the attack bonus, defenses and HP of a champion **3 levels above the party up to level 19 and 6 levels above from level 20** (HP x 1.15 from level 25), but **hits for the damage tier and ongoing value of the party's own level** (a level-12 boss does not hit for 20 against a party with 15-damage weapons). Calibrated for about 90 % completion on the short route; the earlier rule (champion +3, HP x 1.25, a minion from level 17, damage of its own level, level cap 30) is what section 6 measured (`--oldboss` is close to it) |
 | Reward | cost of every creature defeated; boss reward is 3 × the boss room cost *(tunable)*. Loot is lost if the level fails *(assumption)* |
 
 Room mix: easy, normal and hard rooms in the ratio 3 : 2 : 1, with about 0.25, 0.4 and 0.5 monsters per hero (randomly rounded,
@@ -192,6 +192,36 @@ Single level at level 10, balanced builds, short route (6 rooms + boss), 800 run
   and the map has obstacles or line of sight, and treat a mage advantage that remains as a real balance question
   (ranged damage, the frail class adjustment, armor of cloth).
 
+### 6.4 Wipe rate and levels 25–30 (roadmap item 17, 2026-11-20)
+
+The wipes of section 6.1 (10–30 % of levels) were almost all **boss wipes** (rooms: 0–9 %), and they came in lumps: the short route finished 33 % of
+level 18, 44 % of level 3 and 97 % of level 28 (old boss). Three causes, each fixed in the boss rule of section 2:
+
+1. **The minion.** A boss room is budgeted at 0.5 x party cost; from level 17 the rounding adds one minion next to the boss, and a minion beside a
+   two-action boss is much worse than its cost (levels 17 to 21 dropped to 33-68 %). The boss now comes alone.
+2. **Damage tiers above the party.** Monster damage steps (10/15/20/25/30/35) at the same levels as weapon tiers, so a boss three levels up hits
+   one tier harder than the party's weapons, and its ongoing damage doubles at level 16 while hero HP grows smoothly (levels 3 to 5, 8 to 10, 12 to 14,
+   17 to 19). The boss now uses the damage tier and ongoing value of the party level.
+3. **Heroes outgrow a +3 boss at level 20 and above** (fifth attack at 20, sixth at 26, passive at 29, gear tiers 5 and 6); the boss was also capped at level 30.
+   From level 20 it is **+6 levels** (not capped), and **HP x 1.15** from level 25.
+
+Results, generic party fighter, mage, rogue, fighter, short route (6 rooms and the boss), 500 to 600 runs per level (about +-2 points):
+
+| Levels | Before | After | Boss wipes after | Full clear (10 rooms) after |
+|---|---|---|---|---|
+| 6–9 | 63–77 % | 79–89 % | 7–14 % | 33–46 % |
+| 10–19 | 33–83 % (level 18: 33 %) | 87–95 % | 3–10 % | 44–66 % |
+| 20–24 | 68–77 % | 83–94 % (level 20: 87, level 21: 83) | 6–16 % | 47–66 % |
+| 25–30 | 80–97 % | 88–95 % | 5–12 % | 60–76 % |
+
+Campaign (12 levels in a row, town at 1 Wound, cure 0.5 x, visit fee 1.5 x): levels done **80 %** at level 6, **90 %** at 10, **82 %** at 20 and **92 %** at 30; with the
+wipe-only visit rule 70, 79, 70 and 80 %. Forced trips home are 8–20 % of levels (they were 16–30 %). Wounds from the boss stay at about a third to a half of
+the level's Wounds (0.7 to 1.8 per level), so the boss is still the event of the level, but it now ends the level in a wipe about 5 to 10 % of the time.
+
+Open from it: levels 20 and 21 are a dip (83-87 %) and level 6 the lowest (79 %, rooms wipe 7 %); the rooms of levels 25–30 are still easy (0 % room wipes,
+full clear 60-76 %) because monsters have one or two powers against the heroes' five or six (rules.md 3.4 lists 4 at level 20), and bigger rooms
+cannot fix it (cost is not additive: rooms x 1.2 already wipe 8-14 % of runs). Giving high-level monsters more powers is the proper fix and is not done.
+
 ## 7. Known limits of the simulation
 
 - The map is an **empty 16 × 16 grid** (no obstacles, no line of sight), so ranged heroes kite freely. This probably inflates
@@ -201,10 +231,8 @@ Single level at level 10, balanced builds, short route (6 rooms + boss), 800 run
   during boss design.
 - **Class results to re-measure:** all class and party measurements (class-balance-review.md 8) were made on this empty map; repeat them once
   obstacles and line of sight exist (class-balance-review.md 8.1).
-- Single party of 4. Parties of 2 and 3 are wiped (2 heroes finish 1–2 % of levels, 3 about 50 %) because room size scales
-  with party size but the boss does not.
-- **Level 1** is too harsh for this model (15 HP, 10 damage per hit, so luck dominates); it stays as tutorial territory.
-  **Levels 25–30** are too easy (full clear 69–80 %, against about 50 % at levels 10–20); they use extrapolated values.
+- Single party of 4 from level 6. Parties of 2 and 3 are wiped by the regular rule (2 heroes finish 1–2 % of levels, 3 about 50 %); the prologue (section 10) has its own authored levels for parties of 1 to 3.
+- **Level 1** (15 HP, a frail caster only 5, against 10 damage per hit) and **levels 25–30** were out of line; both are settled in section 10 and section 6.4. Levels 25–30 use extrapolated values.
 - Sections 6 and 6.1 use balanced builds and the party fighter, mage, rogue, fighter. Sections 6.2 and 6.3 cover single
   levels only, with every hero built the same way.
 - A run is reproducible for a given `--seed`; with 500 to 800 runs a rate has about ±1.5 to ±2 points of noise.
@@ -216,8 +244,8 @@ Single level at level 10, balanced builds, short route (6 rooms + boss), 800 run
 2. Whether the cap should be harsher than the soft cap (hard cap, see section 5).
 3. Make cost additive in the rules, or keep the non-linear behaviour and document it (section 3).
 4. Boss design: more actions per turn, area and ongoing attacks, and a way to make a boss a real event without a wipe.
-5. Level count and the size of the final dungeon boss; the loot rule on failure.
-6. Party sizes below 4: scale the boss and rooms, or require a full party.
+5. ~~Level count and the size of the final dungeon boss; the loot rule on failure~~ **Decided 2026-11-20 (section 11):** five dungeons after the prologue, a measured final boss, a failed level keeps half the loot.
+6. ~~Party sizes below 4~~ **Decided 2026-11-20:** only in the prologue (section 10), with authored levels; from level 6 a party is 4.
 7. Keep the stacked pair near the stacked primary at level 20 and above, where attributes alone still give a large edge
    (tighten the floor or the cap from about level 20, rules.md 7.5).
 8. Make a dumped attribute cost something real: more at-will attacks against Fortitude, Reflex and Will, and the statuses
@@ -232,8 +260,111 @@ Single level at level 10, balanced builds, short route (6 rooms + boss), 800 run
 Ww.Blaze.Tools.BalanceRipper --probe    --level 10
 Ww.Blaze.Tools.BalanceRipper --dungeon  --level 10 --party fighter,mage,rogue,fighter
 Ww.Blaze.Tools.BalanceRipper --campaign --level 10 --levels 12
+Ww.Blaze.Tools.BalanceRipper --prologue --party fighter,mage,rogue,fighter
 ```
 
-Useful switches: `--rooms`, `--door`, `--pool`, `--free`, `--surge`, `--boss`, `--roomscale`, `--wound`, `--cure`,
+Useful switches: `--bossoffset`, `--bosshp`, `--boss`, `--monsterhp`, `--plevel` (prologue), `--rooms`, `--door`, `--pool`, `--free`, `--surge`, `--boss`, `--roomscale`, `--wound`, `--cure`,
 `--hardcap`, `--nowounds`, `--dist` (balanced, stackedprimary, stackedpair), `--mix` (all, ac, save), `--nogate`,
 `--reqshift`, `--runs`, `--seed`.
+
+## 10. The prologue: levels 1 to 5 (decided 2026-11-20)
+
+The regular rules cannot run levels 1 to 5: a hero has 15 HP (a frail caster 5), a typical monster hits for 10, equal-cost fights are lost, and a
+party of fewer than four is wiped by rooms and a boss that assume four (section 7). The short-route completion with the regular rule was
+39, 69, 44, 66 and 57 % for levels 1 to 5. These levels are therefore **authored**: the party **assembles** while the player learns the game,
+and the prologue ends when it **reaches town**.
+
+| Level | Party | Content |
+|---|---|---|
+| 1 | **1 hero** (the player's) | 3 rooms of single **minions** (HP x 0.25, damage x 0.2), a boss with HP x 0.4 and one action; every surge heals fully |
+| 2 | 2 (a second hero joins) | 5 rooms of minions (HP x 0.7, damage x 0.9), a boss one level up, HP x 0.9, one action |
+| 3 | 3 (a third joins) | 5 rooms of minions (HP x 0.8, damage x 0.9), a boss one level up, two actions |
+| 4 | 4 (the party is complete) | the regular rule: 6 rooms, a boss three levels up, alone, two actions |
+| 5 | 4 | the same; **the party reaches town** after the boss |
+
+Common rules: **no Wounds** (there is no town to cure them), HP is restored between levels, and a wipe is a **free retry** of the level (no loot is
+lost, nothing is paid). Heroes join in a fixed order (a rescue or recruitment in the story). Joining at the start of levels 2, 3 and 4
+(party 1, 2, 3, 4, 4) is a proposal; other schedules can be tried with `--plevel` (party size is the ninth field).
+
+Measured with `--prologue` (3000 runs per level, heroes join as fighter, mage, rogue, fighter):
+
+| Level | Party | First-try completion | Attempts | Wipes in rooms / at boss | Heroes down per attempt |
+|---|---|---|---|---|---|
+| 1 | 1 | 95 % | 1.05 | 5 % / 0 % | 0.1 |
+| 2 | 2 | 90 % | 1.11 | 5 % / 5 % | 1.9 |
+| 3 | 3 | 93 % | 1.08 | 5 % / 2 % | 1.5 |
+| 4 | 4 | 94 % | 1.06 | 1 % / 5 % | 3.7 |
+| 5 | 4 | 92 % | 1.08 | 1 % / 7 % | 4.1 |
+
+A prologue without one wipe happens 69 % of the time; the expected number of attempts is 5.4 for five levels. Level 1 depends on the class of the lone first hero:
+with each of the nine classes it is finished 82 to 100 % of the time (frail Mage 82 %, Sorcerer 86 %, Wizard 87 %; Fighter and Duelist 95 %, Scout and Cleric 100 %).
+Other join orders give 56 to 70 % for the whole prologue; the weakest step is a Rogue and Mage duo at level 2 (75 %).
+
+Why level 1 needs minions: a solo Fighter wins only 63 % of a fight against one typical monster and loses 68 % of its HP. A frail caster
+dies to one hit, so the root problem is the flat frail penalty (roadmap item 8): a percentage or a floor would help every level, not only the first.
+
+Not simulated: the recruiting itself (where heroes are found, whether the player chooses them), the tutorial text, and loot. The numbers are tuned for the generic
+archetypes and the nine classes as the first hero; rerun `--prologue` (with `--party`) when class powers change.
+
+## 11. Level count, final boss and loot on failure (roadmap item 19, **decided 2026-11-20**: five dungeons and keep half the loot confirmed by the user)
+
+### 11.1 Level count and dungeons
+
+Hero levels are 1 to 30 and one dungeon level is played per hero level (the simulator's assumption: a level is the unit of both). The prologue (section 10)
+is levels 1 to 5. The remaining **25 levels make five dungeons**, cut at the weapon-tier bands of rules.md 5.4 so that a dungeon is one gear era
+and the final boss is the gate to the next tier:
+
+| Dungeon | Levels | Length | Final boss at level |
+|---|---|---|---|
+| Prologue | 1–5 | 5 | (the town, section 10) |
+| 1 | 6–10 | 5 | 10 |
+| 2 | 11–14 | 4 | 14 |
+| 3 | 15–19 | 5 | 19 |
+| 4 | 20–24 | 5 | 24 |
+| 5 | 25–30 | 6 | 30 (the last boss of the game) |
+
+A dungeon of 4 to 6 levels is 4 to 6 short routes of 6 rooms and a boss, that is about 5 to 8 sittings of a few minutes each (an assumption, not measured).
+A town visit between levels stays possible (boss-and-town.md 3); the final boss is entered from the last level's boss door like any boss.
+
+### 11.2 The final boss
+
+The final boss of a dungeon takes the place of that level's boss (boss-and-town.md 2.5, now measured). Simulator `--finalboss`: the level-boss rule plus a **second area attack**
+(burst 2, once per fight, against Reflex), **immune to Stunned as well as Dominated**, **HP x 1.8 up to level 19 and x 1.3 from level 20** (where the level boss is already six levels up),
+reward **5 x** the boss room cost (a level boss pays 3 x). Generic party, short route, full HP at the start (the player knows it is coming and cures first), 800 runs per row:
+
+| Level | Final boss: level finished | Wipe at the boss | Wounds per run, of which the boss | Level boss for comparison |
+|---|---|---|---|---|
+| 10 | 51 % | 47 % | 5.0, 2.7 | 91 % |
+| 14 | 55 % | 42 % | 4.8, 2.6 | 92 % |
+| 19 | 66 % | 32 % | 3.8, 2.2 | 95 % |
+| 20 | 44 % | 55 % | 4.0, 3.0 | 87 % |
+| 24 | 63 % | 37 % | 3.4, 2.3 | 94 % |
+| 30 | 57 % | 43 % | 3.5, 2.7 | 98 % |
+
+This meets the proposal of boss-and-town.md 2.5 (a win of about 50 to 60 % for a fresh party; the table is 44 to 66 %, level 20 the low point and level 19 the high one).
+A class mix with control or healing will do better and the HP factor needs a class-aware re-check. With the final boss a failed level costs a trip home (the regular rule); the loot of the level
+follows 11.3. The player should be told before entering that this is the gate boss.
+
+### 11.3 Loot on failure
+
+`--dungeon` now prints the net per run (loot kept minus the cure price of the Wounds gained) for three rules. Level 10 / level 20, 600 runs, loot of a failed level kept at 0, 50 and 100 %:
+
+| Policy | Done | Keep 0 | Keep 50 % | Keep 100 % |
+|---|---|---|---|---|
+| rush (6 rooms) | 91 % / 86 % | 378 / 1714 | 392 / 1817 | 405 / 1920 |
+| clear 8 | 75 % / 70 % | 345 / 1578 | 395 / 1865 | 446 / 2152 |
+| clear all 10 | 51 % / 47 % | 224 / 1026 | 337 / 1632 | 450 / 2237 |
+| clear all, stop at 25 % of the pool | 88 % / 79 % | 418 / 1847 | 437 / 2021 | 457 / 2196 |
+
+- **Lose everything (the current assumption):** the best choice is to stop at about a quarter of the pool (or to rush); a full clear is a bad bet (224 against 418). A real decision, as dungeon-runs.md 6 target 3 wants.
+- **Keep 100 %:** a full clear becomes the best choice (450 against 405): there is no risk to weigh and the "how many rooms" decision disappears.
+- **Keep 50 % (recommended):** the careful policies stay best (437 against 337 for a full clear) so the decision survives, while a wipe stops being all-or-nothing. With wipes now at 5 to 10 % of short routes
+  (6.4) the difference for a careful player is small (+14 to +20 at level 10), so this is about feel and a gentler failure, not about balance.
+
+Proposal: **a failed level keeps half the loot of the rooms already cleared**; the boss reward is paid only for a boss that is killed. Essence follows the same rule (powers-and-runes.md 5.4 assumed it is lost).
+
+### 11.4 Open
+
+- 11.1 (one dungeon level per hero level, five dungeons) and 11.3 (a failed level keeps half the loot) are **confirmed**; 11.2 is measured on the generic party only.
+- The last boss of the game (level 30) is the same rule as a dungeon's final boss; a harder or multi-phase fight is a content decision.
+- How fast a hero levels (one level per completed dungeon level) is an assumption of all the loot and essence tables.
