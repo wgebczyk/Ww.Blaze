@@ -274,8 +274,11 @@ public sealed class Combatant
             var bard = Allies().FirstOrDefault(m => m.Has(Passives.EncouragingWord) && m.Pos.DistanceTo(Pos) <= Passives.AllyRange);
             if (bard is not null && bard.TryUseOncePerFightReaction(Passives.EncouragingWord)) AddBuff(AllyEffectKind.AllDefensesBonus, 2, 1, bard);
         }
-        if (!Alive) { _ongoing.Clear(); _status.Clear(); }
+        if (!Alive) { _ongoing.Clear(); _status.Clear(); DownedInFight = true; }
     }
+
+    /// <summary>The creature dropped to 0 HP at some point of the fight, even if it was revived later (a Wound is gained for it, dungeon-runs.md 5).</summary>
+    public bool DownedInFight { get; private set; }
 
     /// <summary>Start of turn: all ongoing effects deal damage.</summary>
     public void TickOngoing()

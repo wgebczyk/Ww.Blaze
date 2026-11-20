@@ -147,7 +147,7 @@ public static class DungeonRun
         {
             int after = fight.Combatants[i].Hp;
             res.HpLost += hp[i] - after;
-            if (hp[i] > 0 && after == 0)
+            if (hp[i] > 0 && (after == 0 || fight.Combatants[i].DownedInFight))
             {
                 res.Downs++;
                 if (boss) res.BossDowns++;

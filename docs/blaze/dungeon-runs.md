@@ -405,7 +405,7 @@ Findings:
 - **The effect is on Wounds, not on completion.** A minor-action surge cuts Wounds per level by 25 to 45 % (level 10: 3.4 to 2.3) and adds 2 to 9 points of completion (the most at level 20, where the boss fight was the weak spot). That would undo the
   Wound calibration of dungeon-runs.md 6 (about one Wound per hero per level) and the town economy of boss-and-town.md 3.
 - **A standard-action surge** (the hero gives up its attack) is calibration-neutral on completion (−2 to +6 points, level 10: 90 against 91) and still cuts Wounds by 15 to 35 %. It is a real decision (heal or attack), which is the reason to prefer it.
-- **Revive** (a hero next to a downed ally) is worth another 0.4 to 0.8 Wounds per level, but it needs adjacency (positioning on the screen) and is the stronger of the two; leave it out of v0.
+- **Revive** (a hero next to a downed ally): the table's revive rows are **superseded by 12.1**: they counted Wounds from the state at the end of the fight, so a revived hero looked as if it had never gone down. Corrected, revive is worth nothing.
 
 Decided 2026-11-20: **a hero may spend one pool surge during a fight as its standard action (heals 25 % of max HP), once per hero per fight; no revive in a fight.** Wounds fall by about a fifth to a third (level 10: 3.4 to 2.8 per run, 0.7 per hero), which is within the
 accepted range of dungeon-runs.md 6, so the Wound penalty and the cure price are left as they are.
@@ -437,3 +437,18 @@ at every level; the rune is adopted at that price. It makes the power a plain 5-
 Decided 2026-11-20: **one minor action (a Minor action power only) and one reaction per creature per round** (rules.md 2.0); the Minor action rune priced to the floor of 5.
 
 Not measured: reactions against several attackers in a round (a boss's two actions), a smarter bot for reactions, the interaction of Dazed with a minor action, and whether a player-controlled reaction (asked each time) changes the numbers.
+
+### 12.1 Revive in a fight (decided 2026-11-20: no)
+
+A Wound is gained when a hero **drops to 0 HP**, also if it is revived later in the same fight (the simulator now records the drop, `DownedInFight`; before, it looked at the HP at the end of the fight, which let a revive erase the Wound). With that fixed,
+`--windrevive` (a hero next to a downed ally revives it for a surge and its standard action) and `--windreviverange 5` (any ally within 5 squares) against the decided rule (a self-surge only), generic party, short route, 1000 runs:
+
+| Level | Self surge only | Revive next to it | Revive within 5 squares | Without any surge in a fight |
+|---|---|---|---|---|
+| 6 | 79 %, 3.65 Wounds | 81 %, 3.44 | 81 %, 3.23 | 81 %, 4.11 |
+| 10 | 91 %, 2.69 | 92 %, 2.58 | 89 %, 2.50 | 91 %, 3.42 |
+| 20 | 84 %, 2.21 | 85 %, 2.15 | 84 %, 2.18 | 78 %, 3.38 |
+| 30 | 96 %, 1.43 | 96 %, 1.37 | 96 %, 1.37 | 96 %, 2.15 |
+
+A revive changes completion by at most 2 points and Wounds by at most 0.2 per run: it adds an adjacency or range rule, a target prompt and a second use of the surge pool for no gain. **Decision: no revive in a fight.** A downed hero stays down for the rest of the fight and is revived by a surge afterwards (section 4), as before.
+Note: the Wound counts of the 2026-11-20 tables that used the earlier end-of-fight rule (sections 12 and 6.4) were slightly low for heroes revived in a fight by Last Rite or healers; the completion numbers are unaffected.

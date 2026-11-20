@@ -31,7 +31,8 @@ public sealed class Encounter
     public static string WindMode { get; set; } = "standard";
     public static double WindThreshold { get; set; } = 0.35;
     public static double WindFraction { get; set; } = 0.25;
-    public static bool WindRevive { get; set; }
+    public static bool WindRevive { get; set; }   // decided 2026-11-20: off (dungeon-runs.md 12.1)
+    public static int WindReviveRange { get; set; } = 1;
 
     /// <summary>The party's surge pool for this fight (null = no in-fight surges).</summary>
     public SurgeBudget? Surges { get; set; }
@@ -52,7 +53,7 @@ public sealed class Encounter
         }
         if (WindRevive)
         {
-            var down = _all.FirstOrDefault(a => a.IsHero && !a.Alive && a.Pos.DistanceTo(c.Pos) <= 1);
+            var down = _all.FirstOrDefault(a => a.IsHero && !a.Alive && a.Pos.DistanceTo(c.Pos) <= WindReviveRange);
             if (down is not null)
             {
                 Surges.Left--; Surges.Used++; down.Heal(Math.Max(1, (int)Math.Ceiling(WindFraction * down.MaxHp)));

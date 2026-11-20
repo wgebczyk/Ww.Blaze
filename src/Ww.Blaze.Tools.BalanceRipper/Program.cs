@@ -236,6 +236,7 @@ try
             case "--perpowerreaction": Combatant.OneReactionPerRound = false; break;
             case "--wind": Encounter.WindMode = Next().ToLowerInvariant(); break;
             case "--windat": Encounter.WindThreshold = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
+            case "--windreviverange": Encounter.WindReviveRange = int.Parse(Next()); Encounter.WindRevive = true; break;
             case "--windrevive": Encounter.WindRevive = true; break;
             case "--hpmode": Baseline.HpMode = Next().ToLowerInvariant(); break;
             case "--hppct": Baseline.HpPercent = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
