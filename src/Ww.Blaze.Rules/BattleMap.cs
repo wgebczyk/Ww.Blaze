@@ -131,6 +131,44 @@ public sealed class BattleMap
         return dist;
     }
 
+    /// <summary>The cost of one step from <paramref name="from"/> to the adjacent square <paramref name="to"/> (1, rubble 2), or null when the step is not allowed
+    /// (not adjacent, out of the field, a wall, or cutting a wall corner on a diagonal).</summary>
+    public int? StepCost(Pos from, Pos to)
+    {
+        int dx = to.X - from.X, dy = to.Y - from.Y;
+        if (Math.Abs(dx) > 1 || Math.Abs(dy) > 1 || (dx == 0 && dy == 0) || !InBounds(from.X, from.Y)) return null;
+        return CanStep(from.X, from.Y, dx, dy, out int next) ? EnterCost(next) : null;
+    }
+
+    /// <summary>A cheapest path from <paramref name="from"/> to <paramref name="to"/> within <paramref name="budget"/> (the squares after the start, in order), or null when
+    /// there is none. <paramref name="blocked"/> marks squares that cannot be entered (living enemies).</summary>
+    public List<Pos>? PathTo(Pos from, Pos to, int budget, bool[] blocked)
+    {
+        var dist = MoveCosts(from, budget, blocked);
+        int end = Index(to);
+        if (dist[end] == int.MaxValue) return null;
+        var path = new List<Pos>();
+        int cur = end;
+        while (cur != Index(from))
+        {
+            path.Add(At(cur));
+            int cx = cur % Size, cy = cur / Size, prev = -1;
+            for (int dx = -1; dx <= 1 && prev < 0; dx++)
+            for (int dy = -1; dy <= 1 && prev < 0; dy++)
+            {
+                if (dx == 0 && dy == 0) continue;
+                int px = cx + dx, py = cy + dy;
+                if (!InBounds(px, py)) continue;
+                int p = py * Size + px;
+                if (dist[p] != int.MaxValue && (p == Index(from) || !blocked[p]) && StepCost(new Pos(px, py), At(cur)) is { } c && dist[p] + c == dist[cur]) prev = p;
+            }
+            if (prev < 0) return null;
+            cur = prev;
+        }
+        path.Reverse();
+        return path;
+    }
+
     /// <summary>Walking cost from the nearest of <paramref name="sources"/> to every square, ignoring creatures (the bot's "how far to the enemy").</summary>
     public int[] DistanceField(IEnumerable<Pos> sources)
     {

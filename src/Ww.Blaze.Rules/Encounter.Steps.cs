@@ -1,0 +1,506 @@
+using Ww.Blaze.Content;
+
+namespace Ww.Blaze.Rules;
+
+/// <summary>What a fight is made of (plan M2.3: <c>Create(seed, setup)</c>).</summary>
+/// <param name="HeroHp">Optional starting hit points per hero (dungeon runs carry damage between fights; 0 = down).</param>
+/// <param name="Surges">The party's pool surges available during the fight (null = none).</param>
+public sealed record FightSetup(IReadOnlyList<CreatureDefinition> Heroes, IReadOnlyList<CreatureDefinition> Enemies, RulesConfig Rules,
+    IReadOnlyList<int>? HeroHp = null, SurgeBudget? Surges = null);
+
+/// <summary>
+/// The stepped fight. Monsters (and bosses with several actions) are played by the bot inside <see cref="Apply"/>; a hero's turn waits for commands
+/// (<see cref="MoveCommand"/>, <see cref="UsePowerCommand"/>, <see cref="UseSurgeCommand"/>, <see cref="EndTurnCommand"/>). The simulator plays the heroes
+/// through the same door: <see cref="BotCommand"/> gives the bot's next command for the hero whose turn it is, <see cref="Run"/> applies them until the fight is over.
+/// </summary>
+public sealed partial class Encounter
+{
+    private Combatant[] _order = [];
+    private int _idx, _round;
+    private bool _started;
+    private Outcome? _outcome;
+    private Combatant? _current;
+    private TurnState _turn = new();
+    private readonly HashSet<Combatant> _windUsed = new();
+
+    private bool _recording;
+    private readonly List<GameEvent> _events = new();
+    private int _pendingFrom;
+
+    /// <summary>A fight from a seed and a setup. The seed decides the map, the placement, the initiative and every roll.</summary>
+    public static Encounter Create(long seed, FightSetup setup) =>
+        new(setup.Heroes, setup.Enemies, new Rng(seed), setup.Rules, setup.HeroHp) { Surges = setup.Surges };
+
+    /// <summary>Record structured events (see <see cref="GameEvent"/>); set before the first command. Off by default: the simulator plays millions of fights.</summary>
+    public bool RecordEvents
+    {
+        get => _recording;
+        set
+        {
+            if (_started) throw new InvalidOperationException("Events are switched on before the fight starts.");
+            _recording = value;
+        }
+    }
+
+    /// <summary>Every event of the fight so far (empty unless <see cref="RecordEvents"/>).</summary>
+    public IReadOnlyList<GameEvent> Events => _events;
+
+    public IReadOnlyList<Combatant> Combatants => _all;
+    public BattleMap Map => _map;
+    public int Round => _round;
+    public RulesConfig Config => _config;
+
+    /// <summary>The hero whose turn it is and who waits for a command; null when the fight is over.</summary>
+    public Combatant? CurrentActor { get { EnsureStarted(); return _current; } }
+
+    public bool IsOver { get { EnsureStarted(); return _outcome is not null; } }
+    public Outcome? FightOutcome { get { EnsureStarted(); return _outcome; } }
+
+    public FightResult Result => IsOver ? new FightResult(_outcome!.Value, _round, _all) : throw new InvalidOperationException("The fight is not over.");
+
+    private sealed class TurnState
+    {
+        public int Walked;            // speed spent
+        public bool Moved;            // a plain walk was made (a dazed hero cannot also attack)
+        public bool Attacked;
+        public bool StandardUsed, MinorUsed;
+        public string? PendingShift;  // a walk that included the shift before this power: the power must be used next
+        public int BotStage;
+    }
+
+    /// <summary>What is left of the current hero's turn (null when no hero is waiting).</summary>
+    public TurnStatus? TurnInfo
+    {
+        get
+        {
+            var c = CurrentActor;
+            if (c is null) return null;
+            return new TurnStatus(c.Index, Math.Max(0, c.Speed - _turn.Walked), _turn.StandardUsed, _turn.MinorUsed, _turn.Moved, SurgeAllowed(c) == Refusal.None);
+        }
+    }
+
+    private void Emit(GameEvent e)
+    {
+        if (_recording) _events.Add(e with { Seq = _events.Count });
+    }
+
+    // ---------------------------------------------------------------- the fight
+
+    private void EnsureStarted()
+    {
+        if (_started) return;
+        _started = true;
+        if (Diagnostics.Class is not null && _all.Any(Diagnostics.Tracks)) Diagnostics.Add("fights", 1);
+        foreach (var c in _all) c.Initiative = _rng.Next(1, 21) * 100 + _rng.Next(0, 100); // d20, random tiebreak
+        _order = _all.OrderByDescending(c => c.Initiative).ToArray();
+        if (_recording)
+        {
+            foreach (var c in _all) c.Sink = Emit;
+            Emit(new FightStarted(_all.Select(c => new UnitStart(c.Index, c.IsHero, c.Def.Id, c.Def.Name, c.Pos, c.Hp, c.MaxHp)).ToArray(), _order.Select(c => c.Index).ToArray(), _map.Size));
+        }
+        Advance();
+    }
+
+    /// <summary>Plays on until a hero has to decide or the fight ends. A monster's whole turn happens here.</summary>
+    private void Advance()
+    {
+        _current = null;
+        while (_outcome is null)
+        {
+            if (_idx >= _order.Length) _idx = 0;
+            if (_idx == 0)
+            {
+                if (_round >= Rules.MaxRounds) { Finish(Ww.Blaze.Rules.Outcome.Draw); break; }
+                _round++;
+                _clock.Round = _round;
+                Emit(new RoundStarted(_round));
+            }
+            var c = _order[_idx];
+            if (!c.Alive) { _idx++; continue; }
+
+            Emit(new TurnStarted(c.Index, _round));
+            c.DisarmCounter(); // Iron Counter lasts until the start of its owner's next turn
+            _clock.Seq++;
+            RefreshModifiers?.Invoke(_all);
+            c.ApplyStartOfTurnEffects();
+            if (c.Alive) c.TickOngoing();
+            if (c.Alive && c.Def.SaveAtStart) c.SaveAgainstStatusesAtStart(_rng);
+
+            if (c.IsHero)
+            {
+                if (c.Alive && !c.LosesTurn)
+                {
+                    _current = c;
+                    _turn = new TurnState();
+                    return;
+                }
+                Emit(new TurnSkipped(c.Index, c.Alive ? (c.HasStatus(Status.Stunned) ? "stunned" : "dominated") : "down"));
+            }
+            else
+            {
+                bool stunnedBoss = c.Def.Actions > 1 && c.HasStatus(Status.Stunned) && !c.HasStatus(Status.Dominated); // a Stun costs it one action, not the turn
+                if (c.Alive && (!c.LosesTurn || stunnedBoss))
+                {
+                    if (c.Def.Attacks.Any(a => a.MinorAction && c.CanUse(a)) && !c.HasStatus(Status.Dominated)) TakeTurn(c, extraAction: true, minorOnly: true); // the minor action first, without moving
+                    TakeTurn(c);
+                    for (int extra = 1; extra < c.Def.Actions && c.Alive && !c.LosesTurn && Check() is null; extra++) TakeTurn(c, extraAction: true);
+                }
+                else if (c.Alive) Emit(new TurnSkipped(c.Index, c.HasStatus(Status.Stunned) ? "stunned" : "dominated"));
+            }
+            EndTurnProcessing(c);
+            _idx++;
+        }
+    }
+
+    /// <summary>The end of a creature's turn: buffs run down, saving throws, then the check whether the fight is over.</summary>
+    private void EndTurnProcessing(Combatant c)
+    {
+        c.LastTurnSeq = _clock.Seq;
+        if (c.Alive) c.EndTurn();
+        if (c.Alive) { c.SaveAgainstOngoing(_rng); c.SaveAgainstStatuses(_rng); }
+        Emit(new TurnEnded(c.Index));
+        if (Check() is { } outcome) Finish(outcome);
+    }
+
+    private void Finish(Outcome outcome)
+    {
+        _outcome = outcome;
+        _current = null;
+        Emit(new FightEnded(outcome, _round));
+    }
+
+    private void FinishHeroTurn()
+    {
+        var c = _current!;
+        _current = null;
+        EndTurnProcessing(c);
+        _idx++;
+        Advance();
+    }
+
+    // ---------------------------------------------------------------- commands
+
+    /// <summary>Applies one command of the current hero. A refused command changes nothing. The events of an accepted command are in the result (when recording).</summary>
+    public CommandResult Apply(Command command)
+    {
+        EnsureStarted();
+        if (_outcome is not null) return new CommandResult(Refusal.FightOver, []);
+        if (_current is not { } hero) return new CommandResult(Refusal.NotAHeroTurn, []);
+        _pendingFrom = _events.Count;
+
+        Refusal refusal;
+        string? detail = null;
+        switch (command)
+        {
+            case MoveCommand m: refusal = DoMove(hero, m, out detail); break;
+            case UsePowerCommand u: refusal = DoPower(hero, u, out detail); break;
+            case UseSurgeCommand s: refusal = DoSurge(hero, s, out detail); break;
+            case EndTurnCommand: refusal = Refusal.None; break;
+            default: refusal = Refusal.NotAllowed; detail = "unknown command"; break;
+        }
+        if (refusal != Refusal.None) return new CommandResult(refusal, [], detail);
+
+        if (command is EndTurnCommand || !hero.Alive || Check() is not null) FinishHeroTurn();
+        return new CommandResult(Refusal.None, _recording ? _events.Skip(_pendingFrom).ToArray() : []);
+    }
+
+    private Refusal DoMove(Combatant c, MoveCommand m, out string? detail)
+    {
+        detail = null;
+        if (m.Path.Count == 0) { detail = "empty path"; return Refusal.BadPath; }
+        if (_turn.PendingShift is not null && m.ShiftForPower is not null) return Refusal.NotAllowed;
+
+        AttackDefinition? shiftPower = null;
+        if (m.ShiftForPower is not null)
+        {
+            shiftPower = FindAttack(c, m.ShiftForPower);
+            if (shiftPower is null) return Refusal.UnknownPower;
+            if (shiftPower.ShiftBefore <= 0) { detail = "that power has no shift before the attack"; return Refusal.NotAllowed; }
+            if (!c.CanUse(shiftPower)) return Refusal.PowerUsed;
+            if (SlotUsed(shiftPower)) return Refusal.ActionSpent;
+            if (c.HasStatus(Status.Dazed) && _turn.Moved) return Refusal.Dazed;
+        }
+        else
+        {
+            if (_turn.PendingShift is not null) { detail = "use " + _turn.PendingShift + " first"; return Refusal.NotAllowed; }
+            if (c.HasStatus(Status.Dazed) && _turn.Attacked) return Refusal.Dazed; // dazed: move or attack, not both
+        }
+
+        int cost = 0;
+        var prev = c.Pos;
+        var foeBlocked = _map.HasObstacles ? FoeBlocked(c) : null;
+        foreach (var p in m.Path)
+        {
+            if (!_map.InBounds(p.X, p.Y)) { detail = "square " + p + " is outside the field"; return Refusal.BadPath; }
+            int step;
+            if (_map.HasObstacles)
+            {
+                if (_map.StepCost(prev, p) is not { } sc) { detail = "no step from " + prev + " to " + p; return Refusal.BadPath; }
+                if (foeBlocked![_map.Index(p)]) { detail = "an enemy stands on " + p; return Refusal.BadPath; } // enemies cannot be passed
+                step = sc;
+            }
+            else
+            {
+                if (prev.DistanceTo(p) != 1) { detail = "no step from " + prev + " to " + p; return Refusal.BadPath; }
+                step = 1;
+            }
+            cost += step;
+            prev = p;
+        }
+        if (_all.Any(o => o != c && o.Alive && o.Pos == prev)) { detail = "the last square " + prev + " is taken"; return Refusal.BadPath; } // the last square must be free
+
+        int shift = shiftPower?.ShiftBefore ?? 0;
+        int speedLeft = Math.Max(0, c.Speed - _turn.Walked);
+        if (cost > speedLeft + shift) return Refusal.TooFar;
+
+        _turn.Walked += Math.Max(0, cost - shift);          // the shift of the power comes first and costs no speed
+        if (shiftPower is null) _turn.Moved = true; else _turn.PendingShift = shiftPower.Id;
+        MoveCreature(c, prev, m.Path, cost, shiftPower is null ? "walk" : "shift");
+        return Refusal.None;
+    }
+
+    private static AttackDefinition? FindAttack(Combatant c, string id) =>
+        c.Def.Attacks.FirstOrDefault(a => a.Id == id) ?? c.Def.Attacks.FirstOrDefault(a => a.PowerId == id);
+
+    private bool SlotUsed(AttackDefinition a) => a.MinorAction ? _turn.MinorUsed : _turn.StandardUsed;
+
+    private Refusal DoPower(Combatant c, UsePowerCommand u, out string? detail)
+    {
+        detail = null;
+        var attack = FindAttack(c, u.AttackId);
+        if (attack is null) return Refusal.UnknownPower;
+        if (!c.CanUse(attack)) return Refusal.PowerUsed;
+        if (SlotUsed(attack)) return Refusal.ActionSpent;
+        if (_turn.PendingShift is not null && _turn.PendingShift != attack.Id) { detail = "use " + _turn.PendingShift + " first"; return Refusal.NotAllowed; }
+        if (c.HasStatus(Status.Dazed) && _turn.Moved && _turn.PendingShift is null) return Refusal.Dazed; // dazed: move or attack, not both
+        if (u.Mastery && !(c.Has(PassiveIds.SpellMastery) && !c.UsedInFight(PassiveIds.SpellMastery) && attack.Kind is AttackKind.Close or AttackKind.Area)) return Refusal.NotAllowed;
+
+        var foes = _all.Where(f => f.Alive && f.IsHero != c.IsHero).ToArray();
+        var shape = u.Mastery ? Enlarged(attack) : attack;
+        var refusal = AffectedFoes(c, shape, foes, u, out int mask);
+        if (refusal != Refusal.None) return refusal;
+
+        if (attack.MinorAction) _turn.MinorUsed = true; else _turn.StandardUsed = true;
+        _turn.Attacked = true;
+        _turn.PendingShift = null;
+        ApplyPower(c, attack, foes, mask, u.Mastery, u.Origin);
+        return Refusal.None;
+    }
+
+    /// <summary>Who an attack hits from where the hero stands: a single target, everyone in a burst, the blast square or the area around the origin.
+    /// The mask has a bit for each foe in <paramref name="foes"/>, in order, which is also the order the attacks are rolled in.</summary>
+    private Refusal AffectedFoes(Combatant self, AttackDefinition atk, Combatant[] foes, UsePowerCommand u, out int mask)
+    {
+        mask = 0;
+        var from = self.Pos;
+        switch (atk.Kind)
+        {
+            case AttackKind.Melee:
+            case AttackKind.Ranged:
+            {
+                if (u.Target is not { } t) return Refusal.BadTarget;
+                int f = Array.FindIndex(foes, x => x.Index == t);
+                if (f < 0) return Refusal.BadTarget;
+                int range = atk.Kind == AttackKind.Melee ? self.Def.Reach : atk.Range!.Value;
+                if (from.DistanceTo(foes[f].Pos) > range) return Refusal.TooFar;
+                if (!_map.HasLos(from, foes[f].Pos)) return Refusal.NoLineOfSight;
+                mask = 1 << f;
+                return Refusal.None;
+            }
+            case AttackKind.Area:
+            {
+                if (u.Origin is not { } center) return Refusal.BadTarget;
+                int within = atk.Range!.Value, radius = atk.AreaRadius!.Value;
+                if (!_map.InBounds(center.X, center.Y) || !_map.Walkable(center)) return Refusal.BadTarget;
+                if (Math.Abs(center.X - from.X) > within || Math.Abs(center.Y - from.Y) > within) return Refusal.TooFar;
+                if (!_map.HasLos(from, center)) return Refusal.NoLineOfSight;
+                for (int f = 0; f < foes.Length; f++)
+                    if (center.DistanceTo(foes[f].Pos) <= radius && _map.HasLos(center, foes[f].Pos)) mask |= 1 << f;
+                return mask == 0 ? Refusal.NoTargets : Refusal.None;
+            }
+            default:
+                if (atk.CloseAttackKind == CloseShape.Burst)
+                {
+                    int range = atk.Range!.Value;
+                    for (int f = 0; f < foes.Length; f++)
+                        if (from.DistanceTo(foes[f].Pos) <= range && _map.HasLos(from, foes[f].Pos)) mask |= 1 << f;
+                    return mask == 0 ? Refusal.NoTargets : Refusal.None;
+                }
+                else
+                {
+                    if (u.Origin is not { } corner) return Refusal.BadTarget;
+                    int n = atk.Range!.Value;
+                    // an n x n square that touches (is adjacent to) the attacker's square
+                    int ddx = Math.Max(Math.Max(corner.X - from.X, 0), from.X - (corner.X + n - 1));
+                    int ddy = Math.Max(Math.Max(corner.Y - from.Y, 0), from.Y - (corner.Y + n - 1));
+                    if (Math.Max(ddx, ddy) != 1) return Refusal.BadTarget;
+                    for (int f = 0; f < foes.Length; f++)
+                    {
+                        var p = foes[f].Pos;
+                        if (p.X >= corner.X && p.X < corner.X + n && p.Y >= corner.Y && p.Y < corner.Y + n && _map.HasLos(from, p)) mask |= 1 << f;
+                    }
+                    return mask == 0 ? Refusal.NoTargets : Refusal.None;
+                }
+        }
+    }
+
+    // ---------------------------------------------------------------- surges in a fight (dungeon-runs.md 12)
+
+    private Refusal SurgeAllowed(Combatant c)
+    {
+        if (_config.WindMode == "off" || Surges is null || Surges.Left <= 0) return Refusal.NoSurge;
+        bool minor = _config.WindMode == "minor";
+        if (minor ? _turn.MinorUsed : _turn.StandardUsed) return Refusal.ActionSpent;
+        if (_windUsed.Contains(c) && !_config.WindRevive) return Refusal.NoSurge;
+        return Refusal.None;
+    }
+
+    private Refusal DoSurge(Combatant c, UseSurgeCommand s, out string? detail)
+    {
+        detail = null;
+        if (_turn.PendingShift is not null) { detail = "use " + _turn.PendingShift + " first"; return Refusal.NotAllowed; }
+        var allowed = SurgeAllowed(c);
+        if (allowed != Refusal.None) return allowed;
+
+        Combatant target;
+        if (s.Revive is { } r)
+        {
+            if (!_config.WindRevive) return Refusal.NotAllowed;
+            var down = _all.FirstOrDefault(a => a.Index == r);
+            if (down is null || !down.IsHero || down.Alive || down.Pos.DistanceTo(c.Pos) > _config.WindReviveRange) return Refusal.BadTarget;
+            target = down;
+        }
+        else
+        {
+            if (_windUsed.Contains(c)) return Refusal.NoSurge;       // once per hero per fight
+            if (c.Hp >= c.MaxHp) return Refusal.NotAllowed;          // nothing to heal
+            target = c;
+        }
+
+        int amount = Math.Max(1, (int)Math.Ceiling(_config.WindFraction * target.MaxHp));
+        if (target == c) _windUsed.Add(c);
+        Surges!.Left--; Surges.Used++;
+        target.Heal(amount, null);
+        string action = _config.WindMode == "minor" ? "minor" : "standard";
+        if (_config.WindMode == "minor") _turn.MinorUsed = true; else _turn.StandardUsed = true;
+        Emit(new SurgeUsed(c.Index, target.Index, amount, Surges.Left, action));
+        Emit(new Healed(target.Index, Math.Min(amount, target.MaxHp), "surge", target.Hp));
+        return Refusal.None;
+    }
+
+    // ---------------------------------------------------------------- the hero bot, through commands
+
+    private readonly Queue<Command> _botQueue = new();
+
+    /// <summary>The next command the bot would give the current hero (null when no hero waits). Apply it before asking again: the bot plans its next step from the state that results.
+    /// The decisions are the greedy bot's of the earlier single loop, command by command: a surge when low, the minor action, then walk and attack, then end the turn.</summary>
+    public Command? BotCommand()
+    {
+        var c = CurrentActor;
+        if (c is null) return null;
+        if (_botQueue.Count == 0) FillBotQueue(c);
+        return _botQueue.Dequeue();
+    }
+
+    private void FillBotQueue(Combatant c)
+    {
+        switch (_turn.BotStage)
+        {
+            case 0:
+                _turn.BotStage = 1;
+                if (BotSurge(c) is { } surge)
+                {
+                    _botQueue.Enqueue(surge);
+                    if (_config.WindMode == "standard") { _turn.BotStage = 3; }   // the surge is the turn
+                    return;
+                }
+                goto case 1;
+            case 1:
+                _turn.BotStage = 2;
+                if (c.Def.Attacks.Any(a => a.MinorAction && c.CanUse(a)) && !c.HasStatus(Status.Dominated) && !_turn.MinorUsed)
+                {
+                    EnqueuePlan(PlanTurn(c, extraAction: true, minorOnly: true));
+                    if (_botQueue.Count > 0) return;
+                }
+                goto case 2;
+            case 2:
+                _turn.BotStage = 3;
+                EnqueuePlan(PlanTurn(c, extraAction: false, minorOnly: false));
+                if (_botQueue.Count > 0) return;
+                goto default;
+            default:
+                _botQueue.Enqueue(new EndTurnCommand());
+                return;
+        }
+    }
+
+    /// <summary>The bot's wish to spend a surge (the earlier TryWind): a hero at or below the threshold heals itself once; with the revive switch it brings an adjacent downed ally back.</summary>
+    private UseSurgeCommand? BotSurge(Combatant c)
+    {
+        if (_config.WindMode == "off" || Surges is null || Surges.Left <= 0 || !c.IsHero || !c.Alive) return null;
+        if (!_windUsed.Contains(c) && c.Hp <= _config.WindThreshold * c.MaxHp && c.Hp < c.MaxHp) return new UseSurgeCommand();
+        if (_config.WindRevive)
+        {
+            var down = _all.FirstOrDefault(a => a.IsHero && !a.Alive && a.Pos.DistanceTo(c.Pos) <= _config.WindReviveRange);
+            if (down is not null) return new UseSurgeCommand(down.Index);
+        }
+        return null;
+    }
+
+    private void EnqueuePlan(TurnPlan? plan)
+    {
+        if (plan is null) return;
+        var self = plan.Self;
+        var atk = plan.Attack >= 0 ? plan.Attacks[plan.Attack] : null;
+        if (plan.Dest != self.Pos)
+        {
+            var path = PathForEvent(self.Pos, plan.Dest, self);
+            string? shiftFor = atk is { ShiftBefore: > 0 } && plan.DestCost > plan.Speed ? atk.Id : null;
+            _botQueue.Enqueue(new MoveCommand(path, shiftFor));
+        }
+        if (atk is not null)
+        {
+            int? target = null;
+            if (atk.Kind is AttackKind.Melee or AttackKind.Ranged) target = plan.Foes[System.Numerics.BitOperations.TrailingZeroCount(plan.Mask)].Index;
+            _botQueue.Enqueue(new UsePowerCommand(atk.Id, target, plan.Origin, plan.Mastery));
+        }
+    }
+
+    /// <summary>Plays the whole fight with the hero bot through <see cref="Apply"/> (monsters are played by the same bot inside it).</summary>
+    public FightResult Run()
+    {
+        while (!IsOver)
+        {
+            var result = Apply(BotCommand()!);
+            if (!result.Ok) throw new InvalidOperationException($"The hero bot's command was refused: {result.Refusal} {result.Detail}");
+        }
+        return Result;
+    }
+
+    // ---------------------------------------------------------------- explain data
+
+    /// <summary>The attack roll with every part of the bonus and the defense, so the log can say why 14 did not hit 22.</summary>
+    private void EmitRoll(in AttackContext c, int d20, bool hit, bool deflected)
+    {
+        var (self, target, atk) = (c.Attacker, c.Target, c.Attack);
+        var bonus = new List<Part> { new("attack", atk.AttackHit.AttackModifier) };
+        foreach (var m in self.Modifiers) if (m.Attack?.Invoke(c) is int v and not 0) bonus.Add(new Part(m.Source, v));
+        if (self.BuffValue(AllyEffectKind.AttackBonus) is int buff and not 0) bonus.Add(new Part("buff", buff));
+        if (Passives.Attack(c) is int pa and not 0) bonus.Add(new Part("passive", pa));
+        if (self.HasStatus(Status.Blinded)) bonus.Add(new Part(nameof(Status.Blinded), -Statuses.BlindedPenalty));
+        if (self.MarkPenaltyAgainst(target) is int mark and not 0) bonus.Add(new Part(nameof(Status.Marked), -mark));
+        int total = Combatant.AttackRoll(c);
+        if (bonus.Sum(p => p.Value) != total) bonus.Add(new Part("cap", total - bonus.Sum(p => p.Value)));   // the cap on bonuses from others
+
+        var defKind = atk.AttackHit.Defense;
+        var defense = new List<Part> { new(defKind.ToString(), target.Def.Defenses.Get(defKind)) };
+        foreach (var m in target.Modifiers) if (m.Defense?.Invoke(c) is int v and not 0) defense.Add(new Part(m.Source, v));
+        if (Passives.Defense(c) is int pd and not 0) defense.Add(new Part("passive", pd));
+        if (target.BuffValue(AllyEffectKind.AllDefensesBonus) is int bd and not 0) defense.Add(new Part("buff", bd));
+        if (defKind == Defense.ArmorClass && target.BuffValue(AllyEffectKind.ArmorClassBonus) is int ba and not 0) defense.Add(new Part("buff", ba));
+        int defTotal = Combatant.DefenseValue(c);
+        if (defense.Sum(p => p.Value) != defTotal) defense.Add(new Part("other", defTotal - defense.Sum(p => p.Value)));
+
+        Emit(new AttackRolled(self.Index, target.Index, atk.Id, d20, total, bonus, defKind.ToString(), defTotal, defense, hit, d20 == 20, deflected ? "deflected" : null));
+    }
+}

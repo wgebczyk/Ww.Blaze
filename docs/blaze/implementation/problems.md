@@ -8,7 +8,7 @@ what to do. When a problem is solved, set its status to `solved` with the step a
 | P1 | Avalonia on .NET 11 | M1.1 | solved 2026-11-20: Avalonia 12.1.5 |
 | P2 | CSS effects have no direct Avalonia equivalent | M1.4–M1.11 | open |
 | P3 | No image export of the canvas | M1.2, M1.12 | settled 2026-11-20: view boards in the browser pane (needs the user's sign-in once) |
-| P4 | The engine is one bot loop | M2.3 | open |
+| P4 | The engine is one bot loop | M2.3 | solved 2026-11-20 by the stepped `Encounter` (M2.3, P23) |
 | P5 | `System.Random` cannot be saved | M2.2, M3.3 | solved 2026-11-20 by `Rng` (M2.2) |
 | P6 | Room size and doors differ from the simulator | M1.8, M2.6 | open (size settled by D6; doors D17) |
 | P7 | A level has no layout | M3.1 | open |
@@ -27,6 +27,7 @@ what to do. When a problem is solved, set its status to `solved` with the step a
 | P20 | M1.12 side-by-side check blocked by sign-in; differences list | M1.12 | solved 2026-11-20: boards compared from exports; M1 accepted, remaining differences recorded |
 | P21 | Content and Rules were one tangle; how M2.1 cut it | M2.1 | solved 2026-11-20; leftovers for M2.2 and M2.3 recorded |
 | P22 | New RNG and RulesConfig: effect on the simulator numbers | M2.2 | solved 2026-11-20 (P5 and P12 solved by it) |
+| P23 | M2.3 step engine: what it does, what it leaves for M2.4 and M2.5 | M2.3 | solved 2026-11-20; follow-ups listed |
 
 ## P1. Avalonia on .NET 11
 
@@ -311,4 +312,17 @@ Namespaces are now `Ww.Blaze.Content` and `Ww.Blaze.Rules`. Behaviour is unchang
 - Decision: no doc table is re-baselined; the numbers in `class-balance-review.md`, `dungeon-runs.md` and friends stay as measured with `System.Random` and still hold within noise. Anything re-measured from now on uses the new RNG.
 
 **Left for M2.3:** `Diagnostics` (tool-only counters) is still static; the engine still plays whole fights in one `Run()` (P4).
+
+## P23. M2.3: the step engine
+
+**Done (2026-11-20).** `Encounter` is now stepped (`Encounter.cs`, `Encounter.Steps.cs`, `Commands.cs`, `Events.cs` in `Ww.Blaze.Rules`).
+- **API:** `Encounter.Create(seed, FightSetup)`; `CurrentActor` (the hero who waits, null when over), `IsOver`, `FightOutcome`, `TurnInfo` (speed left, actions used), `Apply(Command) -> CommandResult` (accepted with its events, or a `Refusal` and nothing changed), `BotCommand()` (the greedy bot's next command for the waiting hero), `Run()` (= apply bot commands until over; what the simulator and `DungeonRun` still call). `RecordEvents = true` records structured events; off by default (the reports run millions of fights, and recording does not change a single roll).
+- **Commands:** `MoveCommand(path[, ShiftForPower])`, `UsePowerCommand(attackId, target | origin, mastery)`, `UseSurgeCommand`, `EndTurnCommand`. Creatures are named by their index in `Combatants`, powers by the attack id (class powers also by `PowerId`). The engine validates everything: path steps (adjacent, no corner cutting, rubble 2, enemies block, last square free, cost within the speed left), power shape (single target, Close burst, Close blast corner, Area centre, Spell Mastery) and works out who is hit; the order of the rolls is the order of the creatures.
+- **Monsters and bosses** are played inside `Apply` by the same bot code as before; a boss's extra actions, the minor-action pass and the start-of-turn saves are unchanged. A stunned or dominated hero's turn is skipped automatically (`TurnSkipped`).
+- **Events:** fight, round, turn started/ended/skipped, moved (path, cost, walk/shift/forced), power used, **attack rolled** (d20, bonus with every part: the attack, each aura by name, ally buff, passive, Blinded, Marked and a cap correction; defense with its parts; hit, nat 20, deflected), **damage** by component with resist and HP after, heals, surges, statuses applied and ended (with the save roll), ongoing, buffs, downed, triggered passives, fight ended.
+- **Equivalence:** `tests/Ww.Blaze.Rules.Tests/golden/fights.txt` holds 2400 fights (all classes, races and auras, levels 2 to 30, bosses, final bosses, wind modes, partial HP, empty map) recorded from the single-loop engine of M2.2 (outcome, rounds, HP and square of every creature, surge pool, **final RNG state**). The stepped engine reproduces every line, with and without event recording. The 17 report flag sets compared against the M2.2 binary give byte-identical output. Speed: about 6 % slower on `--dungeon`.
+- **Rules decided here, following dungeon-runs.md 12:** a surge in a fight is the **standard action**, once per hero per fight, needs a pool surge and a wound (`Hp < max`); the revive form only with `--windrevive`. In the experimental `--wind minor` mode the surge uses the **minor** action (so a hero with a minor-action power and a surge in one turn is not possible; no measured setup has both). Dazed: a hero either walks or attacks (a shift that belongs to a power is part of the attack). A walk that includes the shift before a power (`ShiftForPower`) must be followed by that power.
+- **Not changed on purpose:** the bot's plan after Evasive Roll is not repeated for heroes (enemies with that passive are heroes' classes, so no hero ever faces one; if monsters get passives, the player simply sees the changed board and decides again). A player's `UseSurge` may be used at any HP below max; the 35 % threshold is the bot's own.
+
+**Left for the next steps:** `PreviewMove` (reachable squares, cost, predecessor) and `PreviewPower` are M2.4 (`BattleMap.PathTo` and `StepCost` are the first pieces); reactions asked of the player are M2.5 (the engine still resolves Iron Counter and the passives itself); the dungeon runner (`DungeonRun`) still uses `Run()` and would use `Apply` only when the server needs it (M3).
 

@@ -41,6 +41,13 @@ public sealed class Combatant
 
     public CreatureDefinition Def { get; }
 
+    /// <summary>Position in the fight's list of creatures (heroes first); the name events and commands use.</summary>
+    public int Index { get; set; }
+
+    /// <summary>Where this creature's events go (null = the fight does not record events).</summary>
+    public Action<GameEvent>? Sink { get; set; }
+    private void Emit(GameEvent e) => Sink?.Invoke(e);
+
     // ---------------------------------------------------------------- passives (see Passives)
 
     /// <summary>All combatants of the fight (set by the encounter) and the fight's counters.</summary>
@@ -118,8 +125,12 @@ public sealed class Combatant
         if (s == Status.Dominated && Def.ImmuneDominated) return; // bosses cannot be Dominated
         if (s == Status.Stunned && Def.ImmuneStunned) return;     // the final boss of a dungeon cannot be Stunned either
         // a creature is marked by one source at a time: a new mark from another creature replaces the old one
-        if (s == Status.Marked) { if (!_status.TryGetValue(s, out var old) || old.Source != source) _status[s] = (source, atWill); return; }
-        if (!_status.ContainsKey(s)) { _status[s] = (source, atWill); if (brief) _brief.Add(s); }
+        if (s == Status.Marked)
+        {
+            if (!_status.TryGetValue(s, out var old) || old.Source != source) { _status[s] = (source, atWill); Emit(new StatusApplied(Index, s.ToString(), source.Index, false)); }
+            return;
+        }
+        if (!_status.ContainsKey(s)) { _status[s] = (source, atWill); if (brief) _brief.Add(s); Emit(new StatusApplied(Index, s.ToString(), source.Index, brief)); }
     }
 
     /// <summary>Penalty on this creature's attack roll against <paramref name="target"/> from being Marked: -2 against anyone but the marker.</summary>
@@ -129,18 +140,25 @@ public sealed class Combatant
     public void SaveAgainstStatusesAtStart(Rng rng)
     {
         foreach (var key in _status.Keys.ToArray())
-            if (key != Status.Marked && !_brief.Contains(key) && rng.Next(1, 21) >= Rules.SaveThreshold) _status.Remove(key);
+        {
+            if (key == Status.Marked || _brief.Contains(key)) continue;
+            int roll = rng.Next(1, 21);
+            if (roll >= Rules.SaveThreshold) { _status.Remove(key); Emit(new StatusEnded(Index, key.ToString(), roll)); }
+        }
     }
 
     /// <summary>End of turn: a saving throw against each status. Marked ends now without a save (until the end of its next turn).</summary>
     public void SaveAgainstStatuses(Rng rng)
     {
         if (_status.Count == 0) return;
-        _status.Remove(Status.Marked);
-        foreach (var b in _brief) _status.Remove(b);
+        if (_status.Remove(Status.Marked)) Emit(new StatusEnded(Index, nameof(Status.Marked), null));
+        foreach (var b in _brief) if (_status.Remove(b)) Emit(new StatusEnded(Index, b.ToString(), null));
         _brief.Clear();
         foreach (var key in _status.Keys.ToArray())
-            if (rng.Next(1, 21) >= Rules.SaveThreshold) _status.Remove(key);
+        {
+            int roll = rng.Next(1, 21);
+            if (roll >= Rules.SaveThreshold) { _status.Remove(key); Emit(new StatusEnded(Index, key.ToString(), roll)); }
+        }
     }
 
     // ---------------------------------------------------------------- ally buffs (see AllyEffects)
@@ -192,7 +210,13 @@ public sealed class Combatant
         }
     }
 
-    public void Heal(int amount) => Hp = Math.Min(MaxHp, Hp + amount);
+    /// <summary>Restores hit points (up to the maximum). <paramref name="cause"/> names the source in the event; null = no event (the caller reports it).</summary>
+    public void Heal(int amount, string? cause = "heal")
+    {
+        int before = Hp;
+        Hp = Math.Min(MaxHp, Hp + amount);
+        if (cause is not null) Emit(new Healed(Index, Hp - before, cause, Hp));
+    }
     public bool IsHero { get; }
     public Pos Pos { get; set; }
     public int Hp { get; private set; }
@@ -231,11 +255,11 @@ public sealed class Combatant
     public void ApplyStartOfTurnEffects()
     {
         foreach (var m in _modifiers)
-            if (m.Heal > 0 && (!m.HealOnlyBloodied || Bloodied)) Hp = Math.Min(MaxHp, Hp + m.Heal);
+            if (m.Heal > 0 && (!m.HealOnlyBloodied || Bloodied)) Heal(m.Heal, m.Source);
         foreach (var m in _modifiers)
         {
             if (!Alive) break;
-            if (m.StartDamage > 0) TakeDamage(m.StartDamage, null);
+            if (m.StartDamage > 0) { TakeDamage(m.StartDamage, null); Emit(new DamageDealt(null, Index, m.Source, [new Part(m.Source, m.StartDamage)], 0, m.StartDamage, Hp)); }
         }
     }
 
@@ -251,7 +275,11 @@ public sealed class Combatant
 
     public void ApplyOngoing(string kind, int value, Combatant source, bool atWill = false, bool brief = false)
     {
-        if (OngoingValue(kind) < value) { _ongoing[kind] = (value, source, atWill); if (brief) _ongoingBrief.Add(kind); else _ongoingBrief.Remove(kind); } // same-kind effects don't stack
+        if (OngoingValue(kind) < value)
+        {
+            _ongoing[kind] = (value, source, atWill); if (brief) _ongoingBrief.Add(kind); else _ongoingBrief.Remove(kind); // same-kind effects do not stack
+            Emit(new OngoingApplied(Index, kind, value, source.Index));
+        }
     }
 
     public void TakeDamage(int amount, Combatant? source)
@@ -265,16 +293,23 @@ public sealed class Combatant
         {
             // Last Rite: once per fight a Cleric within 5 squares brings a downed ally back (the heal amount, 20 from level 13)
             var cleric = Field.FirstOrDefault(m => m != this && m.IsHero == IsHero && m.Alive && m.Has(PassiveIds.LastRite) && m.Pos.DistanceTo(Pos) <= Passives.AllyRange);
-            if (cleric is not null && cleric.TryUseOncePerFightReaction(PassiveIds.LastRite)) { Hp = Math.Min(MaxHp, Passives.HealAmount(cleric.Def.Level)); if (Diagnostics.Tracks(cleric)) Diagnostics.Add("Last Rite: allies brought back"); return; }
+            if (cleric is not null && cleric.TryUseOncePerFightReaction(PassiveIds.LastRite))
+            {
+                Hp = Math.Min(MaxHp, Passives.HealAmount(cleric.Def.Level));
+                Emit(new Triggered(cleric.Index, PassiveIds.LastRite, "brings " + Index + " back"));
+                Emit(new Healed(Index, Hp, PassiveIds.LastRite, Hp));
+                if (Diagnostics.Tracks(cleric)) Diagnostics.Add("Last Rite: allies brought back");
+                return;
+            }
         }
         else if (Alive && !wasBloodied && Bloodied)
         {
-            if (Has(PassiveIds.AdrenalineRush) && TryUseOncePerFight(PassiveIds.AdrenalineRush)) Heal(Passives.HealAmount(Def.Level));
+            if (Has(PassiveIds.AdrenalineRush) && TryUseOncePerFight(PassiveIds.AdrenalineRush)) { Emit(new Triggered(Index, PassiveIds.AdrenalineRush, "first bloodied")); Heal(Passives.HealAmount(Def.Level), PassiveIds.AdrenalineRush); }
             // Encouraging Word: once per fight a Bard within 5 squares gives an ally that is first bloodied +2 to all defenses
             var bard = Allies().FirstOrDefault(m => m.Has(PassiveIds.EncouragingWord) && m.Pos.DistanceTo(Pos) <= Passives.AllyRange);
-            if (bard is not null && bard.TryUseOncePerFightReaction(PassiveIds.EncouragingWord)) AddBuff(AllyEffectKind.AllDefensesBonus, 2, 1, bard);
+            if (bard is not null && bard.TryUseOncePerFightReaction(PassiveIds.EncouragingWord)) { AddBuff(AllyEffectKind.AllDefensesBonus, 2, 1, bard); Emit(new Triggered(bard.Index, PassiveIds.EncouragingWord, "+2 defenses to " + Index)); }
         }
-        if (!Alive) { _ongoing.Clear(); _status.Clear(); DownedInFight = true; }
+        if (!Alive) { _ongoing.Clear(); _status.Clear(); DownedInFight = true; Emit(new UnitDowned(Index, source?.Index)); }
     }
 
     /// <summary>The creature dropped to 0 HP at some point of the fight, even if it was revived later (a Wound is gained for it, dungeon-runs.md 5).</summary>
@@ -284,10 +319,12 @@ public sealed class Combatant
     public void TickOngoing()
     {
         if (_ongoing.Count == 0) return;
-        foreach (var (_, (value, source, _)) in _ongoing.ToArray())
+        foreach (var (kind, (value, source, _)) in _ongoing.ToArray())
         {
             if (!Alive) break;
-            TakeDamage(Math.Max(0, value - ResistOngoing), source);
+            int tick = Math.Max(0, value - ResistOngoing);
+            TakeDamage(tick, source);
+            Emit(new DamageDealt(source.Index, Index, "ongoing:" + kind, [new Part("ongoing", value)], value - tick, tick, Hp));
         }
     }
 
@@ -296,6 +333,10 @@ public sealed class Combatant
     {
         if (_ongoing.Count == 0) return;
         foreach (var key in _ongoing.Keys.ToArray())
-            if (_ongoingBrief.Remove(key) || rng.Next(1, 21) >= Rules.SaveThreshold) _ongoing.Remove(key);
+        {
+            if (_ongoingBrief.Remove(key)) { _ongoing.Remove(key); Emit(new OngoingEnded(Index, key, null)); continue; }
+            int roll = rng.Next(1, 21);
+            if (roll >= Rules.SaveThreshold) { _ongoing.Remove(key); Emit(new OngoingEnded(Index, key, roll)); }
+        }
     }
 }

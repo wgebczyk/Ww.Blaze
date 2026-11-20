@@ -13,6 +13,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="golden\*.txt" CopyToOutputDirectory="PreserveNewest" LinkBase="golden" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Ww.Blaze.Content\Ww.Blaze.Content.csproj" />
     <ProjectReference Include="..\..\src\Ww.Blaze.Rules\Ww.Blaze.Rules.csproj" />
   </ItemGroup>

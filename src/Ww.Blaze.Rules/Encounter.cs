@@ -13,7 +13,7 @@ public sealed record FightResult(Outcome Outcome, int Rounds, IReadOnlyList<Comb
 /// </summary>
 public sealed class SurgeBudget { public int Left; public int Used; }
 
-public sealed class Encounter
+public sealed partial class Encounter
 {
     private readonly Rng _rng;
     private readonly RulesConfig _config;
@@ -24,30 +24,6 @@ public sealed class Encounter
 
     private readonly List<Combatant> _all = new();
     private readonly FightClock _clock = new();
-    private readonly HashSet<Combatant> _windUsed = new();
-
-    /// <summary>In-fight surge: true when the hero used its turn on it (standard mode); minor mode returns false after healing (the turn goes on).</summary>
-    private bool TryWind(Combatant c)
-    {
-        if (_config.WindMode == "off" || Surges is null || Surges.Left <= 0 || !c.IsHero || !c.Alive) return false;
-        int amount = Math.Max(1, (int)Math.Ceiling(_config.WindFraction * c.MaxHp));
-        if (!_windUsed.Contains(c) && c.Hp <= _config.WindThreshold * c.MaxHp)
-        {
-            _windUsed.Add(c); Surges.Left--; Surges.Used++; c.Heal(amount);
-            return _config.WindMode == "standard";
-        }
-        if (_config.WindRevive)
-        {
-            var down = _all.FirstOrDefault(a => a.IsHero && !a.Alive && a.Pos.DistanceTo(c.Pos) <= _config.WindReviveRange);
-            if (down is not null)
-            {
-                Surges.Left--; Surges.Used++; down.Heal(Math.Max(1, (int)Math.Ceiling(_config.WindFraction * down.MaxHp)));
-                return _config.WindMode == "standard";
-            }
-        }
-        return false;
-    }
-
     /// <summary>Called before every turn (positions and who is alive change): sets the combatants' modifiers, e.g. from auras.
     /// Null = no modifiers at all, the pre-race behavior.</summary>
     public Action<IReadOnlyList<Combatant>>? RefreshModifiers { get; set; }
@@ -90,46 +66,7 @@ public sealed class Encounter
     {
         if (squares.Count < defs.Count) throw new InvalidOperationException($"Map has room for {squares.Count} of {defs.Count} creatures.");
         for (int i = 0; i < defs.Count; i++)
-            _all.Add(new Combatant(defs[i], isHero, squares[i], startHp?[i]) { Field = _all, Clock = _clock, Config = _config });
-    }
-
-    public FightResult Run()
-    {
-        if (Diagnostics.Class is not null && _all.Any(Diagnostics.Tracks)) Diagnostics.Add("fights", 1);
-        foreach (var c in _all) c.Initiative = _rng.Next(1, 21) * 100 + _rng.Next(0, 100); // d20, random tiebreak
-        var order = _all.OrderByDescending(c => c.Initiative).ToArray();
-
-        int round = 0;
-        while (round < Rules.MaxRounds)
-        {
-            round++;
-            _clock.Round = round;
-            foreach (var c in order)
-            {
-                if (!c.Alive) continue;
-                c.DisarmCounter(); // Iron Counter lasts until the start of its owner's next turn
-                _clock.Seq++;
-                RefreshModifiers?.Invoke(_all);
-                c.ApplyStartOfTurnEffects();
-                if (c.Alive) c.TickOngoing();
-                if (c.Alive && c.Def.SaveAtStart) c.SaveAgainstStatusesAtStart(_rng);
-                bool stunnedBoss = c.Def.Actions > 1 && c.HasStatus(Status.Stunned) && !c.HasStatus(Status.Dominated); // a Stun costs it one action, not the turn
-                bool spentOnWind = c.Alive && !c.LosesTurn && TryWind(c);
-                if (c.Alive && !spentOnWind && (!c.LosesTurn || stunnedBoss))
-                {
-                    if (c.Def.Attacks.Any(a => a.MinorAction && c.CanUse(a)) && !c.HasStatus(Status.Dominated)) TakeTurn(c, extraAction: true, minorOnly: true); // the minor action first, without moving
-                    TakeTurn(c);
-                    for (int extra = 1; extra < c.Def.Actions && c.Alive && !c.LosesTurn && Check() is null; extra++) TakeTurn(c, extraAction: true);
-                }
-                c.LastTurnSeq = _clock.Seq;
-                if (c.Alive) c.EndTurn();
-                if (c.Alive) { c.SaveAgainstOngoing(_rng); c.SaveAgainstStatuses(_rng); }
-
-                var outcome = Check();
-                if (outcome is not null) return new FightResult(outcome.Value, round, _all);
-            }
-        }
-        return new FightResult(Outcome.Draw, round, _all);
+            _all.Add(new Combatant(defs[i], isHero, squares[i], startHp?[i]) { Field = _all, Clock = _clock, Config = _config, Index = _all.Count });
     }
 
     private Outcome? Check()
@@ -144,13 +81,38 @@ public sealed class Encounter
 
     // ---------------------------------------------------------------- bot (greedy heuristic)
 
+    /// <summary>What the bot has decided for one action of a creature: where to stand, which attack, against whom. Not yet done.</summary>
+    private sealed class TurnPlan
+    {
+        public required Combatant Self { get; init; }
+        public required AttackDefinition[] Attacks { get; init; }
+        public required Combatant[] Foes { get; init; }
+        public required double[,] Value { get; init; }
+        public required bool Dazed { get; init; }
+        public required int Speed { get; init; }
+        public Pos Dest { get; set; }
+        public int DestCost { get; set; }
+        public int Attack { get; set; } = -1;
+        public int Mask { get; set; }
+        public Pos? Origin { get; set; }
+        public bool Mastery { get; set; }
+    }
+
+    /// <summary>A monster's action: decide, then do it (heroes are driven through commands, see <see cref="BotCommand"/>).</summary>
     private void TakeTurn(Combatant self, bool extraAction = false, bool minorOnly = false)
     {
+        var plan = PlanTurn(self, extraAction, minorOnly);
+        if (plan is not null) ExecuteTurn(plan);
+    }
+
+    /// <summary>The bot's decision for one action: the best square within reach and the best attack from it (null = nobody to fight or nothing to use).</summary>
+    private TurnPlan? PlanTurn(Combatant self, bool extraAction, bool minorOnly)
+    {
         var foes = _all.Where(c => c.Alive && c.IsHero != self.IsHero).ToArray();
-        if (foes.Length == 0) return;
+        if (foes.Length == 0) return null;
 
         var attacks = self.Def.Attacks.Where(self.CanUse).Where(a => !HoldHeal(self, a, foes[0])).Where(a => minorOnly ? a.MinorAction : !a.MinorAction || !self.CanUse(a) ).ToArray();
-        if (attacks.Length == 0) return;
+        if (attacks.Length == 0) return null;
 
         // value[a, f] = expected value of attack a on foe f (independent of where we stand)
         var value = new double[attacks.Length, foes.Length];
@@ -161,8 +123,10 @@ public sealed class Encounter
         int speed = extraAction ? 0 : self.Speed; // an extra action (a boss's second attack) does not move
         double bestScore = double.NegativeInfinity;
         Pos bestDest = self.Pos;
+        int bestCost = 0;
         int bestAttack = -1;
         int bestMask = 0;
+        Pos? bestOrigin = null;
         bool bestMastery = false;
         bool dazed = self.HasStatus(Status.Dazed);
 
@@ -202,6 +166,7 @@ public sealed class Encounter
             // no attack possible from here: just get closer (by walking distance around walls, in rooms); only squares within speed count as a plain move
             double score = cost > speed ? double.NegativeInfinity : toFoe is null ? -nearest : -toFoe[_map.Index(dest)];
             int atk = -1, mask = 0;
+            Pos? origin = null;
             bool mast = false;
 
             for (int a = 0; a < attacks.Length; a++)
@@ -211,12 +176,12 @@ public sealed class Encounter
                 bool allowed = dazed ? cost == 0 || (shift > 0 && cost <= shift) : cost <= speed + shift;
                 if (!allowed) continue;
 
-                var (s, m) = BestTargets(_map, attacks[a], self.Def.Reach, dest, foes, value, a);
+                var (s, m, o) = BestTargets(_map, attacks[a], self.Def.Reach, dest, foes, value, a);
                 bool useMastery = false;
                 if (masteryReady && attacks[a].Kind is AttackKind.Close or AttackKind.Area)
                 {
-                    var (s2, m2) = BestTargets(_map, Enlarged(attacks[a]), self.Def.Reach, dest, foes, value, a);
-                    if (m2 != 0 && s2 > s + 1) { s = s2; m = m2; useMastery = true; }
+                    var (s2, m2, o2) = BestTargets(_map, Enlarged(attacks[a]), self.Def.Reach, dest, foes, value, a);
+                    if (m2 != 0 && s2 > s + 1) { s = s2; m = m2; o = o2; useMastery = true; }
                 }
                 if (m == 0) continue;
                 double tie = attacks[a].Kind == AttackKind.Ranged
@@ -225,52 +190,102 @@ public sealed class Encounter
                 // any attack scores > 0 and beats "no attack" (score <= 0); among attacks take the best
                 // ties: with _config.PreferPowers a class power beats the basic attack when they are worth the same (a player uses the at-will with the rider)
                 bool better = atk < 0 || s + tie > score || (_config.PreferPowers && !attacks[a].IsBasic && attacks[atk].IsBasic && s + tie >= score - 1e-6);
-                if (better) { score = s + tie; atk = a; mask = m; mast = useMastery; }
+                if (better) { score = s + tie; atk = a; mask = m; origin = o; mast = useMastery; }
             }
 
             score -= AuraEngine.FormationPenalty(self, dest, _all);
 
             if (score > bestScore)
             {
-                bestScore = score; bestDest = dest; bestAttack = atk; bestMask = mask; bestMastery = mast;
+                bestScore = score; bestDest = dest; bestCost = cost; bestAttack = atk; bestMask = mask; bestOrigin = origin; bestMastery = mast;
             }
         }
 
-        var from = self.Pos;
-        self.Pos = bestDest;
-
-        // Evasive Roll (Scout, level 29): when an enemy ends its move next to the Scout, the Scout shifts 2 (once per round). The enemy may then have lost its target.
-        if (bestDest != from)
+        return new TurnPlan
         {
-            bool shifted = false;
-            foreach (var f in foes)
-                if (f.Has(PassiveIds.EvasiveRoll) && !f.LosesTurn && bestDest.DistanceTo(f.Pos) <= 1)
-                {
-                    var square = SafestSquare(f, 2);
-                    if (square != f.Pos && f.TryUseReaction(PassiveIds.EvasiveRoll)) { f.Pos = square; shifted = true; }
-                }
+            Self = self, Attacks = attacks, Foes = foes, Value = value, Dazed = dazed, Speed = speed,
+            Dest = bestDest, DestCost = bestCost, Attack = bestAttack, Mask = bestMask, Origin = bestOrigin, Mastery = bestMastery
+        };
+    }
+
+    /// <summary>Does what a monster's plan says: walk, let Evasive Roll react, attack.</summary>
+    private void ExecuteTurn(TurnPlan plan)
+    {
+        var (self, attacks, foes, value) = (plan.Self, plan.Attacks, plan.Foes, plan.Value);
+        var from = self.Pos;
+        int bestAttack = plan.Attack, bestMask = plan.Mask;
+        bool bestMastery = plan.Mastery;
+        Pos? bestOrigin = plan.Origin;
+
+        if (plan.Dest != from)
+        {
+            bool shifted = MoveCreature(self, plan.Dest, null, plan.DestCost, "walk");
             if (shifted && bestAttack >= 0)
             {
-                (bestAttack, bestMask, bestMastery) = (-1, 0, false);
+                (bestAttack, bestMask, bestMastery, bestOrigin) = (-1, 0, false, null);
                 double best = 0;
-                for (int a = 0; a < attacks.Length && !dazed; a++)
+                for (int a = 0; a < attacks.Length && !plan.Dazed; a++)
                 {
-                    var (s, m) = BestTargets(_map, attacks[a], self.Def.Reach, bestDest, foes, value, a);
-                    if (m != 0 && (bestAttack < 0 || s > best)) { best = s; bestAttack = a; bestMask = m; }
+                    var (s, m, o) = BestTargets(_map, attacks[a], self.Def.Reach, plan.Dest, foes, value, a);
+                    if (m != 0 && (bestAttack < 0 || s > best)) { best = s; bestAttack = a; bestMask = m; bestOrigin = o; }
                 }
             }
         }
         if (bestAttack < 0) return;
+        ApplyPower(self, attacks[bestAttack], foes, bestMask, bestMastery, bestOrigin);
+    }
 
-        var attack = attacks[bestAttack];
+    /// <summary>Puts a creature on a square, then lets enemies react to it: Evasive Roll (Scout, level 29): when an enemy ends its move next to the Scout, the Scout shifts 2
+    /// (once per round). Returns true when a creature shifted (the mover may then have lost its target).</summary>
+    private bool MoveCreature(Combatant self, Pos dest, IReadOnlyList<Pos>? path, int cost, string kind)
+    {
+        var from = self.Pos;
+        self.Pos = dest;
+        if (_recording) Emit(new UnitMoved(self.Index, path ?? PathForEvent(from, dest, self), cost, kind));
+        bool shifted = false;
+        foreach (var f in _all)
+            if (f.Alive && f.IsHero != self.IsHero && f.Has(PassiveIds.EvasiveRoll) && !f.LosesTurn && dest.DistanceTo(f.Pos) <= 1)
+            {
+                var square = SafestSquare(f, 2);
+                if (square != f.Pos && f.TryUseReaction(PassiveIds.EvasiveRoll))
+                {
+                    var was = f.Pos;
+                    f.Pos = square; shifted = true;
+                    if (_recording) { Emit(new Triggered(f.Index, PassiveIds.EvasiveRoll, "shifts away from " + self.Index)); Emit(new UnitMoved(f.Index, PathForEvent(was, square, f), 2, "shift")); }
+                }
+            }
+        return shifted;
+    }
+
+    /// <summary>Spends the attack and resolves it against the foes of the mask, then the ally effects, the counter and the shift after.</summary>
+    private void ApplyPower(Combatant self, AttackDefinition attack, Combatant[] foes, int mask, bool mastery, Pos? origin)
+    {
         self.MarkUsed(attack);
-        if (bestMastery) self.TryUseOncePerFight(PassiveIds.SpellMastery);
+        if (mastery) self.TryUseOncePerFight(PassiveIds.SpellMastery);
+        if (_recording)
+            Emit(new PowerUsed(self.Index, attack.Id, attack.PowerId, foes.Where((_, f) => (mask & (1 << f)) != 0).Select(x => x.Index).ToArray(), origin, mastery, attack.MinorAction ? "minor" : "standard"));
         Combatant? firstHit = null;
         for (int f = 0; f < foes.Length; f++)
-            if ((bestMask & (1 << f)) != 0 && Resolve(self, attack, foes[f])) firstHit ??= foes[f];
+            if ((mask & (1 << f)) != 0 && Resolve(self, attack, foes[f])) firstHit ??= foes[f];
         if (firstHit is not null && attack.AllyEffects is not null) ApplyAllyEffects(self, attack, firstHit);
         if (attack.CounterBasic && self.Alive) self.ArmCounter();
-        if (attack.ShiftAfter > 0 && self.Alive) self.Pos = SafestSquare(self, attack.ShiftAfter); // Vanishing Strike
+        if (attack.ShiftAfter > 0 && self.Alive)
+        {
+            var was = self.Pos;
+            self.Pos = SafestSquare(self, attack.ShiftAfter); // Vanishing Strike
+            if (_recording && self.Pos != was) Emit(new UnitMoved(self.Index, PathForEvent(was, self.Pos, self), attack.ShiftAfter, "shift"));
+        }
+    }
+
+    /// <summary>A path for a move event: the cheapest one that exists (heroes give their own).</summary>
+    private IReadOnlyList<Pos> PathForEvent(Pos from, Pos to, Combatant mover)
+    {
+        if (from == to) return [];
+        if (_map.HasObstacles) return _map.PathTo(from, to, 99, FoeBlocked(mover)) ?? [to];
+        var path = new List<Pos>();
+        var cur = from;
+        while (cur != to) { cur = new Pos(cur.X + Math.Sign(to.X - cur.X), cur.Y + Math.Sign(to.Y - cur.Y)); path.Add(cur); }
+        return path;
     }
 
     // ---------------------------------------------------------------- positioning: shifts and Spell Mastery
@@ -325,7 +340,7 @@ public sealed class Encounter
         bool inContact = foes.Any(f => ally.Pos.DistanceTo(f.Pos) <= 1);
         if (basic.Kind != AttackKind.Melee)
         {
-            if (inContact) ally.Pos = SafestSquare(ally, n);
+            if (inContact) ShiftAllyTo(ally, SafestSquare(ally, n));
             return;
         }
         if (inContact) return;
@@ -338,7 +353,15 @@ public sealed class Encounter
             int d = Distance(p);
             if (d < bestDistance) { best = p; bestDistance = d; }
         }
-        ally.Pos = best;
+        ShiftAllyTo(ally, best);
+    }
+
+    private void ShiftAllyTo(Combatant ally, Pos square)
+    {
+        if (square == ally.Pos) return;
+        var was = ally.Pos;
+        ally.Pos = square;
+        if (_recording) Emit(new UnitMoved(ally.Index, PathForEvent(was, square, ally), 0, "shift"));
     }
 
     /// <summary>--smartheals: true when the attack has a heal for allies that would restore less than one full heal now and the fight is young.</summary>
@@ -446,7 +469,7 @@ public sealed class Encounter
                     case AllyEffectKind.Heal:
                     {
                         int before = t.Hp;
-                        t.Heal(HealOf(e, self));
+                        t.Heal(HealOf(e, self), "power:" + attack.Id);
                         if (Diagnostics.Tracks(self)) { Diagnostics.Add($"heal {attack.Id}: allies healed (any HP)", t.Hp > before ? 1 : 0); Diagnostics.Add($"heal {attack.Id}: HP restored", t.Hp - before); Diagnostics.Add($"heal {attack.Id}: HP wasted (full)", HealOf(e, self) - (t.Hp - before)); }
                         break;
                     }
@@ -457,7 +480,9 @@ public sealed class Encounter
                     default:
                         // Lasting Refrain: a Bard's attack and defense bonuses last one more round
                         bool bonus = e.Kind != AllyEffectKind.Resist;
-                        t.AddBuff(e.Kind, e.Kind == AllyEffectKind.Resist ? (int)Math.Round(e.Value * self.Config.ResistMultiplier) : e.Value, bonus && self.Has(PassiveIds.LastingRefrain) ? 2 : 1, self);
+                        int buffValue = e.Kind == AllyEffectKind.Resist ? (int)Math.Round(e.Value * self.Config.ResistMultiplier) : e.Value, buffTurns = bonus && self.Has(PassiveIds.LastingRefrain) ? 2 : 1;
+                        t.AddBuff(e.Kind, buffValue, buffTurns, self);
+                        if (_recording) Emit(new BuffApplied(t.Index, e.Kind.ToString(), buffValue, buffTurns, self.Index));
                         if (Diagnostics.Tracks(self)) Diagnostics.Add($"buff {e.Kind}: allies given");
                         break;
                 }
@@ -465,7 +490,7 @@ public sealed class Encounter
     }
 
     /// <summary>Best target set (bitmask over foes) and its summed value for an attack used from <paramref name="from"/>.</summary>
-    private static (double Score, int Mask) BestTargets(BattleMap map, AttackDefinition atk, int reach, Pos from, Combatant[] foes, double[,] value, int a)
+    private static (double Score, int Mask, Pos? Origin) BestTargets(BattleMap map, AttackDefinition atk, int reach, Pos from, Combatant[] foes, double[,] value, int a)
     {
         switch (atk.Kind)
         {
@@ -477,7 +502,7 @@ public sealed class Encounter
                 double best = double.NegativeInfinity; int mask = 0;
                 for (int f = 0; f < foes.Length; f++)
                     if (from.DistanceTo(foes[f].Pos) <= range && value[a, f] > best && map.HasLos(from, foes[f].Pos)) { best = value[a, f]; mask = 1 << f; }
-                return mask == 0 ? (0, 0) : (best, mask);
+                return mask == 0 ? (0, 0, null) : (best, mask, null);
             }
             case AttackKind.Area:
                 return BestArea(map, atk, from, foes, value, a);
@@ -488,10 +513,10 @@ public sealed class Encounter
 
     /// <summary>Area: a burst of radius <c>AreaRadius</c> centred on any open square within <c>Range</c> that the attacker can see;
     /// it hits the enemies in the radius that the centre can see.</summary>
-    private static (double, int) BestArea(BattleMap map, AttackDefinition atk, Pos from, Combatant[] foes, double[,] value, int a)
+    private static (double, int, Pos?) BestArea(BattleMap map, AttackDefinition atk, Pos from, Combatant[] foes, double[,] value, int a)
     {
         int within = atk.Range!.Value, radius = atk.AreaRadius!.Value;
-        double bestSum = 0; int bestMask = 0;
+        double bestSum = 0; int bestMask = 0; Pos? bestCenter = null;
         for (int cx = Math.Max(0, from.X - within); cx <= Math.Min(map.Size - 1, from.X + within); cx++)
         for (int cy = Math.Max(0, from.Y - within); cy <= Math.Min(map.Size - 1, from.Y + within); cy++)
         {
@@ -500,24 +525,24 @@ public sealed class Encounter
             double sum = 0; int mask = 0;
             for (int f = 0; f < foes.Length; f++)
                 if (center.DistanceTo(foes[f].Pos) <= radius && map.HasLos(center, foes[f].Pos)) { sum += value[a, f]; mask |= 1 << f; }
-            if (mask != 0 && sum > bestSum) { bestSum = sum; bestMask = mask; }
+            if (mask != 0 && sum > bestSum) { bestSum = sum; bestMask = mask; bestCenter = center; }
         }
-        return (bestSum, bestMask);
+        return (bestSum, bestMask, bestCenter);
     }
 
-    private static (double, int) BestBurst(BattleMap map, AttackDefinition atk, Pos from, Combatant[] foes, double[,] value, int a)
+    private static (double, int, Pos?) BestBurst(BattleMap map, AttackDefinition atk, Pos from, Combatant[] foes, double[,] value, int a)
     {
         int range = atk.Range!.Value;
         double sum = 0; int mask = 0;
         for (int f = 0; f < foes.Length; f++)
             if (from.DistanceTo(foes[f].Pos) <= range && map.HasLos(from, foes[f].Pos)) { sum += value[a, f]; mask |= 1 << f; }
-        return (sum, mask);
+        return (sum, mask, null);
     }
 
-    private static (double, int) BestBlast(BattleMap map, AttackDefinition atk, Pos from, Combatant[] foes, double[,] value, int a)
+    private static (double, int, Pos?) BestBlast(BattleMap map, AttackDefinition atk, Pos from, Combatant[] foes, double[,] value, int a)
     {
         int n = atk.Range!.Value;
-        double bestSum = 0; int bestMask = 0;
+        double bestSum = 0; int bestMask = 0; Pos? bestCorner = null;
         // an n x n square that touches (is adjacent to) the attacker's square
         for (int x0 = from.X - n; x0 <= from.X + 1; x0++)
         for (int y0 = from.Y - n; y0 <= from.Y + 1; y0++)
@@ -532,9 +557,9 @@ public sealed class Encounter
                 var p = foes[f].Pos;
                 if (p.X >= x0 && p.X < x0 + n && p.Y >= y0 && p.Y < y0 + n && map.HasLos(from, p)) { sum += value[a, f]; mask |= 1 << f; }
             }
-            if (mask != 0 && sum > bestSum) { bestSum = sum; bestMask = mask; }
+            if (mask != 0 && sum > bestSum) { bestSum = sum; bestMask = mask; bestCorner = new Pos(x0, y0); }
         }
-        return (bestSum, bestMask);
+        return (bestSum, bestMask, bestCorner);
     }
 
     /// <summary>Value of an attack for the bot. Distance-dependent modifiers are judged from where the attacker stands now,
@@ -587,7 +612,9 @@ public sealed class Encounter
         int roll = _rng.Next(1, 21);
         var ctx = new AttackContext(self, target, atk, self.Pos.DistanceTo(target.Pos));
         bool hit = roll == 20 || (roll != 1 && roll + Combatant.AttackRoll(ctx) >= Combatant.DefenseValue(ctx));
-        if (hit && roll != 20 && Passives.TryDeflect(ctx, Combatant.AttackRoll(ctx) + roll - Combatant.DefenseValue(ctx))) hit = false;
+        bool deflected = false;
+        if (hit && roll != 20 && Passives.TryDeflect(ctx, Combatant.AttackRoll(ctx) + roll - Combatant.DefenseValue(ctx))) { hit = false; deflected = true; }
+        if (_recording) EmitRoll(ctx, roll, hit, deflected);
         if (!hit) { Passives.OnMiss(ctx); return false; }
         target.NoteHit(self);
         int extra = Passives.Damage(ctx, consume: true);
@@ -596,9 +623,14 @@ public sealed class Encounter
             if (r.Kind == ResultKind.Damage)
             {
                 int hitDamage = r.Value + extra;
-                if (self.HasStatus(Status.Weakened)) hitDamage /= 2;
+                var parts = _recording ? new List<Part> { new("hit", r.Value) } : null;
+                if (extra != 0) parts?.Add(new Part("package", extra));
+                if (self.HasStatus(Status.Weakened)) { parts?.Add(new Part(nameof(Status.Weakened), hitDamage / 2 - hitDamage)); hitDamage /= 2; }
                 int dmg = Math.Max(0, hitDamage - target.DamageReduction);
-                target.TakeDamage(Passives.ReduceHit(target, dmg), self);
+                int hpBefore = target.Hp;
+                int applied = Passives.ReduceHit(target, dmg);
+                target.TakeDamage(applied, self);
+                if (_recording) Emit(new DamageDealt(self.Index, target.Index, atk.Id, parts!, hitDamage - applied, Math.Max(0, hpBefore - target.Hp), target.Hp));
                 extra = 0; // the package is added once, to the attack's damage
             }
             else if (r.Kind == ResultKind.Status) target.ApplyStatus(Enum.Parse<Status>(r.DamageKind!), self, atk.Usage == AttackUsage.AtWill, brief: r.EndOn == "EndOfNextTurn");
@@ -641,6 +673,11 @@ public sealed class Encounter
             double v = Value(p);
             if (v > bestValue) { bestValue = v; best = p; }
         }
-        target.Pos = best;
+        if (best != target.Pos)
+        {
+            var was = target.Pos;
+            target.Pos = best;
+            if (_recording) Emit(new UnitMoved(target.Index, PathForEvent(was, best, target), 0, "forced"));
+        }
     }
 }
