@@ -37,6 +37,7 @@ what to do. When a problem is solved, set its status to `solved` with the step a
 | P30 | M2 review: what M2 delivered, findings, carried items | M2.11 | written 2026-11-21; acceptance pending |
 | P31 | Canvas 1795283415-ab6d vs the app: kit-versus-screen conflicts | M5.6 | solved 2026-11-21: kit followed in app and boards (canvas now 1795284677-c646) |
 | P32 | M3.1 level generator | M3.1 | built 2026-11-21 |
+| P33 | M3.2 dungeon state machine | M3.2 | built 2026-11-21 |
 
 ## P1. Avalonia on .NET 11
 
@@ -482,3 +483,12 @@ under the log (as on `CombatIlluminated`, which also frees the height the taller
 - **Doors:** the door of a room sits on the side that faces the linked room (west/east/north/south from the tile offset); the two doors of a link are opposite. The entry door of a fight (`FightSetup.Entry`) is the side the party came in by (M3.2).
 - **Tests:** `LevelGeneratorTests` (path rule over 2000 seeds, counts, no overlap, reachability, matching doors, mix, determinism); `GeneratedLevelTests` renders three levels in the M1.11 control (`generated-level-1..3.png` in test renders).
 - **Carried:** no halls (junction tiles) are generated, the map control still supports them. Levels bunch into about 4-5 columns of the 10; spreading them wider is cosmetic and left for later. Fog and the visited list are M3.4.
+
+## P33. M3.2 dungeon state machine
+
+**Done (2026-11-21).** `src/Ww.Blaze.Rules/DungeonState.cs` (state, commands, refusals), `DungeonBot.cs` (plays a level with a `DungeonPolicy` through the commands). `DungeonRun.Play` stays for the simulator.
+- **Flow:** `DungeonState.Start(party, cfg, seed)` makes the level from the seed and plays the fights from the same random stream. Phase `Map`: `MoveToRoom(id)` (a neighbouring room; a cleared room or the start is free, an uncleared fight room starts an `Encounter` entered by the door that faces the room the party came from, the boss needs `BossDoorAfter` cleared rooms), `SpendSurge(hero?)` (free surge first, then the pool; heals `ceil(25 % × max HP)`, revives a downed hero; refused for a full hero), `LeaveLevel`. Phase `Fight`: commands go through `ApplyFight`; when the fight ends the state settles it. Phase `Over`: `Result` (a `RunResult`), `KeptLoot`.
+- **Settling:** a hero who dropped gains one Wound (cap 3, max HP −10 % of base each, current HP clamped to the new max); the pool is what the fight's `SurgeBudget` has left; a won room pays its cost and gives the free surge (one per fight, lost when the next fight room is entered); a won boss pays 3 × (final boss 5 ×) its cost and completes the level; a lost fight ends it (`WipedInRoom`, `WipedAtBoss`); nobody standing with no surge left ends it (`Exhausted`). Leaving or failing keeps half the loot (dungeon-runs.md 11.3); `EndState.Left` is new.
+- **Reactions and events:** `HeroReactions` (default Automatic) and `RecordFightEvents` are set on the state before the first move; the server (M3.4) sets Ask and records events.
+- **Check:** completion rate of the bot through the state machine against `DungeonRun.Play` (level 10 clear 6, level 10 clear 8, level 20 clear 6; 250 runs each, fixed seeds) agrees within 9 points, which is about 3 σ of the sampling noise; this is a sanity check, not a re-baseline. The difference to expect: laid-out rooms (8-12 fights in a graph, entry doors on any side) against the simulator's list.
+- **Open:** essence is not modelled (the simulator has loot only; M4.4/M4.7 bring it, and it follows the loot rule then). The bot walks to the nearest uncleared room, so it may cross cleared rooms; a human may do anything the commands allow. Saving and resuming a `DungeonState` (RNG state, hp, wounds, cleared rooms) is M3.3.

@@ -52,7 +52,7 @@ public sealed record Room(IReadOnlyList<CreatureDefinition> Enemies)
 
 public sealed record DungeonLevel(IReadOnlyList<Room> Rooms, Room Boss);
 
-public enum EndState { Completed, WipedInRoom, WipedAtBoss, Exhausted }
+public enum EndState { Completed, WipedInRoom, WipedAtBoss, Exhausted, Left }
 
 public sealed class RunResult
 {

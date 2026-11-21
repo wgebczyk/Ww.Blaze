@@ -262,7 +262,7 @@ balance surprises are recorded. *Done when:* the user accepts M2.
 | Step | Title | Status |
 |---|---|---|
 | M3.1 | Level generator | done 2026-11-21 |
-| M3.2 | Dungeon state machine in Rules | todo |
+| M3.2 | Dungeon state machine in Rules | done 2026-11-21 |
 | M3.3 | Persistence: SQLite, checkpoints, stored combat logs | todo |
 | M3.4 | Protocol and server modes for the dungeon | todo |
 | M3.5 | Dungeon screen live | todo |
@@ -415,3 +415,4 @@ it is, then design and build it, or drop it), full combat-log popup (architectur
 | 2026-11-21 | M2.7 done: `Ww.Blaze.Protocol` (messages, DTOs, source-generated JSON), `Ww.Blaze.Server` library (engine to wire mapping, catalog builder), `ContentNames` from names.md; round-trip tests (problems.md P26). |
 | 2026-11-21 | M2 accepted by the user "for now" (M2.10, M2.11 done). Next: M3.1. |
 | 2026-11-21 | M3.1 done: `LevelMap` and `LevelGenerator` in Rules (spine of 6 fights plus side rooms, 3 : 2 : 1 mix, door sides from link direction), 6 tests over 2000 seeds, rendered in the dungeon map control (problems.md P32). |
+| 2026-11-21 | M3.2 done: `DungeonState` (phases Map, Fight, Over; commands `MoveToRoom`, `SpendSurge`, `LeaveLevel`), `DungeonBot`, `EndState.Left`; completion rate matches `DungeonRun.Play` within noise (problems.md P33). Essence is not modelled yet (the simulator has loot only). |
