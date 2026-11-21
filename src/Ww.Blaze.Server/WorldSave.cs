@@ -15,7 +15,7 @@ public sealed record LevelSpec(int Level, int Rooms = 10, bool FinalBoss = false
 /// What is stored for a player's world (architecture 6.3): choices (the party), progress and resources (the dungeon snapshot: rooms cleared, surges, HP, Wounds, loot), the mode,
 /// the world seed and the random stream (inside the snapshot), and the content version. <see cref="Dungeon"/> is null outside a level.
 /// </summary>
-public sealed record WorldSave(int SchemaVersion, string ContentVersion, string Mode, PartySpec Party, LevelSpec Level, DungeonSnapshot? Dungeon);
+public sealed record WorldSave(int SchemaVersion, string ContentVersion, string Mode, PartySpec Party, LevelSpec Level, DungeonCheckpoint? Dungeon);
 
 /// <summary>The stored log of one fight: the wire events as JSON lines, plus what is needed to find and replay it (the seed, the room, the content version).</summary>
 public sealed record CombatLogEntry(string PlayerId, long FightSeed, string RoomId, string Outcome, int Rounds, string ContentVersion, string[] Events, DateTimeOffset Created);

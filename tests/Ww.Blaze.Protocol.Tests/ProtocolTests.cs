@@ -19,11 +19,12 @@ public class ProtocolTests
         new Hello(1, "token", "abc", 1), new StartSandboxEncounter(2, 5, "balanced", 99, "north"),
         new MoveCmd(3, [A, B], "assassin.skirmish"), new UsePowerCmd(4, "duelist.strike", 7, A, true), new UseSurgeCmd(5, 1), new EndTurnCmd(6),
         new ReactCmd(7, 2, "slip-away"), new DeclineCmd(8),
+        new StartSandboxLevel(13, 10, "default", 77, 9, true), new MoveToRoomCmd(14, "r3"), new EnterBossCmd(15), new SpendSurgesCmd(16, [0, 0, 2]), new LeaveLevelCmd(17), new ContinueCmd(18),
         new PreviewMoveQuery(9, "p"), new PreviewPowerQuery(10, "duelist.strike", true), new LegalActionsQuery(11), new AuraZonesQuery(12),
     ];
 
     private static readonly UnitDto Unit = new(0, true, "duelist", "Duelist", 5, A, 20, 40, true, true, 6, new DefensesDto(17, 15, 14, 13), ["riposte"],
-        [new UnitStatusDto("Marked", 3, false)], [new UnitOngoingDto("Fire", 5, 3)], [new UnitBuffDto("AttackBonus", 2, 1, 1)], true, false);
+        [new UnitStatusDto("Marked", 3, false)], [new UnitOngoingDto("Fire", 5, 3)], [new UnitBuffDto("AttackBonus", 2, 1, 1)], true, false, 2);
 
     private static readonly ServerMessage[] ServerSamples =
     [
@@ -34,6 +35,10 @@ public class ProtocolTests
         new LegalActionsReply(6, 7, 0, 4, true, [new PowerStateDto("x", null, "X", "Melee", "AtWill", false, false, "PowerUsed")], true, null, false),
         new AuraZonesReply(7, 8, [new AuraZoneDto(0, "Rally", "Ally", 2, [A, B], [1])]),
         new CombatSnapshot(8, 0, new MapDto(2, ["..", ".#"], 3, [new DoorDto("west", 6, 4)]), "west", 2, [Unit], [0], 0, new TurnDto(0, 3, false, true, true, false), Prompt, 3, null, []),
+        new DungeonSnapshot(30, 0, "result", 10, true,
+            new DungeonMapDto(10, 8, [new MapRoomDto("start", 0, 3, "start", "visited", false, true, false), new MapRoomDto("r1", 1, 3, null, "seen", false, false, true)], [new MapLinkDto("start", "r1")]),
+            "start", 14, 20, 1, 12.5, 6.25, 3, 6, false, [new HeroStateDto(0, "duelist", "Duelist", 30, 36, 1, false)],
+            new LevelResultDto("Left", 12.5, 6.25, 3, 1, 2, 9)),
         new FightStartedEvent(9, [new UnitStartDto(0, true, "duelist", "Duelist", A, 40, 40)], [0], 16), new RoundStartedEvent(10, 1), new TurnStartedEvent(11, 0, 1),
         new TurnSkippedEvent(12, 0, "stunned"), new TurnEndedEvent(13, 0), new UnitMovedEvent(14, 0, [A, B], 2, "walk"),
         new PowerUsedEvent(15, 0, "x", "c.x", [3], A, false, "standard"),
@@ -242,5 +247,19 @@ public class ProtocolTests
         var snap = Wire.Snapshot(e, 1);
         // every passive on a unit is in the catalog
         Assert.All(snap.Units.SelectMany(u => u.Passives), id => Assert.Contains(cat.Passives, p => p.Id == id));
+    }
+
+    [Fact]
+    public void A_boss_has_two_actions_on_the_wire_and_everyone_else_one()
+    {
+        var rules = new RulesConfig();
+        var heroes = R.DungeonFactory.Party(rules, 10, ["fighter", "mage"], Distribution.Balanced).Select(b => b.Definition).ToArray();
+        var cfg = new R.DungeonConfig(10) { Rules = rules };
+        var boss = R.DungeonFactory.BossRoom(cfg, 2).Enemies;
+        var fight = R.Encounter.Create(3, new R.FightSetup(heroes, boss.Concat([R.DungeonFactory.Monster(rules, 10, 0)]).ToArray(), rules));
+        var units = Wire.Snapshot(fight, 1).Units;
+        Assert.Equal(2, units.Single(u => u.Name.StartsWith("Boss")).Actions);
+        Assert.All(units.Where(u => !u.Name.StartsWith("Boss")), u => Assert.Equal(1, u.Actions));
+        Assert.Equal(2, ProtocolJson.ReadServer(ProtocolJson.Write(Wire.Snapshot(fight, 1))) is CombatSnapshot s ? s.Units.Max(u => u.Actions) : 0);
     }
 }

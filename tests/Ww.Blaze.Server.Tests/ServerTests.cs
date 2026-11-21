@@ -15,7 +15,7 @@ namespace Ww.Blaze.Server.Tests;
 /// <summary>M2.8: the real host on a free port, real sockets, JSON in and out.</summary>
 public sealed class ServerTests
 {
-    private sealed class Running : IAsyncDisposable
+    internal sealed class Running : IAsyncDisposable
     {
         public required WebApplication App { get; init; }
         public required Uri Http { get; init; }
@@ -24,9 +24,9 @@ public sealed class ServerTests
         public async ValueTask DisposeAsync() { Client.Dispose(); await App.StopAsync(); await App.DisposeAsync(); }
     }
 
-    private static async Task<Running> Start(bool development = true, double reactionSeconds = 30)
+    internal static async Task<Running> Start(bool development = true, double reactionSeconds = 30, string? saveFile = null)
     {
-        var app = ServerHost.Build(new ServerOptions { Development = development, ReactionTimeout = TimeSpan.FromSeconds(reactionSeconds), HelloTimeout = TimeSpan.FromSeconds(2) },
+        var app = ServerHost.Build(new ServerOptions { Development = development, ReactionTimeout = TimeSpan.FromSeconds(reactionSeconds), HelloTimeout = TimeSpan.FromSeconds(2), SaveFile = saveFile },
             ["--urls", "http://127.0.0.1:0"]);
         await app.StartAsync();
         var address = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();
@@ -34,7 +34,7 @@ public sealed class ServerTests
     }
 
     /// <summary>A client of the socket: sends client messages with its own sequence, reads server messages.</summary>
-    private sealed class Client : IAsyncDisposable
+    internal sealed class Client : IAsyncDisposable
     {
         private readonly ClientWebSocket _ws = new();
         private long _seq;

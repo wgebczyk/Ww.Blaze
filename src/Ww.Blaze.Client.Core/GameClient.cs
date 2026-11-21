@@ -41,6 +41,12 @@ public sealed class GameClient : IAsyncDisposable
 
     public EventPlayer Player { get; } = new();
     public Welcome? Welcome { get; private set; }
+
+    /// <summary>The latest dungeon snapshot (the map, surges, heroes between fights, the level result); null outside a level. M3.5 builds the Dungeon screen on it.</summary>
+    public DungeonSnapshot? Dungeon { get; private set; }
+
+    /// <summary>A dungeon snapshot arrived (also after a reconnect).</summary>
+    public event Action<DungeonSnapshot>? DungeonChanged;
     public bool Connected => _socket?.State == WebSocketState.Open;
 
     /// <summary>True when a message number was skipped: the mirror may be wrong and a reconnect (a fresh snapshot) fixes it.</summary>
@@ -164,6 +170,11 @@ public sealed class GameClient : IAsyncDisposable
             case CombatSnapshot s:
                 Player.Enqueue(s);
                 Complete(s.ReplyTo, s);
+                break;
+            case DungeonSnapshot d:
+                Dungeon = d;
+                DungeonChanged?.Invoke(d);
+                Complete(d.ReplyTo, d);
                 break;
             case Welcome w: Complete(w.ReplyTo, w); break;
             case CommandResult c: Complete(c.ReplyTo, c); break;

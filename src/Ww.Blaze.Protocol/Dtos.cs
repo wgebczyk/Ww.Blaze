@@ -18,7 +18,7 @@ public sealed record UnitBuffDto(string Kind, int Value, int Turns, int Source);
 /// <summary>A creature in the fight. <paramref name="Id"/> is its number in the fight (heroes first), used by every command and event;
 /// <paramref name="DefinitionId"/> names it in the catalog.</summary>
 public sealed record UnitDto(int Id, bool IsHero, string DefinitionId, string Name, int Level, Square Pos, int Hp, int MaxHp, bool Alive, bool Bloodied, int Speed, DefensesDto Defenses,
-    IReadOnlyList<string> Passives, IReadOnlyList<UnitStatusDto> Statuses, IReadOnlyList<UnitOngoingDto> Ongoing, IReadOnlyList<UnitBuffDto> Buffs, bool CounterArmed, bool ReactionSpent);
+    IReadOnlyList<string> Passives, IReadOnlyList<UnitStatusDto> Statuses, IReadOnlyList<UnitOngoingDto> Ongoing, IReadOnlyList<UnitBuffDto> Buffs, bool CounterArmed, bool ReactionSpent, int Actions = 1);
 
 /// <summary>A creature as the fight started (the event's copy of <see cref="UnitDto"/>).</summary>
 public sealed record UnitStartDto(int Id, bool IsHero, string DefinitionId, string Name, Square Pos, int Hp, int MaxHp);
@@ -64,3 +64,20 @@ public sealed record CatalogCreatureDto(string Id, string Name, string Role, str
 public sealed record CatalogClassDto(string Id, string Name, IReadOnlyList<CatalogPassiveDto> Passives, IReadOnlyList<CatalogAttackDto> Powers);
 
 public sealed record CatalogPassiveDto(int Level, string Id);
+
+// ---- the dungeon (M3.4)
+
+/// <summary>A room the player may see. <paramref name="Kind"/> ("start", "easy", "normal", "hard", "boss") is null for a room only next to a visited one (drawn as "?"); <paramref name="Visibility"/>
+/// is "visited" or "seen". <paramref name="CanEnter"/>: the party can walk in now (next to it, and for the boss room with the door open; the boss room is entered with EnterBoss).</summary>
+public sealed record MapRoomDto(string Id, int Col, int Row, string? Kind, string Visibility, bool Cleared, bool HasParty, bool CanEnter);
+
+public sealed record MapLinkDto(string A, string B);
+
+public sealed record DungeonMapDto(int Columns, int Rows, IReadOnlyList<MapRoomDto> Rooms, IReadOnlyList<MapLinkDto> Links);
+
+/// <summary>A hero between fights. <paramref name="Id"/> is the same number as in combat. Max HP already has the Wounds taken off.</summary>
+public sealed record HeroStateDto(int Id, string DefinitionId, string Name, int Hp, int MaxHp, int Wounds, bool Out);
+
+/// <summary>How a level ended: "Completed", "WipedInRoom", "WipedAtBoss", "Exhausted" or "Left". <paramref name="KeptLoot"/> is what the party keeps (all when completed, otherwise half).
+/// <paramref name="CureCost"/> is the price to cure the Wounds the party has now.</summary>
+public sealed record LevelResultDto(string End, double Loot, double KeptLoot, int RoomsCleared, int WoundsGained, int Downs, double CureCost);

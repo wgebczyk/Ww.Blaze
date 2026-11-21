@@ -218,7 +218,7 @@ public class PersistenceTests
     public void Restoring_a_checkpoint_gives_back_the_same_map_and_state()
     {
         var state = DungeonSaves.Start(Party, Level, 31);
-        DungeonSnapshot? snap = null;
+        DungeonCheckpoint? snap = null;
         var wall = new List<string>();
         DungeonBot.Play(state, Policy, s =>
         {

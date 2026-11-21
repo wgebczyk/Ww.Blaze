@@ -40,7 +40,7 @@ public enum DungeonRefusal
 }
 
 /// <summary>A saved moment of a run (plan M3.3): everything that is a choice or a result, nothing that can be derived. The party and the configuration come from the player's choices.</summary>
-public sealed record DungeonSnapshot(long Seed, RngState Rng, string Here, int Pool, int FreeSurges, int[] Hp, int[] Wounds, bool[] Out, string[] Cleared, bool Over, RunFigures Figures, long Version);
+public sealed record DungeonCheckpoint(long Seed, RngState Rng, string Here, int Pool, int FreeSurges, int[] Hp, int[] Wounds, bool[] Out, string[] Cleared, bool Over, RunFigures Figures, long Version, string[]? Visited = null);
 
 /// <summary>The counters of <see cref="RunResult"/> that a snapshot keeps.</summary>
 public sealed record RunFigures(EndState End, int RoomsCleared, double Reward, bool BossReached, int PoolUsed, int FreeUsed, int WindUsed, int Downs, int BossDowns, int WoundsGained, int BossWounds, int HeroesOut, long HpLost);
@@ -65,6 +65,7 @@ public sealed class DungeonState
     private readonly int[] _wounds, _hp, _maxHp;
     private readonly bool[] _out;
     private readonly HashSet<string> _cleared = [];
+    private readonly HashSet<string> _visited = [];
     private readonly Rng _rng;
     private readonly RunResult _res;
     private SurgeBudget? _budget;
@@ -88,6 +89,7 @@ public sealed class DungeonState
         PoolMax = DungeonRun.PoolSize(cfg, n);
         Pool = PoolMax;
         Here = map.Start.Id;
+        _visited.Add(Here);
         _res = new RunResult { Wounds = _wounds };
     }
 
@@ -103,7 +105,7 @@ public sealed class DungeonState
 
     /// <summary>Picks a run up again from a checkpoint. The party and the configuration are rebuilt from the player's choices (derived stats are never saved); the level is
     /// generated again from the seed, and the random stream continues where the checkpoint left it, so the run goes on exactly as it would have.</summary>
-    public static DungeonState Restore(IReadOnlyList<CreatureDefinition> party, DungeonConfig cfg, DungeonSnapshot snap)
+    public static DungeonState Restore(IReadOnlyList<CreatureDefinition> party, DungeonConfig cfg, DungeonCheckpoint snap)
     {
         if (snap.Hp.Length != party.Count) throw new ArgumentException("The saved party does not match the party.", nameof(snap));
         var map = LevelGenerator.Generate(cfg, party.Count, new Rng(snap.Seed));
@@ -115,6 +117,8 @@ public sealed class DungeonState
             state._out[i] = snap.Out[i];
         }
         foreach (var id in snap.Cleared) state._cleared.Add(id);
+        foreach (var id in snap.Visited ?? snap.Cleared) state._visited.Add(id);
+        state._visited.Add(snap.Here);
         state.Here = snap.Here;
         state.Pool = snap.Pool;
         state.FreeSurges = snap.FreeSurges;
@@ -133,16 +137,16 @@ public sealed class DungeonState
 
     /// <summary>The last safe point (architecture 6.3): the start, every command between fights, the end of each fight, the end of the level. A crash in the middle of a fight
     /// resumes from this snapshot, so the fight is played again from its beginning, the same way if the player decides the same.</summary>
-    public DungeonSnapshot Checkpoint { get; private set; } = null!;
+    public DungeonCheckpoint Checkpoint { get; private set; } = null!;
 
     /// <summary>The fight that ended last (its events, when recorded, make the combat log), until the next fight starts.</summary>
     public FinishedFight? LastFight { get; private set; }
 
     private void Mark() => Checkpoint = Snapshot();
 
-    private DungeonSnapshot Snapshot() => new(Seed, _rng.State, Here, Pool, FreeSurges, _hp.ToArray(), _wounds.ToArray(), _out.ToArray(), _cleared.Order().ToArray(),
+    private DungeonCheckpoint Snapshot() => new(Seed, _rng.State, Here, Pool, FreeSurges, _hp.ToArray(), _wounds.ToArray(), _out.ToArray(), _cleared.Order().ToArray(),
         Phase == DungeonPhase.Over, new RunFigures(_res.End, _res.RoomsCleared, _res.Reward, _res.BossReached, _res.PoolUsed, _res.FreeUsed, _res.WindUsed, _res.Downs,
-            _res.BossDowns, _res.WoundsGained, _res.BossWounds, _res.HeroesOut, _res.HpLost), (Checkpoint?.Version ?? 0) + 1);
+            _res.BossDowns, _res.WoundsGained, _res.BossWounds, _res.HeroesOut, _res.HpLost), (Checkpoint?.Version ?? 0) + 1, _visited.Order().ToArray());
 
     public DungeonConfig Config { get; }
     public LevelMap Map { get; }
@@ -160,6 +164,12 @@ public sealed class DungeonState
     public int PartySize => _party.Length;
     public int RoomsCleared => _cleared.Count;
     public bool IsCleared(string roomId) => _cleared.Contains(roomId);
+
+    /// <summary>Rooms the party has been in (the start, every room it walked into). The map shows these and the rooms next to them (fog).</summary>
+    public bool IsVisited(string roomId) => _visited.Contains(roomId);
+
+    /// <summary>The hero as the party was built (name, class id, level), before Wounds.</summary>
+    public CreatureDefinition HeroDefinition(int hero) => _party[hero];
     public bool BossDoorOpen => _cleared.Count >= Config.BossDoorAfter;
 
     public int Hp(int hero) => _hp[hero];
@@ -228,13 +238,14 @@ public sealed class DungeonState
         if (!Map.Neighbours(Here).Any(r => r.Id == roomId)) return new(DungeonRefusal.NotNextDoor);
 
         bool needsFight = target.Kind != RoomKind.Start && !_cleared.Contains(roomId);
-        if (!needsFight) { Here = roomId; Mark(); return new(DungeonRefusal.None); }
+        if (!needsFight) { Here = roomId; _visited.Add(roomId); Mark(); return new(DungeonRefusal.None); }
 
         if (target.Kind == RoomKind.Boss && !BossDoorOpen) return new(DungeonRefusal.BossDoorShut, $"{Config.BossDoorAfter - _cleared.Count} more");
         if (!Enumerable.Range(0, _party.Length).Any(Standing)) return new(DungeonRefusal.NobodyStanding);
 
         _cameFrom = Here;
         Here = roomId;
+        _visited.Add(roomId);
         _fightRoom = roomId;
         FreeSurges = 0;
         _budget = new SurgeBudget { Left = Pool };

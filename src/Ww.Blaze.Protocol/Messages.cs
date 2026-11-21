@@ -20,6 +20,12 @@ public readonly record struct Square(int X, int Y);
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
 [JsonDerivedType(typeof(Hello), "hello")]
 [JsonDerivedType(typeof(StartSandboxEncounter), "startSandboxEncounter")]
+[JsonDerivedType(typeof(StartSandboxLevel), "startSandboxLevel")]
+[JsonDerivedType(typeof(MoveToRoomCmd), "moveToRoom")]
+[JsonDerivedType(typeof(EnterBossCmd), "enterBoss")]
+[JsonDerivedType(typeof(SpendSurgesCmd), "spendSurges")]
+[JsonDerivedType(typeof(LeaveLevelCmd), "leaveLevel")]
+[JsonDerivedType(typeof(ContinueCmd), "continue")]
 [JsonDerivedType(typeof(MoveCmd), "move")]
 [JsonDerivedType(typeof(UsePowerCmd), "usePower")]
 [JsonDerivedType(typeof(UseSurgeCmd), "useSurge")]
@@ -38,6 +44,28 @@ public sealed record Hello(long Seq, string Token, string? ContentVersion = null
 /// <summary>Development only (decision D12): starts a fight for testing. <paramref name="PartyPreset"/> names a preset party, <paramref name="RoomSeed"/> fixes the room and the dice.
 /// <paramref name="Entry"/> is the door the party comes in by ("west", "north", "east", "south"; west when null).</summary>
 public sealed record StartSandboxEncounter(long Seq, int Level, string PartyPreset, long RoomSeed, string? Entry = null) : ClientMessage(Seq);
+
+/// <summary>Development only (decision D12): starts a whole dungeon level for testing (M3.4). <paramref name="Seed"/> fixes the map and every roll; <paramref name="Rooms"/> is the number of fight rooms (8 to 12 by the rules).
+/// The server answers with a <see cref="DungeonSnapshot"/>.</summary>
+public sealed record StartSandboxLevel(long Seq, int Level, string PartyPreset, long Seed, int Rooms = 10, bool FinalBoss = false) : ClientMessage(Seq);
+
+// ---- dungeon commands: between fights, on the map. Answered by CommandResult, then a fresh DungeonSnapshot (or a CombatSnapshot when a fight starts).
+
+/// <summary>Walk into a room next to the current one. An uncleared fight room starts the fight. The boss room is entered with <see cref="EnterBossCmd"/>, so a client can warn first (M3.6).</summary>
+public sealed record MoveToRoomCmd(long Seq, string RoomId) : ClientMessage(Seq);
+
+/// <summary>Walk into the boss room next to the current one; refused while the boss door is shut.</summary>
+public sealed record EnterBossCmd(long Seq) : ClientMessage(Seq);
+
+/// <summary>Spend surges between fights: one for each hero in <paramref name="Heroes"/>, in order (a hero twice gets two). Empty: one surge for the hero with the lowest HP fraction.
+/// The free surge of the last fight goes first, then the pool. Stops at the first refusal; what was done stays done.</summary>
+public sealed record SpendSurgesCmd(long Seq, IReadOnlyList<int>? Heroes = null) : ClientMessage(Seq);
+
+/// <summary>Leave the level from the map; the party keeps half the loot.</summary>
+public sealed record LeaveLevelCmd(long Seq) : ClientMessage(Seq);
+
+/// <summary>Leave a finished fight (the fight view stays until the player does) and go back to the dungeon map, or to the level result; after a level result, back to the menu.</summary>
+public sealed record ContinueCmd(long Seq) : ClientMessage(Seq);
 
 // ---- commands: intents that change the fight. Answered by CommandResult, then the events they caused.
 
@@ -71,6 +99,7 @@ public sealed record AuraZonesQuery(long Seq) : ClientMessage(Seq);
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
 [JsonDerivedType(typeof(Welcome), "welcome")]
 [JsonDerivedType(typeof(CombatSnapshot), "combatSnapshot")]
+[JsonDerivedType(typeof(DungeonSnapshot), "dungeonSnapshot")]
 [JsonDerivedType(typeof(CommandResult), "commandResult")]
 [JsonDerivedType(typeof(Refused), "refused")]
 [JsonDerivedType(typeof(MovePreviewReply), "movePreview")]
@@ -124,6 +153,16 @@ public sealed record AuraZonesReply(long Seq, long ReplyTo, IReadOnlyList<AuraZo
 /// monster's turn or when the fight is over); <paramref name="Pending"/> is the reaction that waits for an answer.</summary>
 public sealed record CombatSnapshot(long Seq, long ReplyTo, MapDto Map, string Entry, int Round, IReadOnlyList<UnitDto> Units, IReadOnlyList<int> Initiative,
     int? Actor, TurnDto? Turn, ReactionPromptDto? Pending, int? SurgesLeft, string? Outcome, IReadOnlyList<AuraZoneDto> Auras, int? TurnOwner = null) : ServerMessage(Seq);
+
+// ---- the snapshot (dungeon mode)
+
+/// <summary>
+/// The dungeon as the player may know it. Fog is by omission: <paramref name="Map"/> holds only the rooms the party has been in and the rooms next to them, and no room that is not
+/// shown is ever sent. <paramref name="Phase"/>: "map" (the party decides), "result" (the level is over; <paramref name="Result"/> is set). While a fight is on the server sends a
+/// <see cref="CombatSnapshot"/> instead. <paramref name="Here"/> is the room the party is in.
+/// </summary>
+public sealed record DungeonSnapshot(long Seq, long ReplyTo, string Phase, int Level, bool FinalBoss, DungeonMapDto Map, string Here, int Pool, int PoolMax, int FreeSurges,
+    double Loot, double LootAtStake, int RoomsCleared, int BossDoorNeeded, bool BossDoorOpen, IReadOnlyList<HeroStateDto> Heroes, LevelResultDto? Result) : ServerMessage(Seq);
 
 // ---- events: ordered facts for the animation and the combat log (architecture 7.4). Creatures are unit ids.
 

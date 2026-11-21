@@ -19,6 +19,8 @@ public sealed class UnitState
     public bool ReactionSpent { get; set; }
     public bool Bloodied => Alive && Hp * 2 <= MaxHp;
     public int Speed { get; init; }
+    /// <summary>Attacks per turn (a boss makes 2); the turn order bar draws that many tokens.</summary>
+    public int Actions { get; init; } = 1;
     public DefensesDto Defenses { get; init; } = new(0, 0, 0, 0);
     public IReadOnlyList<string> Passives { get; init; } = [];
     public List<string> Statuses { get; } = [];
@@ -30,7 +32,7 @@ public sealed class UnitState
         var s = new UnitState
         {
             Id = u.Id, IsHero = u.IsHero, DefinitionId = u.DefinitionId, Name = u.Name, Level = u.Level, Pos = u.Pos, Hp = u.Hp, MaxHp = u.MaxHp, Alive = u.Alive,
-            Speed = u.Speed, Defenses = u.Defenses, Passives = u.Passives, ReactionSpent = u.ReactionSpent
+            Speed = u.Speed, Actions = u.Actions, Defenses = u.Defenses, Passives = u.Passives, ReactionSpent = u.ReactionSpent
         };
         s.Statuses.AddRange(u.Statuses.Select(x => x.Status));
         s.Ongoing.AddRange(u.Ongoing.Select(o => (o.Kind, o.Value)));

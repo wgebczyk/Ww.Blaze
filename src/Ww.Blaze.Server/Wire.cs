@@ -32,6 +32,14 @@ public static class Wire
         _ => null
     };
 
+    /// <summary>The dungeon command a client message asks for, or null (the boss room, surges for several heroes and the rest are handled by the session).</summary>
+    public static R.DungeonCommand? ToDungeon(P.ClientMessage m) => m switch
+    {
+        P.MoveToRoomCmd c => new R.MoveToRoom(c.RoomId),
+        P.LeaveLevelCmd => new R.LeaveLevel(),
+        _ => null
+    };
+
     public static P.CommandResult Result(long seq, long replyTo, R.CommandResult r) =>
         new(seq, replyTo, r.Ok, r.Ok ? null : r.Refusal.ToString(), r.Detail);
 
@@ -82,7 +90,38 @@ public static class Wire
         c.StatusList().Select(s => new P.UnitStatusDto(s.Status.ToString(), s.Source, s.Brief)).ToArray(),
         c.OngoingList().Select(o => new P.UnitOngoingDto(o.Kind, o.Value, o.Source)).ToArray(),
         c.BuffList().Select(b => new P.UnitBuffDto(b.Kind.ToString(), b.Value, b.Turns, b.Source)).ToArray(),
-        c.CounterArmed, c.ReactionSpent);
+        c.CounterArmed, c.ReactionSpent, c.Def.Actions);
+
+    // ------------------------------------------------------------------ the dungeon
+
+    /// <summary>
+    /// The dungeon snapshot. Fog by omission (architecture 7): a room is sent only if the party has been in it or it is next to one it has been in, and then without its kind unless it is visited;
+    /// a link is sent only if both its rooms are shown and one of them is visited. Nothing about the monsters of a room leaves the server.
+    /// </summary>
+    public static P.DungeonSnapshot Dungeon(R.DungeonState d, long seq, long replyTo)
+    {
+        var map = d.Map;
+        var shown = new HashSet<string>(map.Rooms.Where(r => d.IsVisited(r.Id)).Select(r => r.Id));
+        foreach (var id in shown.ToArray())
+            foreach (var n in map.Neighbours(id)) shown.Add(n.Id);
+
+        var next = d.Phase == R.DungeonPhase.Map ? map.Neighbours(d.Here).Select(r => r.Id).ToHashSet() : [];
+        var rooms = map.Rooms.Where(r => shown.Contains(r.Id)).Select(r =>
+        {
+            bool visited = d.IsVisited(r.Id);
+            return new P.MapRoomDto(r.Id, r.Col, r.Row, visited ? Lower(r.Kind.ToString()) : null, visited ? "visited" : "seen", d.IsCleared(r.Id), r.Id == d.Here && d.Phase != R.DungeonPhase.Over,
+                next.Contains(r.Id) && (r.Kind != R.RoomKind.Boss || d.BossDoorOpen));
+        }).ToArray();
+        var links = map.Links.Where(l => shown.Contains(l.A) && shown.Contains(l.B) && (d.IsVisited(l.A) || d.IsVisited(l.B))).Select(l => new P.MapLinkDto(l.A, l.B)).ToArray();
+
+        var heroes = Enumerable.Range(0, d.PartySize).Select(i => new P.HeroStateDto(i, d.HeroDefinition(i).Id, d.HeroDefinition(i).Name, d.Hp(i), d.MaxHp(i), d.Wounds(i), d.IsOut(i))).ToArray();
+        var res = d.Result;
+        var result = d.Phase == R.DungeonPhase.Over
+            ? new P.LevelResultDto(res.End.ToString(), d.Loot, d.KeptLoot, res.RoomsCleared, res.WoundsGained, res.Downs, d.CureCost)
+            : null;
+        return new P.DungeonSnapshot(seq, replyTo, result is null ? "map" : "result", d.Config.Level, d.Config.FinalBoss, new P.DungeonMapDto(R.LevelMap.Columns, R.LevelMap.Rows, rooms, links), d.Here,
+            d.Pool, d.PoolMax, d.FreeSurges, d.Loot, d.LootAtStake, d.RoomsCleared, d.Config.BossDoorAfter, d.BossDoorOpen, heroes, result);
+    }
 
     public static P.AuraZoneDto Zone(R.AuraZone z) => new(z.Unit, z.Aura, z.Side.ToString(), z.Radius, z.Tiles.Select(Sq).ToArray(), z.Covered);
 

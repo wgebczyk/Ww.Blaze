@@ -416,7 +416,9 @@ public sealed class CombatPresenter : ICombatActions
             if (!u.Alive) continue;
             var state = owner < 0 || i > owner ? InitiativeState.Waiting : i == owner ? InitiativeState.Acting : InitiativeState.Done;
             if (st.IsOver) state = InitiativeState.Waiting;
-            tokens.Add(new InitiativeTokenModel(u.IsHero ? Letter(u) : "", u.IsHero ? Tint(st, u) : "", u.IsHero, state, DisplayName(u.Name)));
+            // a creature with two actions (a boss) shows twice: it acts twice in its turn
+            for (int a = 0; a < Math.Max(1, u.Actions); a++)
+                tokens.Add(new InitiativeTokenModel(u.IsHero ? Letter(u) : "", u.IsHero ? Tint(st, u) : "", u.IsHero, state, DisplayName(u.Name)));
         }
         return new InitiativeModel(st.Round, tokens);
     }

@@ -9,12 +9,12 @@ using Ww.Blaze.Protocol;
 
 namespace Ww.Blaze.Server;
 
-/// <summary>One session actor per player, created on first connect and kept in memory (the world save comes in M3).</summary>
-public sealed class SessionHub(ServerOptions options, ILoggerFactory logs)
+/// <summary>One session actor per player, created on first connect and kept in memory (a dungeon run is also saved at its checkpoints).</summary>
+public sealed class SessionHub(ServerOptions options, ISaveStore store, ILoggerFactory logs)
 {
     private readonly ConcurrentDictionary<string, PlayerSession> _sessions = new();
 
-    public PlayerSession For(string playerId) => _sessions.GetOrAdd(playerId, id => new PlayerSession(id, options, logs.CreateLogger("Session")));
+    public PlayerSession For(string playerId) => _sessions.GetOrAdd(playerId, id => new PlayerSession(id, options, store, logs.CreateLogger("Session")));
 
     public Task StopAllAsync() => Task.WhenAll(_sessions.Values.Select(s => s.StopAsync()));
 }
