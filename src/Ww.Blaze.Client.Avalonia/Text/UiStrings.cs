@@ -16,6 +16,9 @@ public static class UiStrings
 
     public static void Set(string id, string text) => Table[id] = text;
 
+    /// <summary>Forgets a text (the live screens reuse ids from turn to turn, so a detail that no longer applies must go).</summary>
+    public static void Remove(string id) => Table.Remove(id);
+
     public static bool Has(string id) => Table.ContainsKey(id);
 
     public static string Get(string id)

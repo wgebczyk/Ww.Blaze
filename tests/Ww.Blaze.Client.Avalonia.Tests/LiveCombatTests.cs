@@ -438,5 +438,30 @@ public class LiveCombatTests
         await p.WhenIdleAsync();
         if (p.Mode == CombatMode.Move) Assert.Empty(Squares(p.BuildGrid(), CellOverlay.Dash));
     }
+
+    [AvaloniaFact]
+    public async Task A_power_slot_only_says_it_cannot_be_used_while_it_cannot()
+    {
+        await using var server = await Start();
+        await using var s = await Open(server, 8, "default", 6);
+        var rng = new Random(3);
+        int unusableSeen = 0;
+        for (int i = 0; i < 120; i++)
+        {
+            await s.P.WhenIdleAsync();
+            var m = s.P.BuildScreen();
+            if (m.Result is not null) break;
+            foreach (var slot in m.TurnBar.Powers)
+            {
+                bool hasReason = Ww.Blaze.Client.Avalonia.Text.UiStrings.Detail(slot.HoverId) is not null;
+                Assert.Equal(slot.State != PowerSlotState.Available && slot.State != PowerSlotState.Selected, hasReason);      // no stale "used already" on a usable power
+                if (hasReason) unusableSeen++;
+            }
+            if (m.Reaction is not null) { s.P.PassClicked(); await s.P.WhenIdleAsync(); continue; }
+            if (!s.P.CanAct) { await s.P.PollAsync(); await Task.Delay(5); continue; }
+            await ActAsync(s, rng, passive: false);
+        }
+        Assert.True(unusableSeen > 0, "No power was ever unusable in this fight, so the check proved nothing.");
+    }
 }
 

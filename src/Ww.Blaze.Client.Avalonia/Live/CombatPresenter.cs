@@ -386,6 +386,7 @@ public sealed class CombatPresenter : ICombatActions
                 var cat = _catalog?.Classes.SelectMany(c => c.Powers).FirstOrDefault(c => c.Id == p.AttackId);
                 UiStrings.Set($"live.power.{n}.tip", $"{p.Name}: {cat?.Description ?? p.Kind}");
                 if (!p.Usable) UiStrings.Set($"live.power.{n}.detail", $"Cannot be used now: {Words(p.WhyNot)}.");
+                else UiStrings.Remove($"live.power.{n}.detail");          // the slot id is reused by every hero and turn: no stale reason
                 powers.Add(new PowerSlotModel(n, p.Kind switch { "Melee" => IconMelee, "Ranged" => IconRanged, "Area" => IconArea, _ => IconClose }, state, 0, 0, $"live.power.{n}"));
             }
         }
