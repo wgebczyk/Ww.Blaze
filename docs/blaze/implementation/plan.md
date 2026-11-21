@@ -241,7 +241,7 @@ from `Content`.
 **M2.8 Server.** ASP.NET Core, health endpoint, `POST /register` gives a device token, `/ws` socket authenticates with the first
 message, one session actor per player (a `Channel<Command>` loop), takeover closes the old socket, in-memory save store (SQLite
 comes in M3). A sandbox command `StartSandboxEncounter(level, party preset, room seed)` exists only when the server runs in
-development (D12). *Done when:* an integration test registers, connects, starts a sandbox fight and gets a snapshot.
+development (D12). *Done when:* an integration test registers, connects, starts a sandbox fight and gets a snapshot. Pending reaction prompts time out to Decline (decided 2026-11-21, P15).
 
 **M2.9 Client.Core over the socket.** New project: a socket source, mirrored state, event queue, an event player that
 advances the state one event at a time (animation hooks). Token stored locally. Reconnect asks for a fresh snapshot. *Done when:*

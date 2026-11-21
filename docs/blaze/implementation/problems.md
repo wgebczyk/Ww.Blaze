@@ -135,7 +135,8 @@ a rule for a client that never answers (reconnect shows the prompt again from th
 - **Pending state:** `PendingReaction` (same prompt on every read, so a reconnect shows it again). While set, `Apply` accepts only `ReactCommand(reactor, reactionId)` or `DeclineCommand`; others get `ReactionPending`; a wrong id gets `BadTarget`; an answer with nothing pending gets `NoReactionPending`. Events `ReactionOffered` and `ReactionAnswered`. `BotCommand()` answers a prompt with a React (what automatic mode does).
 - **Several heroes:** asked one after the other in the engine's order (target first, then allies); the first yes ends the check. A boss's second action prompts again.
 - **Inspire Greatness:** the once-per-fight use is now spent after the reaction is taken, so a decline keeps it (no change when it is taken automatically).
-- **Left open:** the server's rule for a client that never answers (timeout, auto-decline) belongs to M2.8; the snapshot of a prompt is the `ReactionPrompt` record (M2.7). A parked thread lives in memory only: a server restart loses a fight in progress either way. Previews and legal actions do not yet say a prompt is pending. The design board of the prompt (`ReactionPrompt`) is needed in M2.10.
+- **Decided 2026-11-21 (user):** a prompt that is not answered within a timeout is answered with the safe default, Decline (no reaction). The server applies it in M2.8 (timeout length is a server setting); the engine itself never times out.
+- **Left open:** the snapshot of a prompt is the `ReactionPrompt` record (M2.7). A parked thread lives in memory only: a server restart loses a fight in progress either way. Previews and legal actions do not yet say a prompt is pending. The design board of the prompt (`ReactionPrompt`) is needed in M2.10.
 
 ## P16. Illuminated frames eat space
 
