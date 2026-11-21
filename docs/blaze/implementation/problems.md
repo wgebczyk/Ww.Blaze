@@ -11,7 +11,7 @@ what to do. When a problem is solved, set its status to `solved` with the step a
 | P4 | The engine is one bot loop | M2.3 | solved 2026-11-20 by the stepped `Encounter` (M2.3, P23) |
 | P5 | `System.Random` cannot be saved | M2.2, M3.3 | solved 2026-11-20 by `Rng` (M2.2) |
 | P6 | Room size and doors differ from the simulator | M1.8, M2.6 | open (size settled by D6; doors D17) |
-| P7 | A level has no layout | M3.1 | open |
+| P7 | A level has no layout | M3.1 | solved 2026-11-21 (see P32) |
 | P8 | Fixture data before Content exists | M1.7 | solved by D1 (mock view models), 2026-11-20 |
 | P9 | Equipment, runes and sockets are mostly design only | M4.4 | open |
 | P10 | Creatures have no names or art | M1, M5.7 | open |
@@ -36,6 +36,7 @@ what to do. When a problem is solved, set its status to `solved` with the step a
 | P29 | M2.10 live combat screen (and its test rounds) | M2.10 | built 2026-11-21; play-through pending |
 | P30 | M2 review: what M2 delivered, findings, carried items | M2.11 | written 2026-11-21; acceptance pending |
 | P31 | Canvas 1795283415-ab6d vs the app: kit-versus-screen conflicts | M5.6 | solved 2026-11-21: kit followed in app and boards (canvas now 1795284677-c646) |
+| P32 | M3.1 level generator | M3.1 | built 2026-11-21 |
 
 ## P1. Avalonia on .NET 11
 
@@ -471,3 +472,13 @@ under the log (as on `CombatIlluminated`, which also frees the height the taller
 3. Party rail: `PartyRail` (shared) shows aura line, 10 px ember/gold HP bar, diamond Wound pips and a surge-pool footer in Combat; the screens show status row, kit HP bar, drop pips and a "Round" footer. The app follows the screens and the kit.
 
 **Resolved 2026-11-21 (decision: follow the kit, update the boards).** App: reaction prompt is a Level 2 Current frame with kit buttons (Pass secondary, Use primary, 42 px); turn bar chips are kit text chips, the surge button a kit cut-corner button, the active hero a kit portrait. Boards republished as 1795284677-c646: `ReactionPrompt` (ember instead of cyan, 42 px buttons), `TurnBar` (same three changes), `PartyRail` (drop pips, kit HP bar, no aura line, "Round" footer in combat). Not added to `PartyRail`: the status row the screens show.
+
+## P32. M3.1 level generator
+
+**Done (2026-11-21).** `src/Ww.Blaze.Rules/LevelMap.cs`: `LevelMap` (rooms on the 10 × 8 tile grid, links, `DoorTowards`, `FewestFightsToBoss`) and `LevelGenerator.Generate(cfg, partySize, rng)`.
+`DungeonFactory.FightRoom` and `BossRoom` are new public helpers; `Level()` (the simulator's list of rooms) draws the same random numbers as before, so the reports are unchanged.
+- **Layout:** a self-avoiding walk from the west edge, east-biased, of start + `BossDoorAfter` (6) fight rooms + boss; the other fight rooms hang off any room as side rooms; 0-2 extra passages are added only where the fewest fights start to boss stays at 6 or more. `cfg.Rooms` (clamped 6-12) is the number of fight rooms, start and boss are extra.
+- **Mix:** easy : normal : hard = 3 : 2 : 1 over the fight rooms (10 rooms: 5, 3, 2; 12: 6, 4, 2), shuffled. Ids: `start`, `boss`, `r1`... in layout order.
+- **Doors:** the door of a room sits on the side that faces the linked room (west/east/north/south from the tile offset); the two doors of a link are opposite. The entry door of a fight (`FightSetup.Entry`) is the side the party came in by (M3.2).
+- **Tests:** `LevelGeneratorTests` (path rule over 2000 seeds, counts, no overlap, reachability, matching doors, mix, determinism); `GeneratedLevelTests` renders three levels in the M1.11 control (`generated-level-1..3.png` in test renders).
+- **Carried:** no halls (junction tiles) are generated, the map control still supports them. Levels bunch into about 4-5 columns of the 10; spreading them wider is cosmetic and left for later. Fog and the visited list are M3.4.

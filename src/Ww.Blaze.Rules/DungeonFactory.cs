@@ -46,13 +46,30 @@ public static class DungeonFactory
         for (int r = 0; r < cfg.Rooms; r++)
         {
             int d = rng.Next(6);
-            double v = (d < 3 ? EasyFactor : d < 5 ? NormalFactor : HardFactor) * partySize * cfg.RoomScale;
-            int count = Math.Max(1, (int)v + (rng.NextDouble() < v - (int)v ? 1 : 0));
-            var enemies = new List<CreatureDefinition>();
-            for (int i = 0; i < count; i++) enemies.Add(Scaled(Monster(cfg.Rules, cfg.Level, Templates(cfg.Mix)[rng.Next(Templates(cfg.Mix).Length)]), cfg.MonsterHpFactor, cfg.MonsterDamageFactor));
-            rooms.Add(new Room(enemies));
+            rooms.Add(FightRoom(cfg, partySize, d < 3 ? EasyFactor : d < 5 ? NormalFactor : HardFactor, rng));
         }
         return new DungeonLevel(rooms, Boss(cfg, partySize));
+    }
+
+    /// <summary>The monsters of one fight room of the given kind (easy, normal or hard share of the 3 : 2 : 1 mix).</summary>
+    public static Room FightRoom(DungeonConfig cfg, int partySize, RoomKind kind, Rng rng) => FightRoom(cfg, partySize, kind switch
+    {
+        RoomKind.Easy => EasyFactor,
+        RoomKind.Normal => NormalFactor,
+        RoomKind.Hard => HardFactor,
+        _ => throw new ArgumentException($"{kind} is not a fight room.", nameof(kind))
+    }, rng);
+
+    /// <summary>The boss room of a level (used by the level generator).</summary>
+    public static Room BossRoom(DungeonConfig cfg, int partySize) => Boss(cfg, partySize);
+
+    private static Room FightRoom(DungeonConfig cfg, int partySize, double factor, Rng rng)
+    {
+        double v = factor * partySize * cfg.RoomScale;
+        int count = Math.Max(1, (int)v + (rng.NextDouble() < v - (int)v ? 1 : 0));
+        var enemies = new List<CreatureDefinition>();
+        for (int i = 0; i < count; i++) enemies.Add(Scaled(Monster(cfg.Rules, cfg.Level, Templates(cfg.Mix)[rng.Next(Templates(cfg.Mix).Length)]), cfg.MonsterHpFactor, cfg.MonsterDamageFactor));
+        return new Room(enemies);
     }
 
     /// <summary>Monster templates by mix: "all" (default, brute, archer, Reflex spitter and caster), "ac" (attacks against AC only),
