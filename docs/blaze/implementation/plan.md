@@ -189,7 +189,7 @@ in-process mode.
 | M2.8 | Server: socket, token, session actor | done 2026-11-21 |
 | M2.9 | Client.Core over the socket, event player | done 2026-11-21 |
 | M2.10 | Combat screen live | built 2026-11-21; your play-through (a win and a loss) pending |
-| M2.11 | End-to-end test and milestone review | todo |
+| M2.11 | End-to-end test and milestone review | review written 2026-11-21; your acceptance and the second-move decision pending |
 
 **M2.0 Naming pass** (decision **D13**: before M2). Names for what M2 to M4 show: the creature templates of each level band, level
 bosses and the five final bosses, the five dungeons, a pool of hero names. Claude proposes a list in `docs/blaze/names.md` (id,

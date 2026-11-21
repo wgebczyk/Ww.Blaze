@@ -213,4 +213,97 @@ public sealed class ClientCoreTests
         }
         finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
     }
+
+    [Fact]
+    public async Task The_same_room_seed_and_the_same_choices_give_the_same_fight_every_time()
+    {
+        await using var s = await Start();
+        var results = new List<(HeadlessResult Result, string State)>();
+        for (int run = 0; run < 2; run++)
+        {
+            await using var c = new GameClient(s.Http, new MemoryTokenStore());
+            await c.ConnectAsync();
+            await StartFight(c, 6, "default", 77);
+            var result = await new HeadlessPlayer(c, new Random(5)).PlayToEndAsync();
+            var st = c.Player.State!;
+            results.Add((result, string.Join(";", st.Units.OrderBy(u => u.Id).Select(u => $"{u.Id}:{u.Hp}:{u.Pos.X},{u.Pos.Y}")) + "|" + st.Round + "|" + st.Outcome));
+        }
+        Assert.Equal(results[0].Result, results[1].Result);
+        Assert.Equal(results[0].State, results[1].State);
+    }
+
+    [Fact]
+    public async Task A_fight_goes_on_to_the_end_after_the_connection_is_dropped_and_made_again_in_the_middle()
+    {
+        await using var s = await Start();
+        await using var c = new GameClient(s.Http, new MemoryTokenStore());
+        await c.ConnectAsync();
+        await StartFight(c, 6, "default", 31);
+        var rng = new Random(2);
+        var first = await new HeadlessPlayer(c, rng).PlayToEndAsync(maxCommands: 12);
+        Assert.Null(first.Outcome);
+
+        await c.ReconnectAsync();                                         // the fight is the player's, not the socket's
+        await c.RequestAsync(q => new AuraZonesQuery(q));
+        c.Player.Pump();
+        Assert.NotNull(c.Player.State);
+        Assert.False(c.Player.State!.IsOver);
+
+        var rest = await new HeadlessPlayer(c, rng).PlayToEndAsync();
+        Assert.NotNull(rest.Outcome);
+        Assert.Equal(0, first.Refusals + rest.Refusals);
+        Assert.False(c.Desynced);
+    }
+
+    [Fact]
+    public async Task Every_kind_of_message_the_client_can_send_is_answered_over_the_socket()
+    {
+        await using var s = await Start();
+        await using var c = new GameClient(s.Http, new MemoryTokenStore());
+        var welcome = await c.ConnectAsync();
+        Assert.Equal(ProtocolInfo.Version, welcome.ProtocolVersion);
+        var catalog = await c.GetCatalogAsync();
+        Assert.Equal(catalog.Version, welcome.ContentVersion);
+        await StartFight(c, 5, "default", 12);
+
+        var seen = new HashSet<string>();
+        foreach (var m in new Func<long, ClientMessage>[] { q => new LegalActionsQuery(q), q => new PreviewMoveQuery(q), q => new AuraZonesQuery(q) })
+            seen.Add((await c.RequestAsync(m)).GetType().Name);
+        var legal = (LegalActionsReply)await c.RequestAsync(q => new LegalActionsQuery(q));
+        var usable = legal.Powers.First(p => p.Usable);
+        seen.Add((await c.RequestAsync(q => new PreviewPowerQuery(q, usable.AttackId))).GetType().Name);
+        seen.Add((await c.CommandAsync(q => new MoveCmd(q, []))).Ok ? "MoveOk" : "MoveRefused");           // an empty walk is refused, not a crash
+        seen.Add((await c.CommandAsync(q => new EndTurnCmd(q))).Ok ? "EndTurnOk" : "EndTurnRefused");
+        c.Player.Pump();
+
+        Assert.Contains(nameof(LegalActionsReply), seen);
+        Assert.Contains(nameof(MovePreviewReply), seen);
+        Assert.Contains(nameof(AuraZonesReply), seen);
+        Assert.Contains(nameof(PowerPreviewReply), seen);
+        Assert.Contains("EndTurnOk", seen);
+        Assert.False(c.Desynced);
+    }
+
+    [Fact]
+    public async Task A_soak_of_many_fights_over_all_levels_and_presets_ends_without_a_refusal_or_a_gap()
+    {
+        await using var s = await Start();
+        int fights = 0, won = 0, lost = 0;
+        var presets = new[] { "default", "duo", "solo" };
+        for (int i = 0; i < 90; i++)
+        {
+            await using var c = new GameClient(s.Http, new MemoryTokenStore());
+            await c.ConnectAsync();
+            await StartFight(c, 1 + (i * 7) % 30, presets[i % 3], 1000 + i);
+            var r = await new HeadlessPlayer(c, new Random(i)).PlayToEndAsync();
+            Assert.NotNull(r.Outcome);
+            Assert.True(r.Refusals == 0, $"fight {i}: {r.Refusals} refused commands");
+            Assert.False(c.Desynced, $"fight {i} lost a message");
+            fights++;
+            if (r.Outcome == "HeroesWin") won++; else lost++;
+        }
+        Assert.Equal(90, fights);
+        Assert.True(won > 0 && lost > 0, $"won {won}, lost {lost}: random play should both win and lose some fights");
+    }
 }
+

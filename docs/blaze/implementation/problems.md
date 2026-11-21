@@ -29,6 +29,12 @@ what to do. When a problem is solved, set its status to `solved` with the step a
 | P22 | New RNG and RulesConfig: effect on the simulator numbers | M2.2 | solved 2026-11-20 (P5 and P12 solved by it) |
 | P23 | M2.3 step engine: what it does, what it leaves for M2.4 and M2.5 | M2.3 | solved 2026-11-20; follow-ups listed |
 | P24 | M2.4 previews: what they cover and what they leave out | M2.4 | solved 2026-11-21; leftovers listed |
+| P25 | M2.6 doors and combat maps: balance and look | M2.6 | solved 2026-11-21 (west door unchanged; other doors unmeasured) |
+| P26 | M2.7 protocol for combat | M2.7 | solved 2026-11-21 |
+| P27 | M2.8 server | M2.8 | solved 2026-11-21 |
+| P28 | M2.9 Client.Core | M2.9 | solved 2026-11-21 |
+| P29 | M2.10 live combat screen (and its test rounds) | M2.10 | built 2026-11-21; play-through pending |
+| P30 | M2 review: what M2 delivered, findings, carried items | M2.11 | written 2026-11-21; acceptance pending |
 
 ## P1. Avalonia on .NET 11
 
@@ -424,3 +430,30 @@ Namespaces are now `Ww.Blaze.Content` and `Ww.Blaze.Rules`. Behaviour is unchang
 - **Turn order bar (new design, CombatIlluminated):** read from the canvas. New layout: turn order bar on top (Round N, creatures in order with chevrons, Hero / Creature legend, tip and details), field and panels in the middle, turn bar at the bottom (full width). Tokens: chamfered 52 px, hero letter or skull, ember ring and glow for the one acting, dimmed with a check once acted, cyan shield or red chevron badge. Built as `BzInitiativeBar`; the mock screen shows the canvas's sample. The snapshot now carries `turnOwner` (whose turn it is, any creature) and the mirror tracks it from turn events. Margins and spacings were tightened by a few pixels so the whole screen fits the 836 px host (a test checks it).
 - **Not done from the design:** a boss appears twice in the turn order (it acts twice); the engine's order lists a creature once, and the protocol does not say who is a boss. Planned in M3.4 (first boss fights).
 - **Open rule (from the first play-through):** the standard action should be usable to move a second time. Not in the engine; decision and implementation are noted under M2.11 in plan.md.
+
+## P30. M2 review (M2.11)
+
+**Goal of M2:** one fight, played by the player, decided by the server, in the real client over a real socket, from a development-only sandbox command.
+
+**Delivered (all in the repo, 190 tests):** `Rules` and `Content` cut out of the simulator (golden fights unchanged); deterministic saveable RNG and per-session `RulesConfig`; step engine (commands in, events out) with previews, legal actions, and reactions asked of the player (engine pauses mid-action); 16 × 16 rooms with four doors; protocol with source-generated JSON and a generated catalog; ASP.NET Core server (token, one session actor per player, takeover, reaction timeout to Decline, dev-only sandbox); `Client.Core` (socket client, mirrored state, event player, headless player); live combat screen with the new turn order bar.
+
+**End-to-end checks (headless client, real server, real sockets):**
+- 90 random fights over levels 1-30 and three presets end with zero refused commands, no message gaps, both wins and losses.
+- The same room seed and the same choices give the same fight (compared by every unit's HP and square, round, outcome).
+- A fight goes on to the end after a dropped and remade connection; a takeover shows the fight where it was.
+- Every query and command kind is answered; the mirror equals a fresh snapshot at twelve points of a fight.
+- The live screen (headless Avalonia, clicks like a person) plays a fight to a win and to a defeat and answers prompts.
+
+**Found by those checks and fixed:** Riposte hurt silently (no event); a server shutdown could deadlock a UI thread; a stale device token blocked the client; tip stuck after a click; Move left enabled after walk and attack; the turn order bar of the new design was missing.
+
+**Balance surprises:** none from the engine (simulator numbers and golden fights unchanged by M2). Random play wins and loses, as expected, which says nothing about balance. The other three doors (north, east, south) are unmeasured; M3.1 decides if it uses them.
+
+**Carried to later steps (each is in the plan or in problems.md):**
+- Standard action as a second move: open rule, decision wanted now (see below).
+- Boss twice in the turn order: M3.4.
+- Aura toggle has no button; blast shapes show affected creatures only; Entrance label fixed at the west; no reaction countdown; placeholder names (M5.7); monster attack names; a hero's surge-used state is not mirrored.
+- JSON Schema and TypeScript generation with a drift check: with the JS client (architecture step 5).
+- SQLite and the world save: M3.3. One server process only (no lease).
+
+**Still needed to close M2:** you play a few fights by hand (a win and a loss at least) and say what feels wrong; and the second-move rule is decided (yes: engine command, legal actions, turn bar, balance re-run; or no: record it as a rule of the game).
+
