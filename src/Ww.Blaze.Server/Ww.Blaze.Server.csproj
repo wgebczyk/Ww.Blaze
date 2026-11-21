@@ -1,6 +1,6 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk.Web">
 
-  <!-- M2.7: a class library holding the mapping between the engine and the wire. M2.8 adds the web host to it. -->
+  <!-- The Blaze server (M2.8): web host, sockets, session actors. Wire.cs / CatalogBuilder.cs (M2.7) are the only code that sees both the engine and the protocol. -->
   <PropertyGroup>
     <RootNamespace>Ww.Blaze.Server</RootNamespace>
   </PropertyGroup>

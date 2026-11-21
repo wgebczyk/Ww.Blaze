@@ -11,5 +11,6 @@
     <Project Path="tests/Ww.Blaze.Client.Avalonia.Tests/Ww.Blaze.Client.Avalonia.Tests.csproj" />
     <Project Path="tests/Ww.Blaze.Protocol.Tests/Ww.Blaze.Protocol.Tests.csproj" />
     <Project Path="tests/Ww.Blaze.Rules.Tests/Ww.Blaze.Rules.Tests.csproj" />
+    <Project Path="tests/Ww.Blaze.Server.Tests/Ww.Blaze.Server.Tests.csproj" />
   </Folder>
 </Solution>

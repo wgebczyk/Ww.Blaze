@@ -186,7 +186,7 @@ in-process mode.
 | M2.5 | Reactions as interrupts | done 2026-11-21 |
 | M2.6 | Combat maps for play | done 2026-11-21 |
 | M2.7 | Protocol for combat | done 2026-11-21 |
-| M2.8 | Server: socket, token, session actor | todo |
+| M2.8 | Server: socket, token, session actor | done 2026-11-21 |
 | M2.9 | Client.Core over the socket, event player | todo |
 | M2.10 | Combat screen live | todo |
 | M2.11 | End-to-end test and milestone review | todo |

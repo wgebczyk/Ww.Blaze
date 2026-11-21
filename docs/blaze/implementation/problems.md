@@ -365,3 +365,17 @@ Namespaces are now `Ww.Blaze.Content` and `Ww.Blaze.Rules`. Behaviour is unchang
 - **Engine additions:** `Combatant.StatusList/OngoingList/BuffList/ReactionSpent`, `Encounter.InitiativeOrder`.
 - **Tests:** every message type has a sample (a test fails when a message is added without one), round-trips, and a whole fight is played through JSON; every engine event has a wire event.
 - **Not done:** the JSON Schema and TypeScript generation and the committed-schema drift check of architecture 7.1 wait for the JS client (architecture step 5). Hero names are not in the catalog (units carry the name the engine gives).
+
+## P27. M2.8: the server
+
+**Done (2026-11-21).** `Ww.Blaze.Server` is now an ASP.NET Core project (`dotnet run --project src/Ww.Blaze.Server -- --urls http://localhost:5080 --dev`; `--reaction-timeout <seconds>`).
+- **Endpoints:** `GET /health`, `POST /register` (random device token, `ISaveStore`, in memory until M3), `GET /catalog`, and `/ws`. The socket's first message must be `Hello` with a known token and protocol version within `HelloTimeout`; otherwise a `Refused` (`HelloExpected`, `HelloTimeout`, `BadToken`, `ProtocolVersion`) and the socket closes.
+- **Session actor (`PlayerSession`):** one per player, one queue, one loop, so the engine needs no locks. The queue takes client messages, a new socket, a socket that went away and the reaction timeout. The fight belongs to the player, not the socket: a dropped connection or a takeover finds it where it was (snapshot on connect).
+- **Takeover:** a second `Hello` with the same token closes the old socket (policy violation, "Another connection took over"); the server `seq` starts again at 1 with each connection.
+- **Reaction timeout (decided 2026-11-21):** when a prompt is pending a timer starts (`ServerOptions.ReactionTimeout`, 30 s); on expiry the actor applies `DeclineCommand`, and the usual `ReactionAnswered(taken: false)` and the events that follow go out. A stale timer (answered, or another fight) is ignored by prompt id and fight generation. It runs with no socket connected too.
+- **Sandbox (D12):** `StartSandboxEncounter(level, preset, roomSeed, entry)` works only with `--dev` (`NotAvailable` otherwise); presets `default` (duelist, assassin, sorcerer, cleric), `duo`, `solo`; three monsters; reactions asked. The reply is the snapshot (it holds everything the start produced); events follow it.
+- **Messages in a fight:** commands get `CommandResult` then their events; queries get their reply; no fight gives `Refused NoFight`; unreadable JSON gives `Refused BadMessage` and the socket stays open; a message over 64 KB closes it.
+- **Note:** cancelling a pending socket receive aborts the socket in .NET, so the Hello timeout races the read rather than cancelling it.
+- **Tests (`Ww.Blaze.Server.Tests`, 8):** real host on a free port and real sockets: register and health, connect and sandbox snapshot, turned-away connections, development-only sandbox and bad input, a whole fight over the socket with gap-free sequence numbers, timeout to Decline, takeover, reconnect after a drop.
+- **Not done:** SQLite and the world save (M3), a lease for several server processes (one process for now), a real-time cap on messages per second.
+
