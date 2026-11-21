@@ -33,7 +33,7 @@ public sealed class CombatPresenter : ICombatActions
 
     // what the server last told us about the hero's turn
     private LegalActionsReply? _legal;
-    private MovePreviewReply? _move;
+    private MovePreviewReply? _move, _dash;     // the plain reach, and the reach when the standard action is spent on a second move (null when not allowed)
     private PowerPreviewReply? _power;
     private PowerStateDto? _powerSlot;
     private PowerOptionDto? _aimed;
@@ -151,11 +151,14 @@ public sealed class CombatPresenter : ICombatActions
     {
         if (!CanAct) return;
         if (Mode == CombatMode.Move) { CancelClicked(); return; }
-        if (MoveSpent()) return;
+        if (!MoveButtonOn()) return;
+        bool canDash = _legal?.CanDash == true;
         _ = Run(async () =>
         {
             Notice = null;
-            if (await _client.RequestAsync(q => new PreviewMoveQuery(q)) is MovePreviewReply move) { _move = move; Mode = CombatMode.Move; _aimed = null; _power = null; _powerSlot = null; }
+            if (await _client.RequestAsync(q => new PreviewMoveQuery(q)) is not MovePreviewReply move) return;
+            _dash = canDash ? await _client.RequestAsync(q => new PreviewMoveQuery(q, null, true)) as MovePreviewReply : null;
+            _move = move; Mode = CombatMode.Move; _aimed = null; _power = null; _powerSlot = null;
         });
     }
 
@@ -193,7 +196,8 @@ public sealed class CombatPresenter : ICombatActions
         switch (Mode)
         {
             case CombatMode.Move when _move is not null:
-                if (PathTo(sq) is { } path) _ = Command(q => new MoveCmd(q, path));
+                if (PathIn(_move, sq) is { } path) _ = Command(q => new MoveCmd(q, path));
+                else if (PathIn(_dash, sq) is { } dashPath) _ = Command(q => new MoveCmd(q, dashPath, null, true));       // past the plain reach: the standard action pays for it
                 break;
             case CombatMode.Target when _power is not null:
                 var unit = st.Units.FirstOrDefault(u => u.Alive && u.Pos == sq);
@@ -255,10 +259,10 @@ public sealed class CombatPresenter : ICombatActions
 
     private static string Words(string? refusal) => string.IsNullOrEmpty(refusal) ? "refused" : System.Text.RegularExpressions.Regex.Replace(refusal, "(?<!^)([A-Z])", " $1").ToLowerInvariant();
 
-    private List<Square>? PathTo(Square to)
+    private static List<Square>? PathIn(MovePreviewReply? move, Square to)
     {
-        if (_move is null) return null;
-        var tiles = _move.Tiles.ToDictionary(t => t.Pos);
+        if (move is null) return null;
+        var tiles = move.Tiles.ToDictionary(t => t.Pos);
         if (!tiles.TryGetValue(to, out var tile) || !tile.CanStop || tile.From is null) return null;
         var path = new List<Square>();
         for (var t = tile; t.From is not null; t = tiles[t.From.Value]) path.Add(t.Pos);
@@ -372,7 +376,7 @@ public sealed class CombatPresenter : ICombatActions
         if (_legal is { } l)
         {
             standard = l.Powers.Any(p => !p.Minor && p.Usable) || l.CanSurge ? chipReady : used;
-            move = MoveSpent() ? used : chipReady;
+            move = WalkSpent() ? used : chipReady;
             minor = l.Powers.Any(p => p.Minor) ? (l.Powers.Any(p => p.Minor && p.Usable) ? chipReady : used) : ActionChipState.Unavailable;
             for (int i = 0; i < Math.Min(MaxPowers, l.Powers.Count); i++)
             {
@@ -386,16 +390,19 @@ public sealed class CombatPresenter : ICombatActions
             }
         }
         return new TurnBarModel(hero is null ? "?" : Letter(hero), hero is null || st is null ? "#6a5d4b" : Tint(st, hero), move, standard, minor, reaction, powers,
-            _legal?.CanSurge == true, st?.SurgesLeft ?? 0, lostTitle, lostText, _legal is null || !MoveSpent());
+            _legal?.CanSurge == true, st?.SurgesLeft ?? 0, lostTitle, lostText, _legal is null || MoveButtonOn());
     }
 
     /// <summary>The Move action is spent: no speed left, or the hero has walked and then used the standard action (the turn bar strikes Move out and the button is off).</summary>
-    private bool MoveSpent()
+    private bool WalkSpent()
     {
         if (_legal is not { } l || State is not { } st || st.Actor is not { } a) return true;
         bool standardLeft = l.Powers.Any(p => !p.Minor && p.Usable) || l.CanSurge;
         return !l.CanMove || l.SpeedLeft <= 0 || (l.SpeedLeft < st.Unit(a).Speed && !standardLeft);
     }
+
+    /// <summary>The Move button works: there is walking left, or the standard action can buy a second move (a dash).</summary>
+    private bool MoveButtonOn() => !WalkSpent() || _legal?.CanDash == true;
 
     private InitiativeModel? BuildInitiative()
     {
@@ -485,21 +492,34 @@ public sealed class CombatPresenter : ICombatActions
 
     private void MoveOverlays(CombatGridState g)
     {
-        var tiles = _move!.Tiles.ToDictionary(t => t.Pos);
-        foreach (var t in _move.Tiles)
+        // The squares past the plain reach (gold) are the dash: the standard action pays for them.
+        var plain = _move!.Tiles.Where(t => t.From is not null && t.CanStop).Select(t => t.Pos).ToHashSet();
+        foreach (var (preview, flag) in new[] { (_dash, CellOverlay.Dash), (_move, CellOverlay.Reach) })
         {
-            if (t.From is null || !t.CanStop) continue;
-            var (c, r) = Drawn(t.Pos);
-            g.Overlays[c, r] |= CellOverlay.Reach;
-            if (tiles.TryGetValue(t.From.Value, out var from) && t.Cost - from.Cost >= 2) g.Labels[c, r] = "x" + (t.Cost - from.Cost);
+            if (preview is null) continue;
+            var tiles = preview.Tiles.ToDictionary(t => t.Pos);
+            foreach (var t in preview.Tiles)
+            {
+                if (t.From is null || !t.CanStop || (flag == CellOverlay.Dash && plain.Contains(t.Pos))) continue;
+                var (c, r) = Drawn(t.Pos);
+                g.Overlays[c, r] |= flag;
+                if (tiles.TryGetValue(t.From.Value, out var from) && t.Cost - from.Cost >= 2) g.Labels[c, r] = "x" + (t.Cost - from.Cost);
+            }
         }
-        if (_hover is { } h && PathTo(new Square(h.X, h.Y)) is { } path)
+        if (_hover is { } h)
         {
-            var start = Drawn(tiles.Values.First(t => t.From is null).Pos);
-            var steps = new List<(int, int)>();
-            foreach (var p in path) { var (c, r) = Drawn(p); steps.Add((c, r)); g.StepNumbers[c, r] = tiles[p].Cost; }
-            int cost = tiles[path[^1]].Cost;
-            g.Path = new GridPath(start.Item1, start.Item2, steps, $"{cost} of {_move.Budget} move");
+            var sq = new Square(h.X, h.Y);
+            bool dash = PathIn(_move, sq) is null && PathIn(_dash, sq) is not null;
+            var preview = dash ? _dash : _move;
+            if (PathIn(preview, sq) is { } path)
+            {
+                var tiles = preview!.Tiles.ToDictionary(t => t.Pos);
+                var start = Drawn(tiles.Values.First(t => t.From is null).Pos);
+                var steps = new List<(int, int)>();
+                foreach (var p in path) { var (c, r) = Drawn(p); steps.Add((c, r)); g.StepNumbers[c, r] = tiles[p].Cost; }
+                int cost = tiles[path[^1]].Cost;
+                g.Path = new GridPath(start.Item1, start.Item2, steps, dash ? $"{cost} squares, uses Standard" : $"{cost} of {_move.Budget} move");
+            }
         }
     }
 

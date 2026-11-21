@@ -23,7 +23,7 @@ public static class Wire
     /// <summary>The engine command a client message asks for, or null when the message is not a combat command (a query, hello ...).</summary>
     public static R.Command? ToEngine(P.ClientMessage m) => m switch
     {
-        P.MoveCmd c => new R.MoveCommand(c.Path.Select(Pos).ToArray(), c.ShiftForPower),
+        P.MoveCmd c => new R.MoveCommand(c.Path.Select(Pos).ToArray(), c.ShiftForPower, c.Dash),
         P.UsePowerCmd c => new R.UsePowerCommand(c.AttackId, c.Target, c.Origin is { } o ? Pos(o) : null, c.Mastery),
         P.UseSurgeCmd c => new R.UseSurgeCommand(c.Revive),
         P.EndTurnCmd => new R.EndTurnCommand(),
@@ -106,14 +106,14 @@ public static class Wire
     public static P.LegalActionsReply Legal(R.LegalActions l, long seq, long replyTo) =>
         new(seq, replyTo, l.Actor, l.SpeedLeft, l.CanMove,
             l.Powers.Select(p => new P.PowerStateDto(p.AttackId, p.PowerId, p.Name, p.Kind.ToString(), p.Usage.ToString(), p.Minor, p.Usable, p.WhyNot == R.Refusal.None ? null : p.WhyNot.ToString())).ToArray(),
-            l.CanSurge, l.SurgeWhyNot == R.Refusal.None ? null : l.SurgeWhyNot.ToString(), l.MasteryReady);
+            l.CanSurge, l.SurgeWhyNot == R.Refusal.None ? null : l.SurgeWhyNot.ToString(), l.MasteryReady, l.CanDash);
 
     public static P.AuraZonesReply Zones(IReadOnlyList<R.AuraZone> zones, long seq, long replyTo) => new(seq, replyTo, zones.Select(Zone).ToArray());
 
     /// <summary>Answers a query message from the fight (a reply, or a refusal when it is nobody's turn or the power is unknown).</summary>
     public static P.ServerMessage? Answer(R.Encounter e, P.ClientMessage query, long seq) => query switch
     {
-        P.PreviewMoveQuery q => e.PreviewMove(q.ShiftForPower) is { } m ? MovePreview(m, seq, q.Seq) : new P.Refused(seq, q.Seq, "NotAHeroTurn"),
+        P.PreviewMoveQuery q => e.PreviewMove(q.ShiftForPower, q.Dash) is { } m ? MovePreview(m, seq, q.Seq) : new P.Refused(seq, q.Seq, "NotAHeroTurn"),
         P.PreviewPowerQuery q => e.PreviewPower(q.AttackId, q.Mastery) is { } p ? PowerPreview(p, seq, q.Seq) : new P.Refused(seq, q.Seq, "UnknownPower", q.AttackId),
         P.LegalActionsQuery q => e.GetLegalActions() is { } l ? Legal(l, seq, q.Seq) : new P.Refused(seq, q.Seq, "NotAHeroTurn"),
         P.AuraZonesQuery q => Zones(e.GetAuraZones(), seq, q.Seq),

@@ -42,7 +42,7 @@ public sealed record StartSandboxEncounter(long Seq, int Level, string PartyPres
 // ---- commands: intents that change the fight. Answered by CommandResult, then the events they caused.
 
 /// <summary>Walk: the squares after the current one, in order. <paramref name="ShiftForPower"/>: the walk includes the shift before the attack of that power.</summary>
-public sealed record MoveCmd(long Seq, IReadOnlyList<Square> Path, string? ShiftForPower = null) : ClientMessage(Seq);
+public sealed record MoveCmd(long Seq, IReadOnlyList<Square> Path, string? ShiftForPower = null, bool Dash = false) : ClientMessage(Seq);
 
 /// <summary>Use a power: <paramref name="Target"/> for a melee or ranged attack, <paramref name="Origin"/> for a blast corner or an area centre, neither for a burst.</summary>
 public sealed record UsePowerCmd(long Seq, string AttackId, int? Target = null, Square? Origin = null, bool Mastery = false) : ClientMessage(Seq);
@@ -56,7 +56,8 @@ public sealed record DeclineCmd(long Seq) : ClientMessage(Seq);
 
 // ---- queries: read-only, answered by a reply (architecture 7.3).
 
-public sealed record PreviewMoveQuery(long Seq, string? ShiftForPower = null) : ClientMessage(Seq);
+/// <summary><paramref name="Dash"/>: where the hero could walk if it also spent the standard action on a second move (the squares past the plain reach are the dash).</summary>
+public sealed record PreviewMoveQuery(long Seq, string? ShiftForPower = null, bool Dash = false) : ClientMessage(Seq);
 public sealed record PreviewPowerQuery(long Seq, string AttackId, bool Mastery = false) : ClientMessage(Seq);
 public sealed record LegalActionsQuery(long Seq) : ClientMessage(Seq);
 public sealed record AuraZonesQuery(long Seq) : ClientMessage(Seq);
@@ -114,7 +115,7 @@ public sealed record MovePreviewReply(long Seq, long ReplyTo, int Actor, int Bud
 public sealed record PowerPreviewReply(long Seq, long ReplyTo, string AttackId, string? PowerId, string Shape, bool Usable, string? WhyNot, int Range, int? Radius, bool Mastery,
     IReadOnlyList<PowerOptionDto> Options) : ServerMessage(Seq);
 public sealed record LegalActionsReply(long Seq, long ReplyTo, int Actor, int SpeedLeft, bool CanMove, IReadOnlyList<PowerStateDto> Powers, bool CanSurge, string? SurgeWhyNot,
-    bool MasteryReady) : ServerMessage(Seq);
+    bool MasteryReady, bool CanDash = false) : ServerMessage(Seq);
 public sealed record AuraZonesReply(long Seq, long ReplyTo, IReadOnlyList<AuraZoneDto> Zones) : ServerMessage(Seq);
 
 // ---- the snapshot (combat mode): the full state, sent on connect, reconnect and mode change

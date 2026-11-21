@@ -194,6 +194,7 @@ public class BzCombatGrid : Control
         void Edge(Color c) => ctx.DrawRectangle(null, new Pen(new SolidColorBrush(c), 1), new Rect(box.X + 0.5, box.Y + 0.5, box.Width - 1, box.Height - 1));
 
         if (ov.HasFlag(CellOverlay.Reach)) { Fill(Color.FromArgb(56, 95, 184, 207)); Edge(Color.FromArgb(115, 95, 184, 207)); }
+        if (ov.HasFlag(CellOverlay.Dash)) { Fill(Color.FromArgb(46, 226, 184, 87)); Edge(Color.FromArgb(120, 226, 184, 87)); }
         if (ov.HasFlag(CellOverlay.Area)) { Fill(Color.FromArgb(87, 232, 131, 58)); Edge(Color.FromArgb(217, 232, 131, 58)); }
         if (ov.HasFlag(CellOverlay.AllyAura)) { Fill(Color.FromArgb(51, 127, 201, 160)); Edge(Color.FromArgb(128, 127, 201, 160)); }
         if (ov.HasFlag(CellOverlay.NoLos)) { Hatch(ctx, box, Color.FromArgb(128, 224, 96, 79)); Edge(Color.FromArgb(179, 224, 96, 79)); }

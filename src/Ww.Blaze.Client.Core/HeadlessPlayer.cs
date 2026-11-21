@@ -46,7 +46,8 @@ public sealed class HeadlessPlayer(GameClient client, Random rng)
         var usable = legal.Powers.Where(p => p.Usable).ToList();
         int roll = rng.Next(100);
         if (usable.Count > 0 && roll < 65 && await TryPower(usable[rng.Next(usable.Count)], ct)) return;
-        if (legal.CanMove && legal.SpeedLeft > 0 && roll < 85 && await TryMove(ct)) return;
+        if (legal.CanMove && legal.SpeedLeft > 0 && roll < 85 && await TryMove(false, ct)) return;
+        if (legal.CanDash && rng.Next(100) < 15 && await TryMove(true, ct)) return;               // the standard action spent on a second move
         if (legal.CanSurge && roll >= 85 && roll < 92)
         {
             var hurt = state.Units.Where(u => u.IsHero && u.Alive && u.Hp < u.MaxHp).ToList();
@@ -66,9 +67,9 @@ public sealed class HeadlessPlayer(GameClient client, Random rng)
         return r.Ok;
     }
 
-    private async Task<bool> TryMove(CancellationToken ct)
+    private async Task<bool> TryMove(bool dash, CancellationToken ct)
     {
-        if (await client.RequestAsync(q => new PreviewMoveQuery(q), ct) is not MovePreviewReply preview) return false;
+        if (await client.RequestAsync(q => new PreviewMoveQuery(q, null, dash), ct) is not MovePreviewReply preview) return false;
         var tiles = preview.Tiles.ToDictionary(t => t.Pos);
         var stops = preview.Tiles.Where(t => t.CanStop && t.From is not null).ToList();
         if (stops.Count == 0) return false;
@@ -77,7 +78,7 @@ public sealed class HeadlessPlayer(GameClient client, Random rng)
         var path = new List<Square>();
         for (var t = stops[rng.Next(stops.Count)]; t.From is not null; t = tiles[t.From.Value]) path.Add(t.Pos);
         path.Reverse();
-        var r = await Command(q => new MoveCmd(q, path), ct);
+        var r = await Command(q => new MoveCmd(q, path, null, dash), ct);
         if (r.Ok) _moves++;
         return r.Ok;
     }

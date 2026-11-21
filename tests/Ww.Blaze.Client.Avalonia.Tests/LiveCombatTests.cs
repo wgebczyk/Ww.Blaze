@@ -401,4 +401,42 @@ public class LiveCombatTests
         Dispatcher.UIThread.RunJobs();
         Assert.Null(Ww.Blaze.Client.Avalonia.Interaction.Hover.Current);             // and is gone after the click and the screen rebuild
     }
+
+    [AvaloniaFact]
+    public async Task The_standard_action_can_be_spent_on_a_second_move_shown_as_gold_squares()
+    {
+        await using var server = await Start();
+        await using var s = await Open(server, 5, "default", 4);
+        var p = s.P;
+        p.MoveClicked();
+        await p.WhenIdleAsync();
+        var far = Squares(p.BuildGrid(), CellOverlay.Reach).OrderByDescending(t => t.Col - 1 + 0).First();
+        p.TileClicked(far.Col - 1, far.Row - 1);
+        await p.WhenIdleAsync();
+        var before = p.State!.Unit(p.State.Actor!.Value).Pos;
+        Assert.Equal(ActionChipState.Ready, p.BuildScreen().TurnBar.Standard);
+
+        // the walk may or may not be used up; ask for the move again, and the gold squares show what the standard action buys
+        Assert.True(p.BuildScreen().TurnBar.MoveAvailable, "the Move button stays on while a dash is possible");
+        p.MoveClicked();
+        await p.WhenIdleAsync();
+        Assert.Equal(CombatMode.Move, p.Mode);
+        var gold = Squares(p.BuildGrid(), CellOverlay.Dash);
+        Assert.NotEmpty(gold);
+        var target = gold.OrderByDescending(t => Math.Abs(t.Col - 1 - before.X) + Math.Abs(t.Row - 1 - before.Y)).First();
+        p.TileHovered(target.Col - 1, target.Row - 1);
+        Assert.Contains("Standard", p.BuildGrid().Path!.Chip);
+        Save(s.Window, "live-dash.png");
+        p.TileClicked(target.Col - 1, target.Row - 1);
+        await p.WhenIdleAsync();
+        Assert.Null(p.Notice);
+        Assert.NotEqual(before, p.State!.Unit(p.State.Actor!.Value).Pos);
+        var turn = p.BuildScreen().TurnBar;
+        Assert.Equal(ActionChipState.Used, turn.Standard);                               // the dash cost the standard action
+        Assert.All(turn.Powers, x => Assert.NotEqual(PowerSlotState.Available, x.State));
+        p.MoveClicked();                                                                  // a second dash is not on offer
+        await p.WhenIdleAsync();
+        if (p.Mode == CombatMode.Move) Assert.Empty(Squares(p.BuildGrid(), CellOverlay.Dash));
+    }
 }
+

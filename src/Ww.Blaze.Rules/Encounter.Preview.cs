@@ -6,7 +6,7 @@ namespace Ww.Blaze.Rules;
 public sealed partial class Encounter
 {
     /// <summary>Where the current hero can walk with the speed it has left. With <paramref name="shiftForPower"/> the shift before that power is added to the budget.</summary>
-    public MovePreview? PreviewMove(string? shiftForPower = null)
+    public MovePreview? PreviewMove(string? shiftForPower = null, bool dash = false)
     {
         var c = CurrentActor;
         if (c is null) return null;
@@ -14,6 +14,7 @@ public sealed partial class Encounter
         if (c.HasStatus(Status.Dazed) && _turn.Attacked && shiftForPower is null) budget = 0;          // dazed: move or attack, not both
         if (shiftForPower is not null && FindAttack(c, shiftForPower) is { ShiftBefore: > 0 } p) budget += p.ShiftBefore;
         if (_turn.PendingShift is not null && shiftForPower is null) budget = 0;
+        else if (dash && shiftForPower is null && DashCheck(c) == Refusal.None) budget += c.Speed;       // the standard action buys a whole speed more
 
         var tiles = new List<MoveTile>();
         bool Taken(Pos q) => _all.Any(o => o != c && o.Alive && o.Pos == q);
@@ -53,7 +54,7 @@ public sealed partial class Encounter
         var surge = SurgeAllowed(c);
         if (surge == Refusal.None && c.Hp >= c.MaxHp) surge = Refusal.NotAllowed;
         return new LegalActions(c.Index, Math.Max(0, c.Speed - _turn.Walked), move is { Tiles.Count: > 1 }, powers, surge == Refusal.None, surge,
-            c.Has(PassiveIds.SpellMastery) && !c.UsedInFight(PassiveIds.SpellMastery));
+            c.Has(PassiveIds.SpellMastery) && !c.UsedInFight(PassiveIds.SpellMastery), DashCheck(c) == Refusal.None && c.Speed > 0);
     }
 
     /// <summary>Who a power of the current hero would hit, and how likely, for every target or origin it can be aimed at (or can almost be aimed at: out of sight).</summary>

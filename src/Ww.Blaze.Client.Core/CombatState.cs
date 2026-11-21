@@ -103,6 +103,7 @@ public sealed class CombatState
             case UnitDownedEvent x:
                 var d = _units[x.Unit];
                 d.Alive = false; d.Hp = 0;
+                d.Statuses.Clear(); d.Ongoing.Clear(); d.Buffs.Clear();      // a downed creature carries nothing (the server's snapshot lists none)
                 break;
             case StatusAppliedEvent x: _units[x.Unit].Statuses.Add(x.Status); break;
             case StatusEndedEvent x: _units[x.Unit].Statuses.Remove(x.Status); break;

@@ -49,7 +49,7 @@ internal static class MockStrings
         Tip("turn.standard", "One standard action: an attack, or a surge.", "Using a surge costs the standard action. You may do it once per fight.");
         Tip("turn.minor", "No minor action power. Only a power with the Minor action rune can use it.", "A minor action comes in addition to your standard action and does not use your move.");
         Tip("turn.reaction", "One reaction per round.", "It covers every reaction power you have. It can happen on anyone's turn, and resets at the start of your turn.");
-        Tip("turn.movebutton", "Move: pick a square to walk to.", null);
+        Tip("turn.movebutton", "Move: pick a square to walk to.", "Squares in gold are a dash: the standard action buys a whole move again, so you cannot attack or use a surge after it. Once per turn.");
         Tip("turn.surge", "Use a surge: heal 25% of max HP as your standard action.", "Once per hero per fight. A hero who is down cannot do it. The surge comes out of the shared pool.");
         Tip("turn.surge.used", "Isolde already used her surge this fight.", "Each hero may use one surge per fight.");
         Tip("turn.end", "End turn.", null);

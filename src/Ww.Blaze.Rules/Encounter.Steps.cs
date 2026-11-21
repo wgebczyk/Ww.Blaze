@@ -75,6 +75,7 @@ public sealed partial class Encounter
         public bool Moved;            // a plain walk was made (a dazed hero cannot also attack)
         public bool Attacked;
         public bool StandardUsed, MinorUsed;
+        public bool Dashed;           // the standard action was spent on a second move
         public string? PendingShift;  // a walk that included the shift before this power: the power must be used next
         public int BotStage;
     }
@@ -230,6 +231,12 @@ public sealed partial class Encounter
         detail = null;
         if (m.Path.Count == 0) { detail = "empty path"; return Refusal.BadPath; }
         if (_turn.PendingShift is not null && m.ShiftForPower is not null) return Refusal.NotAllowed;
+        if (m.Dash)
+        {
+            if (m.ShiftForPower is not null) { detail = "a dash has no shift before a power"; return Refusal.NotAllowed; }
+            var why = DashCheck(c);
+            if (why != Refusal.None) return why;
+        }
 
         AttackDefinition? shiftPower = null;
         if (m.ShiftForPower is not null)
@@ -272,11 +279,23 @@ public sealed partial class Encounter
 
         int shift = shiftPower?.ShiftBefore ?? 0;
         int speedLeft = Math.Max(0, c.Speed - _turn.Walked);
-        if (cost > speedLeft + shift) return Refusal.TooFar;
+        int dashExtra = m.Dash ? c.Speed : 0;
+        if (cost > speedLeft + shift + dashExtra) return Refusal.TooFar;
+
+        if (m.Dash) { _turn.StandardUsed = true; _turn.Dashed = true; _turn.Walked -= c.Speed; }   // the second move: a whole speed more, paid with the standard action
 
         _turn.Walked += Math.Max(0, cost - shift);          // the shift of the power comes first and costs no speed
         if (shiftPower is null) _turn.Moved = true; else _turn.PendingShift = shiftPower.Id;
-        MoveCreature(c, prev, m.Path, cost, shiftPower is null ? "walk" : "shift");
+        MoveCreature(c, prev, m.Path, cost, shiftPower is not null ? "shift" : m.Dash ? "dash" : "walk");
+        return Refusal.None;
+    }
+
+    /// <summary>Whether the current hero may spend the standard action on a second move now (None), or why not.</summary>
+    private Refusal DashCheck(Combatant c)
+    {
+        if (_turn.StandardUsed) return Refusal.ActionSpent;
+        if (_turn.PendingShift is not null) return Refusal.NotAllowed;
+        if (c.HasStatus(Status.Dazed) && (_turn.Moved || _turn.Attacked)) return Refusal.Dazed;   // dazed: a move or a standard action, not both
         return Refusal.None;
     }
 

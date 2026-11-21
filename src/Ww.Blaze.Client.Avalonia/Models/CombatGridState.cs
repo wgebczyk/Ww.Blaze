@@ -16,6 +16,8 @@ public enum CellOverlay
     AllyAura = 8,
     /// <summary>Enemy aura (red, hatched).</summary>
     EnemyAura = 16,
+    /// <summary>Squares only a dash reaches: the standard action is spent on a second move (gold).</summary>
+    Dash = 32,
 }
 
 public enum UnitSide { Hero, Monster }

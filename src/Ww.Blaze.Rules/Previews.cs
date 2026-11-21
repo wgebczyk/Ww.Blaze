@@ -39,7 +39,7 @@ public sealed record PowerPreview(string AttackId, string? PowerId, string Shape
 public sealed record PowerState(string AttackId, string? PowerId, string Name, AttackKind Kind, AttackUsage Usage, bool Minor, bool Usable, Refusal WhyNot);
 
 /// <summary>What the current hero may do: the legal actions of the turn.</summary>
-public sealed record LegalActions(int Actor, int SpeedLeft, bool CanMove, IReadOnlyList<PowerState> Powers, bool CanSurge, Refusal SurgeWhyNot, bool MasteryReady);
+public sealed record LegalActions(int Actor, int SpeedLeft, bool CanMove, IReadOnlyList<PowerState> Powers, bool CanSurge, Refusal SurgeWhyNot, bool MasteryReady, bool CanDash = false);
 
 /// <summary>The squares an aura reaches, from one bearer (<paramref name="Radius"/> squares, walls do not stop it), and who on the aura's side stands in it.</summary>
 public sealed record AuraZone(int Unit, string Aura, AuraSide Side, int Radius, IReadOnlyList<Pos> Tiles, IReadOnlyList<int> Covered);

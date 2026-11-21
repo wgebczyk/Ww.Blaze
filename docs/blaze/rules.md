@@ -30,10 +30,12 @@ simulator, not a settled rule. Levels run **1–30**.
 | Part | Rule |
 |---|---|
 | Move | up to the creature's speed |
-| **Standard action** | one: an attack, **or a healing surge** (dungeon-runs.md 12, once per hero per fight) |
+| **Standard action** | one: an attack, **or a healing surge** (dungeon-runs.md 12, once per hero per fight), **or a dash** (a second move, below) |
 | **Minor action** | one, **only** for a power with the Minor action rune (powers-and-runes.md 3.1); it is used in addition to the standard action and without moving. A creature has no other minor action |
 | **Reaction** | **one per creature per round in all**, from any source (a once-per-fight reaction such as Perfect Parry or Last Rite also uses it). It can happen on any creature's turn |
 | Boss | two standard actions per turn, the second without a move (boss-and-town.md) |
+
+**Dash (decided 2026-11-21, M2.11).** A hero may spend the standard action on a second move: the walk may be a whole speed longer than the speed left (so the speed left plus one more speed). Once per turn, in the player's hands only (the step engine's `MoveCommand` with `Dash`; the legal actions say `CanDash`); no attack or surge follows in that turn. A dazed hero cannot dash after a move (a move or a standard action, not both). Monsters and the simulator's hero bots never dash, so the measured numbers (dungeon-runs.md 13) are unchanged; if heroes in play dash a lot, the balance check should be rerun with a dashing bot.
 
 Statuses: Dazed allows a move or a standard action but still a minor action; Stunned takes the whole turn: no move, standard or minor action and no reaction (2.1).
 

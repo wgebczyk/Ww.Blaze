@@ -93,6 +93,78 @@ public class StepEngineTests
         Assert.Equal(Refusal.TooFar, e.Apply(new MoveCommand([next])).Refusal);          // one more step: no speed left
     }
 
+    private static List<Pos> WalkTo(Encounter e, Combatant hero, int cost)
+    {
+        var foes = FoesOf(e, hero);
+        var costs = e.Map.MoveCosts(hero.Pos, cost, foes);
+        int target = Enumerable.Range(0, costs.Length).First(i => costs[i] == cost && !e.Combatants.Any(c => c.Alive && c.Pos == e.Map.At(i)));
+        return e.Map.PathTo(hero.Pos, e.Map.At(target), cost, foes)!;
+    }
+
+    [Fact]
+    public void A_dash_spends_the_standard_action_for_a_whole_speed_more()
+    {
+        var e = Fresh(3);
+        var hero = e.CurrentActor!;
+        int speed = hero.Speed;
+        Assert.True(e.Apply(new MoveCommand(WalkTo(e, hero, speed))).Ok);              // the plain move: all of the speed
+        Assert.Equal(0, e.TurnInfo!.SpeedLeft);
+        Assert.True(e.GetLegalActions()!.CanDash);
+
+        var preview = e.PreviewMove(dash: true)!;
+        Assert.Equal(speed, preview.Budget);                                           // nothing left plus a whole speed
+        Assert.Equal(0, e.PreviewMove()!.Budget);
+
+        var r = e.Apply(new MoveCommand(WalkTo(e, hero, speed), Dash: true));
+        Assert.True(r.Ok, r.Refusal + " " + r.Detail);
+        Assert.Equal("dash", Assert.Single(r.Events.OfType<UnitMoved>()).Kind);
+        Assert.True(e.TurnInfo!.StandardUsed);
+        Assert.False(e.GetLegalActions()!.CanDash);
+        Assert.All(e.GetLegalActions()!.Powers.Where(p => !p.Minor), p => Assert.False(p.Usable));     // no attack after the dash
+        Assert.False(e.GetLegalActions()!.CanSurge);
+    }
+
+    [Fact]
+    public void A_dash_adds_to_the_speed_left_and_is_allowed_once_and_before_the_standard_action_only()
+    {
+        var e = Fresh(3);
+        var hero = e.CurrentActor!;
+        int speed = hero.Speed;
+        Assert.True(e.Apply(new MoveCommand(WalkTo(e, hero, 2))).Ok);                  // part of the speed
+        Assert.Equal(speed + (speed - 2), e.PreviewMove(dash: true)!.Budget);
+        Assert.Equal(Refusal.TooFar, e.Apply(new MoveCommand(WalkTo(e, hero, speed))).Refusal);              // without the dash it is too far
+        Assert.True(e.Apply(new MoveCommand(WalkTo(e, hero, speed), Dash: true)).Ok);
+        Assert.Equal(Refusal.ActionSpent, e.Apply(new MoveCommand(WalkTo(e, hero, 1), Dash: true)).Refusal); // once per turn
+        Assert.True(e.Apply(new MoveCommand(WalkTo(e, hero, 1))).Ok);                  // the speed that is left can still be walked
+
+        // an attack first: no dash
+        var f = Fresh(5);
+        var h = f.CurrentActor!;
+        var legal = f.GetLegalActions()!;
+        Assert.True(legal.CanDash);
+        if (f.Apply(f.BotCommand()!) is { Ok: true })
+        {
+            while (f.CurrentActor == h && !f.TurnInfo!.StandardUsed && !f.IsOver) f.Apply(f.BotCommand()!);
+            if (f.CurrentActor == h && f.TurnInfo!.StandardUsed)
+            {
+                Assert.False(f.GetLegalActions()!.CanDash);
+                Assert.Equal(Refusal.ActionSpent, f.Apply(new MoveCommand(WalkTo(f, h, 1), Dash: true)).Refusal);
+            }
+        }
+    }
+
+    [Fact]
+    public void A_dazed_hero_cannot_dash_after_a_move()
+    {
+        var e = Fresh(3);
+        var hero = e.CurrentActor!;
+        hero.ApplyStatus(Status.Dazed, e.Combatants.First(c => !c.IsHero), false, brief: false);
+        Assert.True(e.GetLegalActions()!.CanDash);                                     // a dash is a move that uses the standard action
+        Assert.True(e.Apply(new MoveCommand(WalkTo(e, hero, 1))).Ok);
+        Assert.False(e.GetLegalActions()!.CanDash);                                    // dazed: a move or a standard action, not both
+        Assert.Equal(Refusal.Dazed, e.Apply(new MoveCommand(WalkTo(e, hero, 1), Dash: true)).Refusal);
+    }
+
     [Fact]
     public void An_attack_rolls_with_explain_data_that_adds_up()
     {

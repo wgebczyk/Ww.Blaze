@@ -11,8 +11,9 @@ public abstract record Command;
 
 /// <summary>Walk: the squares after the current one, in order. Each step is to an adjacent square (diagonals allowed, no corner cutting), rubble costs 2,
 /// enemies cannot be passed, the last square must be free, and the total cost must fit in the speed that is left this turn.
-/// <paramref name="ShiftForPower"/>: the walk includes the shift before the attack of that power (the Scout's Skirmish Shot), so the budget is the speed left plus that shift.</summary>
-public sealed record MoveCommand(IReadOnlyList<Pos> Path, string? ShiftForPower = null) : Command;
+/// <paramref name="ShiftForPower"/>: the walk includes the shift before the attack of that power (the Scout's Skirmish Shot), so the budget is the speed left plus that shift.
+/// <paramref name="Dash"/>: the walk spends the standard action for a second move, so the budget is the speed left plus a whole speed again (rules.md, "Dash"). Once per turn, not with an attack or a surge, not after a shift that waits for its power.</summary>
+public sealed record MoveCommand(IReadOnlyList<Pos> Path, string? ShiftForPower = null, bool Dash = false) : Command;
 
 /// <summary>Use an attack power. One target for a Melee or Ranged attack (<paramref name="Target"/>); a Close burst needs neither; a Close blast needs the corner of
 /// its square (<paramref name="Origin"/>, the square nearest the top left); an Area attack needs the centre (<paramref name="Origin"/>). The engine works out who is hit.
