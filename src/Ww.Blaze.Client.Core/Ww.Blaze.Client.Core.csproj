@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- M2.9: the client's brain with no UI types: the socket, the mirrored fight state, the event queue and player, a headless player. References Protocol only (architecture 2). -->
+  <PropertyGroup>
+    <RootNamespace>Ww.Blaze.Client.Core</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Ww.Blaze.Protocol\Ww.Blaze.Protocol.csproj" />
+  </ItemGroup>
+
+</Project>

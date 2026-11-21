@@ -1,0 +1,189 @@
+using System.Collections.Concurrent;
+using System.Net.Http.Json;
+using System.Net.WebSockets;
+using System.Text;
+using System.Text.Json;
+using Ww.Blaze.Protocol;
+
+namespace Ww.Blaze.Client.Core;
+
+/// <summary>The server said no to a message that needed an answer (a refused Hello, for instance).</summary>
+public sealed class ServerRefusedException(Refused refusal) : Exception($"{refusal.Reason}{(refusal.Detail is null ? "" : ": " + refusal.Detail)}")
+{
+    public Refused Refusal { get; } = refusal;
+}
+
+/// <summary>
+/// The connection to the server (architecture 2: no UI types). It registers for a device token when it has none and keeps the token, opens the socket, says Hello,
+/// and reads. Snapshots and events go into the <see cref="Player"/>'s queue in the order they arrived; replies (command results, query replies, refusals)
+/// complete the <see cref="RequestAsync"/> that asked. Because the server numbers every message and the socket keeps order, when a reply arrives every event
+/// sent before it is already queued: pump the player after a reply and the state is up to date.
+/// </summary>
+public sealed class GameClient : IAsyncDisposable
+{
+    private readonly Uri _http;
+    private readonly ITokenStore _tokens;
+    private readonly HttpClient _httpClient;
+    private readonly ConcurrentDictionary<long, TaskCompletionSource<ServerMessage>> _waiting = new();
+    private readonly SemaphoreSlim _sendLock = new(1, 1);
+    private ClientWebSocket? _socket;
+    private Task? _reader;
+    private long _seq, _lastServerSeq;
+    private int _generation;
+
+    /// <param name="server">The server's http address (for example <c>http://localhost:5080</c>); the socket is the same host with <c>/ws</c>.</param>
+    public GameClient(Uri server, ITokenStore tokens, HttpClient? http = null)
+    {
+        _http = server;
+        _tokens = tokens;
+        _httpClient = http ?? new HttpClient();
+    }
+
+    public EventPlayer Player { get; } = new();
+    public Welcome? Welcome { get; private set; }
+    public bool Connected => _socket?.State == WebSocketState.Open;
+
+    /// <summary>True when a message number was skipped: the mirror may be wrong and a reconnect (a fresh snapshot) fixes it.</summary>
+    public bool Desynced { get; private set; }
+
+    /// <summary>A refusal that answers nothing the client asked (a message the server could not read).</summary>
+    public event Action<Refused>? Unsolicited;
+
+    /// <summary>The socket ended (closed by the server, taken over, or lost). Not raised for a deliberate dispose.</summary>
+    public event Action<string>? Disconnected;
+
+    /// <summary>The token this device uses (null before the first connect).</summary>
+    public string? Token => _tokens.Load();
+
+    /// <summary>Registers if needed, opens the socket and says Hello. A snapshot follows in the queue when the server has a fight for this player.</summary>
+    public async Task<Welcome> ConnectAsync(CancellationToken ct = default)
+    {
+        await CloseSocketAsync();
+        string token = _tokens.Load() ?? await RegisterAsync(ct);
+
+        var ws = new ClientWebSocket();
+        await ws.ConnectAsync(new UriBuilder(_http) { Scheme = _http.Scheme == "https" ? "wss" : "ws", Path = "/ws" }.Uri, ct);
+        _socket = ws;
+        _seq = 0; _lastServerSeq = 0; Desynced = false;
+        Player.Clear();
+        int generation = ++_generation;
+        _reader = Task.Run(() => ReadLoop(ws, generation));
+
+        var reply = await RequestAsync(s => new Hello(s, token), ct);
+        if (reply is Refused r) { await CloseSocketAsync(); throw new ServerRefusedException(r); }
+        return Welcome = (Welcome)reply;
+    }
+
+    /// <summary>Drops the socket and connects again with the same token: the server sends a fresh snapshot (nothing is replayed).</summary>
+    public Task<Welcome> ReconnectAsync(CancellationToken ct = default) => ConnectAsync(ct);
+
+    private async Task<string> RegisterAsync(CancellationToken ct)
+    {
+        var response = await _httpClient.PostAsync(new Uri(_http, "/register"), null, ct);
+        response.EnsureSuccessStatusCode();
+        string token = (await response.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("token").GetString()!;
+        _tokens.Save(token);
+        return token;
+    }
+
+    /// <summary>Sends a message and waits for its reply (the server's answer carries the message's number). The make function gets the number.</summary>
+    public async Task<ServerMessage> RequestAsync(Func<long, ClientMessage> make, CancellationToken ct = default, TimeSpan? timeout = null)
+    {
+        var ws = _socket ?? throw new InvalidOperationException("Not connected.");
+        await _sendLock.WaitAsync(ct);
+        TaskCompletionSource<ServerMessage> tcs;
+        try
+        {
+            var msg = make(++_seq);
+            tcs = new TaskCompletionSource<ServerMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _waiting[msg.Seq] = tcs;
+            await ws.SendAsync(Encoding.UTF8.GetBytes(ProtocolJson.Write(msg)), WebSocketMessageType.Text, true, ct);
+            return await tcs.Task.WaitAsync(timeout ?? TimeSpan.FromSeconds(30), ct);
+        }
+        finally { _sendLock.Release(); }
+    }
+
+    /// <summary>Sends a combat command and returns the server's verdict (the events it caused follow in the queue).</summary>
+    public async Task<CommandResult> CommandAsync(Func<long, ClientMessage> make, CancellationToken ct = default) =>
+        await RequestAsync(make, ct) switch
+        {
+            CommandResult r => r,
+            Refused f => new CommandResult(f.Seq, f.ReplyTo, false, f.Reason, f.Detail),
+            var other => throw new InvalidOperationException("Unexpected reply " + other.GetType().Name)
+        };
+
+    // ---------------------------------------------------------------- reading
+
+    private async Task ReadLoop(ClientWebSocket ws, int generation)
+    {
+        var buffer = new byte[16 * 1024];
+        string why = "closed";
+        try
+        {
+            using var all = new MemoryStream();
+            while (true)
+            {
+                var r = await ws.ReceiveAsync(buffer, CancellationToken.None);
+                if (r.MessageType == WebSocketMessageType.Close) { why = r.CloseStatusDescription ?? "closed"; break; }
+                all.Write(buffer, 0, r.Count);
+                if (!r.EndOfMessage) continue;
+                string text = Encoding.UTF8.GetString(all.GetBuffer(), 0, (int)all.Length);
+                all.SetLength(0);
+                Dispatch(ProtocolJson.ReadServer(text));
+            }
+        }
+        catch (Exception e) when (e is WebSocketException or ObjectDisposedException or JsonException or IOException) { why = e.Message; }
+
+        foreach (var key in _waiting.Keys.ToArray())
+            if (_waiting.TryRemove(key, out var t)) t.TrySetException(new IOException("The connection ended: " + why));
+        if (generation == _generation && !_disposing) Disconnected?.Invoke(why);
+    }
+
+    private void Dispatch(ServerMessage m)
+    {
+        if (m.Seq != _lastServerSeq + 1) Desynced = true;
+        _lastServerSeq = m.Seq;
+        switch (m)
+        {
+            case EventMessage: Player.Enqueue(m); break;
+            case CombatSnapshot s:
+                Player.Enqueue(s);
+                Complete(s.ReplyTo, s);
+                break;
+            case Welcome w: Complete(w.ReplyTo, w); break;
+            case CommandResult c: Complete(c.ReplyTo, c); break;
+            case Refused f:
+                if (!Complete(f.ReplyTo, f)) Unsolicited?.Invoke(f);
+                break;
+            case MovePreviewReply x: Complete(x.ReplyTo, x); break;
+            case PowerPreviewReply x: Complete(x.ReplyTo, x); break;
+            case LegalActionsReply x: Complete(x.ReplyTo, x); break;
+            case AuraZonesReply x: Complete(x.ReplyTo, x); break;
+        }
+    }
+
+    private bool Complete(long replyTo, ServerMessage m) => _waiting.TryRemove(replyTo, out var t) && t.TrySetResult(m);
+
+    // ---------------------------------------------------------------- closing
+
+    private bool _disposing;
+
+    private async Task CloseSocketAsync()
+    {
+        var ws = _socket;
+        _socket = null;
+        if (ws is null) return;
+        _generation++;                                  // the old reader's end is not a disconnect to report
+        try { if (ws.State == WebSocketState.Open) await ws.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "Bye", CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(2)); }
+        catch (Exception e) when (e is WebSocketException or TimeoutException or ObjectDisposedException) { }
+        if (_reader is { } r) { try { await r.WaitAsync(TimeSpan.FromSeconds(2)); } catch (TimeoutException) { ws.Abort(); } }
+        ws.Dispose();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _disposing = true;
+        await CloseSocketAsync();
+        _httpClient.Dispose();
+    }
+}
