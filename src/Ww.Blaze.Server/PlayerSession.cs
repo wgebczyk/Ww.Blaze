@@ -196,7 +196,7 @@ public sealed class PlayerSession
 
         DropEverything();
         _party = new PartySpec(classes);
-        _level = new LevelSpec(s.Level, s.Rooms, s.FinalBoss);
+        _level = new LevelSpec(s.Level, s.Rooms, s.FinalBoss || Ww.Blaze.Content.ContentIds.HasFinalBoss(s.Level));   // levels 10, 14, 19, 24 and 30 always end in their final boss
         _dungeon = DungeonSaves.Start(_party, _level, s.Seed);
         Prepare(_dungeon);
         _savedVersion = 0;

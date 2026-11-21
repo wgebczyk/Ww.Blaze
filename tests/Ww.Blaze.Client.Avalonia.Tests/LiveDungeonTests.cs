@@ -145,8 +145,7 @@ public class LiveDungeonTests
         }
         else
         {
-            Assert.NotNull(m.Over);
-            Assert.False(m.Over!.Good);
+            Assert.Equal(ResultTone.Failed, g.Dungeon.BuildResult().Tone);
         }
     }
 
@@ -199,9 +198,9 @@ public class LiveDungeonTests
 
         Assert.Equal(ClientScreen.Result, g.View.Current);
         Assert.True(fights >= 1, "no fight was played");
-        var over = g.Dungeon.BuildScreen().Over;
-        Assert.NotNull(over);
-        Assert.Contains("rooms cleared", over!.Text);
+        var over = g.Dungeon.BuildResult();
+        Assert.Contains(over.Rewards, r => r.Label.StartsWith("Loot from"));
+        Assert.Equal(4, over.Heroes.Count);
         Save(g.Window, "live-dungeon-result.png");
     }
 
@@ -226,14 +225,15 @@ public class LiveDungeonTests
         g.Dungeon.LeaveClicked();
         await g.SettleAsync();
         Assert.Equal(ClientScreen.Result, g.View.Current);
-        var over = g.Dungeon.BuildScreen().Over!;
+        var over = g.Dungeon.BuildResult();
         Assert.Equal("You left the level", over.Title);
-        Assert.Contains("Loot kept: 0 of 0", over.Text);
+        Assert.Equal(ResultTone.Left, over.Tone);
+        Assert.Equal("0", over.Rewards.Single(r => r.Big).Value);
 
         g.Dungeon.ContinueClicked();
         await g.SettleAsync();
         Assert.Equal(ClientScreen.Dungeon, g.View.Current);
-        Assert.Null(g.Dungeon.BuildScreen().Over);
+        Assert.Equal("map", g.Dungeon.Snapshot!.Phase);
         Assert.Equal(0, g.Dungeon.Snapshot!.RoomsCleared);
     }
 
@@ -284,11 +284,11 @@ public class LiveDungeonTests
     private static readonly PartySpec Strong = new(["fighter", "mage", "rogue", "fighter"]);
 
     /// <summary>A saved level 10 with the party next to the boss room and the boss door open (the first seed whose party survives the six rooms, played by the bot).</summary>
-    private static string SaveAtBossDoor(ISaveStore store, bool finalBoss)
+    private static string SaveAtBossDoor(ISaveStore store, bool finalBoss, long fromSeed = 1)
     {
         string token = store.Register(), player = store.PlayerOf(token)!;
         var level = new LevelSpec(10, 8, finalBoss);
-        for (long seed = 1; seed < 200; seed++)
+        for (long seed = fromSeed; seed < fromSeed + 200; seed++)
         {
             var state = DungeonSaves.Start(Strong, level, seed);
             bool ok = true;
@@ -404,7 +404,7 @@ public class LiveDungeonTests
         g.Dungeon.GateLeaveClicked();
         await g.SettleAsync();
         Assert.Equal(ClientScreen.Result, g.View.Current);
-        Assert.Equal("You left the level", g.Dungeon.BuildScreen().Over!.Title);
+        Assert.Equal("You left the level", g.Dungeon.BuildResult().Title);
     }
 
     [AvaloniaFact]
@@ -419,5 +419,128 @@ public class LiveDungeonTests
         await g.SettleAsync();
         Assert.Null(g.Dungeon.BuildScreen().Gate);
         Assert.Equal(ClientScreen.Combat, g.View.Current);
+    }
+
+    // ------------------------------------------------------------------------------------------ M3.7: the level result
+
+    [AvaloniaFact]
+    public async Task A_failed_level_shows_the_failed_result_in_the_danger_frame_with_one_primary_and_no_rail()
+    {
+        await using var server = await Start();
+        await using var g = await Open(server, seed: 4);
+
+        g.Dungeon.RoomClicked(g.Dungeon.BuildScreen().Map.Map.Rooms.First(r => r.CanEnter).Id);
+        await g.SettleAsync();
+        var fight = await LiveCombatTests.PlayAsync(g.Combat, 4, passive: true);      // the heroes do nothing: the party falls
+        Assert.False(fight!.Won);
+        g.Combat.NewFightClicked();
+        await g.SettleAsync();
+
+        Assert.Equal(ClientScreen.Result, g.View.Current);
+        Assert.False(g.Shell.RailVisible);
+        var m = g.Dungeon.BuildResult();
+        Assert.Equal(ResultTone.Failed, m.Tone);
+        Assert.Equal("The party fell", m.Title);
+        Assert.Matches(@"^(Guard post|Barracks|Elite lair), The Undercroft level 3 of 5\.$", m.Subtitle);
+        Assert.Equal(["Kept"], m.Rewards.Where(r => r.Big).Select(r => r.Label));
+        Assert.StartsWith("Loot from", m.Rewards[0].Label);
+        Assert.Equal(4, m.Heroes.Count);
+        Assert.Contains(m.Heroes, h => h.NewWounds > 0);
+        Assert.Equal("Back to the sandbox", m.PrimaryButton);
+        Assert.Null(m.SecondaryButton);
+        Assert.Contains("Curing", m.NextNote);
+        Assert.Contains("visit fee", m.NextNote);
+
+        var screen = g.View.ResultView.Screen!;
+        var frames = screen.GetVisualDescendants().OfType<BzFrame>().ToList();
+        Assert.Contains(frames, f => f.Level == 3 && f.State == FrameState.Danger && f.Width == 1100);
+        Assert.Equal(2, frames.Count(f => f.Level == 2));
+        Assert.Equal(4, frames.Count(f => f.Level == 1 && f.Width == 470));
+        Assert.Contains(frames, f => f.Level == 1 && f.Width == 1034);
+        Assert.Single(screen.GetVisualDescendants().OfType<BzButton>(), b => b.Kind == ButtonKind.Primary);
+        Assert.Equal(m.Heroes.Count(h => h.NewWounds > 0), frames.Count(f => f.Level == 1 && f.Width == 470 && f.State == FrameState.Normal));     // gold rows
+        Save(g.Window, "level-failed.png");
+
+        g.Dungeon.PrimaryClicked();
+        await g.SettleAsync();
+        Assert.Equal(ClientScreen.Dungeon, g.View.Current);
+        Assert.True(g.Shell.RailVisible);
+    }
+
+    private static async Task<(Running Server, Game G)> WinTheBoss(bool finalBoss)
+    {
+        for (int attempt = 0; attempt < 8; attempt++)
+        {
+            var store = new MemorySaveStore();
+            string token = SaveAtBossDoor(store, finalBoss, fromSeed: 1 + attempt * 200);
+            var server = await Start(store);
+            var g = await Open(server, level: 10, token: token);
+            if (finalBoss) { g.Dungeon.RoomClicked("boss"); await g.SettleAsync(); g.Dungeon.GateEnterClicked(); }
+            else g.Dungeon.RoomClicked("boss");
+            await g.SettleAsync();
+            Assert.Equal(ClientScreen.Combat, g.View.Current);
+            var result = await LiveCombatTests.PlayAsync(g.Combat, 7 + attempt);
+            if (result is { Won: true })
+            {
+                g.Combat.NewFightClicked();
+                await g.SettleAsync();
+                return (server, g);
+            }
+            await g.DisposeAsync();
+            await server.DisposeAsync();
+        }
+        throw new Xunit.Sdk.XunitException("the party never beat the boss in 8 tries");
+    }
+
+    [AvaloniaFact]
+    public async Task A_cleared_level_shows_the_result_with_the_boss_reward_and_goes_on_to_the_next_level()
+    {
+        var (server, g) = await WinTheBoss(finalBoss: false);
+        await using var _s = server;
+        await using var _g = g;
+
+        Assert.Equal(ClientScreen.Result, g.View.Current);
+        var m = g.Dungeon.BuildResult();
+        Assert.Equal(ResultTone.Cleared, m.Tone);
+        Assert.Equal("Level 10 cleared", m.Title);
+        Assert.Equal("Boss defeated. Level 5 of 5.", m.Subtitle);      // the sandbox level 10 sits in the fifth dungeon's... see below
+        Assert.Equal(["Loot gained"], m.Rewards.Where(r => r.Big).Select(r => r.Label));
+        Assert.Contains(m.Rewards, r => r.Label == "Boss reward" && r.TipId == "result.boss");
+        var snap = g.Dungeon.Snapshot!;
+        Assert.Equal(Math.Round(snap.Result!.Loot).ToString(), m.Rewards.Single(r => r.Big).Value);
+        Assert.Equal(Math.Round(snap.Result.RoomLoot) + Math.Round(snap.Result.BossReward), Math.Round(snap.Result.Loot), 0);
+        Assert.Equal("Back to the sandbox", m.SecondaryButton);
+        Assert.Equal("Next level", m.PrimaryButton);
+        Assert.Equal("The party goes on to level 11.", m.NextText);
+
+        var screen = g.View.ResultView.Screen!;
+        var frames = screen.GetVisualDescendants().OfType<BzFrame>().ToList();
+        Assert.Contains(frames, f => f.Level == 3 && f.State == FrameState.Normal && f.Width == 1100);
+        Assert.Single(screen.GetVisualDescendants().OfType<BzButton>(), b => b.Kind == ButtonKind.Primary);
+        Assert.Single(screen.GetVisualDescendants().OfType<BzButton>(), b => b.Kind == ButtonKind.Secondary);
+        Save(g.Window, "level-cleared.png");
+
+        g.Dungeon.PrimaryClicked();       // Next level
+        await g.SettleAsync();
+        Assert.Equal(ClientScreen.Dungeon, g.View.Current);
+        Assert.Equal(11, g.Dungeon.Snapshot!.Level);
+        Assert.Equal(0, g.Dungeon.Snapshot.RoomsCleared);
+    }
+
+    [AvaloniaFact]
+    public async Task A_cleared_final_boss_level_is_named_after_the_dungeon_and_pays_five_times()
+    {
+        var (server, g) = await WinTheBoss(finalBoss: true);
+        await using var _s = server;
+        await using var _g = g;
+
+        var m = g.Dungeon.BuildResult();
+        Assert.Equal(ResultTone.Cleared, m.Tone);
+        Assert.Equal("Mossgrave Barrows cleared", m.Title);
+        Assert.StartsWith("Final boss defeated.", m.Subtitle);
+        Assert.Contains(m.Rewards, r => r.Label == "Final boss reward");
+        Assert.Equal("Mossgrave Barrows / Level result", m.Breadcrumb);
+        Assert.Equal("Mossgrave Barrows / Level result", g.Dungeon.BuildResultTopBar().Breadcrumb);
+        Save(g.Window, "level-cleared-final.png");
     }
 }

@@ -24,6 +24,7 @@ public sealed class LiveDungeonView : ContentControl
 
     public void Rebuild()
     {
+        if (_presenter.Snapshot is { Phase: "result" }) return;      // the result has its own view (no rail)
         _screen = new BzDungeonScreen(_presenter.BuildScreen(), _presenter);
         Content = _screen;
         _shell.SetRail(_presenter.BuildRail());

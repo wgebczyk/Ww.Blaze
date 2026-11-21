@@ -13,7 +13,7 @@ namespace Ww.Blaze.Client.Avalonia.Live;
 /// draw, and the player's clicks into dungeon commands. It holds no rules: which rooms can be entered, whether a hero can be healed and what the level result is all come from
 /// the snapshot; the server decides, and a refusal is shown as a notice. The fog is the server's: the map holds only the rooms the snapshot lists.
 /// </summary>
-public sealed class DungeonPresenter : IDungeonActions
+public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
 {
     private static readonly string[] Tints = ["#e2b857", "#6fb0d6", "#7fc9a0", "#d98fc7", "#c9a27f", "#9a8fe0"];
 
@@ -212,16 +212,38 @@ public sealed class DungeonPresenter : IDungeonActions
         _ = Run(async () => await Send(q => new LeaveLevelCmd(q)));
     }
 
-    /// <summary>The level-over panel's button: back to the menu, then a new sandbox level (the real result and next-step screens are M3.7).</summary>
+    /// <summary>The result screen's "Back to the sandbox": a new sandbox level with the same level and party (town and the world map come in M4).</summary>
     public void ContinueClicked()
     {
-        if (Snapshot is not { Phase: "result" } || _running > 0) return;
+        if (Snapshot is not { Phase: "result" } snap || _running > 0) return;
+        _level = snap.Level;
         _ = Run(async () =>
         {
             var result = await Send(q => new ContinueCmd(q));
             if (result.Ok) await StartLevel();
         });
     }
+
+    /// <summary>The result screen's "Next level": the level after this one with the same party. Levels 10, 14, 19, 24 and 30 get their final boss from the server.</summary>
+    public void NextLevelClicked()
+    {
+        if (Snapshot is not { Phase: "result", Result: { NextLevelExists: true } } snap || _running > 0) return;
+        _level = snap.Level + 1;
+        _final = false;
+        _ = Run(async () =>
+        {
+            var result = await Send(q => new ContinueCmd(q));
+            if (result.Ok) await StartLevel();
+        });
+    }
+
+    public void PrimaryClicked()
+    {
+        if (Snapshot is { Phase: "result", Result: { End: "Completed", NextLevelExists: true } }) NextLevelClicked();
+        else ContinueClicked();
+    }
+
+    public void SecondaryClicked() => ContinueClicked();
 
     // ------------------------------------------------------------------------------------------------ models
 
@@ -275,18 +297,9 @@ public sealed class DungeonPresenter : IDungeonActions
             }).ToList();
         }
 
-        LevelOverModel? over = null;
-        if (s.Result is { } r)
-        {
-            bool good = r.End == "Completed";
-            string title2 = r.End switch { "Completed" => "Level cleared", "Left" => "You left the level", _ => "The party fell" };
-            string body = $"{r.RoomsCleared} rooms cleared. Loot kept: {Math.Round(r.KeptLoot)} of {Math.Round(r.Loot)}. Wounds gained: {r.WoundsGained}.";
-            over = new LevelOverModel(title2, body, "New sandbox level", good);
-        }
-
         GateBossModel? gate = _gate is { } w && s.Phase == "map" ? BuildGate(s, w) : null;
         string leave = _leaveArmed ? $"Click again to leave and keep {Math.Round(s.LootAtStake)} of {Math.Round(s.Loot)} loot." : $"Leave now and keep half the loot: {Math.Round(s.LootAtStake)} of {Math.Round(s.Loot)}.";
-        return new DungeonScreenModel(panel, surges, door, title, text, MockLegend, leave, picker, over, _leaveArmed, Notice, gate);
+        return new DungeonScreenModel(panel, surges, door, title, text, MockLegend, leave, picker, _leaveArmed, Notice, gate);
     }
 
     /// <summary>The gate warning: the boss's facts from the server's answer, and the party's HP (Wounds already taken off), Wounds and surges from the snapshot.</summary>
@@ -313,6 +326,71 @@ public sealed class DungeonPresenter : IDungeonActions
         int hp = s.Heroes.Sum(h => h.Hp), max = s.Heroes.Sum(h => h.MaxHp);
         return new GateBossModel($"Final boss of {w.Dungeon}", $"{w.Boss} waits", "This fight can end the run. A defeat sends the party home, and the Wounds you gain go with it.", facts,
             $"{hp} of {max}", s.Heroes.Sum(h => h.Wounds), $"{s.Pool + s.FreeSurges} of {s.PoolMax}", _gateLeaveArmed);
+    }
+
+    // ------------------------------------------------------------------------------------------------ the level result (M3.7)
+
+    private static string Rooms(int n) => n == 1 ? "1 room" : $"{n} rooms";
+
+    public TopBarModel BuildResultTopBar() => Snapshot is { Result: { } r }
+        ? new TopBarModel($"{r.Dungeon} / Level result", "Loot", (int)Math.Round(r.KeptLoot))
+        : new TopBarModel("Level result");
+
+    /// <summary>The result of the level as the boards show it (LevelResultIlluminated when the boss fell, LevelFailedIlluminated when the party did, the same layout in gold for a level the party left).</summary>
+    public LevelResultScreenModel BuildResult()
+    {
+        if (Snapshot is not { Result: { } r } s) return new LevelResultScreenModel(ResultTone.Left, "Level over", "", [], [], "", null, null, "Back to the sandbox", "Level result", 0);
+
+        var tone = r.End switch { "Completed" => ResultTone.Cleared, "Left" => ResultTone.Left, _ => ResultTone.Failed };
+        string where = $"{r.Dungeon} level {r.LevelInDungeon} of {r.LevelsInDungeon}";
+        string title, subtitle;
+        switch (tone)
+        {
+            case ResultTone.Cleared:
+                title = r.FinalBoss ? $"{r.Dungeon} cleared" : $"Level {s.Level} cleared";
+                subtitle = $"{(r.FinalBoss ? "Final boss" : "Boss")} defeated. Level {r.LevelInDungeon} of {r.LevelsInDungeon}.";
+                break;
+            case ResultTone.Left:
+                title = "You left the level";
+                subtitle = $"{where}.";
+                break;
+            default:
+                title = "The party fell";
+                subtitle = (r.FellIn is { } kind ? UiStrings.Get($"room.{kind}.name") + ", " : "") + $"{where}.";
+                break;
+        }
+
+        string room = Rooms(r.RoomsCleared);
+        var rewards = new List<ResultRowModel>();
+        UiStrings.Set("result.boss.detail", "The reward is paid only for a boss you defeat.");
+        if (tone == ResultTone.Cleared)
+        {
+            UiStrings.Set("result.boss.tip", $"{(r.FinalBoss ? "A final boss" : "A level boss")} pays {r.BossRewardFactor:0.#} times a normal room.");
+            UiStrings.Set("result.boss.detail", r.FinalBoss ? "A level boss pays 3 times. The reward is paid only for a boss you defeat." : "A final boss pays 5 times. The reward is paid only for a boss you defeat.");
+            rewards.Add(new($"Loot from {room}", Math.Round(r.RoomLoot).ToString()));
+            rewards.Add(new($"{(r.FinalBoss ? "Final boss" : "Boss")} reward", Math.Round(r.BossReward).ToString(), TipId: "result.boss"));
+            rewards.Add(new("Loot gained", Math.Round(r.KeptLoot).ToString(), Big: true, DividerBefore: true));
+        }
+        else
+        {
+            UiStrings.Set("result.half.tip", "Half the loot of cleared rooms is kept.");
+            UiStrings.Set("result.half.detail", "The other half is lost. The boss was not defeated, so there is no boss reward.");
+            rewards.Add(new($"Loot from {room}", Math.Round(r.Loot).ToString(), TipId: "result.half"));
+            rewards.Add(new("Kept", Math.Round(r.KeptLoot).ToString(), Big: true));
+        }
+
+        var heroes = s.Heroes.Select(h => new ResultHeroModel(ShortName(h.Name), Tints[h.Id % Tints.Length], h.NewWounds, h.Wounds >= r.WoundCap)).ToList();
+
+        string text = tone switch
+        {
+            ResultTone.Cleared => r.NextLevelExists ? $"The party goes on to level {s.Level + 1}." : "That was the last level.",
+            _ => "The party goes home. The Wounds you gained stay until you cure them.",
+        };
+        string? note = r.PartyWounds > 0
+            ? $"Curing {r.PartyWounds} Wound{(r.PartyWounds == 1 ? "" : "s")} in town would cost {Math.Round(r.CureCost)}, plus the {Math.Round(r.VisitFee)} visit fee."
+            : "The party has no Wounds to cure.";
+        bool next = tone == ResultTone.Cleared && r.NextLevelExists;
+        return new LevelResultScreenModel(tone, title, subtitle, rewards, heroes, text, note, next ? "Back to the sandbox" : null, next ? "Next level" : "Back to the sandbox", $"{r.Dungeon} / Level result", (int)Math.Round(r.KeptLoot));
     }
 
     private static readonly IReadOnlyList<LegendRow> MockLegend =

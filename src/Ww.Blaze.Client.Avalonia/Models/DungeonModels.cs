@@ -38,8 +38,21 @@ public sealed record LegendRow(string Name, string Text);
 /// <summary>A hero in the surge picker (live Dungeon screen): <paramref name="Why"/> says why a surge cannot go to this hero now.</summary>
 public sealed record SurgeHeroModel(int Id, string Name, int Hp, int MaxHp, int Wounds, bool CanHeal, string? Why);
 
-/// <summary>The panel over the Dungeon screen when the level is over (the real result screens are M3.7).</summary>
-public sealed record LevelOverModel(string Title, string Text, string ButtonText, bool Good);
+/// <summary>How the level ended, for the frame and the title of the result screen: Cleared (gold), Left (gold, no boss), Failed (Danger).</summary>
+public enum ResultTone { Cleared, Left, Failed }
+
+/// <summary>One line of the Rewards panel; <paramref name="Big"/> is the 26 px total, <paramref name="DividerBefore"/> draws the thin rule above it, <paramref name="TipId"/> carries a tip.</summary>
+public sealed record ResultRowModel(string Label, string Value, bool Big = false, bool DividerBefore = false, string? TipId = null);
+
+/// <summary>A hero row of the Wounds panel: a gold row for a hero with new Wounds, a dim one for the others. <paramref name="AtLimit"/>: the hero is at the Wound cap.</summary>
+public sealed record ResultHeroModel(string Name, string Tint, int NewWounds, bool AtLimit);
+
+/// <summary>
+/// The level result (LevelResultIlluminated, LevelFailedIlluminated): the title and subtitle, the Rewards rows, the hero rows of the Wounds panel, and the next-step bar (what is next, the cure estimate,
+/// an optional secondary button and the primary one).
+/// </summary>
+public sealed record LevelResultScreenModel(ResultTone Tone, string Title, string Subtitle, IReadOnlyList<ResultRowModel> Rewards, IReadOnlyList<ResultHeroModel> Heroes,
+    string NextText, string? NextNote, string? SecondaryButton, string PrimaryButton, string Breadcrumb, int Loot);
 
 /// <summary>One of the three facts on the gate warning (a Level 1 frame): a small label, a bold value, and the tip id that carries its text (tip after 0.15 s, details after 2.5 s).</summary>
 public sealed record GateFactModel(string Label, string Value, string TipId);
@@ -58,7 +71,6 @@ public sealed record DungeonScreenModel(
     IReadOnlyList<LegendRow> Legend,
     string LeaveNote,
     IReadOnlyList<SurgeHeroModel>? SurgeHeroes = null,
-    LevelOverModel? Over = null,
     bool LeaveArmed = false,
     string? Notice = null,
     GateBossModel? Gate = null);

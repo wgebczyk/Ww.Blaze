@@ -42,7 +42,7 @@ public enum DungeonRefusal
 }
 
 /// <summary>A saved moment of a run (plan M3.3): everything that is a choice or a result, nothing that can be derived. The party and the configuration come from the player's choices.</summary>
-public sealed record DungeonCheckpoint(long Seed, RngState Rng, string Here, int Pool, int FreeSurges, int[] Hp, int[] Wounds, bool[] Out, string[] Cleared, bool Over, RunFigures Figures, long Version, string[]? Visited = null);
+public sealed record DungeonCheckpoint(long Seed, RngState Rng, string Here, int Pool, int FreeSurges, int[] Hp, int[] Wounds, bool[] Out, string[] Cleared, bool Over, RunFigures Figures, long Version, string[]? Visited = null, int[]? StartWounds = null, double BossLoot = 0, string? LastFightRoom = null);
 
 /// <summary>The counters of <see cref="RunResult"/> that a snapshot keeps.</summary>
 public sealed record RunFigures(EndState End, int RoomsCleared, double Reward, bool BossReached, int PoolUsed, int FreeUsed, int WindUsed, int Downs, int BossDowns, int WoundsGained, int BossWounds, int HeroesOut, long HpLost);
@@ -64,7 +64,8 @@ public sealed record DungeonResult(DungeonRefusal Refusal, string? Detail = null
 public sealed class DungeonState
 {
     private readonly CreatureDefinition[] _party;
-    private readonly int[] _wounds, _hp, _maxHp;
+    private readonly int[] _wounds, _hp, _maxHp, _startWounds;
+    private double _bossLoot;
     private readonly bool[] _out;
     private readonly HashSet<string> _cleared = [];
     private readonly HashSet<string> _visited = [];
@@ -84,6 +85,7 @@ public sealed class DungeonState
         _party = party.ToArray();
         int n = _party.Length;
         _wounds = startWounds is null ? new int[n] : (int[])startWounds.Clone();
+        _startWounds = (int[])_wounds.Clone();
         _out = new bool[n];
         _hp = new int[n];
         _maxHp = new int[n];
@@ -118,6 +120,9 @@ public sealed class DungeonState
             state._hp[i] = Math.Min(snap.Hp[i], state._maxHp[i]);
             state._out[i] = snap.Out[i];
         }
+        for (int i = 0; i < state._party.Length; i++) state._startWounds[i] = snap.StartWounds?[i] ?? snap.Wounds[i];
+        state._bossLoot = snap.BossLoot;
+        state._fightRoom = snap.LastFightRoom;
         foreach (var id in snap.Cleared) state._cleared.Add(id);
         foreach (var id in snap.Visited ?? snap.Cleared) state._visited.Add(id);
         state._visited.Add(snap.Here);
@@ -148,7 +153,7 @@ public sealed class DungeonState
 
     private DungeonCheckpoint Snapshot() => new(Seed, _rng.State, Here, Pool, FreeSurges, _hp.ToArray(), _wounds.ToArray(), _out.ToArray(), _cleared.Order().ToArray(),
         Phase == DungeonPhase.Over, new RunFigures(_res.End, _res.RoomsCleared, _res.Reward, _res.BossReached, _res.PoolUsed, _res.FreeUsed, _res.WindUsed, _res.Downs,
-            _res.BossDowns, _res.WoundsGained, _res.BossWounds, _res.HeroesOut, _res.HpLost), (Checkpoint?.Version ?? 0) + 1, _visited.Order().ToArray());
+            _res.BossDowns, _res.WoundsGained, _res.BossWounds, _res.HeroesOut, _res.HpLost), (Checkpoint?.Version ?? 0) + 1, _visited.Order().ToArray(), _startWounds.ToArray(), _bossLoot, _fightRoom);
 
     public DungeonConfig Config { get; }
     public LevelMap Map { get; }
@@ -177,6 +182,18 @@ public sealed class DungeonState
     public int Hp(int hero) => _hp[hero];
     public int MaxHp(int hero) => _maxHp[hero];
     public int Wounds(int hero) => _wounds[hero];
+
+    /// <summary>The Wounds a hero gained in this level (the result screen's gold rows).</summary>
+    public int NewWounds(int hero) => _wounds[hero] - _startWounds[hero];
+
+    /// <summary>The part of <see cref="Loot"/> that the defeated boss paid (0 until it falls).</summary>
+    public double BossLoot => _bossLoot;
+
+    /// <summary>The room of the fight that was played last (where the party fell, or the boss room); null before the first fight.</summary>
+    public LevelRoom? LastFightRoom => _fightRoom is null ? null : Map.Room(_fightRoom);
+
+    /// <summary>What a visit to town costs on top of the cure price (dungeon-runs.md, boss-and-town.md 5).</summary>
+    public double VisitFee => Config.VisitFeeFactor * Baseline.Cost(Config.Level);
     public bool IsOut(int hero) => _out[hero];
     public bool Standing(int hero) => _hp[hero] > 0;
 
@@ -366,7 +383,8 @@ public sealed class DungeonState
         if (boss)
         {
             _res.BossReached = true;
-            _res.Reward += room.Content!.Cost * (Config.FinalBoss ? Config.FinalBossRewardFactor : Config.BossRewardFactor);
+            _bossLoot = room.Content!.Cost * (Config.FinalBoss ? Config.FinalBossRewardFactor : Config.BossRewardFactor);
+            _res.Reward += _bossLoot;
             End(EndState.Completed);
             return;
         }

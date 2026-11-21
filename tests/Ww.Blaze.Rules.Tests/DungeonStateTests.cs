@@ -247,6 +247,35 @@ public class DungeonStateTests
         }
     }
 
+    [Fact]
+    public void New_wounds_and_the_boss_reward_are_tracked_for_the_result_and_survive_a_checkpoint()
+    {
+        var (party, cfg) = Setup(5);
+        bool sawBoss = false, sawWounds = false;
+        for (long seed = 500; seed < 560; seed++)
+        {
+            var s = DungeonState.Start(party, cfg, seed, startWounds: [1, 0, 0, 0]);
+            var res = DungeonBot.Play(s, new DungeonPolicy("rush", 6));
+            Assert.Equal(res.WoundsGained, Enumerable.Range(0, s.PartySize).Sum(s.NewWounds));
+            Assert.Equal(Enumerable.Range(0, s.PartySize).Sum(s.Wounds), 1 + res.WoundsGained);
+            sawWounds |= res.WoundsGained > 0;
+            if (res.End == EndState.Completed)
+            {
+                sawBoss = true;
+                Assert.Equal(s.Map.Boss.Content!.Cost * 3.0, s.BossLoot, 6);
+                Assert.Equal(res.Reward - s.BossLoot, s.Map.FightRooms.Where(r => s.IsCleared(r.Id)).Sum(r => r.Content!.Cost), 6);
+            }
+            else Assert.Equal(0, s.BossLoot);
+            Assert.NotNull(s.LastFightRoom);
+            var back = DungeonState.Restore(party, cfg, s.Checkpoint);
+            Assert.Equal(Enumerable.Range(0, s.PartySize).Select(s.NewWounds), Enumerable.Range(0, s.PartySize).Select(back.NewWounds));
+            Assert.Equal(s.BossLoot, back.BossLoot);
+            Assert.Equal(s.LastFightRoom!.Id, back.LastFightRoom!.Id);
+            Assert.Equal(s.VisitFee, back.VisitFee);
+        }
+        Assert.True(sawBoss && sawWounds);
+    }
+
     /// <summary>The state machine plays the same game as <see cref="DungeonRun.Play"/>: the completion rate on laid-out maps matches the simulator's for the same settings.</summary>
     [Theory]
     [InlineData(10, 6)]

@@ -17,15 +17,19 @@ public sealed class LiveGameView : ContentControl
     private readonly DungeonPresenter _dungeon;
     private readonly LiveCombatView _combatView;
     private readonly LiveDungeonView _dungeonView;
+    private readonly LiveResultView _resultView;
+    private readonly AppShell _shell;
 
     public LiveGameView(GameClient client, AppShell shell, CombatPresenter combat, DungeonPresenter dungeon)
     {
         _client = client;
+        _shell = shell;
         _combat = combat;
         _dungeon = dungeon;
         combat.LevelMode = true;
         _combatView = new LiveCombatView(combat, shell);
         _dungeonView = new LiveDungeonView(dungeon, shell);
+        _resultView = new LiveResultView(dungeon, shell);
         Content = _dungeonView;
         client.ScreenChanged += s => Dispatcher.UIThread.Post(() => Show(s));
         client.DungeonChanged += _ => Dispatcher.UIThread.Post(dungeon.Refresh);
@@ -34,6 +38,7 @@ public sealed class LiveGameView : ContentControl
     public ClientScreen Current { get; private set; } = ClientScreen.None;
     public LiveCombatView CombatView => _combatView;
     public LiveDungeonView DungeonView => _dungeonView;
+    public LiveResultView ResultView => _resultView;
 
     /// <summary>Connects, and starts a sandbox level when the server has none for this player (a level in progress is picked up where its last checkpoint left it).</summary>
     public async Task StartAsync(int level, string preset, int rooms = 10, bool finalBoss = false)
@@ -46,19 +51,30 @@ public sealed class LiveGameView : ContentControl
 
     public void Show(ClientScreen screen)
     {
-        if (screen == Current && screen != ClientScreen.Combat) { if (screen != ClientScreen.None) _dungeonView.Rebuild(); return; }
+        if (screen == Current && screen != ClientScreen.Combat) { Rebuild(screen); return; }
         Current = screen;
+        _shell.SetRailVisible(screen != ClientScreen.Result);
         switch (screen)
         {
             case ClientScreen.Combat:
                 Content = _combatView;
                 _ = _combat.AttachAsync();
                 break;
-            case ClientScreen.Dungeon or ClientScreen.Result:
+            case ClientScreen.Dungeon:
                 Content = _dungeonView;
                 _dungeonView.Rebuild();
                 break;
+            case ClientScreen.Result:
+                Content = _resultView;
+                _resultView.Rebuild();
+                break;
         }
+    }
+
+    private void Rebuild(ClientScreen screen)
+    {
+        if (screen == ClientScreen.Dungeon) _dungeonView.Rebuild();
+        else if (screen == ClientScreen.Result) _resultView.Rebuild();
     }
 
     /// <summary>Forwards a key to the screen that is showing: 1-6, M, E, A, Enter, Esc in a fight; W, A, S, D on the map.</summary>

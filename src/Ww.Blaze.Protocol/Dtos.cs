@@ -76,8 +76,12 @@ public sealed record MapLinkDto(string A, string B);
 public sealed record DungeonMapDto(int Columns, int Rows, IReadOnlyList<MapRoomDto> Rooms, IReadOnlyList<MapLinkDto> Links);
 
 /// <summary>A hero between fights. <paramref name="Id"/> is the same number as in combat. Max HP already has the Wounds taken off.</summary>
-public sealed record HeroStateDto(int Id, string DefinitionId, string Name, int Hp, int MaxHp, int Wounds, bool Out);
+public sealed record HeroStateDto(int Id, string DefinitionId, string Name, int Hp, int MaxHp, int Wounds, bool Out, int NewWounds = 0);
 
 /// <summary>How a level ended: "Completed", "WipedInRoom", "WipedAtBoss", "Exhausted" or "Left". <paramref name="KeptLoot"/> is what the party keeps (all when completed, otherwise half).
-/// <paramref name="CureCost"/> is the price to cure the Wounds the party has now.</summary>
-public sealed record LevelResultDto(string End, double Loot, double KeptLoot, int RoomsCleared, int WoundsGained, int Downs, double CureCost);
+/// <paramref name="CureCost"/> is the price to cure the Wounds the party has now, <paramref name="VisitFee"/> what a town visit costs on top of it. For the result screens (M3.7): <paramref name="RoomLoot"/> and
+/// <paramref name="BossReward"/> add up to <paramref name="Loot"/>; <paramref name="BossRewardFactor"/> is 3 for a level boss and 5 for a final boss; <paramref name="FellIn"/> is the kind of room of the last fight.
+/// Each hero's own new Wounds are in <see cref="HeroStateDto.NewWounds"/>.</summary>
+public sealed record LevelResultDto(string End, double Loot, double KeptLoot, int RoomsCleared, int WoundsGained, int Downs, double CureCost,
+    double RoomLoot = 0, double BossReward = 0, double BossRewardFactor = 3, double VisitFee = 0, int WoundCap = 3, string Dungeon = "", int LevelInDungeon = 1, int LevelsInDungeon = 1,
+    string? FellIn = null, bool FinalBoss = false, bool NextLevelExists = true, int PartyWounds = 0);

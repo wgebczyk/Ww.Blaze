@@ -108,7 +108,6 @@ public sealed class BzDungeonScreen : UserControl
         var body = new StackPanel { Orientation = Orientation.Horizontal, Children = { new Border { Padding = new Thickness(16, 14, 16, 0), Child = mapFrame }, right } };
         var root = new Grid();
         root.Children.Add(body);
-        if (m.Over is { } over) root.Children.Add(OverPanel(over, actions));
         if (m.Gate is { } gate)
             root.Children.Add(new Border { Background = new SolidColorBrush(Color.Parse("#14110f"), 0.82), Child = new BzGateBoss(gate, actions) });
         Content = root;
@@ -131,31 +130,6 @@ public sealed class BzDungeonScreen : UserControl
             list.Children.Add(row);
         }
         return new BzFrame { Level = 1, Width = 420, Padding = new Thickness(14, 8), Content = list, HorizontalAlignment = HorizontalAlignment.Left };
-    }
-
-    private static Control OverPanel(LevelOverModel over, IDungeonActions? actions)
-    {
-        var button = new BzButton { Content = over.ButtonText, Kind = ButtonKind.Primary, HorizontalAlignment = HorizontalAlignment.Center };
-        if (actions is not null) button.Click += (_, _) => actions.ContinueClicked();
-        return new Border
-        {
-            Background = new SolidColorBrush(Color.Parse("#14110f"), 0.78),
-            Child = new Border
-            {
-                Width = 560, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-                Background = ShellRes.Brush("Panel"), BorderBrush = ShellRes.Brush(over.Good ? "Gold" : "Red"), BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(10), Padding = new Thickness(28, 24),
-                Child = new StackPanel
-                {
-                    Spacing = 14,
-                    Children =
-                    {
-                        new TextBlock { Text = over.Title, FontSize = 34, LineHeight = 40, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center, FontFamily = (FontFamily)Application.Current!.FindResource("BzTitleFont")!, Foreground = ShellRes.Brush(over.Good ? "Gold" : "Red") },
-                        new TextBlock { Text = over.Text, FontSize = 17, LineHeight = 24, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Foreground = ShellRes.Brush("TextSoft") },
-                        button,
-                    },
-                },
-            },
-        };
     }
 
     public DungeonScreenModel Model { get; }

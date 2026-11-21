@@ -128,6 +128,15 @@ public sealed class DungeonSocketTests
         Assert.Equal("result", over.Phase);
         Assert.Equal("Left", over.Result!.End);
         Assert.Equal(0, over.Result.KeptLoot);
+        Assert.Equal("The Undercroft", over.Result.Dungeon);
+        Assert.Equal(1, over.Result.LevelInDungeon);
+        Assert.Equal(5, over.Result.LevelsInDungeon);
+        Assert.True(over.Result.NextLevelExists);
+        Assert.False(over.Result.FinalBoss);
+        Assert.Equal(0, over.Result.PartyWounds);
+        Assert.Equal(3, over.Result.WoundCap);
+        Assert.True(over.Result.VisitFee > 0);
+        Assert.All(over.Heroes, h => Assert.Equal(0, h.NewWounds));
         Assert.DoesNotContain(over.Map.Rooms, r => r.HasParty);
     }
 
@@ -379,5 +388,20 @@ public sealed class DungeonSocketTests
         await c.Expect<DungeonSnapshot>();
         await c.Send(q => new BossWarningQuery(q));
         Assert.Equal("NoBossWarning", (await c.Until<Refused>()).Reason);       // the start room: the boss is far away
+    }
+
+    [Fact]
+    public async Task Levels_ten_fourteen_nineteen_twenty_four_and_thirty_always_end_in_a_final_boss()
+    {
+        await using var s = await Start();
+        await using var c = await Client.Open(s);
+        await c.Hello(await s.RegisterAsync());
+        await c.Expect<Welcome>();
+        foreach (var (level, final) in new[] { (9, false), (10, true), (11, false), (14, true), (19, true), (24, true), (29, false), (30, true) })
+        {
+            await c.Send(q => new StartSandboxLevel(q, level, "solo", 3, 8));
+            var snap = await c.Until<DungeonSnapshot>();
+            Assert.Equal(final, snap.FinalBoss);
+        }
     }
 }

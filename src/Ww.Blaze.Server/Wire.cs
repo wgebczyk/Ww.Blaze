@@ -114,10 +114,10 @@ public static class Wire
         }).ToArray();
         var links = map.Links.Where(l => shown.Contains(l.A) && shown.Contains(l.B) && (d.IsVisited(l.A) || d.IsVisited(l.B))).Select(l => new P.MapLinkDto(l.A, l.B)).ToArray();
 
-        var heroes = Enumerable.Range(0, d.PartySize).Select(i => new P.HeroStateDto(i, d.HeroDefinition(i).Id, d.HeroDefinition(i).Name, d.Hp(i), d.MaxHp(i), d.Wounds(i), d.IsOut(i))).ToArray();
+        var heroes = Enumerable.Range(0, d.PartySize).Select(i => new P.HeroStateDto(i, d.HeroDefinition(i).Id, d.HeroDefinition(i).Name, d.Hp(i), d.MaxHp(i), d.Wounds(i), d.IsOut(i), d.NewWounds(i))).ToArray();
         var res = d.Result;
         var result = d.Phase == R.DungeonPhase.Over
-            ? new P.LevelResultDto(res.End.ToString(), d.Loot, d.KeptLoot, res.RoomsCleared, res.WoundsGained, res.Downs, d.CureCost)
+            ? ResultOf(d)
             : null;
         return new P.DungeonSnapshot(seq, replyTo, result is null ? "map" : "result", d.Config.Level, d.Config.FinalBoss, new P.DungeonMapDto(R.LevelMap.Columns, R.LevelMap.Rows, rooms, links), d.Here,
             d.Pool, d.PoolMax, d.FreeSurges, d.Loot, d.LootAtStake, d.RoomsCleared, d.Config.BossDoorAfter, d.BossDoorOpen, heroes, result);
@@ -132,6 +132,17 @@ public static class Wire
         string bossId = ContentIds.HasFinalBoss(level) ? ContentIds.BossId(level, final: true) : ContentIds.BossId(level);
         string bossName = ContentNames.Bosses.TryGetValue(bossId, out var b) ? b.Name : "The final boss";
         return new P.BossWarningReply(seq, replyTo, ContentNames.Dungeons[dungeonId].Name, bossName, boss.Actions, boss.ImmuneStunned, boss.ImmuneDominated, boss.Attacks.Count > 1, d.Config.FinalBossRewardFactor);
+    }
+
+    private static P.LevelResultDto ResultOf(R.DungeonState d)
+    {
+        var res = d.Result;
+        int level = d.Config.Level;
+        var dungeon = ContentIds.DungeonOfLevel(level);
+        return new P.LevelResultDto(res.End.ToString(), d.Loot, d.KeptLoot, res.RoomsCleared, res.WoundsGained, res.Downs, d.CureCost,
+            d.Loot - d.BossLoot, d.BossLoot, d.Config.FinalBoss ? d.Config.FinalBossRewardFactor : d.Config.BossRewardFactor, d.VisitFee, d.Config.WoundCap,
+            ContentNames.Dungeons[dungeon.Id].Name, level - dungeon.FirstLevel + 1, dungeon.LastLevel - dungeon.FirstLevel + 1,
+            d.LastFightRoom is { } room ? Lower(room.Kind.ToString()) : null, d.Config.FinalBoss, level < 30, Enumerable.Range(0, d.PartySize).Sum(d.Wounds));
     }
 
     public static P.AuraZoneDto Zone(R.AuraZone z) => new(z.Unit, z.Aura, z.Side.ToString(), z.Radius, z.Tiles.Select(Sq).ToArray(), z.Covered);

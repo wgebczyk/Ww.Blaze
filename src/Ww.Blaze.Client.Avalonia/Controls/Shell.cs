@@ -226,11 +226,22 @@ public sealed class AppShell : UserControl
 
     public ContentControl ScreenHost { get; }
 
+    public bool RailVisible => _rail.IsVisible;
+
+    /// <summary>The result screens have no party rail (the boards show the top bar over one centred panel): hides it and lets the screen host take the whole width.</summary>
+    public void SetRailVisible(bool visible)
+    {
+        _rail.IsVisible = visible;
+        Grid.SetColumn(ScreenHost, visible ? 1 : 0);
+        Grid.SetColumnSpan(ScreenHost, visible ? 1 : 2);
+    }
+
     /// <summary>Replaces the party rail (the live screens change it as the fight goes on).</summary>
     public void SetRail(PartyRailModel rail)
     {
         _grid.Children.Remove(_rail);
-        _rail = new BzPartyRail(rail);
+        bool visible = _rail.IsVisible;
+        _rail = new BzPartyRail(rail) { IsVisible = visible };
         Grid.SetRow(_rail, 1);
         _grid.Children.Add(_rail);
     }
