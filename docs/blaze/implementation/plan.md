@@ -184,7 +184,7 @@ in-process mode.
 | M2.3 | Step engine: commands in, events out | done 2026-11-20 |
 | M2.4 | Previews and legal actions | done 2026-11-21 |
 | M2.5 | Reactions as interrupts | done 2026-11-21 |
-| M2.6 | Combat maps for play | todo |
+| M2.6 | Combat maps for play | done 2026-11-21 |
 | M2.7 | Protocol for combat | todo |
 | M2.8 | Server: socket, token, session actor | todo |
 | M2.9 | Client.Core over the socket, event player | todo |
@@ -409,3 +409,4 @@ it is, then design and build it, or drop it), full combat-log popup (architectur
 | 2026-11-20 | M2.3 done: stepped `Encounter` (`Create`, `Apply`, `CurrentActor`, `IsOver`, events), hero bot through commands, 2400-fight golden test (problems.md P23). |
 | 2026-11-21 | M2.4 done: `PreviewMove`, `PreviewPower`, `GetLegalActions`, `GetAuraZones` on `Encounter`, fixed layouts for tests (problems.md P24). |
 | 2026-11-21 | M2.5 done: reactions asked of the player (`HeroReactionMode.Ask`, `ReactionPrompt`, `ReactCommand`, `DeclineCommand`), engine parks mid-action (problems.md P15). |
+| 2026-11-21 | M2.6 done: doors (`BattleMap.Doors`, `DoorSide`), `FightSetup.Entry`, spawns by entry door, `LayoutId` (problems.md P25). Reports unchanged (west door is the old spawn rule). |

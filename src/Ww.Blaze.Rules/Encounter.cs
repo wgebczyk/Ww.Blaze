@@ -19,6 +19,9 @@ public sealed partial class Encounter
     private readonly RulesConfig _config;
     private readonly BattleMap _map;
 
+    /// <summary>The door of the wall ring the party came in by (decision D17); the heroes start next to it and the enemies in the far half. Ignored on a fixed layout.</summary>
+    public DoorSide Entry { get; }
+
     /// <summary>The party's surge pool for this fight (null = no in-fight surges).</summary>
     public SurgeBudget? Surges { get; set; }
 
@@ -30,11 +33,12 @@ public sealed partial class Encounter
 
     /// <param name="heroHp">Optional starting hit points per hero (dungeon runs carry damage between fights; 0 = down).</param>
     public Encounter(IReadOnlyList<CreatureDefinition> heroes, IReadOnlyList<CreatureDefinition> enemies, Rng rng, RulesConfig config,
-        IReadOnlyList<int>? heroHp = null, FightLayout? layout = null)
+        IReadOnlyList<int>? heroHp = null, FightLayout? layout = null, DoorSide entry = DoorSide.West)
     {
         _rng = rng;
         _config = config;
         _map = layout?.Map ?? BattleMap.Pick(rng, config);
+        Entry = entry;
         if (layout is not null)
         {
             Place(heroes, isHero: true, layout.HeroSquares.ToList(), heroHp);
@@ -42,8 +46,9 @@ public sealed partial class Encounter
         }
         else if (_map.HasObstacles)
         {
-            Place(heroes, isHero: true, Shuffled(_map.HeroSpawns(heroes.Count)), heroHp);
-            Place(enemies, isHero: false, Shuffled(_map.EnemySpawns()), null);
+            var heroSquares = Shuffled(_map.HeroSpawns(heroes.Count, entry));
+            Place(heroes, isHero: true, heroSquares, heroHp);
+            Place(enemies, isHero: false, Shuffled(_map.EnemySpawns(entry).Except(heroSquares).ToList()), null);
         }
         else
         {

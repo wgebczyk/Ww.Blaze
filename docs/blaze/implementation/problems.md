@@ -348,3 +348,9 @@ Namespaces are now `Ww.Blaze.Content` and `Ww.Blaze.Rules`. Behaviour is unchang
 
 **Not covered, left for later:** the previews do not know about reactions asked of the player (M2.5); `PreviewPower` for a power that needs a pre-attack walk (Skirmish Shot) is the power from where the hero stands, the client previews the walk with `PreviewMove(shiftForPower)` first. The protocol records for these answers are M2.7.
 
+## P25. M2.6: combat maps for play
+
+**Done (2026-11-21).** The game already used the simulator's pool (`BattleMap.Pool`, 32 layouts per size, built once) and each layout precomputes its line-of-sight table, so that part needed no change; layouts now carry a `LayoutId` so a snapshot can name one.
+- **Doors (D17):** every layout has four doors of 4 squares, one per side, centred (`BattleMap.Doors`, `Door`, `DoorSide`). The wall ring is outside the 16 × 16 field, so doors change neither playable squares nor line of sight; the client draws the ring (18 × 18).
+- **Entry:** `FightSetup.Entry` (`Encounter.Entry`), West by default. Heroes start on the two squares deep next to that door, nearest the door's middle first; enemies in the far half, never on a hero's square. The west door gives exactly the old spawn squares and the same RNG use, so the golden fights and the class and dungeon reports are unchanged (no re-measure). Other doors are new play space, not measured: re-run the reports if the dungeon map starts using them (M3.1).
+- **Design notes (read 2026-11-21):** the canvas builder notes on the combat boards agree with the engine (one reaction per round, surge 25 %, once per hero, no revive, bosses act twice). The notes sit at the right of each board under "FOR THE BUILDER"; they matter for M2.10 and M5.6, not for the engine.

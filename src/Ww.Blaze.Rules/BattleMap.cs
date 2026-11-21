@@ -13,6 +13,20 @@ public enum Tile : byte
     Rubble
 }
 
+/// <summary>The side of the wall ring a door is in.</summary>
+public enum DoorSide { West, North, East, South }
+
+/// <summary>
+/// A door in the wall ring drawn around the field (decision D17). It is an entry point only: the ring is outside the playable squares, so a door changes
+/// neither the squares nor line of sight. <paramref name="Offset"/> is the first field square along the side the door spans (rows from the top for West and East,
+/// columns from the left for North and South); a door is <see cref="Width"/> squares wide.
+/// </summary>
+public sealed record Door(DoorSide Side, int Offset)
+{
+    public const int Width = 4;
+    public double Centre => Offset + (Width - 1) / 2.0;
+}
+
 /// <summary>
 /// The square battle field (<see cref="Size"/> x <see cref="Size"/>, all squares playable). Two modes:
 /// <list type="bullet">
@@ -36,9 +50,17 @@ public sealed class BattleMap
     public int Size { get; }
     public bool HasObstacles { get; }
 
-    private BattleMap(int size, Tile[] tiles, bool obstacles)
+    /// <summary>Index of the layout in the pool of its size (what a snapshot can name instead of sending the tiles); -1 for a hand-made or empty field.</summary>
+    public int LayoutId { get; }
+
+    /// <summary>One door of <see cref="Door.Width"/> squares in the middle of each side of the wall ring (none on the legacy empty field).</summary>
+    public IReadOnlyList<Door> Doors { get; }
+
+    private BattleMap(int size, Tile[] tiles, bool obstacles, int layoutId = -1)
     {
         Size = size;
+        LayoutId = layoutId;
+        Doors = obstacles ? Enum.GetValues<DoorSide>().Select(side => new Door(side, (size - Door.Width) / 2)).ToArray() : [];
         _tiles = tiles;
         HasObstacles = obstacles;
         if (!obstacles) return;
@@ -221,19 +243,31 @@ public sealed class BattleMap
 
     // ---------------------------------------------------------------- spawns
 
-    /// <summary>Heroes enter on the west side: the two first columns, nearest the middle row first.</summary>
-    public List<Pos> HeroSpawns(int count)
+    public Door DoorAt(DoorSide side) => Doors.FirstOrDefault(d => d.Side == side) ?? throw new InvalidOperationException("The field has no doors.");
+
+    /// <summary>How deep into the field a square is from the side (0 = the edge row or column) and how far along the side it is.</summary>
+    private (int Depth, int Along) FromSide(Pos p, DoorSide side) => side switch
     {
-        double mid = (Size - 1) / 2.0;
+        DoorSide.West => (p.X, p.Y),
+        DoorSide.East => (Size - 1 - p.X, p.Y),
+        DoorSide.North => (p.Y, p.X),
+        _ => (Size - 1 - p.Y, p.X)
+    };
+
+    /// <summary>The squares the party starts on when it comes in by the door of <paramref name="side"/>: the two squares deep next to it, nearest the door's middle first,
+    /// then the edge row nearest. For the west door this is the first two columns, as before doors existed.</summary>
+    public List<Pos> HeroSpawns(int count, DoorSide side = DoorSide.West)
+    {
+        double mid = Doors.Count > 0 ? DoorAt(side).Centre : (Size - 1) / 2.0;
         return Enumerable.Range(0, Size * Size).Select(At)
-            .Where(p => p.X <= 1 && Walkable(p))
-            .OrderBy(p => Math.Abs(p.Y - mid)).ThenBy(p => p.X)
+            .Where(p => FromSide(p, side).Depth <= 1 && Walkable(p))
+            .OrderBy(p => Math.Abs(FromSide(p, side).Along - mid)).ThenBy(p => FromSide(p, side).Depth)
             .Take(count).ToList();
     }
 
-    /// <summary>Squares an enemy may start on: the east half, not a wall.</summary>
-    public List<Pos> EnemySpawns() =>
-        Enumerable.Range(0, Size * Size).Select(At).Where(p => p.X >= Size / 2 && Walkable(p)).ToList();
+    /// <summary>Squares an enemy may start on: the half of the field away from the party's door, not a wall.</summary>
+    public List<Pos> EnemySpawns(DoorSide side = DoorSide.West) =>
+        Enumerable.Range(0, Size * Size).Select(At).Where(p => FromSide(p, side).Depth >= Size / 2 && Walkable(p)).ToList();
 
     // ---------------------------------------------------------------- generation
 
@@ -265,7 +299,7 @@ public sealed class BattleMap
                 }
             }
 
-            if (Connected(size, t)) return new BattleMap(size, t, true);
+            if (Connected(size, t)) return new BattleMap(size, t, true, layout);
         }
     }
 

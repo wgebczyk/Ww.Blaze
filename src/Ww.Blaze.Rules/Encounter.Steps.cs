@@ -5,9 +5,10 @@ namespace Ww.Blaze.Rules;
 /// <summary>What a fight is made of (plan M2.3: <c>Create(seed, setup)</c>).</summary>
 /// <param name="HeroHp">Optional starting hit points per hero (dungeon runs carry damage between fights; 0 = down).</param>
 /// <param name="Surges">The party's pool surges available during the fight (null = none).</param>
+/// <param name="Entry">The door the party enters by (decision D17); the heroes start next to it, the enemies in the far half. West by default, which is what the simulator measured.</param>
 /// <param name="Layout">A fixed field and fixed squares (tests, the combat rooms of M2.6); null = a random layout and random squares from the seed.</param>
 public sealed record FightSetup(IReadOnlyList<CreatureDefinition> Heroes, IReadOnlyList<CreatureDefinition> Enemies, RulesConfig Rules,
-    IReadOnlyList<int>? HeroHp = null, SurgeBudget? Surges = null, FightLayout? Layout = null);
+    IReadOnlyList<int>? HeroHp = null, SurgeBudget? Surges = null, FightLayout? Layout = null, DoorSide Entry = DoorSide.West);
 
 /// <summary>A field with the starting squares of every hero and enemy (in the order of the setup's lists).</summary>
 public sealed record FightLayout(BattleMap Map, IReadOnlyList<Pos> HeroSquares, IReadOnlyList<Pos> EnemySquares);
@@ -33,7 +34,7 @@ public sealed partial class Encounter
 
     /// <summary>A fight from a seed and a setup. The seed decides the map, the placement, the initiative and every roll.</summary>
     public static Encounter Create(long seed, FightSetup setup) =>
-        new(setup.Heroes, setup.Enemies, new Rng(seed), setup.Rules, setup.HeroHp, setup.Layout) { Surges = setup.Surges };
+        new(setup.Heroes, setup.Enemies, new Rng(seed), setup.Rules, setup.HeroHp, setup.Layout, setup.Entry) { Surges = setup.Surges };
 
     /// <summary>Record structured events (see <see cref="GameEvent"/>); set before the first command. Off by default: the simulator plays millions of fights.</summary>
     public bool RecordEvents
