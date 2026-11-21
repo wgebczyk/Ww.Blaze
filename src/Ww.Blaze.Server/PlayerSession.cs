@@ -144,6 +144,10 @@ public sealed class PlayerSession
             case ContinueCmd:
                 OnContinue(msg.Seq);
                 return;
+
+            case BossWarningQuery:
+                OnBossWarning(msg.Seq);
+                return;
         }
 
         if (_fight is null)
@@ -268,10 +272,10 @@ public sealed class PlayerSession
             case MoveToRoomCmd or LeaveLevelCmd:
                 result = d.Apply(Wire.ToDungeon(msg)!);
                 break;
-            case EnterBossCmd:
-                result = d.Map.Neighbours(d.Here).FirstOrDefault(r => r.Kind == R.RoomKind.Boss) is { } boss
-                    ? d.Apply(new R.MoveToRoom(boss.Id))
-                    : new R.DungeonResult(R.DungeonRefusal.NotNextDoor, "NoBossHere");
+            case EnterBossCmd enter:
+                if (d.Map.Neighbours(d.Here).FirstOrDefault(r => r.Kind == R.RoomKind.Boss) is not { } boss) result = new R.DungeonResult(R.DungeonRefusal.NotNextDoor, "NoBossHere");
+                else if (d.Config.FinalBoss && d.BossDoorOpen && !enter.Confirmed) result = new R.DungeonResult(R.DungeonRefusal.BossWarning);   // the gate warning stands in between (M3.6)
+                else result = d.Apply(new R.MoveToRoom(boss.Id));
                 break;
             case SpendSurgesCmd sp:
                 result = new R.DungeonResult(R.DungeonRefusal.None);
@@ -299,6 +303,17 @@ public sealed class PlayerSession
             ArmTimeout();
         }
         else Send(Wire.Dungeon(d, Next(), 0));
+    }
+
+    /// <summary>The facts of the gate warning: only on the map, with an open boss door next to the party, on a final-boss level.</summary>
+    private void OnBossWarning(long seq)
+    {
+        if (_dungeon is not { Phase: R.DungeonPhase.Map } d || _fight is not null || !d.Config.FinalBoss || !d.BossDoorOpen || !d.Map.Neighbours(d.Here).Any(r => r.Kind == R.RoomKind.Boss))
+        {
+            Send(new Refused(Next(), seq, "NoBossWarning", Mode()));
+            return;
+        }
+        Send(Wire.BossWarning(d, Next(), seq));
     }
 
     /// <summary>Leaves the finished fight for the map or the level result; leaves the result for the menu.</summary>

@@ -21,8 +21,10 @@ public sealed class DungeonPresenter : IDungeonActions
     private readonly Random _seeds;
     private readonly SemaphoreSlim _lock = new(1, 1);
     private int _running;
-    private bool _pickerOpen, _leaveArmed;
+    private bool _pickerOpen, _leaveArmed, _gateLeaveArmed;
+    private BossWarningReply? _gate;       // the gate warning is open (a final boss is next door and the player has not confirmed yet)
     private int _level = 5, _rooms = 10;
+    private bool _final;
     private string _preset = "default";
 
     public DungeonPresenter(GameClient client, int? seed = null)
@@ -68,16 +70,16 @@ public sealed class DungeonPresenter : IDungeonActions
     }
 
     /// <summary>Development only: asks the server for a sandbox level (a random seed each time).</summary>
-    public Task StartLevelAsync(int level, string preset, int rooms = 10) => Run(async () =>
+    public Task StartLevelAsync(int level, string preset, int rooms = 10, bool finalBoss = false) => Run(async () =>
     {
-        _level = level; _preset = preset; _rooms = rooms;
+        _level = level; _preset = preset; _rooms = rooms; _final = finalBoss;
         await StartLevel();
     });
 
     private async Task StartLevel()
     {
         long seed = _seeds.Next(1, int.MaxValue);
-        var reply = await _client.RequestAsync(q => new StartSandboxLevel(q, _level, _preset, seed, _rooms));
+        var reply = await _client.RequestAsync(q => new StartSandboxLevel(q, _level, _preset, seed, _rooms, _final));
         Notice = reply is Refused r ? $"The server refused the level: {r.Reason}." : null;
         _pickerOpen = false; _leaveArmed = false;
         await _client.FlushAsync();
@@ -97,6 +99,7 @@ public sealed class DungeonPresenter : IDungeonActions
     {
         "NotNextDoor" => "That room is not next to you.",
         "BossDoorShut" => $"The boss door is shut: {r.Detail ?? "more rooms"} to clear.",
+        "BossWarning" => "",
         "NobodyStanding" => "Nobody can stand. Spend surges to bring someone back.",
         "FullHp" => "Nobody needs a surge.",
         "NoSurge" => "No surges left.",
@@ -123,13 +126,26 @@ public sealed class DungeonPresenter : IDungeonActions
         {
             var result = await Send(q => new MoveToRoomCmd(q, roomId));
             // The boss room is entered with its own command (the gate warning of M3.6 stands between the two); the player only clicked a room.
-            if (!result.Ok && result.Detail == "UseEnterBoss") await Send(q => new EnterBossCmd(q));
+            if (!result.Ok && result.Detail == "UseEnterBoss") await EnterBoss(confirmed: false);
         });
+    }
+
+    /// <summary>Walks into the boss room. Before a final boss the server asks for the gate warning first: its facts are fetched and the warning opens; the player's Enter then confirms.</summary>
+    private async Task EnterBoss(bool confirmed)
+    {
+        var result = await Send(q => new EnterBossCmd(q, confirmed));
+        if (result.Ok || result.Refusal != "BossWarning") return;
+        Notice = null;
+        _gateLeaveArmed = false;
+        var reply = await _client.RequestAsync(q => new BossWarningQuery(q));
+        if (reply is BossWarningReply warning) _gate = warning;
+        else Notice = "The boss room is not ready to enter.";
     }
 
     /// <summary>W, A, S, D: the room next to the party in that direction, if it can be entered.</summary>
     public bool HandleKey(Key key)
     {
+        if (_gate is not null) { if (key == Key.Escape) GateClosed(); return true; }       // the warning is modal
         var (dc, dr) = key switch { Key.W or Key.Up => (0, -1), Key.S or Key.Down => (0, 1), Key.A or Key.Left => (-1, 0), Key.D or Key.Right => (1, 0), _ => (0, 0) };
         if (dc == 0 && dr == 0) return false;
         if (Snapshot is not { Phase: "map" } snap) return false;
@@ -137,6 +153,35 @@ public sealed class DungeonPresenter : IDungeonActions
         if (here is null) return false;
         if (snap.Map.Rooms.FirstOrDefault(r => r.Col == here.Col + dc && r.Row == here.Row + dr && r.CanEnter) is { } to) RoomClicked(to.Id);
         return true;
+    }
+
+    public void GateEnterClicked()
+    {
+        if (_gate is null || _running > 0) return;
+        _gate = null;
+        _ = Run(async () => await EnterBoss(confirmed: true));
+    }
+
+    public void GateSurgesClicked()
+    {
+        if (_gate is null) return;
+        _gate = null; _gateLeaveArmed = false; _pickerOpen = true; Notice = null;
+        Changed?.Invoke();
+    }
+
+    public void GateLeaveClicked()
+    {
+        if (_gate is null || _running > 0) return;
+        if (!_gateLeaveArmed) { _gateLeaveArmed = true; Changed?.Invoke(); return; }
+        _gate = null; _gateLeaveArmed = false;
+        _ = Run(async () => await Send(q => new LeaveLevelCmd(q)));
+    }
+
+    public void GateClosed()
+    {
+        if (_gate is null) return;
+        _gate = null; _gateLeaveArmed = false;
+        Changed?.Invoke();
     }
 
     public void SpendSurgesToggled()
@@ -239,8 +284,35 @@ public sealed class DungeonPresenter : IDungeonActions
             over = new LevelOverModel(title2, body, "New sandbox level", good);
         }
 
+        GateBossModel? gate = _gate is { } w && s.Phase == "map" ? BuildGate(s, w) : null;
         string leave = _leaveArmed ? $"Click again to leave and keep {Math.Round(s.LootAtStake)} of {Math.Round(s.Loot)} loot." : $"Leave now and keep half the loot: {Math.Round(s.LootAtStake)} of {Math.Round(s.Loot)}.";
-        return new DungeonScreenModel(panel, surges, door, title, text, MockLegend, leave, picker, over, _leaveArmed, Notice);
+        return new DungeonScreenModel(panel, surges, door, title, text, MockLegend, leave, picker, over, _leaveArmed, Notice, gate);
+    }
+
+    /// <summary>The gate warning: the boss's facts from the server's answer, and the party's HP (Wounds already taken off), Wounds and surges from the snapshot.</summary>
+    private GateBossModel BuildGate(DungeonSnapshot s, BossWarningReply w)
+    {
+        UiStrings.Set("gate.acts.tip", w.Actions >= 2 ? "It attacks twice every turn." : "It attacks once a turn.");
+        UiStrings.Set("gate.acts.detail", w.Actions >= 2 ? "The second attack does not move. It also makes a save at the start of its turn to shake off statuses." : "No extra attack.");
+        UiStrings.Set("gate.control.tip", "Control will not hold it.");
+        UiStrings.Set("gate.control.detail", "Slowing, dazing and weakening still work." + (w.SecondAreaAttack ? " A second big area attack comes once per fight." : ""));
+        UiStrings.Set("gate.reward.tip", "The best loot of the dungeon.");
+        UiStrings.Set("gate.reward.detail", "Paid only if the boss falls.");
+        UiStrings.Set("gate.party.tip", "Current HP over maximum HP, with the Wounds already taken off.");
+        UiStrings.Set("gate.party.detail", "Each surge heals 25% of a hero's max HP and gets a downed hero back up.");
+        UiStrings.Set("gate.leave.tip", "You keep half the loot and lose the boss reward.");
+        UiStrings.Set("gate.leave.detail", "Wounds and HP stay as they are.");
+
+        string control = w.ImmuneStunned && w.ImmuneDominated ? "Stunned or Dominated" : w.ImmuneDominated ? "Dominated" : w.ImmuneStunned ? "Stunned" : "nothing";
+        var facts = new List<GateFactModel>
+        {
+            new("Acts", w.Actions >= 2 ? "Twice a turn" : "Once a turn", "gate.acts"),
+            new("Cannot be", control, "gate.control"),
+            new("Reward", $"{w.RewardFactor:0.#} times a room", "gate.reward"),
+        };
+        int hp = s.Heroes.Sum(h => h.Hp), max = s.Heroes.Sum(h => h.MaxHp);
+        return new GateBossModel($"Final boss of {w.Dungeon}", $"{w.Boss} waits", "This fight can end the run. A defeat sends the party home, and the Wounds you gain go with it.", facts,
+            $"{hp} of {max}", s.Heroes.Sum(h => h.Wounds), $"{s.Pool + s.FreeSurges} of {s.PoolMax}", _gateLeaveArmed);
     }
 
     private static readonly IReadOnlyList<LegendRow> MockLegend =

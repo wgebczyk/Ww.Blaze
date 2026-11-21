@@ -13,6 +13,7 @@ using Ww.Blaze.Client.Avalonia.Controls;
 using Ww.Blaze.Client.Avalonia.Live;
 using Ww.Blaze.Client.Avalonia.Models;
 using Ww.Blaze.Client.Core;
+using Ww.Blaze.Rules;
 using Ww.Blaze.Server;
 using Xunit;
 
@@ -28,9 +29,9 @@ public class LiveDungeonTests
         public async ValueTask DisposeAsync() { await App.StopAsync(); await App.DisposeAsync(); }
     }
 
-    private static async Task<Running> Start()
+    private static async Task<Running> Start(ISaveStore? store = null)
     {
-        var app = ServerHost.Build(new ServerOptions { Development = true, ReactionTimeout = TimeSpan.FromSeconds(60) }, ["--urls", "http://127.0.0.1:0"]);
+        var app = ServerHost.Build(new ServerOptions { Development = true, ReactionTimeout = TimeSpan.FromSeconds(60) }, ["--urls", "http://127.0.0.1:0"], store);
         await app.StartAsync();
         return new Running { App = app, Http = new Uri(app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First()) };
     }
@@ -57,9 +58,9 @@ public class LiveDungeonTests
         }
     }
 
-    private static async Task<Game> Open(Running s, int level = 3, string preset = "default", int rooms = 8, int seed = 1)
+    private static async Task<Game> Open(Running s, int level = 3, string preset = "default", int rooms = 8, int seed = 1, string? token = null)
     {
-        var client = new GameClient(s.Http, new MemoryTokenStore());
+        var client = new GameClient(s.Http, new MemoryTokenStore(token));
         var combat = new CombatPresenter(client, seed);
         var dungeon = new DungeonPresenter(client, seed);
         var shell = new AppShell(dungeon.BuildTopBar(), dungeon.BuildRail());
@@ -91,7 +92,7 @@ public class LiveDungeonTests
         Assert.Equal(ClientScreen.Dungeon, g.View.Current);
         var m = g.Dungeon.BuildScreen();
         var rooms = m.Map.Map.Rooms;
-        Assert.Single(rooms, r => r.Visibility == RoomVisibility.Visited && r.HasParty && r.Kind == RoomKind.Start);
+        Assert.Single(rooms, r => r.Visibility == RoomVisibility.Visited && r.HasParty && r.Kind == Ww.Blaze.Client.Avalonia.Models.RoomKind.Start);
         Assert.True(rooms.Count(r => r.Visibility == RoomVisibility.Seen) >= 1);
         Assert.All(rooms.Where(r => r.Visibility == RoomVisibility.Seen), r => Assert.True(r.CanEnter));
         Assert.True(m.Map.Map.FogOn);
@@ -276,5 +277,147 @@ public class LiveDungeonTests
         var after = dungeon2.Snapshot!;
         Assert.Equal(before.Here, after.Here);
         Assert.Equal(before.Map.Rooms.Select(r => r.Id), after.Map.Rooms.Select(r => r.Id));
+    }
+
+    // ------------------------------------------------------------------------------------------ M3.6: the gate-boss warning
+
+    private static readonly PartySpec Strong = new(["fighter", "mage", "rogue", "fighter"]);
+
+    /// <summary>A saved level 10 with the party next to the boss room and the boss door open (the first seed whose party survives the six rooms, played by the bot).</summary>
+    private static string SaveAtBossDoor(ISaveStore store, bool finalBoss)
+    {
+        string token = store.Register(), player = store.PlayerOf(token)!;
+        var level = new LevelSpec(10, 8, finalBoss);
+        for (long seed = 1; seed < 200; seed++)
+        {
+            var state = DungeonSaves.Start(Strong, level, seed);
+            bool ok = true;
+            while (ok && state.Phase != DungeonPhase.Over && !(state.Phase == DungeonPhase.Map && state.BossDoorOpen && state.Map.Neighbours(state.Here).Any(r => r.Kind == Ww.Blaze.Rules.RoomKind.Boss)))
+            {
+                if (state.Phase == DungeonPhase.Fight)
+                {
+                    while (state.Phase == DungeonPhase.Fight) state.ApplyFight(state.Fight!.BotCommand()!);
+                    continue;
+                }
+                state.SpendAll();
+                var first = new Dictionary<string, string> { [state.Here] = "" };
+                var queue = new Queue<string>([state.Here]);
+                string? step = null;
+                while (queue.Count > 0 && step is null)
+                {
+                    var id = queue.Dequeue();
+                    foreach (var n in state.Map.Neighbours(id))
+                    {
+                        if (first.ContainsKey(n.Id)) continue;
+                        first[n.Id] = id == state.Here ? n.Id : first[id];
+                        if (n.Kind == Ww.Blaze.Rules.RoomKind.Boss) { step = first[n.Id]; break; }
+                        queue.Enqueue(n.Id);
+                    }
+                }
+                ok = state.Apply(new MoveToRoom(step!)).Ok;
+            }
+            if (state.Phase != DungeonPhase.Map) continue;
+            store.SaveWorld(player, DungeonSaves.Capture(state, Strong, level));
+            return token;
+        }
+        throw new Xunit.Sdk.XunitException("no seed brought the party to the boss door");
+    }
+
+    [AvaloniaFact]
+    public async Task The_gate_warning_opens_before_a_final_boss_and_enter_starts_the_fight_with_the_boss_twice_on_the_bar()
+    {
+        var store = new MemorySaveStore();
+        string token = SaveAtBossDoor(store, finalBoss: true);
+        await using var server = await Start(store);
+        await using var g = await Open(server, level: 10, token: token);
+
+        Assert.Equal(ClientScreen.Dungeon, g.View.Current);
+        var boss = g.Dungeon.BuildScreen().Map.Map.Rooms.Single(r => r.Id == "boss");
+        Assert.Equal(RoomVisibility.Seen, boss.Visibility);
+        Assert.True(boss.CanEnter);
+        Assert.Null(g.Dungeon.BuildScreen().Gate);
+
+        g.Dungeon.RoomClicked("boss");
+        await g.SettleAsync();
+        var gate = g.Dungeon.BuildScreen().Gate;
+        Assert.NotNull(gate);
+        Assert.Equal("Final boss of Mossgrave Barrows", gate!.Eyebrow);
+        Assert.Equal("Hadrec, the Barrow King waits", gate.Title);
+        Assert.Equal(["Twice a turn", "Stunned or Dominated", "5 times a room"], gate.Facts.Select(f => f.Value));
+        var snap = g.Dungeon.Snapshot!;
+        Assert.Equal($"{snap.Heroes.Sum(h => h.Hp)} of {snap.Heroes.Sum(h => h.MaxHp)}", gate.PartyHp);
+        Assert.Equal(snap.Heroes.Sum(h => h.Wounds), gate.Wounds);
+        Assert.Equal($"{snap.Pool + snap.FreeSurges} of {snap.PoolMax}", gate.SurgesLeft);
+        Assert.Equal(ClientScreen.Dungeon, g.View.Current);          // still on the map: the warning is an overlay
+
+        // the control: a Level 3 frame in the Danger state, three Level 1 facts, one primary
+        var screen = g.View.DungeonView.Screen!;
+        var panel = screen.GetVisualDescendants().OfType<BzGateBoss>().Single();
+        var frames = panel.GetVisualDescendants().OfType<BzFrame>().ToList();
+        Assert.Contains(frames, f => f.Level == 3 && f.State == FrameState.Danger);
+        Assert.Equal(3, frames.Count(f => f.Level == 1 && f.Width == 250));
+        Assert.Equal(ButtonKind.Primary, panel.EnterButton.Kind);
+        Assert.Equal(ButtonKind.Secondary, panel.SurgesButton.Kind);
+        Assert.Equal(ButtonKind.Ghost, panel.LeaveButton.Kind);
+        Assert.Single(panel.GetVisualDescendants().OfType<BzButton>(), b => b.Kind == ButtonKind.Primary);
+        Save(g.Window, "gate-boss.png");
+
+        // Esc closes it without doing anything; the room can be clicked again
+        Assert.True(g.View.HandleKey(Key.Escape));
+        Assert.Null(g.Dungeon.BuildScreen().Gate);
+        Assert.Equal(DungeonPhase.Map.ToString().ToLowerInvariant(), g.Dungeon.Snapshot!.Phase);
+        g.Dungeon.RoomClicked("boss");
+        await g.SettleAsync();
+        Assert.NotNull(g.Dungeon.BuildScreen().Gate);
+
+        g.Dungeon.GateEnterClicked();
+        await g.SettleAsync();
+        Assert.Equal(ClientScreen.Combat, g.View.Current);
+        var bar = g.Combat.BuildScreen().Initiative!;
+        int creatures = g.Combat.State!.Units.Count(u => u.Alive);
+        Assert.Equal(creatures + 1, bar.Tokens.Count);            // the boss shows twice: it acts twice
+        Assert.Equal(2, g.Combat.State.Units.Where(u => !u.IsHero).Max(u => u.Actions));
+        Save(g.Window, "gate-boss-fight.png");
+    }
+
+    [AvaloniaFact]
+    public async Task The_gate_warning_can_send_the_player_to_the_surge_picker_or_out_of_the_level()
+    {
+        var store = new MemorySaveStore();
+        string token = SaveAtBossDoor(store, finalBoss: true);
+        await using var server = await Start(store);
+        await using var g = await Open(server, level: 10, token: token);
+
+        g.Dungeon.RoomClicked("boss");
+        await g.SettleAsync();
+        Assert.NotNull(g.Dungeon.BuildScreen().Gate);
+        g.Dungeon.GateSurgesClicked();
+        var m = g.Dungeon.BuildScreen();
+        Assert.Null(m.Gate);
+        Assert.NotNull(m.SurgeHeroes);                              // Spend surges first: the picker is open
+
+        g.Dungeon.RoomClicked("boss");
+        await g.SettleAsync();
+        g.Dungeon.GateLeaveClicked();                               // the first click asks again
+        Assert.True(g.Dungeon.BuildScreen().Gate!.LeaveArmed);
+        Assert.Equal(ClientScreen.Dungeon, g.View.Current);
+        g.Dungeon.GateLeaveClicked();
+        await g.SettleAsync();
+        Assert.Equal(ClientScreen.Result, g.View.Current);
+        Assert.Equal("You left the level", g.Dungeon.BuildScreen().Over!.Title);
+    }
+
+    [AvaloniaFact]
+    public async Task A_level_boss_is_entered_at_once_without_a_warning()
+    {
+        var store = new MemorySaveStore();
+        string token = SaveAtBossDoor(store, finalBoss: false);
+        await using var server = await Start(store);
+        await using var g = await Open(server, level: 10, token: token);
+
+        g.Dungeon.RoomClicked("boss");
+        await g.SettleAsync();
+        Assert.Null(g.Dungeon.BuildScreen().Gate);
+        Assert.Equal(ClientScreen.Combat, g.View.Current);
     }
 }

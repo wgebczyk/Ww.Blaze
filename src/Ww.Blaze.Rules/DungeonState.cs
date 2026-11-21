@@ -36,7 +36,9 @@ public enum DungeonRefusal
     HeroOut,
     FullHp,
     NoSurge,
-    FightRefused
+    FightRefused,
+    /// <summary>The boss is a final boss and the player has not seen the gate warning yet (the session decides; the state itself does not ask).</summary>
+    BossWarning
 }
 
 /// <summary>A saved moment of a run (plan M3.3): everything that is a choice or a result, nothing that can be derived. The party and the configuration come from the player's choices.</summary>

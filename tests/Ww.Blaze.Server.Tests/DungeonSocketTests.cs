@@ -242,4 +242,142 @@ public sealed class DungeonSocketTests
         Assert.Equal(map.Here, snap.Here);
         Assert.Equal(1, snap.Seq - 1);   // sequence numbers restart on a new connection: Welcome was 1
     }
+
+    // ------------------------------------------------------------------------------------------ M3.6: the gate warning
+
+    private static readonly PartySpec Strong = new(["fighter", "mage", "rogue", "fighter"]);
+
+    /// <summary>A saved level (level 10) with the party standing next to the boss room and the boss door open: found by walking the first six rooms with the bot's fighting.</summary>
+    private static void SaveAtBossDoor(ISaveStore store, string player, bool finalBoss)
+    {
+        var level = new LevelSpec(10, 8, finalBoss);
+        for (long seed = 1; seed < 200; seed++)
+        {
+            var state = DungeonSaves.Start(Strong, level, seed);
+            bool ok = true;
+            while (ok && state.Phase != R.DungeonPhase.Over && !(state.Phase == R.DungeonPhase.Map && state.BossDoorOpen && state.Map.Neighbours(state.Here).Any(r => r.Kind == R.RoomKind.Boss)))
+            {
+                if (state.Phase == R.DungeonPhase.Fight)
+                {
+                    while (state.Phase == R.DungeonPhase.Fight) state.ApplyFight(state.Fight!.BotCommand()!);
+                    continue;
+                }
+                state.SpendAll();
+                var step = StepToBoss(state);
+                ok = state.Apply(new R.MoveToRoom(step)).Ok;
+            }
+            if (state.Phase != R.DungeonPhase.Map) continue;
+            store.SaveWorld(player, DungeonSaves.Capture(state, Strong, level));
+            return;
+        }
+        throw new Xunit.Sdk.XunitException("no seed brought the party to the boss door");
+    }
+
+    private static string StepToBoss(R.DungeonState s)
+    {
+        var first = new Dictionary<string, string> { [s.Here] = "" };
+        var queue = new Queue<string>([s.Here]);
+        while (queue.Count > 0)
+        {
+            var id = queue.Dequeue();
+            foreach (var n in s.Map.Neighbours(id))
+            {
+                if (first.ContainsKey(n.Id)) continue;
+                first[n.Id] = id == s.Here ? n.Id : first[id];
+                if (n.Kind == R.RoomKind.Boss) return first[n.Id];
+                queue.Enqueue(n.Id);
+            }
+        }
+        throw new InvalidOperationException("no way to the boss");
+    }
+
+    private static async Task<(Client C, DungeonSnapshot Map)> ConnectAtBossDoor(Running s, string token)
+    {
+        var c = await Client.Open(s);
+        await c.Hello(token);
+        Assert.Equal("dungeon", (await c.Expect<Welcome>()).Mode);
+        return (c, await c.Expect<DungeonSnapshot>());
+    }
+
+    [Fact]
+    public async Task A_final_boss_needs_the_gate_warning_before_the_party_may_enter()
+    {
+        var store = new MemorySaveStore();
+        string token = store.Register();
+        SaveAtBossDoor(store, store.PlayerOf(token)!, finalBoss: true);
+        await using var s = await Start(store: store);
+        var (c, map) = await ConnectAtBossDoor(s, token);
+        await using var _ = c;
+
+        Assert.True(map.FinalBoss);
+        Assert.True(map.BossDoorOpen);
+        var bossRoom = map.Map.Rooms.Single(r => r.Visibility == "seen" && r.Id == "boss");   // seen next door: shown as a "?", no kind
+        Assert.Null(bossRoom.Kind);
+        Assert.True(bossRoom.CanEnter);
+
+        // walking into the boss room by the room command points at EnterBoss
+        await c.Send(q => new MoveToRoomCmd(q, "boss"));
+        var viaRoom = await c.Until<CommandResult>();
+        Assert.False(viaRoom.Ok);
+        Assert.Equal("UseEnterBoss", viaRoom.Detail);
+
+        // EnterBoss without the warning is refused with BossWarning, and nothing changes
+        await c.Send(q => new EnterBossCmd(q));
+        var refused = await c.Until<CommandResult>();
+        Assert.False(refused.Ok);
+        Assert.Equal("BossWarning", refused.Refusal);
+
+        // the facts of the warning
+        await c.Send(q => new BossWarningQuery(q));
+        var w = await c.Until<BossWarningReply>();
+        Assert.Equal("Mossgrave Barrows", w.Dungeon);
+        Assert.Equal("Hadrec, the Barrow King", w.Boss);
+        Assert.Equal(2, w.Actions);
+        Assert.True(w.ImmuneStunned);
+        Assert.True(w.ImmuneDominated);
+        Assert.True(w.SecondAreaAttack);
+        Assert.Equal(5.0, w.RewardFactor);
+
+        // confirmed: the fight starts, and the boss makes two attacks a turn
+        await c.Send(q => new EnterBossCmd(q, Confirmed: true));
+        Assert.True((await c.Until<CommandResult>()).Ok);
+        var fight = await c.Expect<CombatSnapshot>();
+        Assert.Equal(2, fight.Units.Where(u => !u.IsHero).Max(u => u.Actions));
+        Assert.Equal(1, fight.Units.Where(u => u.IsHero).Max(u => u.Actions));
+    }
+
+    [Fact]
+    public async Task A_level_boss_is_entered_without_a_warning_and_the_warning_is_not_answered_elsewhere()
+    {
+        var store = new MemorySaveStore();
+        string token = store.Register();
+        SaveAtBossDoor(store, store.PlayerOf(token)!, finalBoss: false);
+        await using var s = await Start(store: store);
+        var (c, map) = await ConnectAtBossDoor(s, token);
+        await using var _ = c;
+        Assert.False(map.FinalBoss);
+
+        await c.Send(q => new BossWarningQuery(q));
+        Assert.Equal("NoBossWarning", (await c.Until<Refused>()).Reason);
+
+        await c.Send(q => new EnterBossCmd(q));
+        Assert.True((await c.Until<CommandResult>()).Ok);
+        Assert.Equal(2, (await c.Expect<CombatSnapshot>()).Units.Where(u => !u.IsHero).Max(u => u.Actions));
+    }
+
+    [Fact]
+    public async Task The_warning_is_not_answered_far_from_the_boss_or_in_the_menu()
+    {
+        await using var s = await Start();
+        string token = await s.RegisterAsync();
+        await using var c = await Client.Open(s);
+        await c.Hello(token);
+        await c.Expect<Welcome>();
+        await c.Send(q => new BossWarningQuery(q));
+        Assert.Equal("NoBossWarning", (await c.Until<Refused>()).Reason);       // the menu
+        await c.Send(q => new StartSandboxLevel(q, 10, "solo", 3, 8, true));
+        await c.Expect<DungeonSnapshot>();
+        await c.Send(q => new BossWarningQuery(q));
+        Assert.Equal("NoBossWarning", (await c.Until<Refused>()).Reason);       // the start room: the boss is far away
+    }
 }

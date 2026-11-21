@@ -123,6 +123,17 @@ public static class Wire
             d.Pool, d.PoolMax, d.FreeSurges, d.Loot, d.LootAtStake, d.RoomsCleared, d.Config.BossDoorAfter, d.BossDoorOpen, heroes, result);
     }
 
+    /// <summary>The gate warning's facts (M3.6), from the boss the party is about to meet. Names come from the content's name table.</summary>
+    public static P.BossWarningReply BossWarning(R.DungeonState d, long seq, long replyTo)
+    {
+        var boss = d.Map.Boss.Content!.Enemies[0];
+        int level = d.Config.Level;
+        string dungeonId = ContentIds.DungeonOfLevel(level).Id;
+        string bossId = ContentIds.HasFinalBoss(level) ? ContentIds.BossId(level, final: true) : ContentIds.BossId(level);
+        string bossName = ContentNames.Bosses.TryGetValue(bossId, out var b) ? b.Name : "The final boss";
+        return new P.BossWarningReply(seq, replyTo, ContentNames.Dungeons[dungeonId].Name, bossName, boss.Actions, boss.ImmuneStunned, boss.ImmuneDominated, boss.Attacks.Count > 1, d.Config.FinalBossRewardFactor);
+    }
+
     public static P.AuraZoneDto Zone(R.AuraZone z) => new(z.Unit, z.Aura, z.Side.ToString(), z.Radius, z.Tiles.Select(Sq).ToArray(), z.Covered);
 
     /// <summary>The full combat state. A reconnect gets this and then the events that follow; the pending reaction is part of it.</summary>

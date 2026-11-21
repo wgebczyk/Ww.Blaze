@@ -19,7 +19,7 @@ public class ProtocolTests
         new Hello(1, "token", "abc", 1), new StartSandboxEncounter(2, 5, "balanced", 99, "north"),
         new MoveCmd(3, [A, B], "assassin.skirmish"), new UsePowerCmd(4, "duelist.strike", 7, A, true), new UseSurgeCmd(5, 1), new EndTurnCmd(6),
         new ReactCmd(7, 2, "slip-away"), new DeclineCmd(8),
-        new StartSandboxLevel(13, 10, "default", 77, 9, true), new MoveToRoomCmd(14, "r3"), new EnterBossCmd(15), new SpendSurgesCmd(16, [0, 0, 2]), new LeaveLevelCmd(17), new ContinueCmd(18),
+        new StartSandboxLevel(13, 10, "default", 77, 9, true), new MoveToRoomCmd(14, "r3"), new EnterBossCmd(15, true), new BossWarningQuery(19), new SpendSurgesCmd(16, [0, 0, 2]), new LeaveLevelCmd(17), new ContinueCmd(18),
         new PreviewMoveQuery(9, "p"), new PreviewPowerQuery(10, "duelist.strike", true), new LegalActionsQuery(11), new AuraZonesQuery(12),
     ];
 
@@ -35,6 +35,7 @@ public class ProtocolTests
         new LegalActionsReply(6, 7, 0, 4, true, [new PowerStateDto("x", null, "X", "Melee", "AtWill", false, false, "PowerUsed")], true, null, false),
         new AuraZonesReply(7, 8, [new AuraZoneDto(0, "Rally", "Ally", 2, [A, B], [1])]),
         new CombatSnapshot(8, 0, new MapDto(2, ["..", ".#"], 3, [new DoorDto("west", 6, 4)]), "west", 2, [Unit], [0], 0, new TurnDto(0, 3, false, true, true, false), Prompt, 3, null, []),
+        new BossWarningReply(31, 19, "Mossgrave Barrows", "Hadrec, the Barrow King", 2, true, true, true, 5),
         new DungeonSnapshot(30, 0, "result", 10, true,
             new DungeonMapDto(10, 8, [new MapRoomDto("start", 0, 3, "start", "visited", false, true, false), new MapRoomDto("r1", 1, 3, null, "seen", false, false, true)], [new MapLinkDto("start", "r1")]),
             "start", 14, 20, 1, 12.5, 6.25, 3, 6, false, [new HeroStateDto(0, "duelist", "Duelist", 30, 36, 1, false)],

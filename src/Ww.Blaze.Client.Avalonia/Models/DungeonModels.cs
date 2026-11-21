@@ -41,6 +41,13 @@ public sealed record SurgeHeroModel(int Id, string Name, int Hp, int MaxHp, int 
 /// <summary>The panel over the Dungeon screen when the level is over (the real result screens are M3.7).</summary>
 public sealed record LevelOverModel(string Title, string Text, string ButtonText, bool Good);
 
+/// <summary>One of the three facts on the gate warning (a Level 1 frame): a small label, a bold value, and the tip id that carries its text (tip after 0.15 s, details after 2.5 s).</summary>
+public sealed record GateFactModel(string Label, string Value, string TipId);
+
+/// <summary>The gate-boss warning (GateBossIlluminated), shown before a final boss: the eyebrow and title, the warning line, three facts, the party summary (HP with the Wounds taken off, Wounds, surges left) and
+/// whether the Leave button has been clicked once.</summary>
+public sealed record GateBossModel(string Eyebrow, string Title, string Warning, IReadOnlyList<GateFactModel> Facts, string PartyHp, int Wounds, string SurgesLeft, bool LeaveArmed);
+
 /// <summary>The live parts are optional: the picker (null = closed), the level-over panel, the second click of Leave level, a refusal or hint.</summary>
 public sealed record DungeonScreenModel(
     MapPanelModel Map,
@@ -53,4 +60,5 @@ public sealed record DungeonScreenModel(
     IReadOnlyList<SurgeHeroModel>? SurgeHeroes = null,
     LevelOverModel? Over = null,
     bool LeaveArmed = false,
-    string? Notice = null);
+    string? Notice = null,
+    GateBossModel? Gate = null);

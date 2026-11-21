@@ -36,6 +36,7 @@ public readonly record struct Square(int X, int Y);
 [JsonDerivedType(typeof(PreviewPowerQuery), "previewPower")]
 [JsonDerivedType(typeof(LegalActionsQuery), "legalActions")]
 [JsonDerivedType(typeof(AuraZonesQuery), "auraZones")]
+[JsonDerivedType(typeof(BossWarningQuery), "bossWarning")]
 public abstract record ClientMessage(long Seq);
 
 /// <summary>The first message of a connection: the device token (M2.8) and the content version the client knows (the hash of its catalog).</summary>
@@ -54,8 +55,9 @@ public sealed record StartSandboxLevel(long Seq, int Level, string PartyPreset, 
 /// <summary>Walk into a room next to the current one. An uncleared fight room starts the fight. The boss room is entered with <see cref="EnterBossCmd"/>, so a client can warn first (M3.6).</summary>
 public sealed record MoveToRoomCmd(long Seq, string RoomId) : ClientMessage(Seq);
 
-/// <summary>Walk into the boss room next to the current one; refused while the boss door is shut.</summary>
-public sealed record EnterBossCmd(long Seq) : ClientMessage(Seq);
+/// <summary>Walk into the boss room next to the current one; refused while the boss door is shut. Before a final boss the server refuses it with <c>BossWarning</c> until the player has seen
+/// the gate warning and says <paramref name="Confirmed"/> (milestone M3.6); the warning's facts come from <see cref="BossWarningQuery"/>.</summary>
+public sealed record EnterBossCmd(long Seq, bool Confirmed = false) : ClientMessage(Seq);
 
 /// <summary>Spend surges between fights: one for each hero in <paramref name="Heroes"/>, in order (a hero twice gets two). Empty: one surge for the hero with the lowest HP fraction.
 /// The free surge of the last fight goes first, then the pool. Stops at the first refusal; what was done stays done.</summary>
@@ -90,6 +92,9 @@ public sealed record PreviewPowerQuery(long Seq, string AttackId, bool Mastery =
 public sealed record LegalActionsQuery(long Seq) : ClientMessage(Seq);
 public sealed record AuraZonesQuery(long Seq) : ClientMessage(Seq);
 
+/// <summary>The facts of the gate warning (M3.6): what the player is about to walk into. Answered only on the map, next to an open boss door, on a final-boss level.</summary>
+public sealed record BossWarningQuery(long Seq) : ClientMessage(Seq);
+
 // ===================================================================================== server -> client
 
 /// <summary>
@@ -106,6 +111,7 @@ public sealed record AuraZonesQuery(long Seq) : ClientMessage(Seq);
 [JsonDerivedType(typeof(PowerPreviewReply), "powerPreview")]
 [JsonDerivedType(typeof(LegalActionsReply), "legalActionsReply")]
 [JsonDerivedType(typeof(AuraZonesReply), "auraZonesReply")]
+[JsonDerivedType(typeof(BossWarningReply), "bossWarningReply")]
 [JsonDerivedType(typeof(FightStartedEvent), "fightStarted")]
 [JsonDerivedType(typeof(RoundStartedEvent), "roundStarted")]
 [JsonDerivedType(typeof(TurnStartedEvent), "turnStarted")]
@@ -146,6 +152,10 @@ public sealed record PowerPreviewReply(long Seq, long ReplyTo, string AttackId, 
 public sealed record LegalActionsReply(long Seq, long ReplyTo, int Actor, int SpeedLeft, bool CanMove, IReadOnlyList<PowerStateDto> Powers, bool CanSurge, string? SurgeWhyNot,
     bool MasteryReady, bool CanDash = false) : ServerMessage(Seq);
 public sealed record AuraZonesReply(long Seq, long ReplyTo, IReadOnlyList<AuraZoneDto> Zones) : ServerMessage(Seq);
+
+/// <summary>What the gate warning shows about a final boss: the dungeon and the boss by name, how many attacks it makes a turn, what it cannot be, whether it has a second big area attack,
+/// and the reward as a multiple of a room's. The party's HP, Wounds and surges are in the dungeon snapshot.</summary>
+public sealed record BossWarningReply(long Seq, long ReplyTo, string Dungeon, string Boss, int Actions, bool ImmuneStunned, bool ImmuneDominated, bool SecondAreaAttack, double RewardFactor) : ServerMessage(Seq);
 
 // ---- the snapshot (combat mode): the full state, sent on connect, reconnect and mode change
 

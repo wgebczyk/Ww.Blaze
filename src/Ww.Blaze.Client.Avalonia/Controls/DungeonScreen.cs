@@ -109,6 +109,8 @@ public sealed class BzDungeonScreen : UserControl
         var root = new Grid();
         root.Children.Add(body);
         if (m.Over is { } over) root.Children.Add(OverPanel(over, actions));
+        if (m.Gate is { } gate)
+            root.Children.Add(new Border { Background = new SolidColorBrush(Color.Parse("#14110f"), 0.82), Child = new BzGateBoss(gate, actions) });
         Content = root;
     }
 

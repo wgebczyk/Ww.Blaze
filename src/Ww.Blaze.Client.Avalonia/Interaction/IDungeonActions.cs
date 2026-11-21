@@ -17,4 +17,16 @@ public interface IDungeonActions
 
     /// <summary>The button of the level-over panel.</summary>
     void ContinueClicked();
+
+    /// <summary>Gate warning: Enter the boss room (the one primary).</summary>
+    void GateEnterClicked();
+
+    /// <summary>Gate warning: Spend surges first (closes the warning and opens the picker).</summary>
+    void GateSurgesClicked();
+
+    /// <summary>Gate warning: Leave the level (the first click asks to confirm, the second leaves).</summary>
+    void GateLeaveClicked();
+
+    /// <summary>Gate warning: close it without doing anything (Esc, or a click outside).</summary>
+    void GateClosed();
 }

@@ -36,10 +36,10 @@ public sealed class LiveGameView : ContentControl
     public LiveDungeonView DungeonView => _dungeonView;
 
     /// <summary>Connects, and starts a sandbox level when the server has none for this player (a level in progress is picked up where its last checkpoint left it).</summary>
-    public async Task StartAsync(int level, string preset, int rooms = 10)
+    public async Task StartAsync(int level, string preset, int rooms = 10, bool finalBoss = false)
     {
         await _combat.StartAsync(level, preset, sandbox: false);       // connects, loads the catalog
-        if (_client.Welcome?.Mode == "menu") await _dungeon.StartLevelAsync(level, preset, rooms);
+        if (_client.Welcome?.Mode == "menu") await _dungeon.StartLevelAsync(level, preset, rooms, finalBoss);
         await _client.FlushAsync();
         Show(_client.Screen);
     }
