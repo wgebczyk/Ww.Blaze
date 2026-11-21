@@ -126,6 +126,17 @@ public sealed class Combatant
     public bool HasSlowOrImmobilize(Combatant viewer, bool countAtWill) =>
         _status.Any(kv => kv.Key is Status.Slowed or Status.Immobilized && (countAtWill || kv.Value.Source != viewer || !kv.Value.AtWill));
     public bool LosesTurn => HasStatus(Status.Stunned) || HasStatus(Status.Dominated);
+    /// <summary>The statuses on this creature (from creatures and from aura modifiers), with the creature that applied each (null for an aura) and whether it ends without a save.</summary>
+    public IReadOnlyList<(Status Status, int? Source, bool Brief)> StatusList() =>
+        _status.Select(kv => (kv.Key, (int?)kv.Value.Source.Index, _brief.Contains(kv.Key)))
+            .Concat(_modifiers.Where(m => m.Statuses is not null).SelectMany(m => m.Statuses!).Where(x => !_status.ContainsKey(x)).Distinct().Select(x => (x, (int?)null, false))).ToList();
+    /// <summary>The ongoing damage on this creature: kind, damage per turn, who applied it.</summary>
+    public IReadOnlyList<(string Kind, int Value, int Source)> OngoingList() => _ongoing.Select(kv => (kv.Key, kv.Value.Value, kv.Value.Source.Index)).ToList();
+    /// <summary>The bonuses and resist given by allies: kind, value, turns left, who gave it.</summary>
+    public IReadOnlyList<(AllyEffectKind Kind, int Value, int Turns, int Source)> BuffList() => _buffs.Select(b => (b.Kind, b.Value, b.Turns, b.Source.Index)).ToList();
+    /// <summary>True when this creature has used its reaction this round (one per round in all, rules.md 2.0).</summary>
+    public bool ReactionSpent => Config.OneReactionPerRound && _anyReactionRound == Clock.Round;
+
     private readonly HashSet<Status> _brief = new(); // statuses that end at the end of the creature's next turn with no save (Marked; rune test: a one-turn Stun)
 
     public void ApplyStatus(Status s, Combatant source, bool atWill = false, bool brief = false)

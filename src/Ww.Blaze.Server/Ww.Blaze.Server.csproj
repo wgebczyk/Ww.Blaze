@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- M2.7: a class library holding the mapping between the engine and the wire. M2.8 adds the web host to it. -->
+  <PropertyGroup>
+    <RootNamespace>Ww.Blaze.Server</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Ww.Blaze.Content\Ww.Blaze.Content.csproj" />
+    <ProjectReference Include="..\Ww.Blaze.Rules\Ww.Blaze.Rules.csproj" />
+    <ProjectReference Include="..\Ww.Blaze.Protocol\Ww.Blaze.Protocol.csproj" />
+  </ItemGroup>
+
+</Project>

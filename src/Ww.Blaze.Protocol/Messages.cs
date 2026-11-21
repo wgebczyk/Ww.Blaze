@@ -1,0 +1,156 @@
+using System.Text.Json.Serialization;
+
+namespace Ww.Blaze.Protocol;
+
+/// <summary>The wire version. Raised when a message changes in a way an older client cannot read.</summary>
+public static class ProtocolInfo
+{
+    public const int Version = 1;
+}
+
+/// <summary>A square of the field: column from the left, row from the top.</summary>
+public readonly record struct Square(int X, int Y);
+
+// ===================================================================================== client -> server
+
+/// <summary>
+/// Anything the client sends. Every message carries <see cref="Seq"/>, the client's own counter from 1 (the server echoes it as <c>replyTo</c>).
+/// JSON: one object with a <c>type</c> discriminator and camelCase names. Creatures are named by <see cref="UnitDto.Id"/>, powers by the attack id.
+/// </summary>
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
+[JsonDerivedType(typeof(Hello), "hello")]
+[JsonDerivedType(typeof(StartSandboxEncounter), "startSandboxEncounter")]
+[JsonDerivedType(typeof(MoveCmd), "move")]
+[JsonDerivedType(typeof(UsePowerCmd), "usePower")]
+[JsonDerivedType(typeof(UseSurgeCmd), "useSurge")]
+[JsonDerivedType(typeof(EndTurnCmd), "endTurn")]
+[JsonDerivedType(typeof(ReactCmd), "react")]
+[JsonDerivedType(typeof(DeclineCmd), "decline")]
+[JsonDerivedType(typeof(PreviewMoveQuery), "previewMove")]
+[JsonDerivedType(typeof(PreviewPowerQuery), "previewPower")]
+[JsonDerivedType(typeof(LegalActionsQuery), "legalActions")]
+[JsonDerivedType(typeof(AuraZonesQuery), "auraZones")]
+public abstract record ClientMessage(long Seq);
+
+/// <summary>The first message of a connection: the device token (M2.8) and the content version the client knows (the hash of its catalog).</summary>
+public sealed record Hello(long Seq, string Token, string? ContentVersion = null, int ProtocolVersion = ProtocolInfo.Version) : ClientMessage(Seq);
+
+/// <summary>Development only (decision D12): starts a fight for testing. <paramref name="PartyPreset"/> names a preset party, <paramref name="RoomSeed"/> fixes the room and the dice.
+/// <paramref name="Entry"/> is the door the party comes in by ("west", "north", "east", "south"; west when null).</summary>
+public sealed record StartSandboxEncounter(long Seq, int Level, string PartyPreset, long RoomSeed, string? Entry = null) : ClientMessage(Seq);
+
+// ---- commands: intents that change the fight. Answered by CommandResult, then the events they caused.
+
+/// <summary>Walk: the squares after the current one, in order. <paramref name="ShiftForPower"/>: the walk includes the shift before the attack of that power.</summary>
+public sealed record MoveCmd(long Seq, IReadOnlyList<Square> Path, string? ShiftForPower = null) : ClientMessage(Seq);
+
+/// <summary>Use a power: <paramref name="Target"/> for a melee or ranged attack, <paramref name="Origin"/> for a blast corner or an area centre, neither for a burst.</summary>
+public sealed record UsePowerCmd(long Seq, string AttackId, int? Target = null, Square? Origin = null, bool Mastery = false) : ClientMessage(Seq);
+
+public sealed record UseSurgeCmd(long Seq, int? Revive = null) : ClientMessage(Seq);
+public sealed record EndTurnCmd(long Seq) : ClientMessage(Seq);
+
+/// <summary>Take the pending reaction (the hero and the reaction id of the prompt).</summary>
+public sealed record ReactCmd(long Seq, int Reactor, string ReactionId) : ClientMessage(Seq);
+public sealed record DeclineCmd(long Seq) : ClientMessage(Seq);
+
+// ---- queries: read-only, answered by a reply (architecture 7.3).
+
+public sealed record PreviewMoveQuery(long Seq, string? ShiftForPower = null) : ClientMessage(Seq);
+public sealed record PreviewPowerQuery(long Seq, string AttackId, bool Mastery = false) : ClientMessage(Seq);
+public sealed record LegalActionsQuery(long Seq) : ClientMessage(Seq);
+public sealed record AuraZonesQuery(long Seq) : ClientMessage(Seq);
+
+// ===================================================================================== server -> client
+
+/// <summary>
+/// Anything the server sends. <see cref="Seq"/> counts up from 1 over the whole connection (snapshots, events, replies alike), so a client sees a gap at once.
+/// A reconnect needs no replay: the server sends a fresh snapshot and the events follow it.
+/// </summary>
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
+[JsonDerivedType(typeof(Welcome), "welcome")]
+[JsonDerivedType(typeof(CombatSnapshot), "combatSnapshot")]
+[JsonDerivedType(typeof(CommandResult), "commandResult")]
+[JsonDerivedType(typeof(Refused), "refused")]
+[JsonDerivedType(typeof(MovePreviewReply), "movePreview")]
+[JsonDerivedType(typeof(PowerPreviewReply), "powerPreview")]
+[JsonDerivedType(typeof(LegalActionsReply), "legalActionsReply")]
+[JsonDerivedType(typeof(AuraZonesReply), "auraZonesReply")]
+[JsonDerivedType(typeof(FightStartedEvent), "fightStarted")]
+[JsonDerivedType(typeof(RoundStartedEvent), "roundStarted")]
+[JsonDerivedType(typeof(TurnStartedEvent), "turnStarted")]
+[JsonDerivedType(typeof(TurnSkippedEvent), "turnSkipped")]
+[JsonDerivedType(typeof(TurnEndedEvent), "turnEnded")]
+[JsonDerivedType(typeof(UnitMovedEvent), "unitMoved")]
+[JsonDerivedType(typeof(PowerUsedEvent), "powerUsed")]
+[JsonDerivedType(typeof(AttackRolledEvent), "attackRolled")]
+[JsonDerivedType(typeof(DamageDealtEvent), "damageDealt")]
+[JsonDerivedType(typeof(HealedEvent), "healed")]
+[JsonDerivedType(typeof(SurgeUsedEvent), "surgeUsed")]
+[JsonDerivedType(typeof(UnitDownedEvent), "unitDowned")]
+[JsonDerivedType(typeof(StatusAppliedEvent), "statusApplied")]
+[JsonDerivedType(typeof(StatusEndedEvent), "statusEnded")]
+[JsonDerivedType(typeof(OngoingAppliedEvent), "ongoingApplied")]
+[JsonDerivedType(typeof(OngoingEndedEvent), "ongoingEnded")]
+[JsonDerivedType(typeof(BuffAppliedEvent), "buffApplied")]
+[JsonDerivedType(typeof(TriggeredEvent), "triggered")]
+[JsonDerivedType(typeof(ReactionOfferedEvent), "reactionOffered")]
+[JsonDerivedType(typeof(ReactionAnsweredEvent), "reactionAnswered")]
+[JsonDerivedType(typeof(FightEndedEvent), "fightEnded")]
+public abstract record ServerMessage(long Seq);
+
+/// <summary>The answer to <see cref="Hello"/>: the server's versions. A snapshot follows.</summary>
+public sealed record Welcome(long Seq, long ReplyTo, int ProtocolVersion, string ContentVersion, string Mode) : ServerMessage(Seq);
+
+/// <summary>A command was accepted (<paramref name="Ok"/>; its events follow) or refused (<paramref name="Refusal"/> names why: the engine's reason, e.g. "TooFar"; nothing changed).</summary>
+public sealed record CommandResult(long Seq, long ReplyTo, bool Ok, string? Refusal = null, string? Detail = null) : ServerMessage(Seq);
+
+/// <summary>A query or message that cannot be answered (no hero's turn, unknown power, wrong mode ...).</summary>
+public sealed record Refused(long Seq, long ReplyTo, string Reason, string? Detail = null) : ServerMessage(Seq);
+
+// ---- replies to queries
+
+public sealed record MovePreviewReply(long Seq, long ReplyTo, int Actor, int Budget, IReadOnlyList<MoveTileDto> Tiles) : ServerMessage(Seq);
+public sealed record PowerPreviewReply(long Seq, long ReplyTo, string AttackId, string? PowerId, string Shape, bool Usable, string? WhyNot, int Range, int? Radius, bool Mastery,
+    IReadOnlyList<PowerOptionDto> Options) : ServerMessage(Seq);
+public sealed record LegalActionsReply(long Seq, long ReplyTo, int Actor, int SpeedLeft, bool CanMove, IReadOnlyList<PowerStateDto> Powers, bool CanSurge, string? SurgeWhyNot,
+    bool MasteryReady) : ServerMessage(Seq);
+public sealed record AuraZonesReply(long Seq, long ReplyTo, IReadOnlyList<AuraZoneDto> Zones) : ServerMessage(Seq);
+
+// ---- the snapshot (combat mode): the full state, sent on connect, reconnect and mode change
+
+/// <summary>Everything a client needs to draw the fight and to continue with events. <paramref name="Actor"/> is the hero who waits for a command (null during a prompt in a
+/// monster's turn or when the fight is over); <paramref name="Pending"/> is the reaction that waits for an answer.</summary>
+public sealed record CombatSnapshot(long Seq, long ReplyTo, MapDto Map, string Entry, int Round, IReadOnlyList<UnitDto> Units, IReadOnlyList<int> Initiative,
+    int? Actor, TurnDto? Turn, ReactionPromptDto? Pending, int? SurgesLeft, string? Outcome, IReadOnlyList<AuraZoneDto> Auras) : ServerMessage(Seq);
+
+// ---- events: ordered facts for the animation and the combat log (architecture 7.4). Creatures are unit ids.
+
+public abstract record EventMessage(long Seq) : ServerMessage(Seq);
+
+public sealed record FightStartedEvent(long Seq, IReadOnlyList<UnitStartDto> Units, IReadOnlyList<int> Initiative, int MapSize) : EventMessage(Seq);
+public sealed record RoundStartedEvent(long Seq, int Round) : EventMessage(Seq);
+public sealed record TurnStartedEvent(long Seq, int Unit, int Round) : EventMessage(Seq);
+/// <summary>The turn is lost: "stunned", "dominated" or "down".</summary>
+public sealed record TurnSkippedEvent(long Seq, int Unit, string Reason) : EventMessage(Seq);
+public sealed record TurnEndedEvent(long Seq, int Unit) : EventMessage(Seq);
+/// <summary><paramref name="Kind"/>: "walk", "shift" or "forced".</summary>
+public sealed record UnitMovedEvent(long Seq, int Unit, IReadOnlyList<Square> Path, int Cost, string Kind) : EventMessage(Seq);
+public sealed record PowerUsedEvent(long Seq, int Unit, string AttackId, string? PowerId, IReadOnlyList<int> Targets, Square? Origin, bool Mastery, string Action) : EventMessage(Seq);
+/// <summary>d20 + <paramref name="AttackBonus"/> against <paramref name="Defense"/>; the parts add up to the bonus and to the defense (explain data).</summary>
+public sealed record AttackRolledEvent(long Seq, int Unit, int Target, string AttackId, int D20, int AttackBonus, IReadOnlyList<PartDto> BonusParts, string DefenseKind, int Defense,
+    IReadOnlyList<PartDto> DefenseParts, bool Hit, bool Crit, string? Note) : EventMessage(Seq);
+public sealed record DamageDealtEvent(long Seq, int? Source, int Target, string Cause, IReadOnlyList<PartDto> Parts, int Resisted, int Total, int HpAfter) : EventMessage(Seq);
+public sealed record HealedEvent(long Seq, int Unit, int Amount, string Cause, int HpAfter) : EventMessage(Seq);
+public sealed record SurgeUsedEvent(long Seq, int Unit, int Target, int Amount, int PoolLeft, string Action) : EventMessage(Seq);
+public sealed record UnitDownedEvent(long Seq, int Unit, int? By) : EventMessage(Seq);
+public sealed record StatusAppliedEvent(long Seq, int Unit, string Status, int? Source, bool Brief) : EventMessage(Seq);
+/// <summary><paramref name="Roll"/> is the saving throw, null when the status simply ran out.</summary>
+public sealed record StatusEndedEvent(long Seq, int Unit, string Status, int? Roll) : EventMessage(Seq);
+public sealed record OngoingAppliedEvent(long Seq, int Unit, string Kind, int Value, int? Source) : EventMessage(Seq);
+public sealed record OngoingEndedEvent(long Seq, int Unit, string Kind, int? Roll) : EventMessage(Seq);
+public sealed record BuffAppliedEvent(long Seq, int Unit, string Kind, int Value, int Turns, int Source) : EventMessage(Seq);
+public sealed record TriggeredEvent(long Seq, int Unit, string Id, string Detail) : EventMessage(Seq);
+public sealed record ReactionOfferedEvent(long Seq, ReactionPromptDto Prompt) : EventMessage(Seq);
+public sealed record ReactionAnsweredEvent(long Seq, int Reactor, string ReactionId, bool Taken) : EventMessage(Seq);
+public sealed record FightEndedEvent(long Seq, string Outcome, int Rounds) : EventMessage(Seq);

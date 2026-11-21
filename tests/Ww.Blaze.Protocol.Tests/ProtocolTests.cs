@@ -1,0 +1,246 @@
+using System.Text.Json;
+using Ww.Blaze.Content;
+using Ww.Blaze.Protocol;
+using Ww.Blaze.Server;
+using Xunit;
+using R = Ww.Blaze.Rules;
+
+namespace Ww.Blaze.Protocol.Tests;
+
+/// <summary>M2.7: every message round-trips through JSON, the engine maps onto the wire, and the catalog comes from Content.</summary>
+public class ProtocolTests
+{
+    private static readonly Square A = new(3, 4), B = new(5, 6);
+    private static readonly PartDto[] Parts = [new("attack", 7), new("aura", 1)];
+    private static readonly ReactionPromptDto Prompt = new(1, 2, "slip-away", "attack", 5, 2, "x.bite", 11);
+
+    private static readonly ClientMessage[] ClientSamples =
+    [
+        new Hello(1, "token", "abc", 1), new StartSandboxEncounter(2, 5, "balanced", 99, "north"),
+        new MoveCmd(3, [A, B], "assassin.skirmish"), new UsePowerCmd(4, "duelist.strike", 7, A, true), new UseSurgeCmd(5, 1), new EndTurnCmd(6),
+        new ReactCmd(7, 2, "slip-away"), new DeclineCmd(8),
+        new PreviewMoveQuery(9, "p"), new PreviewPowerQuery(10, "duelist.strike", true), new LegalActionsQuery(11), new AuraZonesQuery(12),
+    ];
+
+    private static readonly UnitDto Unit = new(0, true, "duelist", "Duelist", 5, A, 20, 40, true, true, 6, new DefensesDto(17, 15, 14, 13), ["riposte"],
+        [new UnitStatusDto("Marked", 3, false)], [new UnitOngoingDto("Fire", 5, 3)], [new UnitBuffDto("AttackBonus", 2, 1, 1)], true, false);
+
+    private static readonly ServerMessage[] ServerSamples =
+    [
+        new Welcome(1, 1, 1, "abc", "Combat"), new CommandResult(2, 3, false, "TooFar", "x"), new Refused(3, 4, "NotAHeroTurn"),
+        new MovePreviewReply(4, 5, 0, 6, [new MoveTileDto(A, 2, B, true), new MoveTileDto(B, 0, null, false)]),
+        new PowerPreviewReply(5, 6, "x", "c.x", "area", true, null, 10, 1, false,
+            [new PowerOptionDto(null, A, true, [new AffectedDto(4, true, 0.55, 5, 9, 3, ["Slowed"])]), new PowerOptionDto(3, null, false, [])]),
+        new LegalActionsReply(6, 7, 0, 4, true, [new PowerStateDto("x", null, "X", "Melee", "AtWill", false, false, "PowerUsed")], true, null, false),
+        new AuraZonesReply(7, 8, [new AuraZoneDto(0, "Rally", "Ally", 2, [A, B], [1])]),
+        new CombatSnapshot(8, 0, new MapDto(2, ["..", ".#"], 3, [new DoorDto("west", 6, 4)]), "west", 2, [Unit], [0], 0, new TurnDto(0, 3, false, true, true, false), Prompt, 3, null, []),
+        new FightStartedEvent(9, [new UnitStartDto(0, true, "duelist", "Duelist", A, 40, 40)], [0], 16), new RoundStartedEvent(10, 1), new TurnStartedEvent(11, 0, 1),
+        new TurnSkippedEvent(12, 0, "stunned"), new TurnEndedEvent(13, 0), new UnitMovedEvent(14, 0, [A, B], 2, "walk"),
+        new PowerUsedEvent(15, 0, "x", "c.x", [3], A, false, "standard"),
+        new AttackRolledEvent(16, 0, 3, "x", 14, 9, Parts, "ArmorClass", 20, Parts, false, false, "deflected"),
+        new DamageDealtEvent(17, null, 3, "ongoing:Fire", Parts, 1, 6, 12), new HealedEvent(18, 0, 5, "surge", 30), new SurgeUsedEvent(19, 0, 0, 10, 2, "standard"),
+        new UnitDownedEvent(20, 3, 0), new StatusAppliedEvent(21, 3, "Slowed", 0, false), new StatusEndedEvent(22, 3, "Slowed", 12), new OngoingAppliedEvent(23, 3, "Fire", 5, 0),
+        new OngoingEndedEvent(24, 3, "Fire", null), new BuffAppliedEvent(25, 1, "AttackBonus", 2, 1, 0), new TriggeredEvent(26, 0, "riposte", "x"),
+        new ReactionOfferedEvent(27, Prompt), new ReactionAnsweredEvent(28, 2, "slip-away", true), new FightEndedEvent(29, "HeroesWin", 7),
+    ];
+
+    private static IEnumerable<Type> Concrete(Type root) => typeof(ClientMessage).Assembly.GetTypes().Where(t => root.IsAssignableFrom(t) && !t.IsAbstract);
+
+    [Fact]
+    public void Every_client_message_round_trips_with_a_type_discriminator()
+    {
+        Assert.Equal(Concrete(typeof(ClientMessage)).OrderBy(t => t.Name).Select(t => t.Name), ClientSamples.Select(m => m.GetType().Name).OrderBy(n => n));   // no message without a sample
+        foreach (var m in ClientSamples)
+        {
+            string json = ProtocolJson.Write(m);
+            using var doc = JsonDocument.Parse(json);
+            Assert.True(doc.RootElement.TryGetProperty("type", out _), json);
+            Assert.True(doc.RootElement.TryGetProperty("seq", out var seq) && seq.GetInt64() == m.Seq, json);
+            var back = ProtocolJson.ReadClient(json);
+            Assert.Equal(m.GetType(), back.GetType());
+            Assert.Equal(json, ProtocolJson.Write(back));
+        }
+    }
+
+    [Fact]
+    public void Every_server_message_round_trips_with_a_type_discriminator()
+    {
+        Assert.Equal(Concrete(typeof(ServerMessage)).OrderBy(t => t.Name).Select(t => t.Name), ServerSamples.Select(m => m.GetType().Name).OrderBy(n => n));
+        foreach (var m in ServerSamples)
+        {
+            string json = ProtocolJson.Write(m);
+            Assert.Contains("\"type\":", json);
+            var back = ProtocolJson.ReadServer(json);
+            Assert.Equal(m.GetType(), back.GetType());
+            Assert.Equal(json, ProtocolJson.Write(back));
+        }
+        // names are camelCase and nulls are left out
+        Assert.Equal("{\"type\":\"unitDowned\",\"unit\":3,\"by\":0,\"seq\":20}", ProtocolJson.Write(ServerSamples.OfType<UnitDownedEvent>().Single()));
+        Assert.DoesNotContain("by", ProtocolJson.Write(new UnitDownedEvent(1, 3, null)));
+    }
+
+    [Fact]
+    public void Every_engine_event_has_a_wire_event()
+    {
+        var engine = typeof(R.GameEvent).Assembly.GetTypes().Where(t => typeof(R.GameEvent).IsAssignableFrom(t) && !t.IsAbstract).Select(t => t.Name + "Event");
+        var wire = Concrete(typeof(EventMessage)).Select(t => t.Name).ToHashSet();
+        Assert.All(engine, n => Assert.Contains(n, wire));
+        Assert.Equal(engine.Count(), wire.Count);
+    }
+
+    private static R.Encounter Fight(int seed, bool ask)
+    {
+        var rules = new RulesConfig();
+        var heroes = R.DungeonFactory.Party(rules, 5, ["duelist", "assassin", "sorcerer", "cleric"], Distribution.Balanced).Select(b => b.Definition).ToArray();
+        var foes = Enumerable.Range(0, 3).Select(i => R.DungeonFactory.Monster(rules, 5, i % 4)).ToArray();
+        var e = R.Encounter.Create(seed, new R.FightSetup(heroes, foes, rules, null, new R.SurgeBudget { Left = 3 }));
+        e.RecordEvents = true;
+        if (ask) e.HeroReactions = R.HeroReactionMode.Ask;
+        return e;
+    }
+
+    [Fact]
+    public void A_whole_fight_plays_through_the_wire_with_snapshots_and_previews()
+    {
+        var kinds = new HashSet<string>();
+        for (int seed = 1; seed <= 6; seed++)
+        {
+            using var e = Fight(seed, ask: true);
+            long server = 0, client = 0;
+            int seen = 0;
+            void SendEvents(IEnumerable<R.GameEvent> events)
+            {
+                foreach (var ev in events)
+                {
+                    var msg = Wire.Event(ev, ++server);
+                    string json = ProtocolJson.Write(msg);
+                    var back = ProtocolJson.ReadServer(json);
+                    Assert.Equal(json, ProtocolJson.Write(back));
+                    kinds.Add(back.GetType().Name);
+                }
+            }
+
+            for (int step = 0; !e.IsOver && step < 5000; step++)
+            {
+                // a snapshot at every step: it must serialize, and a pending prompt must be in it
+                var snap = Wire.Snapshot(e, ++server);
+                string sj = ProtocolJson.Write(snap);
+                Assert.Equal(sj, ProtocolJson.Write(ProtocolJson.ReadServer(sj)));
+                Assert.Equal(e.PendingReaction is not null, snap.Pending is not null);
+                Assert.Equal(e.CurrentActor?.Index, snap.Actor);
+                Assert.Equal(e.Combatants.Count, snap.Units.Count);
+
+                ClientMessage msg;
+                if (e.PendingReaction is { } p) msg = step % 3 == 0 ? new DeclineCmd(++client) : new ReactCmd(++client, p.Reactor, p.ReactionId);
+                else
+                {
+                    // ask the server what the hero may do, as a client would, then play the bot's command
+                    var q = Wire.Answer(e, new LegalActionsQuery(++client), ++server);
+                    Assert.IsType<LegalActionsReply>(q);
+                    Assert.IsType<MovePreviewReply>(Wire.Answer(e, new PreviewMoveQuery(++client), ++server));
+                    Assert.IsType<AuraZonesReply>(Wire.Answer(e, new AuraZonesQuery(++client), ++server));
+                    msg = FromEngine(e.BotCommand()!, ++client);
+                }
+                // the message goes over the wire as JSON and comes back as an engine command
+                var received = ProtocolJson.ReadClient(ProtocolJson.Write(msg));
+                var cmd = Wire.ToEngine(received);
+                Assert.NotNull(cmd);
+                var result = e.Apply(cmd!);
+                var reply = Wire.Result(++server, received.Seq, result);
+                Assert.Equal(result.Ok, reply.Ok);
+                Assert.True(result.Ok, $"{received} refused: {reply.Refusal}");
+                SendEvents(e.Events.Skip(seen)); seen = e.Events.Count;
+            }
+            Assert.True(e.IsOver);
+            Assert.Equal(e.FightOutcome.ToString(), Wire.Snapshot(e, ++server).Outcome);
+        }
+        Assert.Contains(nameof(ReactionOfferedEvent), kinds);
+        Assert.Contains(nameof(AttackRolledEvent), kinds);
+        Assert.Contains(nameof(FightEndedEvent), kinds);
+    }
+
+    /// <summary>The wire message for an engine command (what a client would send).</summary>
+    private static ClientMessage FromEngine(R.Command c, long seq) => c switch
+    {
+        R.MoveCommand m => new MoveCmd(seq, m.Path.Select(p => new Square(p.X, p.Y)).ToArray(), m.ShiftForPower),
+        R.UsePowerCommand u => new UsePowerCmd(seq, u.AttackId, u.Target, u.Origin is { } o ? new Square(o.X, o.Y) : null, u.Mastery),
+        R.UseSurgeCommand s => new UseSurgeCmd(seq, s.Revive),
+        R.EndTurnCommand => new EndTurnCmd(seq),
+        _ => throw new NotSupportedException(c.GetType().Name)
+    };
+
+    [Fact]
+    public void The_snapshot_shows_the_map_doors_units_and_a_pending_prompt()
+    {
+        for (int seed = 1; seed <= 100; seed++)
+        {
+            using var e = Fight(seed, ask: true);
+            while (!e.IsOver && e.PendingReaction is null) Assert.True(e.Apply(e.BotCommand()!).Ok);
+            if (e.PendingReaction is null) continue;
+            var snap = Wire.Snapshot(e, 1);
+            Assert.Equal(16, snap.Map.Size);
+            Assert.All(snap.Map.Rows, r => Assert.Equal(16, r.Length));
+            Assert.Equal(["west", "north", "east", "south"], snap.Map.Doors.Select(d => d.Side));
+            Assert.Equal(e.Map.LayoutId, snap.Map.LayoutId);
+            Assert.Equal(e.PendingReaction.ReactionId, snap.Pending!.ReactionId);
+            Assert.Equal(7, snap.Units.Count);
+            Assert.InRange(snap.SurgesLeft!.Value, 0, 3);
+            Assert.Null(snap.Outcome);
+            var json = ProtocolJson.Write(snap);
+            Assert.Equal(snap.Pending, ((CombatSnapshot)ProtocolJson.ReadServer(json)).Pending);
+            return;
+        }
+        Assert.Fail("no sample fight stopped at a prompt");
+    }
+
+    [Fact]
+    public void Queries_without_a_hero_turn_or_with_an_unknown_power_are_refused()
+    {
+        using var e = Fight(3, ask: true);
+        Assert.IsType<Refused>(Wire.Answer(e, new PreviewPowerQuery(1, "no-such-power"), 1));
+        Assert.Null(Wire.Answer(e, new EndTurnCmd(2), 2));                     // not a query
+        Assert.Null(Wire.ToEngine(new LegalActionsQuery(3)));                  // not a command
+    }
+
+    // ------------------------------------------------------------------ the catalog
+
+    [Fact]
+    public void The_catalog_is_generated_from_content_and_round_trips()
+    {
+        var cat = CatalogBuilder.Build();
+        Assert.Same(cat, CatalogBuilder.Build());
+        Assert.Matches("^[0-9a-f]{16}$", cat.Version);
+        string json = ProtocolJson.Write(cat);
+        var back = ProtocolJson.ReadCatalog(json);
+        Assert.Equal(json, ProtocolJson.Write(back));
+        Assert.Equal(cat.Version, back.Version);
+
+        // every monster role of every dungeon and every boss of names.md is there, and nothing without a name
+        Assert.Equal(6 + 1, cat.Dungeons.Count);
+        Assert.Equal(44 + 30, cat.Creatures.Count);
+        foreach (var d in ContentIds.Dungeons)
+            for (int i = 0; i < (d.Id == "undercroft" ? ContentIds.PrologueRoleCount : ContentIds.MonsterRoles.Count); i++)
+                Assert.Contains(cat.Creatures, c => c.Id == d.Id + "." + ContentIds.MonsterRoles[i] && c.Name.Length > 0 && !c.Boss);
+        for (int level = 1; level <= 30; level++)
+            Assert.Contains(cat.Creatures, c => c.Id == ContentIds.BossId(level, final: false) || (ContentIds.HasFinalBoss(level) && c.Id == ContentIds.BossId(level, final: true)));
+        Assert.All(cat.Creatures, c => Assert.False(string.IsNullOrWhiteSpace(c.Name)));
+
+        Assert.Equal(HeroClasses.All.Count, cat.Classes.Count);
+        Assert.All(cat.Classes, c => { Assert.NotEmpty(c.Powers); Assert.NotEmpty(c.Passives); Assert.All(c.Powers, p => Assert.False(string.IsNullOrWhiteSpace(p.Name))); });
+        Assert.Equal(Race.All.Count, cat.Races.Count);
+        Assert.Equal(Enum.GetValues<Status>().Length, cat.Statuses.Count);
+        // the passives the engine knows by id all have a name
+        foreach (var f in typeof(PassiveIds).GetFields().Where(f => f.IsLiteral))
+            Assert.Contains(cat.Passives, p => p.Id == (string)f.GetRawConstantValue()!);
+    }
+
+    [Fact]
+    public void Units_in_a_fight_name_things_the_catalog_knows()
+    {
+        var cat = CatalogBuilder.Build();
+        using var e = Fight(1, ask: false);
+        var snap = Wire.Snapshot(e, 1);
+        // every passive on a unit is in the catalog
+        Assert.All(snap.Units.SelectMany(u => u.Passives), id => Assert.Contains(cat.Passives, p => p.Id == id));
+    }
+}

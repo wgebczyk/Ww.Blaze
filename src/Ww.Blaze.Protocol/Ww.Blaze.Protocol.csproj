@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Ww.Blaze.Protocol</RootNamespace>
+  </PropertyGroup>
+
+</Project>

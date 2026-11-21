@@ -1,0 +1,66 @@
+namespace Ww.Blaze.Protocol;
+
+/// <summary>One part of a number: where it came from and how much it added (explain data).</summary>
+public sealed record PartDto(string Source, int Value);
+
+public sealed record DoorDto(string Side, int Offset, int Width);
+
+/// <summary>The field. <paramref name="Rows"/>: one string per row from the top, '.' floor, '#' wall, 'r' rubble. <paramref name="LayoutId"/> names the layout in the content's pool (-1 = not from it).
+/// The wall ring is drawn around the field; <paramref name="Doors"/> are the gaps in it.</summary>
+public sealed record MapDto(int Size, IReadOnlyList<string> Rows, int LayoutId, IReadOnlyList<DoorDto> Doors);
+
+public sealed record DefensesDto(int ArmorClass, int Fortitude, int Reflex, int Will);
+
+public sealed record UnitStatusDto(string Status, int? Source, bool Brief);
+public sealed record UnitOngoingDto(string Kind, int Value, int Source);
+public sealed record UnitBuffDto(string Kind, int Value, int Turns, int Source);
+
+/// <summary>A creature in the fight. <paramref name="Id"/> is its number in the fight (heroes first), used by every command and event;
+/// <paramref name="DefinitionId"/> names it in the catalog.</summary>
+public sealed record UnitDto(int Id, bool IsHero, string DefinitionId, string Name, int Level, Square Pos, int Hp, int MaxHp, bool Alive, bool Bloodied, int Speed, DefensesDto Defenses,
+    IReadOnlyList<string> Passives, IReadOnlyList<UnitStatusDto> Statuses, IReadOnlyList<UnitOngoingDto> Ongoing, IReadOnlyList<UnitBuffDto> Buffs, bool CounterArmed, bool ReactionSpent);
+
+/// <summary>A creature as the fight started (the event's copy of <see cref="UnitDto"/>).</summary>
+public sealed record UnitStartDto(int Id, bool IsHero, string DefinitionId, string Name, Square Pos, int Hp, int MaxHp);
+
+/// <summary>What is left of the current hero's turn.</summary>
+public sealed record TurnDto(int Actor, int SpeedLeft, bool StandardUsed, bool MinorUsed, bool Moved, bool SurgeAvailable);
+
+/// <summary>A reaction that waits for the player (decision D7). Answer with React (same reactor and reaction id) or Decline; an unanswered prompt times out to Decline (M2.8).
+/// <paramref name="Trigger"/>: "attack" (the d20 is in <paramref name="D20"/>), "move" or "damage".</summary>
+public sealed record ReactionPromptDto(int Id, int Reactor, string ReactionId, string Trigger, int? Attacker, int? Target, string? AttackId, int? D20);
+
+public sealed record AuraZoneDto(int Unit, string Aura, string Side, int Radius, IReadOnlyList<Square> Tiles, IReadOnlyList<int> Covered);
+
+// ---- query replies
+
+/// <summary>A square the hero can reach: the cost of the cheapest way and the square it comes from (null at the hero's own square). <paramref name="CanStop"/> false: an ally holds it.</summary>
+public sealed record MoveTileDto(Square Pos, int Cost, Square? From, bool CanStop);
+
+/// <summary>One creature an attack would touch. <paramref name="LineOfSight"/> false: it cannot be seen from the origin, so it is not hit.</summary>
+public sealed record AffectedDto(int Unit, bool LineOfSight, double HitChance, int DamageMin, int DamageMax, int Ongoing, IReadOnlyList<string> Statuses);
+
+/// <summary>One way to aim a power: a target, an origin (blast corner or area centre) or neither (burst).</summary>
+public sealed record PowerOptionDto(int? Target, Square? Origin, bool Valid, IReadOnlyList<AffectedDto> Affected);
+
+/// <summary>A power of the current hero and whether it can be used now (<paramref name="WhyNot"/> names the refusal when not).</summary>
+public sealed record PowerStateDto(string AttackId, string? PowerId, string Name, string Kind, string Usage, bool Minor, bool Usable, string? WhyNot);
+
+// ---- the catalog: display data generated from Content (architecture 4). Behaviour is never in it.
+
+/// <summary>Everything a client shows by name. <paramref name="Version"/> is the hash of the rest: saves and the connection record it, so a client knows when its copy is stale.</summary>
+public sealed record CatalogDto(string Version, IReadOnlyList<CatalogEntryDto> Dungeons, IReadOnlyList<CatalogCreatureDto> Creatures, IReadOnlyList<CatalogClassDto> Classes,
+    IReadOnlyList<CatalogEntryDto> Races, IReadOnlyList<CatalogEntryDto> Statuses, IReadOnlyList<CatalogEntryDto> Passives);
+
+/// <summary>An id with its display name, a one-line description and, where the content has one, a flavour line.</summary>
+public sealed record CatalogEntryDto(string Id, string Name, string Description, string? Flavour = null);
+
+public sealed record CatalogAttackDto(string Id, string? PowerId, string Name, string Kind, string Usage, bool Basic, bool Minor, int? Range, int? Radius, string Description);
+
+/// <summary>A monster or boss. Numbers are the base of its level (levels vary by room, so none are listed here but the dungeon's levels).</summary>
+public sealed record CatalogCreatureDto(string Id, string Name, string Role, string Dungeon, string? Flavour, bool Boss);
+
+/// <summary>A class: its passives by level and its powers.</summary>
+public sealed record CatalogClassDto(string Id, string Name, IReadOnlyList<CatalogPassiveDto> Passives, IReadOnlyList<CatalogAttackDto> Powers);
+
+public sealed record CatalogPassiveDto(int Level, string Id);

@@ -17,7 +17,7 @@ what to do. When a problem is solved, set its status to `solved` with the step a
 | P10 | Creatures have no names or art | M1, M5.7 | open |
 | P11 | Level up comes late in the plan | M3.7, M4 | open |
 | P12 | Static mutable switches in the engine | M2.2, M2.8 | solved 2026-11-20 by `RulesConfig` (M2.2); only the tool-only `Diagnostics.Class` stays static |
-| P13 | Display text and the catalog are needed earlier | M1.6, M2.7 | open |
+| P13 | Display text and the catalog are needed earlier | M1.6, M2.7 | solved 2026-11-21 (minimal catalog, see P26); prose rules text stays in the client string table |
 | P14 | Undesigned screens and buttons | M1.7, M5.8 | open |
 | P15 | Reactions pause the engine mid-action | M2.5 | solved 2026-11-21; see P15 |
 | P16 | Illuminated frames eat space | M1.9, M1.10 | open |
@@ -354,3 +354,14 @@ Namespaces are now `Ww.Blaze.Content` and `Ww.Blaze.Rules`. Behaviour is unchang
 - **Doors (D17):** every layout has four doors of 4 squares, one per side, centred (`BattleMap.Doors`, `Door`, `DoorSide`). The wall ring is outside the 16 × 16 field, so doors change neither playable squares nor line of sight; the client draws the ring (18 × 18).
 - **Entry:** `FightSetup.Entry` (`Encounter.Entry`), West by default. Heroes start on the two squares deep next to that door, nearest the door's middle first; enemies in the far half, never on a hero's square. The west door gives exactly the old spawn squares and the same RNG use, so the golden fights and the class and dungeon reports are unchanged (no re-measure). Other doors are new play space, not measured: re-run the reports if the dungeon map starts using them (M3.1).
 - **Design notes (read 2026-11-21):** the canvas builder notes on the combat boards agree with the engine (one reaction per round, surge 25 %, once per hero, no revive, bosses act twice). The notes sit at the right of each board under "FOR THE BUILDER"; they matter for M2.10 and M5.6, not for the engine.
+
+## P26. M2.7: protocol for combat
+
+**Done (2026-11-21).**
+- **`Ww.Blaze.Protocol`** (references nothing): `ClientMessage` (hello, sandbox start, six commands, four queries) and `ServerMessage` (welcome, command result, refusal, query replies, `CombatSnapshot`, 21 events), each a record with `seq`; JSON is camelCase with a `type` discriminator, nulls left out, source-generated (`ProtocolJson`). Enums are strings on the wire. Client `seq` counts the client's messages; server `seq` counts every server message of the connection (replies carry `replyTo`).
+- **`Ww.Blaze.Server`** (class library for now, M2.8 adds the web host): `Wire` maps engine to wire (`Event`, `Snapshot`, previews, `ToEngine` for commands, `Answer` for queries) and `CatalogBuilder` builds the catalog. It is the only project that sees both sides, as in the architecture.
+- **Snapshot (combat):** map rows with doors and layout id, entry door, round, every unit (HP, statuses, ongoing, buffs, defenses, passives, counter and reaction state), initiative, actor, turn status, pending reaction, surges left, outcome, aura zones. It is the whole state: a reconnect needs no event replay.
+- **Catalog:** dungeons, 44 monsters and 30 bosses (names and flavour from `ContentNames`, copied from names.md), 8 classes with passives and powers, races, statuses, passives. Descriptions are one line made from the content's numbers; `Version` is a hash of the catalog. Prose tips (what a status does in the player's words, the map key) stay in the client's string table (D16).
+- **Engine additions:** `Combatant.StatusList/OngoingList/BuffList/ReactionSpent`, `Encounter.InitiativeOrder`.
+- **Tests:** every message type has a sample (a test fails when a message is added without one), round-trips, and a whole fight is played through JSON; every engine event has a wire event.
+- **Not done:** the JSON Schema and TypeScript generation and the committed-schema drift check of architecture 7.1 wait for the JS client (architecture step 5). Hero names are not in the catalog (units carry the name the engine gives).

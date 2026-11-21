@@ -58,6 +58,9 @@ public sealed partial class Encounter
     /// <summary>The hero whose turn it is and who waits for a command; null when the fight is over.</summary>
     public Combatant? CurrentActor { get { EnsureStarted(); return _current; } }
 
+    /// <summary>Who plays in which order, as creature numbers (fixed when the fight starts).</summary>
+    public IReadOnlyList<int> InitiativeOrder { get { EnsureStarted(); return _order.Select(c => c.Index).ToArray(); } }
+
     public bool IsOver { get { EnsureStarted(); return _outcome is not null; } }
     public Outcome? FightOutcome { get { EnsureStarted(); return _outcome; } }
 
