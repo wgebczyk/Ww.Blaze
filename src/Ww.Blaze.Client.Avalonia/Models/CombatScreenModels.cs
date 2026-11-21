@@ -22,7 +22,8 @@ public sealed record TurnBarModel(
     bool SurgeAvailable,
     int SurgesLeft,
     string? LostTitle = null,
-    string? LostText = null);
+    string? LostText = null,
+    bool MoveAvailable = true);
 
 public sealed record TargetRowModel(string Name, string Text, bool HasLineOfSight);
 
@@ -42,6 +43,14 @@ public sealed record ReactionPromptModel(string HeroName, string ReactionName, s
 /// <summary>The simple result overlay (M2.10) until the real result screens of M3: won or lost, and the way to a new fight.</summary>
 public sealed record FightResultModel(bool Won, string Title, string Text);
 
+public enum InitiativeState { Waiting, Acting, Done }
+
+/// <summary>A creature in the turn order: a hero's letter and tint, or a skull for a creature; waiting, acting now, or already acted this round.</summary>
+public sealed record InitiativeTokenModel(string Letter, string Tint, bool IsHero, InitiativeState State, string Name);
+
+/// <summary>The turn order bar (CombatIlluminated board): the round and the creatures in the order set by initiative.</summary>
+public sealed record InitiativeModel(int Round, IReadOnlyList<InitiativeTokenModel> Tokens);
+
 public sealed record CombatScreenModel(
     int Round,
     string RoomLabel,
@@ -51,4 +60,5 @@ public sealed record CombatScreenModel(
     CombatLogModel Log,
     ReactionPromptModel? Reaction = null,
     FightResultModel? Result = null,
-    string? Notice = null);
+    string? Notice = null,
+    InitiativeModel? Initiative = null);

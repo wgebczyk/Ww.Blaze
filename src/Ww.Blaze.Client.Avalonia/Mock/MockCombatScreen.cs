@@ -60,5 +60,15 @@ public static class MockCombatScreen
         new("Orm", "Iron Counter", "Brann is hit by the Cinder Brute for 15. Orm may strike back at the Brute.");
 
     public static CombatScreenModel Screen(TurnBarCase turn = TurnBarCase.Start, bool withReaction = false) =>
-        new(2, "Barracks", TurnBar(turn), MockCombatGrid.Create(GridMode.Attack), Targets, Log, withReaction ? Reaction : null);
+        new(2, "Barracks", TurnBar(turn), MockCombatGrid.Create(GridMode.Attack), Targets, Log, withReaction ? Reaction : null, Initiative: Initiative);
+
+    public static InitiativeModel Initiative { get; } = new(2,
+    [
+        new InitiativeTokenModel("", "", false, InitiativeState.Done, "Cinder Brute"),
+        new InitiativeTokenModel("O", "#e8833a", true, InitiativeState.Done, "Orm"),
+        new InitiativeTokenModel("I", "#6fb0d6", true, InitiativeState.Acting, "Isolde"),
+        new InitiativeTokenModel("", "", false, InitiativeState.Waiting, "Ash Acolyte"),
+        new InitiativeTokenModel("B", "#e2b857", true, InitiativeState.Waiting, "Brann"),
+        new InitiativeTokenModel("K", "#7fc9a0", true, InitiativeState.Waiting, "Kess"),
+    ]);
 }

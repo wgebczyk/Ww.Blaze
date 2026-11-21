@@ -56,6 +56,9 @@ public sealed class CombatState
 
     /// <summary>The hero who waits for a command (null during a monster's turn or when over).</summary>
     public int? Actor { get; private set; }
+
+    /// <summary>Whose turn it is, hero or creature (for the turn order bar); null before the round's first turn.</summary>
+    public int? TurnOwner { get; private set; }
     public TurnDto? Turn { get; private set; }
     public ReactionPromptDto? Pending { get; private set; }
     public int? SurgesLeft { get; private set; }
@@ -72,7 +75,7 @@ public sealed class CombatState
         var c = new CombatState
         {
             Map = s.Map, Entry = s.Entry, Round = s.Round, Initiative = s.Initiative, Actor = s.Actor, Turn = s.Turn, Pending = s.Pending, SurgesLeft = s.SurgesLeft,
-            Outcome = s.Outcome, Auras = s.Auras, TurnToken = 1
+            Outcome = s.Outcome, Auras = s.Auras, TurnOwner = s.TurnOwner, TurnToken = 1
         };
         foreach (var u in s.Units) c._units[u.Id] = UnitState.From(u);
         return c;
@@ -83,9 +86,10 @@ public sealed class CombatState
     {
         switch (e)
         {
-            case RoundStartedEvent x: Round = x.Round; break;
+            case RoundStartedEvent x: Round = x.Round; TurnOwner = null; break;
             case TurnStartedEvent x:
                 _units[x.Unit].ReactionSpent = false;
+                TurnOwner = x.Unit;
                 Actor = _units[x.Unit].IsHero ? x.Unit : null;
                 Turn = null;
                 if (Actor is not null) TurnToken++;
@@ -107,7 +111,7 @@ public sealed class CombatState
             case BuffAppliedEvent x: _units[x.Unit].Buffs.Add(new UnitBuffDto(x.Kind, x.Value, x.Turns, x.Source)); break;
             case ReactionOfferedEvent x: Pending = x.Prompt; break;
             case ReactionAnsweredEvent x: Pending = null; if (x.Taken && _units.TryGetValue(x.Reactor, out var reactor)) reactor.ReactionSpent = true; break;
-            case FightEndedEvent x: Outcome = x.Outcome; Actor = null; Turn = null; Pending = null; break;
+            case FightEndedEvent x: TurnOwner = null; Outcome = x.Outcome; Actor = null; Turn = null; Pending = null; break;
             // FightStarted (the snapshot carries the same), PowerUsed, AttackRolled and Triggered change nothing the mirror keeps: they are for the animation and the log.
         }
     }

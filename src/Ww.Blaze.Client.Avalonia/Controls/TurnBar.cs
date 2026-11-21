@@ -227,7 +227,7 @@ public sealed class BzTurnBar : UserControl
         row.Children.Add(hero);
         row.Children.Add(chips);
         row.Children.Add(Divider());
-        var moveButton = new BzIconButton(MoveIcon, "turn.movebutton");
+        var moveButton = new BzIconButton(MoveIcon, "turn.movebutton", m.MoveAvailable ? PowerSlotState.Available : PowerSlotState.Used);
         if (actions is not null) moveButton.Clicked += actions.MoveClicked;
         row.Children.Add(moveButton);
         row.Children.Add(Divider());

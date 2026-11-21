@@ -1,3 +1,4 @@
+using global::Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -304,5 +305,100 @@ public class LiveCombatTests
         var g = s.P.BuildGrid();
         Assert.True(Squares(g, CellOverlay.AllyAura).Count + Squares(g, CellOverlay.EnemyAura).Count > 0, "The aura toggle shows no aura squares.");
         Save(s.Window, "live-auras.png");
+    }
+
+    [AvaloniaFact]
+    public async Task The_whole_screen_fits_the_host_with_the_turn_order_on_top_and_the_turn_bar_at_the_bottom()
+    {
+        await using var server = await Start();
+        await using var s = await Open(server, 5, "default", 4);
+        Dispatcher.UIThread.RunJobs(); s.Window.UpdateLayout();
+        var screen = s.View.GetVisualDescendants().OfType<BzCombatScreen>().Single();
+        var bar = screen.Initiative!;
+        var turn = screen.TurnBar;
+        var barTop = bar.TranslatePoint(default, screen)!.Value.Y;
+        var turnBottom = turn.TranslatePoint(new global::Avalonia.Point(0, turn.Bounds.Height), screen)!.Value.Y;
+        Assert.True(barTop < screen.GridControl.TranslatePoint(default, screen)!.Value.Y, "The turn order is above the field.");
+        Assert.True(turnBottom <= 836 + 0.5, $"The turn bar ends at {turnBottom}, past the 836 px screen host.");
+        Assert.True(turnBottom > screen.GridControl.TranslatePoint(default, screen)!.Value.Y + 500, "The turn bar is under the field.");
+    }
+
+    [AvaloniaFact]
+    public async Task The_turn_order_marks_who_acts_and_who_has_acted()
+    {
+        await using var server = await Start();
+        await using var s = await Open(server, 5, "default", 4);
+        var init = s.P.BuildScreen().Initiative!;
+        Assert.Equal(4 + Ww.Blaze.Server.Sandbox.Foes, init.Tokens.Count);
+        Assert.Equal(1, init.Tokens.Count(t => t.State == InitiativeState.Acting));
+        // everyone before the one acting has acted, everyone after waits
+        int at = init.Tokens.ToList().FindIndex(t => t.State == InitiativeState.Acting);
+        Assert.All(init.Tokens.Take(at), t => Assert.Equal(InitiativeState.Done, t.State));
+        Assert.All(init.Tokens.Skip(at + 1), t => Assert.Equal(InitiativeState.Waiting, t.State));
+        Assert.Contains(init.Tokens, t => t.IsHero);
+        Assert.Contains(init.Tokens, t => !t.IsHero);
+
+        s.P.EndTurnClicked();
+        await s.P.WhenIdleAsync();
+        var after = s.P.BuildScreen().Initiative!;
+        Assert.Equal(1, after.Tokens.Count(t => t.State == InitiativeState.Acting));
+    }
+
+    [AvaloniaFact]
+    public async Task Move_is_struck_out_once_the_hero_has_walked_and_attacked()
+    {
+        await using var server = await Start();
+        for (int seed = 1; seed <= 12; seed++)
+        {
+            await using var s = await Open(server, 5, "default", seed);
+            var p = s.P;
+            p.MoveClicked();
+            await p.WhenIdleAsync();
+            var reach = Squares(p.BuildGrid(), CellOverlay.Reach);
+            if (reach.Count == 0) continue;
+            // walk next to the nearest monster, then attack
+            var foes = p.State!.Units.Where(u => !u.IsHero && u.Alive).Select(u => u.Pos).ToList();
+            var best = reach.OrderBy(t => foes.Min(f => Math.Max(Math.Abs(f.X - (t.Col - 1)), Math.Abs(f.Y - (t.Row - 1))))).First();
+            p.TileClicked(best.Col - 1, best.Row - 1);
+            await p.WhenIdleAsync();
+            foreach (var power in p.BuildScreen().TurnBar.Powers.Where(x => x.State == PowerSlotState.Available))
+            {
+                p.PowerClicked(power.Number);
+                await p.WhenIdleAsync();
+                var aim = Squares(p.BuildGrid(), CellOverlay.Reach);
+                if (aim.Count > 0) { p.TileClicked(aim[0].Col - 1, aim[0].Row - 1); await p.WhenIdleAsync(); }
+                if (p.BuildScreen().Targets is { CanConfirm: true }) { p.ConfirmClicked(); await p.WhenIdleAsync(); break; }
+                p.CancelClicked(); p.CancelClicked(); await p.WhenIdleAsync();
+            }
+            var turn = p.BuildScreen().TurnBar;
+            if (turn.Standard != ActionChipState.Used || p.State!.Actor is null) continue;      // the attack did not land in this seed
+            Assert.Equal(ActionChipState.Used, turn.Move);
+            Assert.False(turn.MoveAvailable);
+            p.MoveClicked(); await p.WhenIdleAsync();
+            Assert.Equal(CombatMode.Idle, p.Mode);                                              // the button does nothing
+            return;
+        }
+        Assert.Fail("No seed let the hero walk and attack.");
+    }
+
+    [AvaloniaFact]
+    public async Task A_click_on_a_turn_bar_button_ends_its_tip()
+    {
+        await using var server = await Start();
+        await using var s = await Open(server, 5, "default", 4);
+        Dispatcher.UIThread.RunJobs(); s.Window.UpdateLayout();
+        var screen = s.View.GetVisualDescendants().OfType<BzCombatScreen>().Single();
+        var move = screen.TurnBar.GetVisualDescendants().OfType<BzIconButton>().First();
+        var at = move.TranslatePoint(new global::Avalonia.Point(20, 20), s.Window)!.Value;
+        s.Window.MouseMove(at);
+        await Task.Delay(400);
+        Dispatcher.UIThread.RunJobs();
+        Assert.NotNull(Ww.Blaze.Client.Avalonia.Interaction.Hover.Current);          // the tip shows while the pointer rests there
+        s.Window.MouseDown(at, global::Avalonia.Input.MouseButton.Left);
+        s.Window.MouseUp(at, global::Avalonia.Input.MouseButton.Left);
+        await s.P.WhenIdleAsync();
+        await Task.Delay(300);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Null(Ww.Blaze.Client.Avalonia.Interaction.Hover.Current);             // and is gone after the click and the screen rebuild
     }
 }

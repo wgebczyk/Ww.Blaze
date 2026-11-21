@@ -61,6 +61,9 @@ public sealed partial class Encounter
     /// <summary>Who plays in which order, as creature numbers (fixed when the fight starts).</summary>
     public IReadOnlyList<int> InitiativeOrder { get { EnsureStarted(); return _order.Select(c => c.Index).ToArray(); } }
 
+    /// <summary>The creature whose turn it is, hero or monster (a monster's turn is only visible while a reaction prompt pauses it); null when over.</summary>
+    public int? TurnOwner { get { EnsureStarted(); return _outcome is null && _idx < _order.Length ? _order[_idx].Index : null; } }
+
     public bool IsOver { get { EnsureStarted(); return _outcome is not null; } }
     public Outcome? FightOutcome { get { EnsureStarted(); return _outcome; } }
 

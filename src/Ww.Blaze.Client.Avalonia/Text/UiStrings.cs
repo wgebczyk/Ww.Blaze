@@ -55,6 +55,7 @@ internal static class MockStrings
         Tip("turn.end", "End turn.", null);
         Tip("power.1", "Power 1.", null); Tip("power.2", "Power 2.", null); Tip("power.3", "Power 3, selected.", null); Tip("power.4", "Power 4, used this fight.", null);
         Tip("reaction.once", "Orm has not used his reaction this round.", "Any reaction power counts: using one now means no other reaction until his next turn.");
+        Tip("initiative", "Turn order for this round. Dim with a check: already acted. Orange ring: acting now.", "Heroes and creatures are mixed in one order set by initiative. A boss appears twice because it acts twice.");
         Tip("key.wall", "Wall: blocks movement and sight.", null); Tip("key.door", "Door: where the party enters.", null);
         Tip("key.rubble", "Rubble: costs 2 to cross.", null); Tip("key.reach", "Reach: squares you can walk to.", null);
         Tip("key.area", "Area: squares an attack covers.", null); Tip("key.hatched", "Hatched: no line of sight, or an enemy aura.", null);

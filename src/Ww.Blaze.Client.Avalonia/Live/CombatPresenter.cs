@@ -151,7 +151,7 @@ public sealed class CombatPresenter : ICombatActions
     {
         if (!CanAct) return;
         if (Mode == CombatMode.Move) { CancelClicked(); return; }
-        if (_legal is not { CanMove: true, SpeedLeft: > 0 }) return;
+        if (MoveSpent()) return;
         _ = Run(async () =>
         {
             Notice = null;
@@ -353,7 +353,7 @@ public sealed class CombatPresenter : ICombatActions
         var st = State;
         return new CombatScreenModel(
             st?.Round ?? 1, "Sandbox room", BuildTurnBar(), BuildGrid(), BuildTargets(), new CombatLogModel(_logRound, _log.TakeLast(MaxLogRows).ToArray()),
-            BuildReaction(), BuildResult(), Notice);
+            BuildReaction(), BuildResult(), Notice, BuildInitiative());
     }
 
     private TurnBarModel BuildTurnBar()
@@ -371,8 +371,8 @@ public sealed class CombatPresenter : ICombatActions
         ActionChipState move = used, standard = used, minor = ActionChipState.Unavailable, reaction = hero?.ReactionSpent == true ? used : chipReady;
         if (_legal is { } l)
         {
-            move = l.CanMove && l.SpeedLeft > 0 ? chipReady : used;
             standard = l.Powers.Any(p => !p.Minor && p.Usable) || l.CanSurge ? chipReady : used;
+            move = MoveSpent() ? used : chipReady;
             minor = l.Powers.Any(p => p.Minor) ? (l.Powers.Any(p => p.Minor && p.Usable) ? chipReady : used) : ActionChipState.Unavailable;
             for (int i = 0; i < Math.Min(MaxPowers, l.Powers.Count); i++)
             {
@@ -386,7 +386,31 @@ public sealed class CombatPresenter : ICombatActions
             }
         }
         return new TurnBarModel(hero is null ? "?" : Letter(hero), hero is null || st is null ? "#6a5d4b" : Tint(st, hero), move, standard, minor, reaction, powers,
-            _legal?.CanSurge == true, st?.SurgesLeft ?? 0, lostTitle, lostText);
+            _legal?.CanSurge == true, st?.SurgesLeft ?? 0, lostTitle, lostText, _legal is null || !MoveSpent());
+    }
+
+    /// <summary>The Move action is spent: no speed left, or the hero has walked and then used the standard action (the turn bar strikes Move out and the button is off).</summary>
+    private bool MoveSpent()
+    {
+        if (_legal is not { } l || State is not { } st || st.Actor is not { } a) return true;
+        bool standardLeft = l.Powers.Any(p => !p.Minor && p.Usable) || l.CanSurge;
+        return !l.CanMove || l.SpeedLeft <= 0 || (l.SpeedLeft < st.Unit(a).Speed && !standardLeft);
+    }
+
+    private InitiativeModel? BuildInitiative()
+    {
+        if (State is not { } st || st.Initiative.Count == 0) return null;
+        int owner = st.TurnOwner is { } o ? st.Initiative.ToList().IndexOf(o) : -1;
+        var tokens = new List<InitiativeTokenModel>();
+        for (int i = 0; i < st.Initiative.Count; i++)
+        {
+            var u = st.Unit(st.Initiative[i]);
+            if (!u.Alive) continue;
+            var state = owner < 0 || i > owner ? InitiativeState.Waiting : i == owner ? InitiativeState.Acting : InitiativeState.Done;
+            if (st.IsOver) state = InitiativeState.Waiting;
+            tokens.Add(new InitiativeTokenModel(u.IsHero ? Letter(u) : "", u.IsHero ? Tint(st, u) : "", u.IsHero, state, DisplayName(u.Name)));
+        }
+        return new InitiativeModel(st.Round, tokens);
     }
 
     private ReactionPromptModel? BuildReaction()

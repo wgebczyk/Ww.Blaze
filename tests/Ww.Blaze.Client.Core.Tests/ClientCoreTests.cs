@@ -94,6 +94,7 @@ public sealed class ClientCoreTests
     {
         Assert.Equal(server.Round, mirror.Round);
         Assert.Equal(server.Actor, mirror.Actor);
+        Assert.Equal(server.TurnOwner, mirror.TurnOwner);
         Assert.Equal(server.Pending, mirror.Pending);
         Assert.Equal(server.Outcome, mirror.Outcome);
         Assert.Equal(server.SurgesLeft, mirror.SurgesLeft);

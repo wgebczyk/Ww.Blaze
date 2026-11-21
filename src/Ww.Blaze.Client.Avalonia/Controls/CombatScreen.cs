@@ -222,13 +222,9 @@ public sealed class BzCombatScreen : UserControl
     {
         Model = m;
         Actions = actions;
-        var round = PanelText.Caps($"Round {m.Round}");
-        round.VerticalAlignment = VerticalAlignment.Center;
-        var topRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 14 };
-        topRow.Children.Add(round);
-        TurnBar = new BzTurnBar(m.TurnBar, actions);
-        Grid.SetColumn(TurnBar, 1);
-        topRow.Children.Add(TurnBar);
+        // CombatIlluminated: the turn order bar on top, the field and the panels in the middle, the turn bar at the bottom.
+        TurnBar = new BzTurnBar(m.TurnBar, actions) { Width = BzInitiativeBar.BarWidth };
+        Initiative = m.Initiative is null ? null : new BzInitiativeBar(m.Initiative);
 
         // Grid area: the board's 770 × 626 field, grid at (96, 24) so the room-type marker and the Entrance label fit at its sides.
         var field = new Canvas { Width = 768, Height = 624 };
@@ -253,14 +249,17 @@ public sealed class BzCombatScreen : UserControl
             Content = new Border { Width = 770, Height = 626, Background = ShellRes.Brush("FrameGap"), BorderBrush = ShellRes.Brush("Line"), BorderThickness = new Thickness(1), Child = field },
         };
 
-        var left = new StackPanel { Spacing = 8, Children = { gridFrame, new BzMapKey() } };
+        var left = new StackPanel { Spacing = 6, Children = { gridFrame, new BzMapKey() } };
         var right = new StackPanel { Spacing = 12 };
         if (m.Notice is not null) right.Children.Add(new TextBlock { Text = m.Notice, FontSize = 15, Foreground = ShellRes.Brush("Red"), TextWrapping = TextWrapping.Wrap, Width = 470 });
         if (m.Targets is not null) right.Children.Add(new BzTargetsPanel(m.Targets, actions));
         right.Children.Add(new BzCombatLog(m.Log));
 
         var cols = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18, VerticalAlignment = VerticalAlignment.Top, Children = { left, right } };
-        var body = new StackPanel { Margin = new Thickness(20, 12), Spacing = 10, Children = { topRow, cols } };
+        var body = new StackPanel { Margin = new Thickness(20, 4), Spacing = 6 };
+        if (Initiative is not null) body.Children.Add(Initiative);
+        body.Children.Add(cols);
+        body.Children.Add(TurnBar);
 
         var root = new Grid();
         root.Children.Add(body);
@@ -304,6 +303,7 @@ public sealed class BzCombatScreen : UserControl
     public CombatScreenModel Model { get; }
     public ICombatActions? Actions { get; }
     public BzTurnBar TurnBar { get; }
+    public BzInitiativeBar? Initiative { get; }
     public BzCombatGrid GridControl { get; }
 
     private static Control SideLabel(string text, double x, double y, string colour)

@@ -418,3 +418,9 @@ Namespaces are now `Ww.Blaze.Content` and `Ww.Blaze.Rules`. Behaviour is unchang
 - Surge button shows the pool; a hero's own surge-used state is not mirrored from events.
 - Tests: `LiveCombatTests` (7, real server, headless Avalonia, clicks like a person: a fight played to a win, a defeat, a prompt answered, move and aim previews, auras, keys). Renders land in `renders/live-*.png` of the test output.
 
+**M2.10 test round 1 (2026-11-21), after the first play-through.**
+- **Tooltip stuck after a click:** a click now ends the tip, and the tip stays away until the pointer moves a little (the live screen rebuilds under a resting pointer, which showed the tip again). A control that leaves the screen also ends its tip.
+- **Move still enabled after walking and attacking:** the Move chip is struck out and the Move button goes dim (and does nothing) when no speed is left, or when the hero has walked and the standard action is used. Walking part of the speed and not attacking still allows more walking (the engine's rule).
+- **Turn order bar (new design, CombatIlluminated):** read from the canvas. New layout: turn order bar on top (Round N, creatures in order with chevrons, Hero / Creature legend, tip and details), field and panels in the middle, turn bar at the bottom (full width). Tokens: chamfered 52 px, hero letter or skull, ember ring and glow for the one acting, dimmed with a check once acted, cyan shield or red chevron badge. Built as `BzInitiativeBar`; the mock screen shows the canvas's sample. The snapshot now carries `turnOwner` (whose turn it is, any creature) and the mirror tracks it from turn events. Margins and spacings were tightened by a few pixels so the whole screen fits the 836 px host (a test checks it).
+- **Not done from the design:** a boss appears twice in the turn order (it acts twice); the engine's order lists a creature once, and the protocol does not say who is a boss.
+

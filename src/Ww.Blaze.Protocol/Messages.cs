@@ -122,7 +122,7 @@ public sealed record AuraZonesReply(long Seq, long ReplyTo, IReadOnlyList<AuraZo
 /// <summary>Everything a client needs to draw the fight and to continue with events. <paramref name="Actor"/> is the hero who waits for a command (null during a prompt in a
 /// monster's turn or when the fight is over); <paramref name="Pending"/> is the reaction that waits for an answer.</summary>
 public sealed record CombatSnapshot(long Seq, long ReplyTo, MapDto Map, string Entry, int Round, IReadOnlyList<UnitDto> Units, IReadOnlyList<int> Initiative,
-    int? Actor, TurnDto? Turn, ReactionPromptDto? Pending, int? SurgesLeft, string? Outcome, IReadOnlyList<AuraZoneDto> Auras) : ServerMessage(Seq);
+    int? Actor, TurnDto? Turn, ReactionPromptDto? Pending, int? SurgesLeft, string? Outcome, IReadOnlyList<AuraZoneDto> Auras, int? TurnOwner = null) : ServerMessage(Seq);
 
 // ---- events: ordered facts for the animation and the combat log (architecture 7.4). Creatures are unit ids.
 

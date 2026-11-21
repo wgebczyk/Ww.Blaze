@@ -65,13 +65,45 @@ public static class Hover
             target.PointerExited += OnExit;
             target.GotFocus += OnFocus;
             target.LostFocus += OnLostFocus;
-            target.DetachedFromVisualTree += (_, _) => Hide();
+            target.DetachedFromVisualTree += (_, _) => Release();
+            target.PointerPressed += OnPressed;
+            target.PointerMoved += OnMoved;
+        }
+
+        /// <summary>The target was clicked or left the screen (the live screens rebuild): the tip ends and stays ended until the pointer enters again.</summary>
+        private void Release()
+        {
+            _sm.PointerLeave();
+            _sm.FocusChanged(false);
+            _timer.Stop();
+            Hide();
         }
 
         public void Refresh() => _sm.HasDetails = GetTip(_target) is { } id && UiStrings.Detail(id) is not null;
 
-        private void OnEnter(object? s, PointerEventArgs e) { _sm.PointerEnter(); Start(); }
-        private void OnExit(object? s, PointerEventArgs e) { _sm.PointerLeave(); Update(); }
+        // A click ends the tip, and the tip stays away until the pointer moves a little (the live screens rebuild under a resting pointer).
+        private static Point? _pressedAt;
+        private bool _inside, _began;
+
+        private static bool Suppressed(PointerEventArgs e, Visual target)
+        {
+            if (_pressedAt is not { } at || TopLevel.GetTopLevel(target as Visual) is not { } top) return false;
+            var p = e.GetPosition(top);
+            if (Math.Abs(p.X - at.X) + Math.Abs(p.Y - at.Y) < 3) return true;
+            _pressedAt = null;
+            return false;
+        }
+
+        private void Begin() { _began = true; _sm.PointerEnter(); Start(); }
+        private void OnEnter(object? s, PointerEventArgs e) { _inside = true; if (!Suppressed(e, _target)) Begin(); }
+        private void OnMoved(object? s, PointerEventArgs e) { if (_inside && !_began && !Suppressed(e, _target)) Begin(); }
+        private void OnExit(object? s, PointerEventArgs e) { _inside = false; _began = false; _sm.PointerLeave(); Update(); }
+        private void OnPressed(object? s, PointerPressedEventArgs e)
+        {
+            if (TopLevel.GetTopLevel(_target) is { } top) _pressedAt = e.GetPosition(top);
+            _began = false;
+            Release();
+        }
         private void OnFocus(object? s, RoutedEventArgs e) { _sm.FocusChanged(true); Start(); }
         private void OnLostFocus(object? s, RoutedEventArgs e) { _sm.FocusChanged(false); Update(); }
 
@@ -158,6 +190,8 @@ public static class Hover
             Hide();
             _target.PointerEntered -= OnEnter;
             _target.PointerExited -= OnExit;
+            _target.PointerPressed -= OnPressed;
+            _target.PointerMoved -= OnMoved;
             _target.GotFocus -= OnFocus;
             _target.LostFocus -= OnLostFocus;
             if (_top is not null)

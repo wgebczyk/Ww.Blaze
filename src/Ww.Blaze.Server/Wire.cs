@@ -92,7 +92,7 @@ public static class Wire
         var turn = e.TurnInfo;
         return new P.CombatSnapshot(seq, replyTo, Map(e.Map), EntryName(e.Entry), e.Round, e.Combatants.Select(Unit).ToArray(), e.InitiativeOrder,
             e.CurrentActor?.Index, turn is null ? null : new P.TurnDto(turn.Actor, turn.SpeedLeft, turn.StandardUsed, turn.MinorUsed, turn.Moved, turn.SurgeAvailable),
-            e.PendingReaction is { } p ? Prompt(p) : null, e.Surges?.Left, e.FightOutcome?.ToString(), e.GetAuraZones().Select(Zone).ToArray());
+            e.PendingReaction is { } p ? Prompt(p) : null, e.Surges?.Left, e.FightOutcome?.ToString(), e.GetAuraZones().Select(Zone).ToArray(), e.TurnOwner);
     }
 
     public static P.MovePreviewReply MovePreview(R.MovePreview m, long seq, long replyTo) =>
