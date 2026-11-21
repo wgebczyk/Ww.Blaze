@@ -19,7 +19,7 @@ what to do. When a problem is solved, set its status to `solved` with the step a
 | P12 | Static mutable switches in the engine | M2.2, M2.8 | solved 2026-11-20 by `RulesConfig` (M2.2); only the tool-only `Diagnostics.Class` stays static |
 | P13 | Display text and the catalog are needed earlier | M1.6, M2.7 | open |
 | P14 | Undesigned screens and buttons | M1.7, M5.8 | open |
-| P15 | Reactions pause the engine mid-action | M2.5 | open |
+| P15 | Reactions pause the engine mid-action | M2.5 | solved 2026-11-21; see P15 |
 | P16 | Illuminated frames eat space | M1.9, M1.10 | open |
 | P17 | Fog and unseen neighbours | M3.4 | open |
 | P18 | Tooltip timing differs from Avalonia's tooltips | M1.6 | solved 2026-11-20: own overlay tip (`Hover.Tip`), not Avalonia's ToolTip |
@@ -128,6 +128,14 @@ without rules (D8).
 If the player is asked (D7), a monster's action stops between the attack roll and its effect, waits for an answer, and resumes.
 With a boss's two actions and several heroes able to react, the engine needs a clear pending-input state, and the server needs
 a rule for a client that never answers (reconnect shows the prompt again from the snapshot).
+
+**Solved (2026-11-21, M2.5).** `Encounter.HeroReactions = Ask` (default `Automatic`, the simulator's behaviour, unchanged: golden tests pass).
+- **Gate:** every reaction already went through `Combatant.TryUseReaction` / `TryUseOncePerFightReaction`; they now ask `ReactionGate` after the legality checks (round and fight limits, margin, range) and spend nothing on a decline. Only heroes are asked. Iron Counter (not a round reaction) is asked too (id `iron-counter`); declining it also disarms it.
+- **Pause:** the engine is nested calls, so in ask mode it runs on its own thread (`Encounter.Reactions.cs`), handed over with two semaphores so only one thread runs at a time; no locks. Automatic mode has no thread. Abandoned fights: `Dispose()`.
+- **Pending state:** `PendingReaction` (same prompt on every read, so a reconnect shows it again). While set, `Apply` accepts only `ReactCommand(reactor, reactionId)` or `DeclineCommand`; others get `ReactionPending`; a wrong id gets `BadTarget`; an answer with nothing pending gets `NoReactionPending`. Events `ReactionOffered` and `ReactionAnswered`. `BotCommand()` answers a prompt with a React (what automatic mode does).
+- **Several heroes:** asked one after the other in the engine's order (target first, then allies); the first yes ends the check. A boss's second action prompts again.
+- **Inspire Greatness:** the once-per-fight use is now spent after the reaction is taken, so a decline keeps it (no change when it is taken automatically).
+- **Left open:** the server's rule for a client that never answers (timeout, auto-decline) belongs to M2.8; the snapshot of a prompt is the `ReactionPrompt` record (M2.7). A parked thread lives in memory only: a server restart loses a fight in progress either way. Previews and legal actions do not yet say a prompt is pending. The design board of the prompt (`ReactionPrompt`) is needed in M2.10.
 
 ## P16. Illuminated frames eat space
 

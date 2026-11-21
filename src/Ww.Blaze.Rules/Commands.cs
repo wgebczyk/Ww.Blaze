@@ -43,7 +43,11 @@ public enum Refusal
     NoLineOfSight,
     NoSurge,
     Dazed,
-    NotAllowed
+    NotAllowed,
+    /// <summary>A reaction waits for an answer; only React or Decline are accepted.</summary>
+    ReactionPending,
+    /// <summary>React or Decline without a pending reaction.</summary>
+    NoReactionPending
 }
 
 /// <summary>The answer to a command: accepted with the events it caused (empty unless the fight records events), or refused with a reason.</summary>

@@ -94,6 +94,11 @@ public sealed partial class Encounter
     {
         if (_started) return;
         _started = true;
+        RunEngine(StartFight);
+    }
+
+    private void StartFight()
+    {
         if (Diagnostics.Class is not null && _all.Any(Diagnostics.Tracks)) Diagnostics.Add("fights", 1);
         foreach (var c in _all) c.Initiative = _rng.Next(1, 21) * 100 + _rng.Next(0, 100); // d20, random tiebreak
         _order = _all.OrderByDescending(c => c.Initiative).ToArray();
@@ -189,22 +194,27 @@ public sealed partial class Encounter
     {
         EnsureStarted();
         if (_outcome is not null) return new CommandResult(Refusal.FightOver, []);
+        if (_pending is { } prompt) return Answer(command, prompt);
+        if (command is ReactCommand or DeclineCommand) return new CommandResult(Refusal.NoReactionPending, []);
         if (_current is not { } hero) return new CommandResult(Refusal.NotAHeroTurn, []);
         _pendingFrom = _events.Count;
 
-        Refusal refusal;
+        // The whole command runs as one job: in ask mode it may stop at a reaction prompt and finish after the answer (Answer).
+        Refusal refusal = Refusal.None;
         string? detail = null;
-        switch (command)
+        RunEngine(() =>
         {
-            case MoveCommand m: refusal = DoMove(hero, m, out detail); break;
-            case UsePowerCommand u: refusal = DoPower(hero, u, out detail); break;
-            case UseSurgeCommand s: refusal = DoSurge(hero, s, out detail); break;
-            case EndTurnCommand: refusal = Refusal.None; break;
-            default: refusal = Refusal.NotAllowed; detail = "unknown command"; break;
-        }
+            switch (command)
+            {
+                case MoveCommand m: refusal = DoMove(hero, m, out detail); break;
+                case UsePowerCommand u: refusal = DoPower(hero, u, out detail); break;
+                case UseSurgeCommand s: refusal = DoSurge(hero, s, out detail); break;
+                case EndTurnCommand: refusal = Refusal.None; break;
+                default: refusal = Refusal.NotAllowed; detail = "unknown command"; break;
+            }
+            if (refusal == Refusal.None && (command is EndTurnCommand || !hero.Alive || Check() is not null)) FinishHeroTurn();
+        });
         if (refusal != Refusal.None) return new CommandResult(refusal, [], detail);
-
-        if (command is EndTurnCommand || !hero.Alive || Check() is not null) FinishHeroTurn();
         return new CommandResult(Refusal.None, _recording ? _events.Skip(_pendingFrom).ToArray() : []);
     }
 
@@ -402,6 +412,7 @@ public sealed partial class Encounter
     public Command? BotCommand()
     {
         var c = CurrentActor;
+        if (_pending is { } p) return new ReactCommand(p.Reactor, p.ReactionId);   // the bot takes every reaction it is offered (what automatic mode does)
         if (c is null) return null;
         if (_botQueue.Count == 0) FillBotQueue(c);
         return _botQueue.Dequeue();

@@ -78,6 +78,7 @@ public sealed class Combatant
     {
         if (Config.OneReactionPerRound && _anyReactionRound == Clock.Round) return false;
         if (_reactionRound.TryGetValue(id, out var r) && r == Clock.Round) return false;
+        if (!OfferReaction(id)) return false;   // a player's hero is asked here (M2.5); a decline spends nothing
         _reactionRound[id] = Clock.Round;
         _anyReactionRound = Clock.Round;
         return true;
@@ -85,11 +86,18 @@ public sealed class Combatant
 
     private int _anyReactionRound = -1;
 
+    /// <summary>Asks whoever decides for this creature whether it takes a reaction that is legal now (set by the encounter; null = always yes).</summary>
+    public Func<Combatant, string, bool>? ReactionGate { get; set; }
+    /// <summary>True when the reaction is taken: always for a creature the engine plays, the player's answer for a hero in ask mode.</summary>
+    public bool OfferReaction(string id) => ReactionGate is null || ReactionGate(this, id);
+
     /// <summary>A once-per-fight reaction (Perfect Parry, Last Rite, Encouraging Word): also spends the round's reaction under <see cref="RulesConfig.OneReactionPerRound"/>.</summary>
     public bool TryUseOncePerFightReaction(string id)
     {
         if (Config.OneReactionPerRound && _anyReactionRound == Clock.Round) return false;
-        if (!_usedInFight.Add(id)) return false;
+        if (_usedInFight.Contains(id)) return false;
+        if (!OfferReaction(id)) return false;
+        _usedInFight.Add(id);
         _anyReactionRound = Clock.Round;
         return true;
     }

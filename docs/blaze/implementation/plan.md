@@ -183,7 +183,7 @@ in-process mode.
 | M2.2 | Deterministic, serializable RNG and configuration | done 2026-11-20 |
 | M2.3 | Step engine: commands in, events out | done 2026-11-20 |
 | M2.4 | Previews and legal actions | done 2026-11-21 |
-| M2.5 | Reactions as interrupts | todo |
+| M2.5 | Reactions as interrupts | done 2026-11-21 |
 | M2.6 | Combat maps for play | todo |
 | M2.7 | Protocol for combat | todo |
 | M2.8 | Server: socket, token, session actor | todo |
@@ -408,3 +408,4 @@ it is, then design and build it, or drop it), full combat-log popup (architectur
 | 2026-11-20 | M2.2 done: `Rng` (xoshiro256**, saveable state) and `RulesConfig` replace `System.Random` and the static switches; reports statistically unchanged (problems.md P22). |
 | 2026-11-20 | M2.3 done: stepped `Encounter` (`Create`, `Apply`, `CurrentActor`, `IsOver`, events), hero bot through commands, 2400-fight golden test (problems.md P23). |
 | 2026-11-21 | M2.4 done: `PreviewMove`, `PreviewPower`, `GetLegalActions`, `GetAuraZones` on `Encounter`, fixed layouts for tests (problems.md P24). |
+| 2026-11-21 | M2.5 done: reactions asked of the player (`HeroReactionMode.Ask`, `ReactionPrompt`, `ReactCommand`, `DeclineCommand`), engine parks mid-action (problems.md P15). |

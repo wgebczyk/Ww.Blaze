@@ -121,8 +121,9 @@ public static class Passives
         if (consume)
             foreach (var m in a.Allies())
                 if (m.Has(InspireGreatness) && m.Pos.DistanceTo(a.Pos) <= AllyRange
-                    && (cfg.Inspire is not (InspireMode.Fight or InspireMode.FlatFight) || m.TryUseOncePerFight(InspireGreatness))
-                    && m.TryUseReaction(InspireGreatness))
+                    && (cfg.Inspire is not (InspireMode.Fight or InspireMode.FlatFight) || !m.UsedInFight(InspireGreatness))
+                    && m.TryUseReaction(InspireGreatness)
+                    && (cfg.Inspire is not (InspireMode.Fight or InspireMode.FlatFight) || m.TryUseOncePerFight(InspireGreatness)))
                 { total += cfg.Inspire is InspireMode.Flat or InspireMode.FlatFight ? 5 : Step(m.Def.Level); break; }
         return total;
     }

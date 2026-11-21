@@ -71,7 +71,7 @@ public sealed partial class Encounter
     {
         if (squares.Count < defs.Count) throw new InvalidOperationException($"Map has room for {squares.Count} of {defs.Count} creatures.");
         for (int i = 0; i < defs.Count; i++)
-            _all.Add(new Combatant(defs[i], isHero, squares[i], startHp?[i]) { Field = _all, Clock = _clock, Config = _config, Index = _all.Count });
+            _all.Add(new Combatant(defs[i], isHero, squares[i], startHp?[i]) { Field = _all, Clock = _clock, Config = _config, Index = _all.Count, ReactionGate = OfferReaction });
     }
 
     private Outcome? Check()
@@ -246,6 +246,7 @@ public sealed partial class Encounter
     {
         var from = self.Pos;
         self.Pos = dest;
+        Note("move", self.Index, null);
         if (_recording) Emit(new UnitMoved(self.Index, path ?? PathForEvent(from, dest, self), cost, kind));
         bool shifted = false;
         foreach (var f in _all)
@@ -605,8 +606,9 @@ public sealed partial class Encounter
         }
         if (!reaction && target.CounterArmed)
         {
-            target.DisarmCounter();
-            if (target.Alive && !target.LosesTurn && self.Alive && BasicAttackOf(target) is { } basic && InReach(target, basic, self))
+            target.DisarmCounter();   // fires once: a declined counter is gone too
+            if (target.Alive && !target.LosesTurn && self.Alive && BasicAttackOf(target) is { } basic && InReach(target, basic, self)
+                && target.OfferReaction(IronCounterId))
                 Resolve(target, basic, self, reaction: true);
         }
         return hit;
@@ -618,6 +620,7 @@ public sealed partial class Encounter
         var ctx = new AttackContext(self, target, atk, self.Pos.DistanceTo(target.Pos));
         bool hit = roll == 20 || (roll != 1 && roll + Combatant.AttackRoll(ctx) >= Combatant.DefenseValue(ctx));
         bool deflected = false;
+        Note("attack", self.Index, target.Index, atk.Id, roll);
         if (hit && roll != 20 && Passives.TryDeflect(ctx, Combatant.AttackRoll(ctx) + roll - Combatant.DefenseValue(ctx))) { hit = false; deflected = true; }
         if (_recording) EmitRoll(ctx, roll, hit, deflected);
         if (!hit) { Passives.OnMiss(ctx); return false; }
