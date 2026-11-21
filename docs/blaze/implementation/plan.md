@@ -289,6 +289,7 @@ reconnecting resumes at the last checkpoint.
 essence, loot at stake), commands `MoveToRoom`, `SpendSurges`, `LeaveLevel`, `EnterBoss`; mode machine Dungeon ⇄ Combat →
 LevelResult. A sandbox `StartSandboxLevel` replaces the sandbox encounter for testing. Fog by omission. *Done when:* protocol
 tests pass and a test checks that undiscovered rooms are never sent.
+*Carried over from M2.10:* the turn order bar must show a boss twice (it acts twice, `Def.Actions`). Today the combat snapshot lists each creature once and has no boss flag, and sandbox fights have no bosses. When boss fights first appear here, add the action count to the unit data (and the bar draws that many tokens); see problems.md P29.
 
 **M3.5 Dungeon screen live.** Replace the M1.11 mock view model with a live one: move between rooms, enter fights, spend surges (choice of hero), leave level with the
 loot at stake, boss door progress, rail footer with the surge pool. *Done when:* the user walks a level and fights its rooms.
