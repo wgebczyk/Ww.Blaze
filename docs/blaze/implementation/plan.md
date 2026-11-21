@@ -255,6 +255,7 @@ lost) until M3 brings the real result screens. *Done when:* the user plays a san
 
 **M2.11 End-to-end and review.** Headless client against the real server in a test; the user plays several fights; problems and
 balance surprises are recorded. *Done when:* the user accepts M2.
+*Open rule, raised in the M2.10 test round:* the standard action should be usable as a second move (the hero gives up the attack and walks again). The engine has no such command today (a move spends only speed, and the legal actions and turn bar know one Move chip). Decide it here, before M3 builds on the combat rules: it changes `rules.md`, the engine and legal actions, the Move/Standard chips, and the balance numbers (the simulator's bots never trade an attack for walking, so run the balance check again). See problems.md P29.
 
 ## 5. M3: dungeon level
 
