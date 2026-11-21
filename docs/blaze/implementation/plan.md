@@ -268,7 +268,7 @@ balance surprises are recorded. *Done when:* the user accepts M2.
 | M3.5 | Dungeon screen live | built 2026-11-21 (user play pending, see P36) |
 | M3.6 | Gate boss warning | done 2026-11-21 (canvas 1795285128-4b94); compared by look with the board, see P37 |
 | M3.7 | Level result: cleared and failed | done 2026-11-21 (canvas 1795285128-4b94); compared by look with the boards, see P38 |
-| M3.8 | End-to-end and milestone review | todo |
+| M3.8 | End-to-end and milestone review | built 2026-11-21 (user play-through and acceptance pending, see P39) |
 
 **M3.1 Level generator.** A room graph of 8–12 rooms laid out for the map (problem P7: the simulator level is a list of rooms
 with no layout), the start stairs, the boss room behind a door that opens after 6 cleared rooms, at least 6 fights on every path
@@ -421,3 +421,4 @@ it is, then design and build it, or drop it), full combat-log popup (architectur
 | 2026-11-21 | M3.5 built: live Dungeon screen (`DungeonPresenter`, `LiveDungeonView`, `LiveGameView` swapping Dungeon and Combat by the server's snapshots), click and W, A, S, D to walk, surge picker, two-click Leave level, level-over panel; tested over the real server. The user's play-through is still to do (problems.md P36). |
 | 2026-11-21 | M3.6 done: gate-boss warning (`BzGateBoss`, `BossWarningQuery` / `BossWarningReply`, `EnterBossCmd.Confirmed`, refusal `BossWarning`); shown before a final boss only; the boss shows twice on the initiative bar (problems.md P37). |
 | 2026-11-21 | M3.7 done: level result screens (`BzLevelResult`: cleared in gold, failed in Danger, a left level in gold), no party rail, live numbers from the dungeon snapshot (loot split, boss reward, per-hero new Wounds, cure estimate and visit fee); next step until M4 and M5: Next level or Back to the sandbox. Levels 10, 14, 19, 24 and 30 now always get a final boss in the sandbox (problems.md P38). |
+| 2026-11-21 | M3.8 built: `HeadlessLevelPlayer` plays whole levels over the socket (fog-honest map walk, surges, greedy fights, gate warning, result); end-to-end tests incl. a server stopped and started again mid-level; milestone review written (problems.md P39). Acceptance of M3 waits for the user's play-through. |

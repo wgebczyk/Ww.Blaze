@@ -117,7 +117,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
         if (room is null || room.HasParty) return;
         if (!room.CanEnter)
         {
-            Notice = room.Visibility == "seen" && !snap.BossDoorOpen ? $"This door will not open yet: clear {snap.BossDoorNeeded - snap.RoomsCleared} more rooms." : "That room is not next to you.";
+            Notice = ClosedNotice(snap, room);
             Changed?.Invoke();
             return;
         }
@@ -140,6 +140,13 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
         var reply = await _client.RequestAsync(q => new BossWarningQuery(q));
         if (reply is BossWarningReply warning) _gate = warning;
         else Notice = "The boss room is not ready to enter.";
+    }
+
+    /// <summary>Why a click on a room that cannot be entered does nothing: a room next to the party that stays shut is the boss door (fewer rooms cleared than it needs); any other room is simply not next door.</summary>
+    public static string ClosedNotice(DungeonSnapshot snap, MapRoomDto room)
+    {
+        bool nextDoor = snap.Map.Links.Any(l => (l.A == snap.Here && l.B == room.Id) || (l.B == snap.Here && l.A == room.Id));
+        return nextDoor && !snap.BossDoorOpen ? $"This door will not open yet: clear {snap.BossDoorNeeded - snap.RoomsCleared} more rooms." : "That room is not next to you.";
     }
 
     /// <summary>W, A, S, D: the room next to the party in that direction, if it can be entered.</summary>

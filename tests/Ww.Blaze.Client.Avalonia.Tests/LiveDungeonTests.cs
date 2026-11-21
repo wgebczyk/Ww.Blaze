@@ -13,6 +13,7 @@ using Ww.Blaze.Client.Avalonia.Controls;
 using Ww.Blaze.Client.Avalonia.Live;
 using Ww.Blaze.Client.Avalonia.Models;
 using Ww.Blaze.Client.Core;
+using Ww.Blaze.Protocol;
 using Ww.Blaze.Rules;
 using Ww.Blaze.Server;
 using Xunit;
@@ -542,5 +543,17 @@ public class LiveDungeonTests
         Assert.Equal("Mossgrave Barrows / Level result", m.Breadcrumb);
         Assert.Equal("Mossgrave Barrows / Level result", g.Dungeon.BuildResultTopBar().Breadcrumb);
         Save(g.Window, "level-cleared-final.png");
+    }
+
+    [Fact]
+    public void A_click_on_a_room_that_is_not_next_door_says_so_and_only_the_shut_boss_door_talks_about_clearing_rooms()
+    {
+        MapRoomDto Room(string id, bool visited, bool enter) => new(id, 0, 0, visited ? "easy" : null, visited ? "visited" : "seen", false, false, enter);
+        var rooms = new[] { Room("start", true, false), Room("shut", false, false), Room("far", false, false) };
+        var snap = new Ww.Blaze.Protocol.DungeonSnapshot(1, 0, "map", 5, false, new DungeonMapDto(10, 8, rooms, [new MapLinkDto("start", "shut"), new MapLinkDto("a", "far")]), "start",
+            20, 20, 0, 0, 0, 3, 6, false, [], null);
+        Assert.Equal("This door will not open yet: clear 3 more rooms.", DungeonPresenter.ClosedNotice(snap, rooms[1]));
+        Assert.Equal("That room is not next to you.", DungeonPresenter.ClosedNotice(snap, rooms[2]));
+        Assert.Equal("That room is not next to you.", DungeonPresenter.ClosedNotice(snap with { BossDoorOpen = true }, rooms[1]));
     }
 }
