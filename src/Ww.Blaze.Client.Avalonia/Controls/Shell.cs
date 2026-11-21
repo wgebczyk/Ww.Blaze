@@ -192,6 +192,10 @@ public sealed class AppShell : UserControl
     public const double LogicalWidth = 1600;
     public const double LogicalHeight = 900;
 
+    private readonly Grid _grid;
+    private BzTopBar _topBar;
+    private BzPartyRail _rail;
+
     public AppShell(TopBarModel topBar, PartyRailModel rail)
     {
         ScreenHost = new ContentControl();
@@ -202,12 +206,13 @@ public sealed class AppShell : UserControl
             RowDefinitions = new RowDefinitions($"{BzTopBar.BarHeight},*"),
             ColumnDefinitions = new ColumnDefinitions($"{BzPartyRail.RailWidth},*"),
         };
-        var bar = new BzTopBar(topBar);
-        Grid.SetColumnSpan(bar, 2);
-        grid.Children.Add(bar);
-        var railControl = new BzPartyRail(rail);
-        Grid.SetRow(railControl, 1);
-        grid.Children.Add(railControl);
+        _grid = grid;
+        _topBar = new BzTopBar(topBar);
+        Grid.SetColumnSpan(_topBar, 2);
+        grid.Children.Add(_topBar);
+        _rail = new BzPartyRail(rail);
+        Grid.SetRow(_rail, 1);
+        grid.Children.Add(_rail);
         Grid.SetRow(ScreenHost, 1);
         Grid.SetColumn(ScreenHost, 1);
         grid.Children.Add(ScreenHost);
@@ -220,4 +225,21 @@ public sealed class AppShell : UserControl
     }
 
     public ContentControl ScreenHost { get; }
+
+    /// <summary>Replaces the party rail (the live screens change it as the fight goes on).</summary>
+    public void SetRail(PartyRailModel rail)
+    {
+        _grid.Children.Remove(_rail);
+        _rail = new BzPartyRail(rail);
+        Grid.SetRow(_rail, 1);
+        _grid.Children.Add(_rail);
+    }
+
+    public void SetTopBar(TopBarModel topBar)
+    {
+        _grid.Children.Remove(_topBar);
+        _topBar = new BzTopBar(topBar);
+        Grid.SetColumnSpan(_topBar, 2);
+        _grid.Children.Add(_topBar);
+    }
 }

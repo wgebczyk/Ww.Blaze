@@ -27,7 +27,7 @@ public sealed record TurnBarModel(
 public sealed record TargetRowModel(string Name, string Text, bool HasLineOfSight);
 
 /// <summary>The targeting panel: the creatures in the aimed area with hit chance, or "no line of sight"; Cancel and Confirm.</summary>
-public sealed record TargetsModel(string Heading, IReadOnlyList<TargetRowModel> Rows);
+public sealed record TargetsModel(string Heading, IReadOnlyList<TargetRowModel> Rows, bool CanConfirm = true);
 
 public enum LogTone { Hit, Miss, Hurt, Note, Good }
 
@@ -39,6 +39,9 @@ public sealed record CombatLogModel(int Round, IReadOnlyList<LogRowModel> Rows);
 /// <summary>A reaction the player is asked about (ReactionPrompt board).</summary>
 public sealed record ReactionPromptModel(string HeroName, string ReactionName, string Situation);
 
+/// <summary>The simple result overlay (M2.10) until the real result screens of M3: won or lost, and the way to a new fight.</summary>
+public sealed record FightResultModel(bool Won, string Title, string Text);
+
 public sealed record CombatScreenModel(
     int Round,
     string RoomLabel,
@@ -46,4 +49,6 @@ public sealed record CombatScreenModel(
     CombatGridState Grid,
     TargetsModel? Targets,
     CombatLogModel Log,
-    ReactionPromptModel? Reaction = null);
+    ReactionPromptModel? Reaction = null,
+    FightResultModel? Result = null,
+    string? Notice = null);

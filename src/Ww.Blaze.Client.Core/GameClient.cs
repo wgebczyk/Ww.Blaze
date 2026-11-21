@@ -58,9 +58,20 @@ public sealed class GameClient : IAsyncDisposable
     /// <summary>Registers if needed, opens the socket and says Hello. A snapshot follows in the queue when the server has a fight for this player.</summary>
     public async Task<Welcome> ConnectAsync(CancellationToken ct = default)
     {
-        await CloseSocketAsync();
-        string token = _tokens.Load() ?? await RegisterAsync(ct);
+        try { return await OpenAsync(_tokens.Load() ?? await RegisterAsync(ct), ct); }
+        catch (ServerRefusedException e) when (ReregisterOnBadToken && e.Refusal.Reason == "BadToken")
+        {
+            // The server does not know the stored token (it was restarted with an in-memory store, or the world was reset): start a new player.
+            return await OpenAsync(await RegisterAsync(ct), ct);
+        }
+    }
 
+    /// <summary>When the server refuses the stored token, register again instead of failing (the old world is lost either way). On by default.</summary>
+    public bool ReregisterOnBadToken { get; set; } = true;
+
+    private async Task<Welcome> OpenAsync(string token, CancellationToken ct)
+    {
+        await CloseSocketAsync();
         var ws = new ClientWebSocket();
         await ws.ConnectAsync(new UriBuilder(_http) { Scheme = _http.Scheme == "https" ? "wss" : "ws", Path = "/ws" }.Uri, ct);
         _socket = ws;
@@ -73,6 +84,10 @@ public sealed class GameClient : IAsyncDisposable
         if (reply is Refused r) { await CloseSocketAsync(); throw new ServerRefusedException(r); }
         return Welcome = (Welcome)reply;
     }
+
+    /// <summary>The display catalog (names and one-line descriptions) from the server; its <see cref="CatalogDto.Version"/> is the hash the Welcome also carries.</summary>
+    public async Task<CatalogDto> GetCatalogAsync(CancellationToken ct = default) =>
+        ProtocolJson.ReadCatalog(await _httpClient.GetStringAsync(new Uri(_http, "/catalog"), ct));
 
     /// <summary>Drops the socket and connects again with the same token: the server sends a fresh snapshot (nothing is replayed).</summary>
     public Task<Welcome> ReconnectAsync(CancellationToken ct = default) => ConnectAsync(ct);

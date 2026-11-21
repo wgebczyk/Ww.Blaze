@@ -90,6 +90,15 @@ public sealed class BzIconButton : Control
 
     public PowerSlotState SlotState => _state;
 
+    /// <summary>Raised when the left button is released on the button (not for a used power).</summary>
+    public event Action? Clicked;
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        base.OnPointerReleased(e);
+        if (e.InitialPressMouseButton == MouseButton.Left && _state != PowerSlotState.Used && new Rect(Bounds.Size).Contains(e.GetPosition(this))) Clicked?.Invoke();
+    }
+
     public override void Render(DrawingContext ctx)
     {
         var selected = _state == PowerSlotState.Selected;
@@ -142,6 +151,15 @@ public sealed class BzSurgeButton : Control
     private readonly bool _available;
     private readonly int _left;
 
+    /// <summary>Raised when the left button is released on an available surge button.</summary>
+    public event Action? Clicked;
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        base.OnPointerReleased(e);
+        if (e.InitialPressMouseButton == MouseButton.Left && _available && new Rect(Bounds.Size).Contains(e.GetPosition(this))) Clicked?.Invoke();
+    }
+
     public BzSurgeButton(bool available, int left)
     {
         _available = available;
@@ -182,7 +200,7 @@ public sealed class BzTurnBar : UserControl
     private const string MoveIcon = "M12 3 V21 M3 12 H21 M12 3 L9 6 M12 3 L15 6 M12 21 L9 18 M12 21 L15 18 M3 12 L6 9 M3 12 L6 15 M21 12 L18 9 M21 12 L18 15";
     private const string EndIcon = "M7 3 H17 M7 21 H17 M8 3 V7 L12 12 L16 7 V3 M8 21 V17 L12 12 L16 17 V21";
 
-    public BzTurnBar(TurnBarModel m)
+    public BzTurnBar(TurnBarModel m, ICombatActions? actions = null)
     {
         Model = m;
         Height = 68;
@@ -209,15 +227,25 @@ public sealed class BzTurnBar : UserControl
         row.Children.Add(hero);
         row.Children.Add(chips);
         row.Children.Add(Divider());
-        row.Children.Add(new BzIconButton(MoveIcon, "turn.movebutton"));
+        var moveButton = new BzIconButton(MoveIcon, "turn.movebutton");
+        if (actions is not null) moveButton.Clicked += actions.MoveClicked;
+        row.Children.Add(moveButton);
         row.Children.Add(Divider());
         foreach (var p in m.Powers)
-            row.Children.Add(new BzIconButton(p.IconPath, p.HoverId, p.State, p.Number, p.Sockets, p.SocketsFilled));
+        {
+            var b = new BzIconButton(p.IconPath, p.HoverId, p.State, p.Number, p.Sockets, p.SocketsFilled);
+            if (actions is not null) { int n = p.Number; b.Clicked += () => actions.PowerClicked(n); }
+            row.Children.Add(b);
+        }
 
         var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, VerticalAlignment = VerticalAlignment.Center };
-        right.Children.Add(new BzSurgeButton(m.SurgeAvailable, m.SurgesLeft));
+        var surge = new BzSurgeButton(m.SurgeAvailable, m.SurgesLeft);
+        if (actions is not null) surge.Clicked += actions.SurgeClicked;
+        right.Children.Add(surge);
         right.Children.Add(Divider());
-        right.Children.Add(new BzIconButton(EndIcon, "turn.end", outlined: true));
+        var end = new BzIconButton(EndIcon, "turn.end", outlined: true);
+        if (actions is not null) end.Clicked += actions.EndTurnClicked;
+        right.Children.Add(end);
 
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(12, 0) };
         grid.Children.Add(row);

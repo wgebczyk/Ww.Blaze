@@ -24,6 +24,45 @@ public class BzCombatGrid : Control
     }
 
     public CombatGridState? State { get => GetValue(StateProperty); set => SetValue(StateProperty, value); }
+
+    /// <summary>The square under the pointer as (column, row) of the drawn grid, or null off the grid.</summary>
+    public (int Col, int Row)? SquareAt(Point p)
+    {
+        if (State is not { } s || p.X < 0 || p.Y < 0) return null;
+        int c = (int)(p.X / TileSize), r = (int)(p.Y / TileSize);
+        return c < s.Columns && r < s.Rows ? (c, r) : null;
+    }
+
+    /// <summary>Raised with the square (drawn grid coordinates) the left button went down on.</summary>
+    public event Action<int, int>? SquarePressed;
+
+    /// <summary>Raised when the pointer moves to another square, or off the grid (null).</summary>
+    public event Action<(int Col, int Row)?>? SquareHovered;
+
+    private (int, int)? _hovered;
+
+    protected override void OnPointerPressed(global::Avalonia.Input.PointerPressedEventArgs e)
+    {
+        base.OnPointerPressed(e);
+        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed && SquareAt(e.GetPosition(this)) is { } sq) SquarePressed?.Invoke(sq.Col, sq.Row);
+    }
+
+    protected override void OnPointerMoved(global::Avalonia.Input.PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        var sq = SquareAt(e.GetPosition(this));
+        if (sq == _hovered) return;
+        _hovered = sq;
+        SquareHovered?.Invoke(sq);
+    }
+
+    protected override void OnPointerExited(global::Avalonia.Input.PointerEventArgs e)
+    {
+        base.OnPointerExited(e);
+        if (_hovered is null) return;
+        _hovered = null;
+        SquareHovered?.Invoke(null);
+    }
     public double TileSize { get => GetValue(TileSizeProperty); set => SetValue(TileSizeProperty, value); }
 
     protected override Size MeasureOverride(Size available) =>
@@ -233,11 +272,11 @@ public class BzCombatGrid : Control
     {
         var side = a.BurstSize * T;
         var burst = new Rect((a.BurstCol - a.BurstSize / 2) * T, (a.BurstRow - a.BurstSize / 2) * T, side, side);
-        ctx.DrawRectangle(null, new Pen(new SolidColorBrush(Ember), 2, new DashStyle([4, 4], 0)), burst);
+        if (a.BurstSize > 0) ctx.DrawRectangle(null, new Pen(new SolidColorBrush(Ember), 2, new DashStyle([4, 4], 0)), burst);
         var dash = new Pen(new SolidColorBrush(Text), Math.Max(2, 3 * k), new DashStyle([8.0 / 3, 6.0 / 3], 0), PenLineCap.Round);
         ctx.DrawLine(dash, Center(a.FromCol, a.FromRow, T), Center(a.ToCol, a.ToRow, T));
-        DrawChip(ctx, a.HitChance, new Point((a.FromCol + 3) * T - 4 * k, (a.FromRow) * T - 26 * k), Ember, Dark, 48, k);
-        DrawChip(ctx, a.NoLosText, new Point(a.NoLosCol * T - 4 * k, a.NoLosRow * T + 4 * k), Red, Dark, 56, k);
+        if (!string.IsNullOrEmpty(a.HitChance)) DrawChip(ctx, a.HitChance, new Point((a.FromCol + 3) * T - 4 * k, (a.FromRow) * T - 26 * k), Ember, Dark, 48, k);
+        if (!string.IsNullOrEmpty(a.NoLosText)) DrawChip(ctx, a.NoLosText, new Point(a.NoLosCol * T - 4 * k, a.NoLosRow * T + 4 * k), Red, Dark, 56, k);
     }
 
     private static Point Center(int c, int r, double T) => new(c * T + T / 2, r * T + T / 2);

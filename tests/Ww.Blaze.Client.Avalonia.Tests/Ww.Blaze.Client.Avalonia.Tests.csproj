@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Ww.Blaze.Client.Avalonia\Ww.Blaze.Client.Avalonia.csproj" />
+    <ProjectReference Include="..\..\src\Ww.Blaze.Server\Ww.Blaze.Server.csproj" />
   </ItemGroup>
 
 </Project>

@@ -167,6 +167,6 @@ public static class Passives
     {
         var t = c.Target;
         if (c.Attack.Kind == AttackKind.Melee && t.Has(Riposte) && t.TryUseReaction(Riposte))
-            c.Attacker.TakeDamage(Step(t.Def.Level), t);
+            c.Attacker.TakeDamageNoted(Step(t.Def.Level), t, Riposte);
     }
 }

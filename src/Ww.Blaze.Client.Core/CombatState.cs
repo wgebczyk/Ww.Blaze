@@ -14,6 +14,9 @@ public sealed class UnitState
     public int Hp { get; set; }
     public int MaxHp { get; init; }
     public bool Alive { get; set; }
+
+    /// <summary>The hero's reaction for the round is spent (set by a taken reaction, cleared when their next turn starts).</summary>
+    public bool ReactionSpent { get; set; }
     public bool Bloodied => Alive && Hp * 2 <= MaxHp;
     public int Speed { get; init; }
     public DefensesDto Defenses { get; init; } = new(0, 0, 0, 0);
@@ -27,7 +30,7 @@ public sealed class UnitState
         var s = new UnitState
         {
             Id = u.Id, IsHero = u.IsHero, DefinitionId = u.DefinitionId, Name = u.Name, Level = u.Level, Pos = u.Pos, Hp = u.Hp, MaxHp = u.MaxHp, Alive = u.Alive,
-            Speed = u.Speed, Defenses = u.Defenses, Passives = u.Passives
+            Speed = u.Speed, Defenses = u.Defenses, Passives = u.Passives, ReactionSpent = u.ReactionSpent
         };
         s.Statuses.AddRange(u.Statuses.Select(x => x.Status));
         s.Ongoing.AddRange(u.Ongoing.Select(o => (o.Kind, o.Value)));
@@ -82,6 +85,7 @@ public sealed class CombatState
         {
             case RoundStartedEvent x: Round = x.Round; break;
             case TurnStartedEvent x:
+                _units[x.Unit].ReactionSpent = false;
                 Actor = _units[x.Unit].IsHero ? x.Unit : null;
                 Turn = null;
                 if (Actor is not null) TurnToken++;
@@ -102,7 +106,7 @@ public sealed class CombatState
             case OngoingEndedEvent x: _units[x.Unit].Ongoing.RemoveAll(o => o.Kind == x.Kind); break;
             case BuffAppliedEvent x: _units[x.Unit].Buffs.Add(new UnitBuffDto(x.Kind, x.Value, x.Turns, x.Source)); break;
             case ReactionOfferedEvent x: Pending = x.Prompt; break;
-            case ReactionAnsweredEvent: Pending = null; break;
+            case ReactionAnsweredEvent x: Pending = null; if (x.Taken && _units.TryGetValue(x.Reactor, out var reactor)) reactor.ReactionSpent = true; break;
             case FightEndedEvent x: Outcome = x.Outcome; Actor = null; Turn = null; Pending = null; break;
             // FightStarted (the snapshot carries the same), PowerUsed, AttackRolled and Triggered change nothing the mirror keeps: they are for the animation and the log.
         }

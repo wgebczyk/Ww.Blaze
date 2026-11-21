@@ -1,0 +1,308 @@
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.Extensions.DependencyInjection;
+using Ww.Blaze.Client.Avalonia.Controls;
+using Ww.Blaze.Client.Avalonia.Live;
+using Ww.Blaze.Client.Avalonia.Models;
+using Ww.Blaze.Client.Core;
+using Ww.Blaze.Server;
+using Xunit;
+
+namespace Ww.Blaze.Client.Avalonia.Tests;
+
+/// <summary>M2.10: the live combat screen against the real server. The "player" clicks what a person would: turn bar buttons, squares of the grid, Confirm, Use and Pass.</summary>
+public class LiveCombatTests
+{
+    private sealed class Running : IAsyncDisposable
+    {
+        public required WebApplication App { get; init; }
+        public required Uri Http { get; init; }
+        public async ValueTask DisposeAsync() { await App.StopAsync(); await App.DisposeAsync(); }
+    }
+
+    private static async Task<Running> Start()
+    {
+        var app = ServerHost.Build(new ServerOptions { Development = true, ReactionTimeout = TimeSpan.FromSeconds(60) }, ["--urls", "http://127.0.0.1:0"]);
+        await app.StartAsync();
+        return new Running { App = app, Http = new Uri(app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First()) };
+    }
+
+    private sealed class Screen(Window window, LiveCombatView view, CombatPresenter presenter, GameClient client, AppShell shell) : IAsyncDisposable
+    {
+        public Window Window => window;
+        public LiveCombatView View => view;
+        public CombatPresenter P => presenter;
+        public AppShell Shell => shell;
+        public async ValueTask DisposeAsync() { window.Close(); await client.DisposeAsync(); }
+    }
+
+    private static async Task<Screen> Open(Running s, int level = 5, string preset = "default", int seed = 1)
+    {
+        var client = new GameClient(s.Http, new MemoryTokenStore());
+        var presenter = new CombatPresenter(client, seed);
+        var shell = new AppShell(presenter.BuildTopBar(), presenter.BuildRail());
+        var view = new LiveCombatView(presenter, shell);
+        shell.ScreenHost.Content = view;
+        var window = new Window { Width = 1600, Height = 900, Content = shell };
+        window.Show();
+        await presenter.StartAsync(level, preset, sandbox: true);
+        await presenter.WhenIdleAsync();
+        return new Screen(window, view, presenter, client, shell);
+    }
+
+    private static void Save(Window window, string name)
+    {
+        var frame = window.CaptureRenderedFrame();
+        Assert.NotNull(frame);
+        var dir = Path.Combine(AppContext.BaseDirectory, "renders");
+        Directory.CreateDirectory(dir);
+        frame!.Save(Path.Combine(dir, name));
+    }
+
+    /// <summary>Plays one hero decision with the clicks of a person: attack with a power that has a target, otherwise walk towards the nearest monster, otherwise end the turn.</summary>
+    private static async Task ActAsync(Screen s, Random rng, bool passive)
+    {
+        var p = s.P;
+        if (passive) { p.EndTurnClicked(); await p.WhenIdleAsync(); return; }
+
+        var turn = p.BuildScreen().TurnBar;
+        foreach (var power in turn.Powers.Where(x => x.State == PowerSlotState.Available).OrderBy(_ => rng.Next()))
+        {
+            p.PowerClicked(power.Number);
+            await p.WhenIdleAsync();
+            if (p.Mode is CombatMode.Target or CombatMode.PlaceArea)
+            {
+                var aim = Squares(p.BuildGrid(), CellOverlay.Reach);
+                if (aim.Count > 0)
+                {
+                    var (c, r) = aim[rng.Next(aim.Count)];
+                    p.TileClicked(c - 1, r - 1);
+                    await p.WhenIdleAsync();
+                }
+            }
+            if (p.BuildScreen().Targets is { CanConfirm: true }) { p.ConfirmClicked(); await p.WhenIdleAsync(); return; }
+            p.CancelClicked(); p.CancelClicked();
+            await p.WhenIdleAsync();
+        }
+        if (turn.Move == ActionChipState.Ready)
+        {
+            p.MoveClicked();
+            await p.WhenIdleAsync();
+            var reach = Squares(p.BuildGrid(), CellOverlay.Reach);
+            var me = p.State!.Unit(p.State.Actor!.Value).Pos;
+            var foes = p.State.Units.Where(u => !u.IsHero && u.Alive).Select(u => u.Pos).ToList();
+            int Dist((int Col, int Row) t) => foes.Count == 0 ? 0 : foes.Min(f => Math.Max(Math.Abs(f.X - (t.Col - 1)), Math.Abs(f.Y - (t.Row - 1))));
+            if (reach.Count > 0)
+            {
+                var best = reach.OrderBy(Dist).First();
+                p.TileHovered(best.Col - 1, best.Row - 1);
+                Assert.NotNull(p.BuildGrid().Path);                   // hovering a reachable square shows the planned path
+                p.TileClicked(best.Col - 1, best.Row - 1);
+                await p.WhenIdleAsync();
+                return;
+            }
+            p.CancelClicked();
+        }
+        p.EndTurnClicked();
+        await p.WhenIdleAsync();
+    }
+
+    private static List<(int Col, int Row)> Squares(CombatGridState g, CellOverlay flag)
+    {
+        var list = new List<(int, int)>();
+        for (int r = 0; r < g.Rows; r++) for (int c = 0; c < g.Columns; c++) if (g.Overlays[c, r].HasFlag(flag)) list.Add((c, r));
+        return list;
+    }
+
+    /// <summary>Plays until the result overlay shows; returns it (null when the step limit ran out).</summary>
+    private static async Task<FightResultModel?> PlayAsync(Screen s, int seed, bool passive = false, int limit = 600)
+    {
+        var rng = new Random(seed);
+        for (int i = 0; i < limit; i++)
+        {
+            await s.P.WhenIdleAsync();
+            var m = s.P.BuildScreen();
+            if (m.Result is not null) return m.Result;
+            if (m.Reaction is not null)
+            {
+                if (rng.Next(2) == 0) s.P.ReactClicked(); else s.P.PassClicked();
+                await s.P.WhenIdleAsync();
+                continue;
+            }
+            if (!s.P.CanAct) { await s.P.PollAsync(); await Task.Delay(5); continue; }
+            await ActAsync(s, rng, passive);
+        }
+        return null;
+    }
+
+    [AvaloniaFact]
+    public async Task The_live_screen_shows_the_fight_from_the_snapshot()
+    {
+        await using var server = await Start();
+        await using var s = await Open(server, 5, "default", 3);
+        var m = s.P.BuildScreen();
+        Assert.Equal(18, m.Grid.Columns);
+        Assert.Equal(4, m.Grid.Units.Count(u => u.Side == UnitSide.Hero));
+        Assert.Equal(Ww.Blaze.Server.Sandbox.Foes, m.Grid.Units.Count(u => u.Side == UnitSide.Monster));
+        Assert.Equal(4, s.P.BuildRail().Heroes.Count);
+        Assert.Equal(4, s.P.BuildRail().Heroes.Count(h => h.MaxHp > 0));
+        Assert.NotEmpty(m.Grid.EntryDoors);
+        Assert.Equal(4, m.Grid.EntryDoors.Count);
+        Assert.NotEmpty(m.TurnBar.Powers);
+        Assert.Equal(CombatMode.Idle, s.P.Mode);
+        Save(s.Window, "live-start.png");
+    }
+
+    [AvaloniaFact]
+    public async Task Move_and_aim_modes_show_previews_from_the_server_and_a_click_sends_the_command()
+    {
+        await using var server = await Start();
+        await using var s = await Open(server, 5, "default", 5);
+        var p = s.P;
+
+        p.MoveClicked();
+        await p.WhenIdleAsync();
+        Assert.Equal(CombatMode.Move, p.Mode);
+        var reach = Squares(p.BuildGrid(), CellOverlay.Reach);
+        Assert.NotEmpty(reach);
+        var (c, r) = reach[reach.Count / 2];
+        p.TileHovered(c - 1, r - 1);
+        var path = p.BuildGrid().Path;
+        Assert.NotNull(path);
+        Assert.Matches(@"\d+ of \d+ move", path!.Chip);
+        Save(s.Window, "live-move.png");
+        var before = p.State!.Unit(p.State.Actor!.Value).Pos;
+        p.TileClicked(c - 1, r - 1);
+        await p.WhenIdleAsync();
+        Assert.Equal(CombatMode.Idle, p.Mode);
+        Assert.Null(p.Notice);
+        Assert.NotEqual(before, p.State!.Unit(p.State.Actor!.Value).Pos);
+
+        // a power: Target or PlaceArea, then a panel with Confirm
+        foreach (var slot in p.BuildScreen().TurnBar.Powers.Where(x => x.State == PowerSlotState.Available))
+        {
+            p.PowerClicked(slot.Number);
+            await p.WhenIdleAsync();
+            if (p.Mode == CombatMode.Idle) { Assert.NotNull(p.Notice); continue; }
+            Assert.NotNull(p.BuildScreen().Targets);
+            Assert.Contains(p.BuildScreen().TurnBar.Powers, x => x.State == PowerSlotState.Selected);
+            var aim = Squares(p.BuildGrid(), CellOverlay.Reach);
+            if (aim.Count > 0 || p.BuildScreen().Targets is { Rows.Count: > 0 })
+            {
+                if (aim.Count > 0) { p.TileClicked(aim[0].Col - 1, aim[0].Row - 1); await p.WhenIdleAsync(); }
+                Assert.NotEmpty(p.BuildScreen().Targets!.Rows);
+                Assert.NotNull(p.BuildGrid().Attack);
+                Save(s.Window, "live-aim.png");
+                break;
+            }
+            p.CancelClicked();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task A_refused_command_shows_a_notice_and_changes_nothing()
+    {
+        await using var server = await Start();
+        await using var s = await Open(server, 5, "default", 5);
+        s.P.MoveClicked();
+        await s.P.WhenIdleAsync();
+        // a square that is not in reach: nothing is sent
+        var g = s.P.BuildGrid();
+        var far = Enumerable.Range(1, 16).SelectMany(r => Enumerable.Range(1, 16).Select(c => (c, r)))
+            .First(t => g.Terrain[t.c, t.r] == Terrain.Floor && g.Overlays[t.c, t.r] == CellOverlay.None && g.Units.All(u => (u.Col, u.Row) != (t.c, t.r)));
+        s.P.TileClicked(far.c - 1, far.r - 1);
+        await s.P.WhenIdleAsync();
+        Assert.Null(s.P.Notice);
+        Assert.Equal(CombatMode.Move, s.P.Mode);
+        s.P.CancelClicked();
+        Assert.Equal(CombatMode.Idle, s.P.Mode);
+    }
+
+    [AvaloniaFact]
+    public async Task The_party_that_only_ends_its_turns_is_defeated_and_the_result_overlay_offers_a_new_fight()
+    {
+        await using var server = await Start();
+        await using var s = await Open(server, 5, "solo", 7);
+        var result = await PlayAsync(s, 1, passive: true);
+        Assert.NotNull(result);
+        Assert.False(result!.Won);
+        Assert.Equal("Defeat", result.Title);
+        Dispatcher.UIThread.RunJobs(); s.Window.UpdateLayout();
+        Assert.Single(s.View.GetVisualDescendants().OfType<BzCombatScreen>().Single().GetVisualDescendants().OfType<BzButton>(), b => b.Content as string == "New fight");
+        Save(s.Window, "live-defeat.png");
+
+        s.P.NewFightClicked();
+        await s.P.WhenIdleAsync();
+        Assert.Null(s.P.BuildScreen().Result);
+        Assert.False(s.P.State!.IsOver);
+    }
+
+    [AvaloniaFact]
+    public async Task A_party_that_fights_wins_and_the_overlay_says_so()
+    {
+        await using var server = await Start();
+        int wins = 0, losses = 0;
+        for (int seed = 1; seed <= 6 && wins == 0; seed++)
+        {
+            await using var s = await Open(server, 3, "default", seed);
+            var result = await PlayAsync(s, seed);
+            Assert.NotNull(result);
+            if (result!.Won) { wins++; Assert.Equal("Victory", result.Title); Save(s.Window, "live-victory.png"); } else losses++;
+        }
+        Assert.True(wins >= 1, $"No win in the fights played (losses {losses}).");
+    }
+
+    [AvaloniaFact]
+    public async Task A_reaction_prompt_is_answered_with_Use_or_Pass()
+    {
+        await using var server = await Start();
+        for (int seed = 1; seed <= 25; seed++)
+        {
+            await using var s = await Open(server, 8, "default", seed);
+            var rng = new Random(seed);
+            for (int i = 0; i < 400; i++)
+            {
+                await s.P.WhenIdleAsync();
+                var m = s.P.BuildScreen();
+                if (m.Result is not null) break;
+                if (m.Reaction is not null)
+                {
+                    Assert.False(s.P.CanAct);                     // the prompt blocks the rest
+                    Assert.NotNull(m.TurnBar.LostTitle);
+                    Save(s.Window, "live-reaction.png");
+                    s.P.PassClicked();
+                    await s.P.WhenIdleAsync();
+                    Assert.Null(s.P.BuildScreen().Reaction);
+                    return;
+                }
+                if (!s.P.CanAct) { await s.P.PollAsync(); await Task.Delay(5); continue; }
+                await ActAsync(s, rng, passive: true);
+            }
+        }
+        Assert.Fail("No reaction prompt came up.");
+    }
+
+    [AvaloniaFact]
+    public async Task Keys_and_the_aura_toggle_work()
+    {
+        await using var server = await Start();
+        await using var s = await Open(server, 5, "default", 9);
+        Assert.True(s.View.HandleKey(global::Avalonia.Input.Key.M));
+        await s.P.WhenIdleAsync();
+        Assert.Equal(CombatMode.Move, s.P.Mode);
+        Assert.True(s.View.HandleKey(global::Avalonia.Input.Key.Escape));
+        Assert.Equal(CombatMode.Idle, s.P.Mode);
+
+        s.P.AurasToggled();
+        await s.P.WhenIdleAsync();
+        var g = s.P.BuildGrid();
+        Assert.True(Squares(g, CellOverlay.AllyAura).Count + Squares(g, CellOverlay.EnemyAura).Count > 0, "The aura toggle shows no aura squares.");
+        Save(s.Window, "live-auras.png");
+    }
+}

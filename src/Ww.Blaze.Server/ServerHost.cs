@@ -19,6 +19,13 @@ public sealed class SessionHub(ServerOptions options, ILoggerFactory logs)
     public Task StopAllAsync() => Task.WhenAll(_sessions.Values.Select(s => s.StopAsync()));
 }
 
+/// <summary>Stops every session actor when the host stops (no blocking: the host awaits it).</summary>
+public sealed class SessionShutdown(SessionHub hub) : IHostedService
+{
+    public Task StartAsync(CancellationToken ct) => Task.CompletedTask;
+    public Task StopAsync(CancellationToken ct) => hub.StopAllAsync();
+}
+
 /// <summary>The web host: <c>GET /health</c>, <c>POST /register</c> (a device token), <c>GET /catalog</c>, and the <c>/ws</c> socket (architecture 6 and 7).</summary>
 public static class ServerHost
 {
@@ -28,6 +35,7 @@ public static class ServerHost
         builder.Services.AddSingleton(options);
         builder.Services.AddSingleton(store ?? new MemorySaveStore());
         builder.Services.AddSingleton<SessionHub>();
+        builder.Services.AddHostedService<SessionShutdown>();
         var app = builder.Build();
         app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(20) });
 
@@ -36,7 +44,6 @@ public static class ServerHost
         app.MapGet("/catalog", () => Results.Text(ProtocolJson.Write(CatalogBuilder.Build()), "application/json"));
         app.Map("/ws", (HttpContext ctx, ISaveStore s, SessionHub hub) => Socket(ctx, s, hub, options));
 
-        app.Lifetime.ApplicationStopping.Register(() => app.Services.GetRequiredService<SessionHub>().StopAllAsync().GetAwaiter().GetResult());
         return app;
     }
 

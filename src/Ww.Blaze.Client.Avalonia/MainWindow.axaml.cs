@@ -1,23 +1,50 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Ww.Blaze.Client.Avalonia.Controls;
+using Ww.Blaze.Client.Avalonia.Live;
 using Ww.Blaze.Client.Avalonia.Mock;
+using Ww.Blaze.Client.Core;
 
 namespace Ww.Blaze.Client.Avalonia;
 
 public partial class MainWindow : Window
 {
-    public MainWindow()
+    private LiveCombatView? _live;
+
+    public MainWindow() : this(Environment.GetCommandLineArgs()) { }
+
+    /// <summary>
+    /// Arguments: <c>--server=http://localhost:5080</c> plays a live sandbox fight on that server (started with <c>--dev</c>); also <c>--level=5</c>, <c>--preset=default|duo|solo</c> and
+    /// <c>--playback=ms</c> (time between events, 150 by default). <c>--screen=dungeon</c> shows the Dungeon mock. Without <c>--server</c> the M1 mock screens show.
+    /// </summary>
+    public MainWindow(string[] args)
     {
         InitializeComponent();
-        var dungeon = Environment.GetCommandLineArgs().Contains("--screen=dungeon");
-        Shell = dungeon
-            ? new AppShell(MockShell.TopBar, MockShell.Rail())
-            : new AppShell(MockCombatScreen.TopBar, MockCombatScreen.Rail());
-        // M1 shows one mock screen at a time: Combat by default, Dungeon with --screen=dungeon (the flow between them comes with M3).
-        Shell.ScreenHost.Content = dungeon ? new BzDungeonScreen(MockDungeon.Screen()) : new BzCombatScreen(MockCombatScreen.Screen());
+        string? Arg(string name) => args.FirstOrDefault(a => a.StartsWith("--" + name + "=", StringComparison.Ordinal))?[(name.Length + 3)..];
+
+        if (Arg("server") is { } server)
+        {
+            var client = new GameClient(new Uri(server), new FileTokenStore());
+            var presenter = new CombatPresenter(client) { Playback = TimeSpan.FromMilliseconds(int.TryParse(Arg("playback"), out var ms) ? ms : 150) };
+            Shell = new AppShell(presenter.BuildTopBar(), presenter.BuildRail());
+            _live = new LiveCombatView(presenter, Shell);
+            Shell.ScreenHost.Content = _live;
+            KeyDown += (_, e) => e.Handled = _live.HandleKey(e.Key);
+            Opened += (_, _) => _ = presenter.StartAsync(int.TryParse(Arg("level"), out var lv) ? lv : 5, Arg("preset") ?? "default", sandbox: true);
+            Closing += (_, _) => _ = client.DisposeAsync();
+        }
+        else
+        {
+            var dungeon = args.Contains("--screen=dungeon");
+            Shell = dungeon
+                ? new AppShell(MockShell.TopBar, MockShell.Rail())
+                : new AppShell(MockCombatScreen.TopBar, MockCombatScreen.Rail());
+            // Without a server the M1 mock screens show: Combat by default, Dungeon with --screen=dungeon.
+            Shell.ScreenHost.Content = dungeon ? new BzDungeonScreen(MockDungeon.Screen()) : new BzCombatScreen(MockCombatScreen.Screen());
+        }
         Content = Shell;
     }
 
-    /// <summary>Top bar, party rail and the screen host (empty until the Combat and Dungeon screens, M1.9 and M1.11).</summary>
+    /// <summary>Top bar, party rail and the screen host.</summary>
     public AppShell Shell { get; }
 }

@@ -1,0 +1,514 @@
+using Ww.Blaze.Client.Avalonia.Controls;
+using Ww.Blaze.Client.Avalonia.Interaction;
+using Ww.Blaze.Client.Avalonia.Models;
+using Ww.Blaze.Client.Avalonia.Text;
+using Ww.Blaze.Client.Core;
+using Ww.Blaze.Protocol;
+
+namespace Ww.Blaze.Client.Avalonia.Live;
+
+/// <summary>Which part of a turn the player is in (plan M2.10): nothing chosen, picking a square to walk to, picking the target of a power, or picking where an area goes.</summary>
+public enum CombatMode { Idle, Move, Target, PlaceArea }
+
+/// <summary>
+/// The live combat screen's logic: it turns what <c>Client.Core</c> mirrors into the plain models the controls draw, and the player's clicks into commands
+/// (architecture 8: view models depend on Client.Core, never on the socket). It holds no rules: what is legal and what an attack would do come from the server's
+/// legal-actions and preview answers; hovering a square only looks into the answer already received.
+/// <para>Rhythm: every action goes through <see cref="Run"/> (one at a time); after a command the presenter asks for the legal actions, which flushes the events the command
+/// caused, plays them one by one (with <see cref="Playback"/> between, for the animation) and then shows the new state of the turn.</para>
+/// </summary>
+public sealed class CombatPresenter : ICombatActions
+{
+    private static readonly string[] Tints = ["#e2b857", "#6fb0d6", "#7fc9a0", "#d98fc7", "#c9a27f", "#9a8fe0"];
+    private const string IconMelee = "M4 20 L16 8 M14 4 V10 M11 7 H17 M19 14 V18 M17 16 H21";
+    private const string IconRanged = "M4 20 C10 22 12 14 18 16 C22 17 22 10 20 7 M20 7 L17 9 M20 7 L22 10";
+    private const string IconArea = "M12 3 V8 M12 16 V21 M3 12 H8 M16 12 H21 M6 6 L9.5 9.5 M14.5 14.5 L18 18 M18 6 L14.5 9.5 M9.5 14.5 L6 18 M10 12 a2 2 0 1 0 4 0 a2 2 0 1 0 -4 0";
+    private const string IconClose = "M12 3 V21 M4.2 7.5 L19.8 16.5 M4.2 16.5 L19.8 7.5";
+    public const int MaxPowers = 6;
+    private const int MaxLogRows = 8;
+
+    private readonly GameClient _client;
+    private readonly Random _seeds;
+    private CatalogDto? _catalog;
+
+    // what the server last told us about the hero's turn
+    private LegalActionsReply? _legal;
+    private MovePreviewReply? _move;
+    private PowerPreviewReply? _power;
+    private PowerStateDto? _powerSlot;
+    private PowerOptionDto? _aimed;
+    private IReadOnlyList<AuraZoneDto>? _auras;
+    private bool _showAuras;
+    private (int X, int Y)? _hover;
+    private int _turnToken;
+
+    // the log
+    private readonly List<LogRowModel> _log = [];
+    private int _logRound = 1, _logId;
+
+    // one operation at a time
+    private readonly SemaphoreSlim _lock = new(1, 1);
+    private int _running;
+    private int _level = 5;
+    private string _preset = "default";
+
+    public CombatPresenter(GameClient client, int? seed = null)
+    {
+        _client = client;
+        _seeds = seed is { } s ? new Random(s) : new Random();
+        client.Player.Played += OnPlayed;
+        client.Player.Reset += _ => { _log.Clear(); Mode = CombatMode.Idle; _aimed = null; };
+    }
+
+    public CombatMode Mode { get; private set; }
+
+    /// <summary>Time shown between two events (the animation hook; zero in tests).</summary>
+    public TimeSpan Playback { get; set; } = TimeSpan.Zero;
+
+    /// <summary>The last thing the server refused or a failure, shown above the log until the next action.</summary>
+    public string? Notice { get; private set; }
+
+    public CombatState? State => _client.Player.State;
+
+    /// <summary>The whole screen changed (a new model is ready).</summary>
+    public event Action? Changed;
+
+    /// <summary>Only what the grid draws changed (the pointer moved over another square).</summary>
+    public event Action? GridChanged;
+
+    // ------------------------------------------------------------------------------------------------ running
+
+    private async Task Run(Func<Task> op)
+    {
+        Interlocked.Increment(ref _running);
+        await _lock.WaitAsync();
+        try { await op(); }
+        catch (Exception e) when (e is IOException or InvalidOperationException or TimeoutException or OperationCanceledException or System.Net.WebSockets.WebSocketException)
+        {
+            Notice = e is TimeoutException ? "The server did not answer." : e.Message;
+        }
+        finally
+        {
+            _lock.Release();
+            Interlocked.Decrement(ref _running);
+        }
+        Changed?.Invoke();
+    }
+
+    /// <summary>Completes when no operation is running (tests, and the poll).</summary>
+    public async Task WhenIdleAsync()
+    {
+        while (Volatile.Read(ref _running) > 0) await Task.Delay(2);
+    }
+
+    /// <summary>Connects (a device token is registered on first use), loads the catalog and asks for a sandbox fight when the server has none for this player.</summary>
+    public Task StartAsync(int level, string preset, bool sandbox) => Run(async () =>
+    {
+        _level = level; _preset = preset;
+        _catalog ??= await _client.GetCatalogAsync();
+        var welcome = await _client.ConnectAsync();
+        if (welcome.Mode == "menu" && sandbox) await StartSandbox();
+        else await Sync();
+    });
+
+    private async Task StartSandbox()
+    {
+        long seed = _seeds.Next(1, int.MaxValue);
+        var reply = await _client.RequestAsync(q => new StartSandboxEncounter(q, _level, _preset, seed));
+        if (reply is Refused r) { Notice = $"The server refused the fight: {r.Reason}."; return; }
+        Notice = null;
+        _legal = null; _move = null; _power = null; _powerSlot = null; _aimed = null; Mode = CombatMode.Idle;
+        await Sync();
+    }
+
+    /// <summary>The poll of the running app: events the server sent on its own (a reaction that timed out) are played.</summary>
+    public Task PollAsync() => _running == 0 && _client.Player.Waiting > 0 ? Run(Sync) : Task.CompletedTask;
+
+    /// <summary>Asks for the legal actions (which also flushes every event sent before the answer), plays the events and keeps the answer.</summary>
+    private async Task Sync()
+    {
+        _legal = null;
+        var reply = await _client.RequestAsync(q => new LegalActionsQuery(q));
+        await DrainAsync();
+        _legal = reply as LegalActionsReply;
+        if (State is not { IsOver: false } st) { Mode = CombatMode.Idle; _aimed = null; return; }
+        if (st.TurnToken != _turnToken) { _turnToken = st.TurnToken; Mode = CombatMode.Idle; _aimed = null; _move = null; _power = null; _powerSlot = null; }
+        if (_showAuras) _auras = (await _client.RequestAsync(q => new AuraZonesQuery(q)) as AuraZonesReply)?.Zones;
+    }
+
+    private async Task DrainAsync()
+    {
+        while (_client.Player.Step() is not null)
+        {
+            Changed?.Invoke();
+            if (Playback > TimeSpan.Zero) await Task.Delay(Playback);
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------ actions
+
+    public void MoveClicked()
+    {
+        if (!CanAct) return;
+        if (Mode == CombatMode.Move) { CancelClicked(); return; }
+        if (_legal is not { CanMove: true, SpeedLeft: > 0 }) return;
+        _ = Run(async () =>
+        {
+            Notice = null;
+            if (await _client.RequestAsync(q => new PreviewMoveQuery(q)) is MovePreviewReply move) { _move = move; Mode = CombatMode.Move; _aimed = null; _power = null; _powerSlot = null; }
+        });
+    }
+
+    public void PowerClicked(int number)
+    {
+        if (!CanAct || _legal is null || number < 1 || number > Math.Min(MaxPowers, _legal.Powers.Count)) return;
+        var slot = _legal.Powers[number - 1];
+        if (_powerSlot?.AttackId == slot.AttackId) { CancelClicked(); return; }
+        if (!slot.Usable) { Notice = $"{slot.Name} cannot be used now ({Words(slot.WhyNot)})."; Changed?.Invoke(); return; }
+        _ = Run(async () =>
+        {
+            Notice = null;
+            if (await _client.RequestAsync(q => new PreviewPowerQuery(q, slot.AttackId)) is not PowerPreviewReply preview) return;
+            if (!preview.Usable) { Notice = $"{slot.Name} cannot be used now ({Words(preview.WhyNot)})."; return; }
+            var options = preview.Options.Where(o => o.Valid).ToList();
+            if (options.Count == 0) { Notice = $"{slot.Name}: nothing to aim at from here."; return; }
+            _power = preview; _powerSlot = slot; _move = null;
+            _aimed = options.Count == 1 && options[0] is { Target: null, Origin: null } ? options[0] : null;      // a burst has nothing to aim: go straight to the panel
+            Mode = options.Any(o => o.Origin is not null) ? CombatMode.PlaceArea : CombatMode.Target;
+        });
+    }
+
+    public void TileHovered(int col, int row)
+    {
+        var h = col < 0 || row < 0 ? ((int, int)?)null : (col, row);
+        if (_hover == h) return;
+        _hover = h;
+        GridChanged?.Invoke();
+    }
+
+    public void TileClicked(int col, int row)
+    {
+        if (!CanAct || State is not { } st) return;
+        var sq = new Square(col, row);
+        switch (Mode)
+        {
+            case CombatMode.Move when _move is not null:
+                if (PathTo(sq) is { } path) _ = Command(q => new MoveCmd(q, path));
+                break;
+            case CombatMode.Target when _power is not null:
+                var unit = st.Units.FirstOrDefault(u => u.Alive && u.Pos == sq);
+                if (unit is not null && _power.Options.FirstOrDefault(o => o.Valid && o.Target == unit.Id) is { } t) { _aimed = t; Changed?.Invoke(); }
+                break;
+            case CombatMode.PlaceArea when _power is not null:
+                if (_power.Options.FirstOrDefault(o => o.Valid && o.Origin == sq) is { } a) { _aimed = a; Changed?.Invoke(); }
+                break;
+        }
+    }
+
+    public void ConfirmClicked()
+    {
+        if (!CanAct || _powerSlot is null || _aimed is not { Valid: true } o) return;
+        string id = _powerSlot.AttackId;
+        _ = Command(q => new UsePowerCmd(q, id, o.Target, o.Origin));
+    }
+
+    public void CancelClicked()
+    {
+        if (_aimed is not null && _power?.Options.Any(x => x.Target is not null || x.Origin is not null) == true) _aimed = null;     // back to choosing, power still selected
+        else { Mode = CombatMode.Idle; _aimed = null; _move = null; _power = null; _powerSlot = null; }
+        Changed?.Invoke();
+    }
+
+    public void SurgeClicked() { if (CanAct && _legal is { CanSurge: true }) _ = Command(q => new UseSurgeCmd(q)); }
+    public void EndTurnClicked() { if (CanAct) _ = Command(q => new EndTurnCmd(q)); }
+
+    public void ReactClicked()
+    {
+        if (State?.Pending is { } p) _ = Command(q => new ReactCmd(q, p.Reactor, p.ReactionId));
+    }
+
+    public void PassClicked()
+    {
+        if (State?.Pending is not null) _ = Command(q => new DeclineCmd(q));
+    }
+
+    public void NewFightClicked() { if (State is { IsOver: true }) _ = Run(StartSandbox); }
+
+    public void AurasToggled()
+    {
+        _showAuras = !_showAuras;
+        if (!_showAuras) { Changed?.Invoke(); return; }
+        _ = Run(async () => _auras = (await _client.RequestAsync(q => new AuraZonesQuery(q)) as AuraZonesReply)?.Zones);
+    }
+
+    /// <summary>True when the player may act: a hero waits for a command, nothing is being played or sent and no prompt is open.</summary>
+    public bool CanAct => _running == 0 && State is { IsOver: false, Pending: null } && _legal is not null;
+
+    private Task Command(Func<long, ClientMessage> make) => Run(async () =>
+    {
+        Notice = null;
+        var result = await _client.CommandAsync(make);
+        if (!result.Ok) Notice = $"Not allowed: {Words(result.Refusal)}{(result.Detail is null ? "" : " (" + result.Detail + ")")}.";
+        _aimed = null; _move = null; _power = null; _powerSlot = null; Mode = CombatMode.Idle;
+        await Sync();
+    });
+
+    private static string Words(string? refusal) => string.IsNullOrEmpty(refusal) ? "refused" : System.Text.RegularExpressions.Regex.Replace(refusal, "(?<!^)([A-Z])", " $1").ToLowerInvariant();
+
+    private List<Square>? PathTo(Square to)
+    {
+        if (_move is null) return null;
+        var tiles = _move.Tiles.ToDictionary(t => t.Pos);
+        if (!tiles.TryGetValue(to, out var tile) || !tile.CanStop || tile.From is null) return null;
+        var path = new List<Square>();
+        for (var t = tile; t.From is not null; t = tiles[t.From.Value]) path.Add(t.Pos);
+        path.Reverse();
+        return path;
+    }
+
+    // ------------------------------------------------------------------------------------------------ the log
+
+    /// <summary>The engine's placeholder names ("Dwarf Duelist L5 (Balanced)", "Brute L5") without the level and build tags; the real names come with the content pass (M5.7).</summary>
+    public static string DisplayName(string name) =>
+        System.Text.RegularExpressions.Regex.Replace(System.Text.RegularExpressions.Regex.Replace(name, @"\s*\([^)]*\)", ""), @"\s+L\d+$", "").Trim();
+
+    private string NameOf(CombatState st, int? id) => id is { } i && st.Units.Any(u => u.Id == i) ? DisplayName(st.Unit(i).Name) : "someone";
+
+    private void Row(string text, string result, LogTone tone, string tip, string? detail = null)
+    {
+        string id = "live.log." + (++_logId);
+        UiStrings.Set(id + ".tip", tip);
+        if (detail is not null) UiStrings.Set(id + ".detail", detail);
+        _log.Add(new LogRowModel(text, result, tone, id));
+        if (_log.Count > 40) _log.RemoveAt(0);
+    }
+
+    private static string Sum(IReadOnlyList<PartDto> parts) => string.Join(" ", parts.Select((p, i) => (i > 0 && p.Value >= 0 ? "+" : "") + p.Value + " " + p.Source));
+
+    private void OnPlayed(EventMessage e, CombatState st)
+    {
+        switch (e)
+        {
+            case RoundStartedEvent r: _logRound = r.Round; _log.Clear(); break;
+            case PowerUsedEvent p:
+                Row(NameOf(st, p.Unit), "used " + AttackName(p.AttackId), LogTone.Note, $"{NameOf(st, p.Unit)} uses {AttackName(p.AttackId)}.");
+                break;
+            case AttackRolledEvent a:
+                bool mine = st.Unit(a.Unit).IsHero;
+                Row($"{NameOf(st, a.Unit)} → {NameOf(st, a.Target)}", a.Crit ? "critical hit" : a.Hit ? "hit" : "miss", a.Hit ? (mine ? LogTone.Good : LogTone.Hurt) : LogTone.Miss,
+                    $"d20 {a.D20} + {a.AttackBonus} = {a.D20 + a.AttackBonus} against {a.DefenseKind} {a.Defense}.",
+                    $"Attack: {Sum(a.BonusParts)}. Defense: {Sum(a.DefenseParts)}.{(a.Note is null ? "" : " " + a.Note)}");
+                break;
+            case DamageDealtEvent d:
+                bool hurtHero = st.Unit(d.Target).IsHero;
+                Row(NameOf(st, d.Target), $"takes {d.Total}", hurtHero ? LogTone.Hurt : LogTone.Good, $"{d.Total} damage ({d.Cause}); {d.HpAfter} HP left.",
+                    Sum(d.Parts) + (d.Resisted > 0 ? $" Resisted {d.Resisted}." : ""));
+                break;
+            case HealedEvent h: Row(NameOf(st, h.Unit), $"heals {h.Amount}", LogTone.Good, $"{NameOf(st, h.Unit)} heals {h.Amount} ({h.Cause}); {h.HpAfter} HP."); break;
+            case SurgeUsedEvent s: Row(NameOf(st, s.Unit), $"surge +{s.Amount}", LogTone.Good, $"{NameOf(st, s.Unit)} uses a surge; {s.PoolLeft} left in the pool."); break;
+            case UnitDownedEvent d: Row(NameOf(st, d.Unit), "is down", st.Unit(d.Unit).IsHero ? LogTone.Hurt : LogTone.Good, $"{NameOf(st, d.Unit)} is down."); break;
+            case StatusAppliedEvent s: Row(NameOf(st, s.Unit), s.Status, LogTone.Note, $"{NameOf(st, s.Unit)} is {s.Status}."); break;
+            case StatusEndedEvent s: Row(NameOf(st, s.Unit), s.Status + " ends", LogTone.Good, s.Roll is { } roll ? $"Saving throw {roll}: {s.Status} ends." : $"{s.Status} ran out."); break;
+            case TurnSkippedEvent t: Row(NameOf(st, t.Unit), "loses the turn", LogTone.Note, $"{NameOf(st, t.Unit)} loses the turn ({t.Reason})."); break;
+            case ReactionAnsweredEvent r:
+                Row(NameOf(st, r.Reactor), r.Taken ? "reacts" : "passes", LogTone.Note, r.Taken ? $"{NameOf(st, r.Reactor)} uses {ReactionName(r.ReactionId)}." : $"{NameOf(st, r.Reactor)} does not react.");
+                break;
+        }
+    }
+
+    private string AttackName(string id) =>
+        _catalog?.Classes.SelectMany(c => c.Powers).FirstOrDefault(p => p.Id == id)?.Name
+        ?? string.Join(' ', System.Text.RegularExpressions.Regex.Replace(id, @"-\d+$", "").Split('-', '.').Select(w => w.Length == 0 ? w : char.ToUpperInvariant(w[0]) + w[1..]));
+
+    private string ReactionName(string id) =>
+        _catalog?.Passives.FirstOrDefault(p => p.Id == id)?.Name ?? string.Join(' ', id.Split('-').Select(w => w.Length == 0 ? w : char.ToUpperInvariant(w[0]) + w[1..]));
+
+    // ------------------------------------------------------------------------------------------------ models
+
+    /// <summary>A hero's short name (the last word: "Duelist") and the words before it ("Dwarf"), for the rail's name and class lines.</summary>
+    private static string ShortName(UnitState u) => DisplayName(u.Name).Split(' ').Last();
+    private static string ClassOf(UnitState u) { var w = DisplayName(u.Name).Split(' '); return w.Length > 1 ? string.Join(' ', w[..^1]) : "Hero"; }
+
+    private string Tint(CombatState st, UnitState u) => Tints[Math.Max(0, st.Units.Where(x => x.IsHero).OrderBy(x => x.Id).ToList().FindIndex(x => x.Id == u.Id)) % Tints.Length];
+
+    private static string Letter(UnitState u) => ShortName(u) is { Length: > 0 } n ? char.ToUpperInvariant(n[0]).ToString() : "?";
+
+    public TopBarModel BuildTopBar()
+    {
+        var heroLevel = State?.Units.FirstOrDefault(u => u.IsHero)?.Level ?? _level;
+        return new TopBarModel($"Sandbox / Level {heroLevel} / {_preset} party");
+    }
+
+    public PartyRailModel BuildRail()
+    {
+        if (State is not { } st) return new PartyRailModel(_level, [], new RailFooterModel("Round", "-"));
+        var heroes = st.Units.Where(u => u.IsHero).OrderBy(u => u.Id).Select(u => new HeroTileModel(ShortName(u), ClassOf(u), u.Level, u.Hp, u.MaxHp, 0,
+            u.Statuses.Select(s => Enum.TryParse<StatusKind>(s, out var k) ? (StatusKind?)k : null).Where(k => k is not null).Select(k => k!.Value).Distinct().ToArray(),
+            Tint(st, u), st.Actor == u.Id)).ToList();
+        return new PartyRailModel(heroes.FirstOrDefault()?.Level ?? _level, heroes, new RailFooterModel("Surge pool", $"{st.SurgesLeft ?? 0}"));
+    }
+
+    public CombatScreenModel BuildScreen()
+    {
+        var st = State;
+        return new CombatScreenModel(
+            st?.Round ?? 1, "Sandbox room", BuildTurnBar(), BuildGrid(), BuildTargets(), new CombatLogModel(_logRound, _log.TakeLast(MaxLogRows).ToArray()),
+            BuildReaction(), BuildResult(), Notice);
+    }
+
+    private TurnBarModel BuildTurnBar()
+    {
+        var st = State;
+        var hero = st?.Actor is { } a ? st.Unit(a) : null;
+        string? lostTitle = null, lostText = null;
+        if (st is null) { lostTitle = "Connecting"; lostText = "Waiting for the server."; }
+        else if (st.IsOver) { lostTitle = "Fight over"; lostText = st.Outcome == "HeroesWin" ? "The party won." : "The party fell."; }
+        else if (st.Pending is { } p) { lostTitle = "Reaction"; lostText = $"{NameOf(st, p.Reactor)} may react."; }
+        else if (hero is null || _legal is null) { lostTitle = "Enemy turn"; lostText = "Waiting for the monsters."; }
+
+        var chipReady = ActionChipState.Ready; var used = ActionChipState.Used;
+        var powers = new List<PowerSlotModel>();
+        ActionChipState move = used, standard = used, minor = ActionChipState.Unavailable, reaction = hero?.ReactionSpent == true ? used : chipReady;
+        if (_legal is { } l)
+        {
+            move = l.CanMove && l.SpeedLeft > 0 ? chipReady : used;
+            standard = l.Powers.Any(p => !p.Minor && p.Usable) || l.CanSurge ? chipReady : used;
+            minor = l.Powers.Any(p => p.Minor) ? (l.Powers.Any(p => p.Minor && p.Usable) ? chipReady : used) : ActionChipState.Unavailable;
+            for (int i = 0; i < Math.Min(MaxPowers, l.Powers.Count); i++)
+            {
+                var p = l.Powers[i];
+                int n = i + 1;
+                var state = _powerSlot?.AttackId == p.AttackId ? PowerSlotState.Selected : p.Usable ? PowerSlotState.Available : PowerSlotState.Used;
+                var cat = _catalog?.Classes.SelectMany(c => c.Powers).FirstOrDefault(c => c.Id == p.AttackId);
+                UiStrings.Set($"live.power.{n}.tip", $"{p.Name}: {cat?.Description ?? p.Kind}");
+                if (!p.Usable) UiStrings.Set($"live.power.{n}.detail", $"Cannot be used now: {Words(p.WhyNot)}.");
+                powers.Add(new PowerSlotModel(n, p.Kind switch { "Melee" => IconMelee, "Ranged" => IconRanged, "Area" => IconArea, _ => IconClose }, state, 0, 0, $"live.power.{n}"));
+            }
+        }
+        return new TurnBarModel(hero is null ? "?" : Letter(hero), hero is null || st is null ? "#6a5d4b" : Tint(st, hero), move, standard, minor, reaction, powers,
+            _legal?.CanSurge == true, st?.SurgesLeft ?? 0, lostTitle, lostText);
+    }
+
+    private ReactionPromptModel? BuildReaction()
+    {
+        if (State is not { Pending: { } p } st) return null;
+        string situation = p.Trigger switch
+        {
+            "attack" => $"{NameOf(st, p.Attacker)} attacks {NameOf(st, p.Target)}{(p.D20 is { } d ? $" (d20 {d})" : "")}.",
+            "move" => $"{NameOf(st, p.Attacker)} moves near {NameOf(st, p.Target)}.",
+            _ => $"{NameOf(st, p.Target)} takes damage.",
+        };
+        return new ReactionPromptModel(NameOf(st, p.Reactor), ReactionName(p.ReactionId), situation);
+    }
+
+    private FightResultModel? BuildResult()
+    {
+        if (State is not { IsOver: true } st) return null;
+        bool won = st.Outcome == "HeroesWin";
+        return won ? new FightResultModel(true, "Victory", $"The party wins in round {st.Round}.") : new FightResultModel(false, "Defeat", st.Outcome == "Draw" ? "Nobody is left standing." : $"The party falls in round {st.Round}.");
+    }
+
+    private TargetsModel? BuildTargets()
+    {
+        if (State is not { } st || Mode is CombatMode.Idle or CombatMode.Move || _power is null) return null;
+        if (_aimed is null) return new TargetsModel(Mode == CombatMode.PlaceArea ? "Choose where to aim" : "Choose a target", [], false);
+        var rows = _aimed.Affected.Select(a => new TargetRowModel(NameOf(st, a.Unit),
+            a.LineOfSight ? $"{(int)Math.Round(a.HitChance * 100)}% to hit, {(a.DamageMin == a.DamageMax ? a.DamageMin.ToString() : a.DamageMin + "-" + a.DamageMax)} damage" : "no line of sight", a.LineOfSight)).ToArray();
+        return new TargetsModel(_power.Shape == "single" ? "Target" : "Targets in the area", rows, _aimed.Valid && _aimed.Affected.Any(a => a.LineOfSight));
+    }
+
+    // ------------------------------------------------------------------------------------------------ the grid
+
+    private static (int Col, int Row) Drawn(Square s) => (s.X + 1, s.Y + 1);
+
+    public CombatGridState BuildGrid()
+    {
+        if (State is not { } st) return new CombatGridState(18, 18);
+        var map = st.Map;
+        int n = map.Size, d = n + 2;
+        var g = new CombatGridState(d, d);
+        for (int r = 0; r < d; r++)
+            for (int c = 0; c < d; c++)
+                g.Terrain[c, r] = g.IsPlayable(c, r) ? map.Rows[r - 1][c - 1] switch { '#' => Terrain.Wall, 'r' => Terrain.Rubble, _ => Terrain.Floor } : Terrain.Wall;
+        foreach (var door in map.Doors)
+            for (int i = 0; i < door.Width; i++)
+            {
+                int k = door.Offset + 1 + i;
+                var (c, r) = door.Side switch { "north" => (k, 0), "south" => (k, d - 1), "east" => (d - 1, k), _ => (0, k) };
+                g.Terrain[c, r] = Terrain.Door;
+                if (door.Side == st.Entry) g.EntryDoors.Add((c, r));
+            }
+
+        if (_showAuras && _auras is not null)
+            foreach (var z in _auras)
+                foreach (var t in z.Tiles)
+                {
+                    var (c, r) = Drawn(t);
+                    if (g.IsPlayable(c, r)) g.Overlays[c, r] |= z.Side.Contains("ally", StringComparison.OrdinalIgnoreCase) ? CellOverlay.AllyAura : CellOverlay.EnemyAura;
+                }
+
+        var actor = st.Actor is { } a ? st.Unit(a) : null;
+        if (Mode == CombatMode.Move && _move is not null && actor is not null) MoveOverlays(g);
+        if (Mode is CombatMode.Target or CombatMode.PlaceArea && _power is not null && actor is not null) AimOverlays(g, st, actor);
+
+        foreach (var u in st.Units.Where(u => u.Alive))
+        {
+            var (c, r) = Drawn(u.Pos);
+            g.Units.Add(new GridUnit(c, r, u.IsHero ? UnitSide.Hero : UnitSide.Monster, u.IsHero ? Letter(u) : "", u.IsHero ? Tint(st, u) : "", u.MaxHp <= 0 ? 0 : (double)u.Hp / u.MaxHp, u.Id == st.Actor, DisplayName(u.Name)));
+        }
+        return g;
+    }
+
+    private void MoveOverlays(CombatGridState g)
+    {
+        var tiles = _move!.Tiles.ToDictionary(t => t.Pos);
+        foreach (var t in _move.Tiles)
+        {
+            if (t.From is null || !t.CanStop) continue;
+            var (c, r) = Drawn(t.Pos);
+            g.Overlays[c, r] |= CellOverlay.Reach;
+            if (tiles.TryGetValue(t.From.Value, out var from) && t.Cost - from.Cost >= 2) g.Labels[c, r] = "x" + (t.Cost - from.Cost);
+        }
+        if (_hover is { } h && PathTo(new Square(h.X, h.Y)) is { } path)
+        {
+            var start = Drawn(tiles.Values.First(t => t.From is null).Pos);
+            var steps = new List<(int, int)>();
+            foreach (var p in path) { var (c, r) = Drawn(p); steps.Add((c, r)); g.StepNumbers[c, r] = tiles[p].Cost; }
+            int cost = tiles[path[^1]].Cost;
+            g.Path = new GridPath(start.Item1, start.Item2, steps, $"{cost} of {_move.Budget} move");
+        }
+    }
+
+    private void AimOverlays(CombatGridState g, CombatState st, UnitState actor)
+    {
+        var p = _power!;
+        var shown = _aimed ?? (_hover is { } h ? p.Options.FirstOrDefault(o => o.Valid && (o.Origin == new Square(h.X, h.Y) || (o.Target is { } t && st.Unit(t).Pos == new Square(h.X, h.Y)))) : null);
+
+        // what can be aimed at: targets get the area colour, origins the reach colour
+        foreach (var o in p.Options.Where(o => o.Valid))
+        {
+            if (o.Target is { } t) { var (c, r) = Drawn(st.Unit(t).Pos); g.Overlays[c, r] |= CellOverlay.Reach; }
+            else if (o.Origin is { } og) { var (c, r) = Drawn(og); g.Overlays[c, r] |= CellOverlay.Reach; }
+        }
+        if (shown is null) return;
+
+        var center = shown.Origin ?? (shown.Target is { } tg ? st.Unit(tg).Pos : actor.Pos);
+        int radius = p.Shape is "burst" or "area" ? p.Radius ?? p.Range : 0;
+        if (radius > 0)
+            for (int dy = -radius; dy <= radius; dy++)
+                for (int dx = -radius; dx <= radius; dx++)
+                {
+                    var (c, r) = Drawn(new Square(center.X + dx, center.Y + dy));
+                    if (g.IsPlayable(c, r) && g.Terrain[c, r] is Terrain.Floor or Terrain.Rubble) g.Overlays[c, r] |= CellOverlay.Area;
+                }
+        string hit = ""; string noLos = ""; (int, int) noLosAt = (0, 0);
+        foreach (var a in shown.Affected)
+        {
+            var (c, r) = Drawn(st.Unit(a.Unit).Pos);
+            if (a.LineOfSight) { g.Overlays[c, r] |= CellOverlay.Area; if (hit == "") hit = $"{(int)Math.Round(a.HitChance * 100)}%"; }
+            else { g.Overlays[c, r] |= CellOverlay.NoLos; if (noLos == "") { noLos = "no LOS"; noLosAt = (c, r); } }
+        }
+        var from = Drawn(actor.Pos); var to = Drawn(center);
+        g.Attack = new AttackPreview(from.Item1, from.Item2, to.Item1, to.Item2, to.Item1, to.Item2, radius > 0 ? radius * 2 + 1 : p.Shape == "single" ? 1 : 0, hit, noLosAt.Item1, noLosAt.Item2, noLos);
+    }
+}

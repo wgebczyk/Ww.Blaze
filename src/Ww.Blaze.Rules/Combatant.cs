@@ -301,6 +301,14 @@ public sealed class Combatant
         }
     }
 
+    /// <summary>Damage from a passive (Riposte): the same as <see cref="TakeDamage"/>, and the fight's event stream says so (the client mirrors HP from events).</summary>
+    public void TakeDamageNoted(int amount, Combatant source, string cause)
+    {
+        int before = Hp;
+        TakeDamage(amount, source);
+        Emit(new DamageDealt(source.Index, Index, cause, [new Part(cause, amount)], amount - (before - Hp), before - Hp, Hp));
+    }
+
     public void TakeDamage(int amount, Combatant? source)
     {
         bool wasBloodied = Bloodied;

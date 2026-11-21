@@ -23,7 +23,7 @@ internal static class PanelText
 /// <summary>The targeting panel: a Current Level 2 frame with the creatures in the area, Cancel, and Confirm as the one primary.</summary>
 public sealed class BzTargetsPanel : UserControl
 {
-    public BzTargetsPanel(TargetsModel m)
+    public BzTargetsPanel(TargetsModel m, ICombatActions? actions = null)
     {
         Width = 470;
         var rows = new StackPanel { Spacing = 6, Margin = new Thickness(0, 6, 0, 10) };
@@ -37,10 +37,13 @@ public sealed class BzTargetsPanel : UserControl
             rows.Children.Add(new BzFrame { Level = 1, State = t.HasLineOfSight ? FrameState.Normal : FrameState.Locked, Width = 430, Padding = new Thickness(12, 5), Content = g, HorizontalAlignment = HorizontalAlignment.Left });
         }
 
+        var cancel = new BzButton { Content = "Cancel", Kind = ButtonKind.Ghost };
+        var confirm = new BzButton { Content = "Confirm", Kind = ButtonKind.Primary, IsEnabled = m.CanConfirm };
+        if (actions is not null) { cancel.Click += (_, _) => actions.CancelClicked(); confirm.Click += (_, _) => actions.ConfirmClicked(); }
         var buttons = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 12, HorizontalAlignment = HorizontalAlignment.Right,
-            Children = { new BzButton { Content = "Cancel", Kind = ButtonKind.Ghost }, new BzButton { Content = "Confirm", Kind = ButtonKind.Primary } },
+            Children = { cancel, confirm },
         };
 
         Content = new BzFrame
@@ -154,7 +157,7 @@ public sealed class BzRoomMarker : Control
 /// <summary>The reaction prompt (ReactionPrompt board, built as the canvas shows it today): who can react and with what, Pass and Use.</summary>
 public sealed class BzReactionPrompt : UserControl
 {
-    public BzReactionPrompt(ReactionPromptModel m)
+    public BzReactionPrompt(ReactionPromptModel m, ICombatActions? actions = null)
     {
         Width = 600;
         var title = new TextBlock { FontSize = 21, LineHeight = 28 };
@@ -164,6 +167,11 @@ public sealed class BzReactionPrompt : UserControl
 
         var pass = Button("Pass", 17, false);
         var use = Button($"Use {m.ReactionName}", 18, true);
+        if (actions is not null)
+        {
+            pass.PointerReleased += (_, e) => { if (e.InitialPressMouseButton == MouseButton.Left) actions.PassClicked(); };
+            use.PointerReleased += (_, e) => { if (e.InitialPressMouseButton == MouseButton.Left) actions.ReactClicked(); };
+        }
         var buttons = new Grid { ColumnDefinitions = new ColumnDefinitions("*,2*"), ColumnSpacing = 12 };
         buttons.Children.Add(pass);
         Grid.SetColumn(use, 1);
@@ -210,20 +218,26 @@ public sealed class BzReactionPrompt : UserControl
 /// </summary>
 public sealed class BzCombatScreen : UserControl
 {
-    public BzCombatScreen(CombatScreenModel m)
+    public BzCombatScreen(CombatScreenModel m, ICombatActions? actions = null)
     {
         Model = m;
+        Actions = actions;
         var round = PanelText.Caps($"Round {m.Round}");
         round.VerticalAlignment = VerticalAlignment.Center;
         var topRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 14 };
         topRow.Children.Add(round);
-        TurnBar = new BzTurnBar(m.TurnBar);
+        TurnBar = new BzTurnBar(m.TurnBar, actions);
         Grid.SetColumn(TurnBar, 1);
         topRow.Children.Add(TurnBar);
 
         // Grid area: the board's 770 × 626 field, grid at (96, 24) so the room-type marker and the Entrance label fit at its sides.
         var field = new Canvas { Width = 768, Height = 624 };
         var grid = new BzCombatGrid { State = m.Grid, TileSize = 32 };
+        if (actions is not null)
+        {
+            grid.SquarePressed += (c, r) => actions.TileClicked(c - 1, r - 1);
+            grid.SquareHovered += sq => actions.TileHovered(sq is { } s ? s.Col - 1 : -1, sq is { } t ? t.Row - 1 : -1);
+        }
         Canvas.SetLeft(grid, 96); Canvas.SetTop(grid, 24);
         var marker = new BzRoomMarker();
         Canvas.SetLeft(marker, 8); Canvas.SetTop(marker, 8);
@@ -241,7 +255,8 @@ public sealed class BzCombatScreen : UserControl
 
         var left = new StackPanel { Spacing = 8, Children = { gridFrame, new BzMapKey() } };
         var right = new StackPanel { Spacing = 12 };
-        if (m.Targets is not null) right.Children.Add(new BzTargetsPanel(m.Targets));
+        if (m.Notice is not null) right.Children.Add(new TextBlock { Text = m.Notice, FontSize = 15, Foreground = ShellRes.Brush("Red"), TextWrapping = TextWrapping.Wrap, Width = 470 });
+        if (m.Targets is not null) right.Children.Add(new BzTargetsPanel(m.Targets, actions));
         right.Children.Add(new BzCombatLog(m.Log));
 
         var cols = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18, VerticalAlignment = VerticalAlignment.Top, Children = { left, right } };
@@ -254,13 +269,40 @@ public sealed class BzCombatScreen : UserControl
             root.Children.Add(new Border
             {
                 Background = new SolidColorBrush(Color.Parse("#14110f"), 0.7),
-                Child = new BzReactionPrompt(m.Reaction) { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+                Child = new BzReactionPrompt(m.Reaction, actions) { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+            });
+        }
+        if (m.Result is not null)
+        {
+            var again = new BzButton { Content = "New fight", Kind = ButtonKind.Primary, HorizontalAlignment = HorizontalAlignment.Center };
+            if (actions is not null) again.Click += (_, _) => actions.NewFightClicked();
+            root.Children.Add(new Border
+            {
+                Background = new SolidColorBrush(Color.Parse("#14110f"), 0.78),
+                Child = new Border
+                {
+                    Width = 520, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                    Background = ShellRes.Brush("Panel"), BorderBrush = ShellRes.Brush(m.Result.Won ? "Gold" : "Red"), BorderThickness = new Thickness(2),
+                    CornerRadius = new CornerRadius(10), Padding = new Thickness(28, 24),
+                    Child = new StackPanel
+                    {
+                        Spacing = 14,
+                        Children =
+                        {
+                            new TextBlock { Text = m.Result.Title, FontSize = 34, LineHeight = 40, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center,
+                                FontFamily = (FontFamily)Application.Current!.FindResource("BzTitleFont")!, Foreground = ShellRes.Brush(m.Result.Won ? "Gold" : "Red") },
+                            new TextBlock { Text = m.Result.Text, FontSize = 17, LineHeight = 24, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Foreground = ShellRes.Brush("TextSoft") },
+                            again,
+                        },
+                    },
+                },
             });
         }
         Content = root;
     }
 
     public CombatScreenModel Model { get; }
+    public ICombatActions? Actions { get; }
     public BzTurnBar TurnBar { get; }
     public BzCombatGrid GridControl { get; }
 

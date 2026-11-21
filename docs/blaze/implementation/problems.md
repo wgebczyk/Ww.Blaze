@@ -390,3 +390,31 @@ Namespaces are now `Ww.Blaze.Content` and `Ww.Blaze.Rules`. Behaviour is unchang
 - **Tests (`Ww.Blaze.Client.Core.Tests`, 7), real server:** six fights of different size and level are played to the end with zero refusals, no gaps, moves, powers and reactions all exercised; the mirror (positions, HP, alive, statuses, ongoing kinds, round, actor, prompt, surges) equals a fresh snapshot at twelve stages; reconnect and token reuse; bad token error; takeover reported; player one-at-a-time and snapshot supersede; token file.
 - **Not done:** automatic reconnect with backoff (the screen decides in M2.10 what to show); the mirror does not track buff expiry (no event for it: a snapshot corrects it).
 
+## P29. M2.10: the live combat screen
+
+**Built (2026-11-21); acceptance (the user plays a sandbox fight to a win and to a loss) is pending.**
+
+**Run it:** two terminals.
+- Server: `dotnet run --project src/Ww.Blaze.Server -- --urls http://localhost:5080 --dev`
+- Client: `dotnet run --project src/Ww.Blaze.Client.Avalonia -- --server=http://localhost:5080` (also `--level=5`, `--preset=default|duo|solo`, `--playback=150` ms between events). Without `--server` the M1 mock screens show as before.
+- Keys: 1-6 powers, M move, E end turn, A aura toggle, Enter confirm, Esc cancel. The device token is kept in local app data; a server restart forgets it and the client registers again (the world is lost, as designed for now).
+
+**What is there**
+- **`CombatPresenter`** (`Live/`): turns `Client.Core`'s mirror into the existing plain models and the player's clicks into commands. State machine `Idle → Move → Target(power) → PlaceArea(power)`. Previews (reach, planned path, who an attack would hit with chance and damage) come from the server's answers; hovering a square only looks into the answer already received. After each command it asks the legal actions (which flushes the events), plays the events one at a time (`Playback`) and shows the new turn.
+- **Controls stayed**, with input added through `ICombatActions`: grid squares (press, hover), turn bar buttons, Confirm / Cancel, the reaction prompt's Use / Pass (the prompt is the ReactionPrompt board as built before), and a small won / lost overlay with "New fight" (until the result screens of M3). Rail and top bar are replaced as the fight goes on (`AppShell.SetRail/SetTopBar`).
+- **Turn bar** from legal actions (chips, up to six power slots, surge); **log** from events (8 rows of the round, dice in the tip, parts in the detail); **rail** from the snapshot and events (HP, statuses); **reaction prompt** from the pending reaction; **auras** from the aura query.
+- **Sandbox presets** now carry races (`class:race:aura side`) so auras exist.
+
+**Found and fixed on the way**
+- The mirror test (events against a snapshot) found a silent HP change: Riposte hurt the attacker with no event. It now emits `DamageDealt` (`Combatant.TakeDamageNoted`).
+- A server shutdown deadlocked a UI thread (blocking `GetResult` in a stop callback); the sessions now stop in a hosted service.
+- A stored token the server does not know is now replaced by a new registration (`GameClient.ReregisterOnBadToken`).
+
+**Limits and open points**
+- Blast shapes: the preview gives who is hit, not the squares, so a blast shows the affected creatures' squares only; bursts and areas show the radius square around the origin.
+- The aura toggle has no button (no design): key A only. The Entrance label is drawn at the west door regardless of the entry side.
+- Names are the engine's placeholders (`Dwarf Duelist L5`) cleaned up for display; rail shows the class word with the race line. Real names come with M5.7. Monster attacks have no catalog names (log shows "Basic Ranged").
+- The reaction timeout (30 s) is not shown as a countdown; the prompt just disappears when the server declines for the player.
+- Surge button shows the pool; a hero's own surge-used state is not mirrored from events.
+- Tests: `LiveCombatTests` (7, real server, headless Avalonia, clicks like a person: a fight played to a win, a defeat, a prompt answered, move and aim previews, auras, keys). Renders land in `renders/live-*.png` of the test output.
+

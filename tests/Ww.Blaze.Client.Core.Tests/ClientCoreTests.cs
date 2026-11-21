@@ -134,10 +134,21 @@ public sealed class ClientCoreTests
     }
 
     [Fact]
-    public async Task A_bad_stored_token_is_refused_and_the_error_says_why()
+    public async Task A_stored_token_the_server_does_not_know_is_replaced_by_a_new_registration()
     {
         await using var s = await Start();
-        await using var c = new GameClient(s.Http, new MemoryTokenStore("no-such-token"));
+        var store = new MemoryTokenStore("no-such-token");
+        await using var c = new GameClient(s.Http, store);
+        var welcome = await c.ConnectAsync();
+        Assert.Equal("menu", welcome.Mode);
+        Assert.NotEqual("no-such-token", store.Load());
+    }
+
+    [Fact]
+    public async Task With_re_registering_off_a_bad_token_is_an_error_that_says_why()
+    {
+        await using var s = await Start();
+        await using var c = new GameClient(s.Http, new MemoryTokenStore("no-such-token")) { ReregisterOnBadToken = false };
         var e = await Assert.ThrowsAsync<ServerRefusedException>(() => c.ConnectAsync());
         Assert.Equal("BadToken", e.Refusal.Reason);
     }

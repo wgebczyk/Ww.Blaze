@@ -188,7 +188,7 @@ in-process mode.
 | M2.7 | Protocol for combat | done 2026-11-21 |
 | M2.8 | Server: socket, token, session actor | done 2026-11-21 |
 | M2.9 | Client.Core over the socket, event player | done 2026-11-21 |
-| M2.10 | Combat screen live | todo |
+| M2.10 | Combat screen live | built 2026-11-21; your play-through (a win and a loss) pending |
 | M2.11 | End-to-end test and milestone review | todo |
 
 **M2.0 Naming pass** (decision **D13**: before M2). Names for what M2 to M4 show: the creature templates of each level band, level

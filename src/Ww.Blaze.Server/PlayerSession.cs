@@ -54,7 +54,7 @@ public sealed class PlayerSession
     public async Task StopAsync()
     {
         _inbox.Writer.TryComplete();
-        await _loop;
+        await _loop.ConfigureAwait(false);
     }
 
     private async Task Loop()

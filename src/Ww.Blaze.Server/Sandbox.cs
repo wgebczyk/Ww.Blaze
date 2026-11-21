@@ -8,8 +8,9 @@ public static class Sandbox
 {
     public static readonly IReadOnlyDictionary<string, string[]> Presets = new Dictionary<string, string[]>
     {
-        ["default"] = ["duelist", "assassin", "sorcerer", "cleric"],
-        ["duo"] = ["duelist", "cleric"],
+        // "class:race:aura side" (see DungeonFactory.Party): the races give the aura zones the grid can show
+        ["default"] = ["duelist:dwarf:ally", "assassin:elf:enemy", "sorcerer:elf:ally", "cleric:dwarf:ally"],
+        ["duo"] = ["duelist:dwarf:ally", "cleric:elf:ally"],
         ["solo"] = ["duelist"],
     };
 
