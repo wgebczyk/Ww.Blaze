@@ -38,6 +38,7 @@ what to do. When a problem is solved, set its status to `solved` with the step a
 | P31 | Canvas 1795283415-ab6d vs the app: kit-versus-screen conflicts | M5.6 | solved 2026-11-21: kit followed in app and boards (canvas now 1795284677-c646) |
 | P32 | M3.1 level generator | M3.1 | built 2026-11-21 |
 | P33 | M3.2 dungeon state machine | M3.2 | built 2026-11-21 |
+| P34 | M3.3 persistence | M3.3 | built 2026-11-21 |
 
 ## P1. Avalonia on .NET 11
 
@@ -492,3 +493,14 @@ under the log (as on `CombatIlluminated`, which also frees the height the taller
 - **Reactions and events:** `HeroReactions` (default Automatic) and `RecordFightEvents` are set on the state before the first move; the server (M3.4) sets Ask and records events.
 - **Check:** completion rate of the bot through the state machine against `DungeonRun.Play` (level 10 clear 6, level 10 clear 8, level 20 clear 6; 250 runs each, fixed seeds) agrees within 9 points, which is about 3 σ of the sampling noise; this is a sanity check, not a re-baseline. The difference to expect: laid-out rooms (8-12 fights in a graph, entry doors on any side) against the simulator's list.
 - **Open:** essence is not modelled (the simulator has loot only; M4.4/M4.7 bring it, and it follows the loot rule then). The bot walks to the nearest uncleared room, so it may cross cleared rooms; a human may do anything the commands allow. Saving and resuming a `DungeonState` (RNG state, hp, wounds, cleared rooms) is M3.3.
+
+## P34. M3.3 persistence
+
+**Done (2026-11-21).**
+- **Store:** `ISaveStore` now also holds the world save and the combat logs (`LoadWorld`, `SaveWorld`, `AddCombatLog`, `CombatLogs`). `SqliteSaveStore` (Microsoft.Data.Sqlite 11.0.0, one file, WAL) has tables `players` (token stored as a SHA-256 hash), `worlds` (one JSON row per player, replaced in one transaction) and `combat_logs`. `MemorySaveStore` keeps the same behaviour in memory. The server uses SQLite when started with `--save-file <path>` (`ServerOptions.SaveFile`); without it saves are lost on stop.
+- **Save content:** `WorldSave` = schema version, content version (the catalog hash), mode (`dungeon`), the choices (`PartySpec`: class entries and distribution; `LevelSpec`: level, rooms, final boss) and the run's `DungeonSnapshot` (seed, random state, room, pool, free surge, HP, Wounds, who is out, cleared rooms, figures, version). Hero numbers and the level are rebuilt from the choices and the seed, not saved. Other modes (town, stash, gear) join in M4.
+- **Checkpoints:** `DungeonState.Checkpoint` is updated at the start, after every command between fights (free move, surge), at the end of each fight and at the end of the level, not when a fight starts; a crash in a fight resumes before the fight and replays it from the saved random state. `DungeonSaves.Checkpoint` writes it when its version is newer than the stored one; `Resume` rebuilds the run. A restored run keeps counting versions from the saved one.
+- **Combat logs:** `DungeonState.LastFight` holds the finished fight; `DungeonSaves.LogOf` makes the entry (wire events as JSON lines, seed, room, outcome, rounds, content version). The state must be started with `RecordFightEvents`.
+- **Migrations:** `SaveMigrations(current, steps)`: step *n* turns a version-*n* save (raw JSON) into version *n + 1*; a save from a newer version, or one with a missing step, is refused. The registry is empty at version 1; the test registers a rename step.
+- **Tests:** store round trips and restart (tokens, world, logs), checkpoint versions, migration, restoring a checkpoint gives the same map and state, and the "kill the server" test: a level is crashed in a fight after 2, 4 and 5 cleared rooms, a new store opens the same file, the run resumes and ends with the same result, HP, Wounds and pool as the uninterrupted run of the same seed.
+- **Open for M3.4:** the session actor does not yet drive a `DungeonState` or call `Checkpoint` and `LogOf` (there are no dungeon messages yet); a reconnect then calls `Resume`. Combat logs are never pruned. A content-version change on load is not acted on (the save is rebuilt from choices; the hook is for renamed ids). No concurrent-writer test; one session actor writes per player.

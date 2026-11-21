@@ -33,7 +33,7 @@ public static class ServerHost
     {
         var builder = WebApplication.CreateSlimBuilder(args ?? []);
         builder.Services.AddSingleton(options);
-        builder.Services.AddSingleton(store ?? new MemorySaveStore());
+        builder.Services.AddSingleton(store ?? (options.SaveFile is { } file ? new SqliteSaveStore(file) : new MemorySaveStore()));
         builder.Services.AddSingleton<SessionHub>();
         builder.Services.AddHostedService<SessionShutdown>();
         var app = builder.Build();

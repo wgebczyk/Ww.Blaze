@@ -263,7 +263,7 @@ balance surprises are recorded. *Done when:* the user accepts M2.
 |---|---|---|
 | M3.1 | Level generator | done 2026-11-21 |
 | M3.2 | Dungeon state machine in Rules | done 2026-11-21 |
-| M3.3 | Persistence: SQLite, checkpoints, stored combat logs | todo |
+| M3.3 | Persistence: SQLite, checkpoints, stored combat logs | done 2026-11-21 |
 | M3.4 | Protocol and server modes for the dungeon | todo |
 | M3.5 | Dungeon screen live | todo |
 | M3.6 | Gate boss warning | todo |
@@ -416,3 +416,4 @@ it is, then design and build it, or drop it), full combat-log popup (architectur
 | 2026-11-21 | M2 accepted by the user "for now" (M2.10, M2.11 done). Next: M3.1. |
 | 2026-11-21 | M3.1 done: `LevelMap` and `LevelGenerator` in Rules (spine of 6 fights plus side rooms, 3 : 2 : 1 mix, door sides from link direction), 6 tests over 2000 seeds, rendered in the dungeon map control (problems.md P32). |
 | 2026-11-21 | M3.2 done: `DungeonState` (phases Map, Fight, Over; commands `MoveToRoom`, `SpendSurge`, `LeaveLevel`), `DungeonBot`, `EndState.Left`; completion rate matches `DungeonRun.Play` within noise (problems.md P33). Essence is not modelled yet (the simulator has loot only). |
+| 2026-11-21 | M3.3 done: `SqliteSaveStore` behind `ISaveStore` (players, world save, combat logs), `SaveMigrations` hook (version 1, empty), `DungeonState.Checkpoint` and `Restore`, `DungeonSaves`; a level killed mid-fight resumes at its last checkpoint and ends as the uninterrupted run does (problems.md P34). The server's modes that use it are M3.4. |

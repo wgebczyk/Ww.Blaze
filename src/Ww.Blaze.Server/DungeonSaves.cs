@@ -1,0 +1,60 @@
+using Ww.Blaze.Content;
+using Ww.Blaze.Protocol;
+using Ww.Blaze.Rules;
+
+namespace Ww.Blaze.Server;
+
+/// <summary>
+/// Saving and resuming a dungeon run (plan M3.3): the party and the level are rebuilt from the saved choices, the run from its last checkpoint. The session writes a checkpoint
+/// whenever <see cref="DungeonState.Checkpoint"/> has a new version, and a combat log when a fight ends.
+/// </summary>
+public static class DungeonSaves
+{
+    public const string DungeonMode = "dungeon";
+
+    /// <summary>The party and configuration that the specs stand for (derived every time; the numbers change when the balance does).</summary>
+    public static (CreatureDefinition[] Party, DungeonConfig Config) Build(PartySpec party, LevelSpec level)
+    {
+        var rules = new RulesConfig();
+        var heroes = DungeonFactory.Party(rules, level.Level, party.Classes, Enum.Parse<Distribution>(party.Distribution, ignoreCase: true)).Select(b => b.Definition).ToArray();
+        return (heroes, new DungeonConfig(level.Level, level.Rooms, FinalBoss: level.FinalBoss) { Rules = rules });
+    }
+
+    public static DungeonState Start(PartySpec party, LevelSpec level, long seed)
+    {
+        var (heroes, cfg) = Build(party, level);
+        return DungeonState.Start(heroes, cfg, seed);
+    }
+
+    /// <summary>The save for the run's last checkpoint.</summary>
+    public static WorldSave Capture(DungeonState state, PartySpec party, LevelSpec level) =>
+        new(SaveMigrations.CurrentVersion, CatalogBuilder.Build().Version, DungeonMode, party, level, state.Checkpoint);
+
+    /// <summary>Writes the run's last checkpoint if it is newer than the stored one.</summary>
+    public static bool Checkpoint(ISaveStore store, string playerId, DungeonState state, PartySpec party, LevelSpec level)
+    {
+        var saved = store.LoadWorld(playerId)?.Dungeon;
+        if (saved is not null && saved.Seed == state.Seed && saved.Version >= state.Checkpoint.Version) return false;
+        store.SaveWorld(playerId, Capture(state, party, level));
+        return true;
+    }
+
+    /// <summary>The run a player left (a crash, a restart, a closed window), at its last checkpoint; null when there is none.</summary>
+    public static (DungeonState State, PartySpec Party, LevelSpec Level)? Resume(ISaveStore store, string playerId)
+    {
+        var save = store.LoadWorld(playerId);
+        if (save is not { Mode: DungeonMode, Dungeon: { } snapshot }) return null;
+        var (heroes, cfg) = Build(save.Party, save.Level);
+        return (DungeonState.Restore(heroes, cfg, snapshot), save.Party, save.Level);
+    }
+
+    /// <summary>The combat log of the fight that ended last: its events in wire form (the explain data included), the seed and the room, so the fight can be replayed or inspected.
+    /// The state must have been started with <see cref="DungeonState.RecordFightEvents"/>.</summary>
+    public static CombatLogEntry? LogOf(string playerId, DungeonState state)
+    {
+        if (state.LastFight is not { } done) return null;
+        var events = done.Fight.Events.Select((e, i) => ProtocolJson.Write(Wire.Event(e, i + 1))).ToArray();
+        return new CombatLogEntry(playerId, done.Seed, done.RoomId, done.Fight.FightOutcome?.ToString() ?? "Unfinished", done.Fight.Round,
+            CatalogBuilder.Build().Version, events, DateTimeOffset.UtcNow);
+    }
+}

@@ -6,7 +6,8 @@ namespace Ww.Blaze.Rules;
 /// </summary>
 public static class DungeonBot
 {
-    public static RunResult Play(DungeonState state, DungeonPolicy policy)
+    /// <param name="onStep">Called each time the bot is about to decide (on the map, or when a fight has just begun): a place to save a checkpoint, store a log, or stop (tests throw to simulate a crash).</param>
+    public static RunResult Play(DungeonState state, DungeonPolicy policy, Action<DungeonState>? onStep = null)
     {
         var cfg = state.Config;
         int fights = state.Map.FightRooms.Count();
@@ -15,6 +16,7 @@ public static class DungeonBot
 
         while (state.Phase != DungeonPhase.Over)
         {
+            onStep?.Invoke(state);
             if (state.Phase == DungeonPhase.Fight)
             {
                 // the bot plays the heroes through the same command door as a player
@@ -48,6 +50,7 @@ public static class DungeonBot
                 throw new InvalidOperationException($"The bot's move was refused: {go.Refusal} {go.Detail}");
             }
         }
+        onStep?.Invoke(state);
         return state.Result;
     }
 
