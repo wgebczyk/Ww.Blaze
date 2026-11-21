@@ -1,0 +1,259 @@
+using Avalonia.Input;
+using Ww.Blaze.Client.Avalonia.Controls;
+using Ww.Blaze.Client.Avalonia.Interaction;
+using Ww.Blaze.Client.Avalonia.Models;
+using Ww.Blaze.Client.Avalonia.Text;
+using Ww.Blaze.Client.Core;
+using Ww.Blaze.Protocol;
+
+namespace Ww.Blaze.Client.Avalonia.Live;
+
+/// <summary>
+/// The live Dungeon screen's logic (plan M3.5): it turns the server's <see cref="DungeonSnapshot"/> (what <c>Client.Core</c> mirrors) into the plain models the controls
+/// draw, and the player's clicks into dungeon commands. It holds no rules: which rooms can be entered, whether a hero can be healed and what the level result is all come from
+/// the snapshot; the server decides, and a refusal is shown as a notice. The fog is the server's: the map holds only the rooms the snapshot lists.
+/// </summary>
+public sealed class DungeonPresenter : IDungeonActions
+{
+    private static readonly string[] Tints = ["#e2b857", "#6fb0d6", "#7fc9a0", "#d98fc7", "#c9a27f", "#9a8fe0"];
+
+    private readonly GameClient _client;
+    private readonly Random _seeds;
+    private readonly SemaphoreSlim _lock = new(1, 1);
+    private int _running;
+    private bool _pickerOpen, _leaveArmed;
+    private int _level = 5, _rooms = 10;
+    private string _preset = "default";
+
+    public DungeonPresenter(GameClient client, int? seed = null)
+    {
+        _client = client;
+        _seeds = seed is { } s ? new Random(s) : new Random();
+    }
+
+    /// <summary>The whole screen changed (a new model is ready).</summary>
+    public event Action? Changed;
+
+    /// <summary>The last thing the server refused (or a failure), shown under the buttons until the next action.</summary>
+    public string? Notice { get; private set; }
+
+    public DungeonSnapshot? Snapshot => _client.Dungeon;
+
+    // ------------------------------------------------------------------------------------------------ running
+
+    private async Task Run(Func<Task> op)
+    {
+        Interlocked.Increment(ref _running);
+        await _lock.WaitAsync();
+        try { await op(); }
+        catch (Exception e) when (e is IOException or InvalidOperationException or TimeoutException or OperationCanceledException or System.Net.WebSockets.WebSocketException)
+        {
+            Notice = e is TimeoutException ? "The server did not answer." : e.Message;
+        }
+        finally
+        {
+            _lock.Release();
+            Interlocked.Decrement(ref _running);
+        }
+        Changed?.Invoke();
+    }
+
+    /// <summary>A snapshot arrived: tell the view to redraw.</summary>
+    public void Refresh() => Changed?.Invoke();
+
+    /// <summary>Completes when no operation is running (tests, and the flow).</summary>
+    public async Task WhenIdleAsync()
+    {
+        while (Volatile.Read(ref _running) > 0) await Task.Delay(2);
+    }
+
+    /// <summary>Development only: asks the server for a sandbox level (a random seed each time).</summary>
+    public Task StartLevelAsync(int level, string preset, int rooms = 10) => Run(async () =>
+    {
+        _level = level; _preset = preset; _rooms = rooms;
+        await StartLevel();
+    });
+
+    private async Task StartLevel()
+    {
+        long seed = _seeds.Next(1, int.MaxValue);
+        var reply = await _client.RequestAsync(q => new StartSandboxLevel(q, _level, _preset, seed, _rooms));
+        Notice = reply is Refused r ? $"The server refused the level: {r.Reason}." : null;
+        _pickerOpen = false; _leaveArmed = false;
+        await _client.FlushAsync();
+    }
+
+    /// <summary>Sends a dungeon command; the new state arrives as a snapshot (read before this returns, thanks to the flush).</summary>
+    private async Task<CommandResult> Send(Func<long, ClientMessage> make)
+    {
+        Notice = null;
+        var result = await _client.CommandAsync(make);
+        await _client.FlushAsync();
+        if (!result.Ok) Notice = Refusal(result);
+        return result;
+    }
+
+    private string Refusal(CommandResult r) => r.Refusal switch
+    {
+        "NotNextDoor" => "That room is not next to you.",
+        "BossDoorShut" => $"The boss door is shut: {r.Detail ?? "more rooms"} to clear.",
+        "NobodyStanding" => "Nobody can stand. Spend surges to bring someone back.",
+        "FullHp" => "Nobody needs a surge.",
+        "NoSurge" => "No surges left.",
+        "HeroOut" => "That hero is out of the level.",
+        "WrongMode" or "WrongPhase" => "Not now.",
+        var other => $"Not allowed: {other}{(r.Detail is null ? "" : " (" + r.Detail + ")")}."
+    };
+
+    // ------------------------------------------------------------------------------------------------ actions
+
+    public void RoomClicked(string roomId)
+    {
+        if (Snapshot is not { Phase: "map" } snap || _running > 0) return;
+        var room = snap.Map.Rooms.FirstOrDefault(r => r.Id == roomId);
+        if (room is null || room.HasParty) return;
+        if (!room.CanEnter)
+        {
+            Notice = room.Visibility == "seen" && !snap.BossDoorOpen ? $"This door will not open yet: clear {snap.BossDoorNeeded - snap.RoomsCleared} more rooms." : "That room is not next to you.";
+            Changed?.Invoke();
+            return;
+        }
+        _pickerOpen = false; _leaveArmed = false;
+        _ = Run(async () =>
+        {
+            var result = await Send(q => new MoveToRoomCmd(q, roomId));
+            // The boss room is entered with its own command (the gate warning of M3.6 stands between the two); the player only clicked a room.
+            if (!result.Ok && result.Detail == "UseEnterBoss") await Send(q => new EnterBossCmd(q));
+        });
+    }
+
+    /// <summary>W, A, S, D: the room next to the party in that direction, if it can be entered.</summary>
+    public bool HandleKey(Key key)
+    {
+        var (dc, dr) = key switch { Key.W or Key.Up => (0, -1), Key.S or Key.Down => (0, 1), Key.A or Key.Left => (-1, 0), Key.D or Key.Right => (1, 0), _ => (0, 0) };
+        if (dc == 0 && dr == 0) return false;
+        if (Snapshot is not { Phase: "map" } snap) return false;
+        var here = snap.Map.Rooms.FirstOrDefault(r => r.HasParty);
+        if (here is null) return false;
+        if (snap.Map.Rooms.FirstOrDefault(r => r.Col == here.Col + dc && r.Row == here.Row + dr && r.CanEnter) is { } to) RoomClicked(to.Id);
+        return true;
+    }
+
+    public void SpendSurgesToggled()
+    {
+        if (Snapshot is not { Phase: "map" }) return;
+        _pickerOpen = !_pickerOpen;
+        _leaveArmed = false;
+        Notice = null;
+        Changed?.Invoke();
+    }
+
+    public void SurgeHeroClicked(int hero)
+    {
+        if (Snapshot is not { Phase: "map" } || _running > 0) return;
+        _ = Run(async () => await Send(q => new SpendSurgesCmd(q, [hero])));
+    }
+
+    public void LeaveClicked()
+    {
+        if (Snapshot is not { Phase: "map" } || _running > 0) return;
+        if (!_leaveArmed)
+        {
+            _leaveArmed = true; _pickerOpen = false; Notice = null;
+            Changed?.Invoke();
+            return;
+        }
+        _leaveArmed = false;
+        _ = Run(async () => await Send(q => new LeaveLevelCmd(q)));
+    }
+
+    /// <summary>The level-over panel's button: back to the menu, then a new sandbox level (the real result and next-step screens are M3.7).</summary>
+    public void ContinueClicked()
+    {
+        if (Snapshot is not { Phase: "result" } || _running > 0) return;
+        _ = Run(async () =>
+        {
+            var result = await Send(q => new ContinueCmd(q));
+            if (result.Ok) await StartLevel();
+        });
+    }
+
+    // ------------------------------------------------------------------------------------------------ models
+
+    private static string ShortName(string name) => CombatPresenter.DisplayName(name).Split(' ').Last();
+    private static string ClassOf(string name) { var w = CombatPresenter.DisplayName(name).Split(' '); return w.Length > 1 ? string.Join(' ', w[..^1]) : "Hero"; }
+
+    private static RoomKind KindOf(string? kind) => kind switch
+    {
+        "start" => RoomKind.Start, "easy" => RoomKind.Easy, "normal" => RoomKind.Normal, "hard" => RoomKind.Hard, "boss" => RoomKind.Boss,
+        _ => RoomKind.Hall          // a room only seen: the map draws "?" and ignores the kind
+    };
+
+    public TopBarModel BuildTopBar() => Snapshot is { } s
+        ? new TopBarModel($"Sandbox / Level {s.Level} / Dungeon", "Loot", (int)Math.Round(s.Loot))
+        : new TopBarModel("Sandbox / Dungeon");
+
+    public PartyRailModel BuildRail()
+    {
+        if (Snapshot is not { } s) return new PartyRailModel(_level, [], new RailFooterModel("Surge pool", "-"));
+        var heroes = s.Heroes.Select(h => new HeroTileModel(ShortName(h.Name), ClassOf(h.Name), s.Level, h.Hp, h.MaxHp, h.Wounds, [], Tints[h.Id % Tints.Length])).ToList();
+        string pool = s.FreeSurges > 0 ? $"{s.Pool} + {s.FreeSurges} free" : $"{s.Pool}";
+        return new PartyRailModel(s.Level, heroes, new RailFooterModel("Surge pool", pool));
+    }
+
+    public DungeonScreenModel BuildScreen()
+    {
+        if (Snapshot is not { } s) return MockDungeonShell();
+
+        var rooms = s.Map.Rooms.Select(r => new MapRoom(r.Id, r.Col, r.Row, KindOf(r.Kind), r.Visibility == "visited" ? RoomVisibility.Visited : RoomVisibility.Seen, r.Cleared, r.HasParty, r.CanEnter && s.Phase == "map")).ToList();
+        var links = s.Map.Links.Select(l => new MapLink(l.A, l.B)).ToList();
+        var map = new DungeonMapState { Rooms = rooms, Links = links, FogOn = true };
+        var panel = new MapPanelModel($"Level {s.Level} map", "", map,
+            "You see visited tiles and the tiles their doors lead to. Click a room with a dashed ember frame, or press W, A, S, D, to walk in. Unseen rooms hold a fight.");
+
+        var here = s.Map.Rooms.FirstOrDefault(r => r.HasParty) ?? s.Map.Rooms.FirstOrDefault(r => r.Id == s.Here);
+        var hereKind = here?.Kind ?? "start";
+        string title = UiStrings.Get($"room.{hereKind}.name");
+        string text = hereKind == "start" ? "The stairs up. Leave from here or from any room, and keep half the loot." : here?.Cleared == true ? "This room is cleared." : "The party stands here.";
+
+        var surges = new SurgePoolModel(s.Pool, s.PoolMax, s.FreeSurges > 0 ? $"{s.FreeSurges} free surge from the last fight, used first." : "About 2 surges per fight.");
+        var door = new BossDoorModel(s.RoomsCleared, s.BossDoorNeeded, s.BossDoorOpen ? "The boss door is open." : $"Clear {s.BossDoorNeeded} rooms to open the boss door.");
+
+        IReadOnlyList<SurgeHeroModel>? picker = null;
+        if (_pickerOpen && s.Phase == "map")
+        {
+            bool any = s.Pool + s.FreeSurges > 0;
+            picker = s.Heroes.Select(h =>
+            {
+                string? why = h.Out ? "Out of the level until cured." : h.Hp >= h.MaxHp ? "Already at full HP." : !any ? "No surges left." : null;
+                return new SurgeHeroModel(h.Id, ShortName(h.Name), h.Hp, h.MaxHp, h.Wounds, why is null, why);
+            }).ToList();
+        }
+
+        LevelOverModel? over = null;
+        if (s.Result is { } r)
+        {
+            bool good = r.End == "Completed";
+            string title2 = r.End switch { "Completed" => "Level cleared", "Left" => "You left the level", _ => "The party fell" };
+            string body = $"{r.RoomsCleared} rooms cleared. Loot kept: {Math.Round(r.KeptLoot)} of {Math.Round(r.Loot)}. Wounds gained: {r.WoundsGained}.";
+            over = new LevelOverModel(title2, body, "New sandbox level", good);
+        }
+
+        string leave = _leaveArmed ? $"Click again to leave and keep {Math.Round(s.LootAtStake)} of {Math.Round(s.Loot)} loot." : $"Leave now and keep half the loot: {Math.Round(s.LootAtStake)} of {Math.Round(s.Loot)}.";
+        return new DungeonScreenModel(panel, surges, door, title, text, MockLegend, leave, picker, over, _leaveArmed, Notice);
+    }
+
+    private static readonly IReadOnlyList<LegendRow> MockLegend =
+    [
+        new("Stairs up", "start; leave and keep half the loot"),
+        new("Guard post", "easy fight"),
+        new("Barracks", "normal fight"),
+        new("Elite lair", "hard fight"),
+        new("Boss room", "ends the level; door after 6 rooms"),
+    ];
+
+    /// <summary>Before the first snapshot: an empty map, so the screen has something to draw.</summary>
+    private static DungeonScreenModel MockDungeonShell() =>
+        new(new MapPanelModel("Level map", "", new DungeonMapState { Rooms = [], Links = [], FogOn = true }, "Waiting for the server."), new SurgePoolModel(0, 1, ""), new BossDoorModel(0, 6, ""),
+            "", "", MockLegend, "");
+}

@@ -265,7 +265,7 @@ balance surprises are recorded. *Done when:* the user accepts M2.
 | M3.2 | Dungeon state machine in Rules | done 2026-11-21 |
 | M3.3 | Persistence: SQLite, checkpoints, stored combat logs | done 2026-11-21 |
 | M3.4 | Protocol and server modes for the dungeon | done 2026-11-21 |
-| M3.5 | Dungeon screen live | todo |
+| M3.5 | Dungeon screen live | built 2026-11-21 (user play pending, see P36) |
 | M3.6 | Gate boss warning | todo |
 | M3.7 | Level result: cleared and failed | todo |
 | M3.8 | End-to-end and milestone review | todo |
@@ -418,3 +418,4 @@ it is, then design and build it, or drop it), full combat-log popup (architectur
 | 2026-11-21 | M3.2 done: `DungeonState` (phases Map, Fight, Over; commands `MoveToRoom`, `SpendSurge`, `LeaveLevel`), `DungeonBot`, `EndState.Left`; completion rate matches `DungeonRun.Play` within noise (problems.md P33). Essence is not modelled yet (the simulator has loot only). |
 | 2026-11-21 | M3.3 done: `SqliteSaveStore` behind `ISaveStore` (players, world save, combat logs), `SaveMigrations` hook (version 1, empty), `DungeonState.Checkpoint` and `Restore`, `DungeonSaves`; a level killed mid-fight resumes at its last checkpoint and ends as the uninterrupted run does (problems.md P34). The server's modes that use it are M3.4. |
 | 2026-11-21 | M3.4 done: dungeon messages (`StartSandboxLevel`, `MoveToRoomCmd`, `EnterBossCmd`, `SpendSurgesCmd`, `LeaveLevelCmd`, `ContinueCmd`, `DungeonSnapshot`), session modes menu / dungeon / combat / result, fog by omission, checkpoints and combat logs written by the session, resume on connect, `Actions` on units for the boss (problems.md P35). Essence is still not modelled. |
+| 2026-11-21 | M3.5 built: live Dungeon screen (`DungeonPresenter`, `LiveDungeonView`, `LiveGameView` swapping Dungeon and Combat by the server's snapshots), click and W, A, S, D to walk, surge picker, two-click Leave level, level-over panel; tested over the real server. The user's play-through is still to do (problems.md P36). |

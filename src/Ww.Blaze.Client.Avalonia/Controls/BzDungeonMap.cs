@@ -25,6 +25,29 @@ public class BzDungeonMap : Control
 
     public DungeonMapState? State { get => GetValue(StateProperty); set => SetValue(StateProperty, value); }
 
+    /// <summary>A room the party can walk into was clicked (live Dungeon screen); the argument is its id.</summary>
+    public event Action<string>? RoomClicked;
+
+    /// <summary>The room under a point of this control, or null.</summary>
+    public MapRoom? RoomAt(Point p)
+    {
+        if (State is not { } s) return null;
+        int col = (int)Math.Floor((p.X - OriginX) / Tile), row = (int)Math.Floor((p.Y - OriginY) / Tile);
+        return s.Rooms.FirstOrDefault(r => r.Col == col && r.Row == row);
+    }
+
+    protected override void OnPointerPressed(global::Avalonia.Input.PointerPressedEventArgs e)
+    {
+        base.OnPointerPressed(e);
+        if (RoomAt(e.GetPosition(this)) is { } room && room.Visibility != RoomVisibility.Revealed) { RoomClicked?.Invoke(room.Id); e.Handled = true; }
+    }
+
+    protected override void OnPointerMoved(global::Avalonia.Input.PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        Cursor = RoomAt(e.GetPosition(this)) is { CanEnter: true } ? new global::Avalonia.Input.Cursor(global::Avalonia.Input.StandardCursorType.Hand) : null;
+    }
+
     protected override Size MeasureOverride(Size available) => new(768, 624);
 
     private sealed record Look(string Bg, string Border, string Icon, string Path);
@@ -63,6 +86,7 @@ public class BzDungeonMap : Control
 
         foreach (var room in s.Rooms) DrawRoom(ctx, s, room);
         DrawDoors(ctx, s);
+        foreach (var room in s.Rooms.Where(r => r.CanEnter)) DrawEnterable(ctx, room);
         foreach (var room in s.Rooms.Where(r => r.HasParty)) DrawParty(ctx, room);
     }
 
@@ -156,6 +180,13 @@ public class BzDungeonMap : Control
         }
     }
 
+    /// <summary>A room the party can walk into now: a dashed ember frame, so the player sees where a click works.</summary>
+    private void DrawEnterable(DrawingContext ctx, MapRoom room)
+    {
+        var box = new Rect(OriginX + room.Col * Tile, OriginY + room.Row * Tile, Tile, Tile);
+        ctx.DrawRectangle(null, new Pen(B("#e8833a"), 2, new DashStyle([4, 3], 0)), box.Deflate(1.5), 3, 3);
+    }
+
     private void DrawParty(DrawingContext ctx, MapRoom room)
     {
         var box = new Rect(OriginX + room.Col * Tile, OriginY + room.Row * Tile, Tile, Tile);
@@ -183,7 +214,7 @@ public sealed class BzDungeonMapPanel : UserControl
         Width = 800; Height = 796;
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         head.Children.Add(new TextBlock { Text = m.Title, FontFamily = (FontFamily)Application.Current!.FindResource("BzTitleFont")!, FontWeight = FontWeight.Bold, FontSize = 26, LineHeight = 32 });
-        head.Children.Add(CardUi.Place(new TextBlock { Text = $"Seed {m.Seed}, {(m.Map.FogOn ? "fog of war on" : "fog of war off")}", FontSize = 15, LineHeight = 20, Foreground = ShellRes.Brush("TextSoft"), VerticalAlignment = VerticalAlignment.Bottom }, 1));
+        head.Children.Add(CardUi.Place(new TextBlock { Text = $"{(m.Seed.Length > 0 ? $"Seed {m.Seed}, " : "")}{(m.Map.FogOn ? "fog of war on" : "fog of war off")}", FontSize = 15, LineHeight = 20, Foreground = ShellRes.Brush("TextSoft"), VerticalAlignment = VerticalAlignment.Bottom }, 1));
         var grid = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*"), RowSpacing = 12, Margin = new Thickness(16) };
         grid.Children.Add(head);
         var map = new BzDungeonMap { State = m.Map, HorizontalAlignment = HorizontalAlignment.Left };

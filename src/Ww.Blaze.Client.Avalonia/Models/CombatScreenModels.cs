@@ -41,7 +41,7 @@ public sealed record CombatLogModel(int Round, IReadOnlyList<LogRowModel> Rows);
 public sealed record ReactionPromptModel(string HeroName, string ReactionName, string Situation);
 
 /// <summary>The simple result overlay (M2.10) until the real result screens of M3: won or lost, and the way to a new fight.</summary>
-public sealed record FightResultModel(bool Won, string Title, string Text);
+public sealed record FightResultModel(bool Won, string Title, string Text, string ButtonText = "New fight");
 
 public enum InitiativeState { Waiting, Acting, Done }
 

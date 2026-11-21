@@ -6,7 +6,7 @@ public enum RoomKind { Hall, Start, Easy, Normal, Hard, Boss }
 /// <summary>How much of a room the player knows: Seen (next to a visited room, drawn as "?"), Visited, or Revealed (fog off, never visited).</summary>
 public enum RoomVisibility { Seen, Visited, Revealed }
 
-public sealed record MapRoom(string Id, int Col, int Row, RoomKind Kind, RoomVisibility Visibility, bool Cleared = false, bool HasParty = false);
+public sealed record MapRoom(string Id, int Col, int Row, RoomKind Kind, RoomVisibility Visibility, bool Cleared = false, bool HasParty = false, bool CanEnter = false);
 
 /// <summary>A door or passage between two rooms. <see cref="Offset"/> places the door along the shared edge (0-8 of 12 steps, default 4 = centre).</summary>
 public sealed record MapLink(string A, string B, double Offset = 4);
@@ -35,6 +35,13 @@ public sealed record BossDoorModel(int Cleared, int Needed, string Note);
 
 public sealed record LegendRow(string Name, string Text);
 
+/// <summary>A hero in the surge picker (live Dungeon screen): <paramref name="Why"/> says why a surge cannot go to this hero now.</summary>
+public sealed record SurgeHeroModel(int Id, string Name, int Hp, int MaxHp, int Wounds, bool CanHeal, string? Why);
+
+/// <summary>The panel over the Dungeon screen when the level is over (the real result screens are M3.7).</summary>
+public sealed record LevelOverModel(string Title, string Text, string ButtonText, bool Good);
+
+/// <summary>The live parts are optional: the picker (null = closed), the level-over panel, the second click of Leave level, a refusal or hint.</summary>
 public sealed record DungeonScreenModel(
     MapPanelModel Map,
     SurgePoolModel Surges,
@@ -42,4 +49,8 @@ public sealed record DungeonScreenModel(
     string HereTitle,
     string HereText,
     IReadOnlyList<LegendRow> Legend,
-    string LeaveNote);
+    string LeaveNote,
+    IReadOnlyList<SurgeHeroModel>? SurgeHeroes = null,
+    LevelOverModel? Over = null,
+    bool LeaveArmed = false,
+    string? Notice = null);

@@ -62,6 +62,12 @@ public sealed class CombatPresenter : ICombatActions
 
     public CombatMode Mode { get; private set; }
 
+    /// <summary>True when the fights belong to a dungeon level (M3.5): the result overlay's button then leaves the fight for the map (<c>ContinueCmd</c>) instead of starting a sandbox fight.</summary>
+    public bool LevelMode { get; set; }
+
+    /// <summary>The server put the player in a fight (a combat snapshot arrived): flush its events into the mirror and show the turn.</summary>
+    public Task AttachAsync() => Run(Sync);
+
     /// <summary>Time shown between two events (the animation hook; zero in tests).</summary>
     public TimeSpan Playback { get; set; } = TimeSpan.Zero;
 
@@ -236,7 +242,20 @@ public sealed class CombatPresenter : ICombatActions
         if (State?.Pending is not null) _ = Command(q => new DeclineCmd(q));
     }
 
-    public void NewFightClicked() { if (State is { IsOver: true }) _ = Run(StartSandbox); }
+    public void NewFightClicked()
+    {
+        if (State is not { IsOver: true }) return;
+        if (LevelMode) ContinueClicked();
+        else _ = Run(StartSandbox);
+    }
+
+    /// <summary>Leaves the finished fight for the dungeon map or the level result; the server answers with a dungeon snapshot.</summary>
+    private void ContinueClicked() => _ = Run(async () =>
+    {
+        var result = await _client.CommandAsync(q => new ContinueCmd(q));
+        await _client.FlushAsync();
+        Notice = result.Ok ? null : $"Not allowed: {Words(result.Refusal)}.";
+    });
 
     public void AurasToggled()
     {
@@ -340,7 +359,7 @@ public sealed class CombatPresenter : ICombatActions
     public TopBarModel BuildTopBar()
     {
         var heroLevel = State?.Units.FirstOrDefault(u => u.IsHero)?.Level ?? _level;
-        return new TopBarModel($"Sandbox / Level {heroLevel} / {_preset} party");
+        return new TopBarModel(LevelMode ? $"Sandbox / Level {heroLevel} / Fight" : $"Sandbox / Level {heroLevel} / {_preset} party");
     }
 
     public PartyRailModel BuildRail()
@@ -439,7 +458,8 @@ public sealed class CombatPresenter : ICombatActions
     {
         if (State is not { IsOver: true } st) return null;
         bool won = st.Outcome == "HeroesWin";
-        return won ? new FightResultModel(true, "Victory", $"The party wins in round {st.Round}.") : new FightResultModel(false, "Defeat", st.Outcome == "Draw" ? "Nobody is left standing." : $"The party falls in round {st.Round}.");
+        string button = LevelMode ? "Continue" : "New fight";
+        return won ? new FightResultModel(true, "Victory", $"The party wins in round {st.Round}.", button) : new FightResultModel(false, "Defeat", st.Outcome == "Draw" ? "Nobody is left standing." : $"The party falls in round {st.Round}.", button);
     }
 
     private TargetsModel? BuildTargets()

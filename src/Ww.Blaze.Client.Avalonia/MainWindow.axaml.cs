@@ -10,19 +10,33 @@ namespace Ww.Blaze.Client.Avalonia;
 public partial class MainWindow : Window
 {
     private LiveCombatView? _live;
+    private LiveGameView? _game;
 
     public MainWindow() : this(Environment.GetCommandLineArgs()) { }
 
     /// <summary>
     /// Arguments: <c>--server=http://localhost:5080</c> plays a live sandbox fight on that server (started with <c>--dev</c>); also <c>--level=5</c>, <c>--preset=default|duo|solo</c> and
-    /// <c>--playback=ms</c> (time between events, 150 by default). <c>--screen=dungeon</c> shows the Dungeon mock. Without <c>--server</c> the M1 mock screens show.
+    /// <c>--playback=ms</c> (time between events, 150 by default). By default the server runs a whole sandbox level (the Dungeon screen, then its fights); <c>--mode=fight</c> plays single
+    /// sandbox fights instead, and <c>--rooms=10</c> sets the fight rooms of a level. <c>--screen=dungeon</c> shows the Dungeon mock. Without <c>--server</c> the M1 mock screens show.
     /// </summary>
     public MainWindow(string[] args)
     {
         InitializeComponent();
         string? Arg(string name) => args.FirstOrDefault(a => a.StartsWith("--" + name + "=", StringComparison.Ordinal))?[(name.Length + 3)..];
 
-        if (Arg("server") is { } server)
+        if (Arg("server") is { } levelServer && Arg("mode") != "fight")
+        {
+            var client = new GameClient(new Uri(levelServer), new FileTokenStore());
+            var combat = new CombatPresenter(client) { Playback = TimeSpan.FromMilliseconds(int.TryParse(Arg("playback"), out var ms) ? ms : 150) };
+            var dungeon = new DungeonPresenter(client);
+            Shell = new AppShell(dungeon.BuildTopBar(), dungeon.BuildRail());
+            _game = new LiveGameView(client, Shell, combat, dungeon);
+            Shell.ScreenHost.Content = _game;
+            KeyDown += (_, e) => e.Handled = _game.HandleKey(e.Key);
+            Opened += (_, _) => _ = _game.StartAsync(int.TryParse(Arg("level"), out var lv) ? lv : 5, Arg("preset") ?? "default", int.TryParse(Arg("rooms"), out var rm) ? rm : 10);
+            Closing += (_, _) => _ = client.DisposeAsync();
+        }
+        else if (Arg("server") is { } server)
         {
             var client = new GameClient(new Uri(server), new FileTokenStore());
             var presenter = new CombatPresenter(client) { Playback = TimeSpan.FromMilliseconds(int.TryParse(Arg("playback"), out var ms) ? ms : 150) };

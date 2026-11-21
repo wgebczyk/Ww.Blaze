@@ -40,6 +40,7 @@ what to do. When a problem is solved, set its status to `solved` with the step a
 | P33 | M3.2 dungeon state machine | M3.2 | built 2026-11-21 |
 | P34 | M3.3 persistence | M3.3 | built 2026-11-21 |
 | P35 | M3.4 dungeon protocol and server modes | M3.4 | built 2026-11-21 |
+| P36 | M3.5 live Dungeon screen | M3.5 | built 2026-11-21; play-through pending |
 
 ## P1. Avalonia on .NET 11
 
@@ -518,3 +519,15 @@ under the log (as on `CombatIlluminated`, which also frees the height the taller
 - **Boss twice:** `UnitDto.Actions` (a boss: 2). `UnitState.Actions` in Client.Core; the initiative bar of the live combat screen draws a creature as many times as it has actions. Covered on the wire (a boss unit has 2, the rest 1); the presenter's change is not covered by a test, because sandbox fights have no boss. M3.5 should look at it in a level fight.
 - **Client.Core:** `GameClient.Dungeon` and `DungeonChanged` carry the latest dungeon snapshot (M3.5 builds the screen on them).
 - **Not done / open:** essence is not in the snapshot (not modelled in Rules). A hero's name in the dungeon snapshot is the generic definition name. Tests cannot win a fight over the socket without a bot on the client side; wins are covered in Rules, a full level over the socket is M3.8. Dungeon commands do not time out (only reactions do).
+
+## P36. M3.5 live Dungeon screen
+
+**Built (2026-11-21), canvas not re-read (the screen is the M1.11 one made live).**
+- **Try it:** `dotnet run --project src/Ww.Blaze.Server -- --urls http://localhost:5080 --dev --save-file blaze.db`, then `dotnet run --project src/Ww.Blaze.Client.Avalonia -- --server=http://localhost:5080 --level=5 --preset=default --rooms=10`. With a server the client now plays a whole sandbox level; `--mode=fight` keeps the single sandbox fights of M2. Close and reopen the client: the level is picked up on the map; stop the server and start it again with the same `--save-file`: the level is back at its last checkpoint.
+- **Parts:** `DungeonPresenter` (snapshot to `DungeonScreenModel`, clicks to commands, notices for refusals), `LiveDungeonView`, `LiveGameView` (shows the Dungeon or the Combat view as `GameClient.Screen` says; `GameClient.Screen`, `ScreenChanged` and `FlushAsync` are new), `IDungeonActions`. `CombatPresenter` got `LevelMode` (the result overlay's button is Continue and sends `ContinueCmd`) and `AttachAsync`.
+- **Screen:** the map is the M1.11 control with a click on rooms (`RoomClicked`) and a dashed ember frame on the rooms the party can enter now; W, A, S, D (or arrows) walk to the room in that direction. Right column: surge pool (with the free surge of the last fight), boss door progress, "you are here", the legend; Spend surges opens a hero picker in place of the legend (Heal or Revive per hero, disabled with a tip when full HP, out, or no surge); Leave level asks twice and shows the loot at stake; a refusal shows as a notice under the buttons. Rail: the heroes with HP and Wounds, footer "Surge pool" (`n + 1 free`). Top bar: breadcrumb and the Loot counter.
+- **Level-over panel:** a plain panel over the map ("Level cleared", "You left the level", "The party fell", rooms cleared, loot kept, Wounds gained) with one button that sends Continue and starts a new sandbox level. The real `LevelResultIlluminated` and `LevelFailedIlluminated` are M3.7.
+- **Boss room:** the player clicks a room; if the server answers `UseEnterBoss` the presenter sends `EnterBossCmd` straight away. M3.6 puts the gate-boss warning between the two for final bosses.
+- **Known gaps:** a door that stays shut (boss, fewer than 6 rooms cleared) is a seen room that is not enterable, which tells the player it is the boss; accepted. The legend text is still the mock's, with the "6 rooms" hard-coded in one row. The map panel shows no seed (the client does not know it). Hero names are the engine's generic ones, as in combat (M5.7). Essence is not shown (not modelled). No animation when walking between rooms.
+- **Tests (`LiveDungeonTests`, real server, headless):** the level opens with the start room and its neighbours only; a click starts the fight, the fight's Continue returns to the map with the room cleared and loot counted; a whole level is walked with fights, surge picker use and a result; Leave level needs two clicks and a new level starts from the result; W, A, S, D; a second window of the same player picks the level up. Renders: `live-dungeon-start.png`, `live-dungeon-fight.png`, `live-dungeon-after-fight.png`, `live-dungeon-result.png` (test output, not committed).
+- **Pending:** the user plays a level (M3.5 "done when"). Not compared with the canvas board again: the layout is the M1.11 screen with the picker and panel added.

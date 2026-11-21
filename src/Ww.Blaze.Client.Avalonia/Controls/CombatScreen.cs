@@ -258,7 +258,7 @@ public sealed class BzCombatScreen : UserControl
         }
         if (m.Result is not null)
         {
-            var again = new BzButton { Content = "New fight", Kind = ButtonKind.Primary, HorizontalAlignment = HorizontalAlignment.Center };
+            var again = new BzButton { Content = m.Result.ButtonText, Kind = ButtonKind.Primary, HorizontalAlignment = HorizontalAlignment.Center };
             if (actions is not null) again.Click += (_, _) => actions.NewFightClicked();
             root.Children.Add(new Border
             {

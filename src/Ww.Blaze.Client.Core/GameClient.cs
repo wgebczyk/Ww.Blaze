@@ -19,6 +19,8 @@ public sealed class ServerRefusedException(Refused refusal) : Exception($"{refus
 /// complete the <see cref="RequestAsync"/> that asked. Because the server numbers every message and the socket keeps order, when a reply arrives every event
 /// sent before it is already queued: pump the player after a reply and the state is up to date.
 /// </summary>
+public enum ClientScreen { None, Dungeon, Combat, Result }
+
 public sealed class GameClient : IAsyncDisposable
 {
     private readonly Uri _http;
@@ -47,6 +49,16 @@ public sealed class GameClient : IAsyncDisposable
 
     /// <summary>A dungeon snapshot arrived (also after a reconnect).</summary>
     public event Action<DungeonSnapshot>? DungeonChanged;
+
+    /// <summary>Which screen the server last put the player on: a combat snapshot means Combat, a dungeon snapshot Dungeon (or Result when the level is over). None before the first one,
+    /// and after the result was left for the menu. Set when the message is read, before the event player has shown it.</summary>
+    public ClientScreen Screen { get; private set; }
+
+    /// <summary>The screen changed (raised on the reader's thread; a UI marshals it).</summary>
+    public event Action<ClientScreen>? ScreenChanged;
+
+    /// <summary>Waits until everything the server sent before this call has been read: the answer to a cheap query comes after it (messages arrive in order).</summary>
+    public async Task FlushAsync(CancellationToken ct = default) => await RequestAsync(q => new LegalActionsQuery(q), ct);
     public bool Connected => _socket?.State == WebSocketState.Open;
 
     /// <summary>True when a message number was skipped: the mirror may be wrong and a reconnect (a fresh snapshot) fixes it.</summary>
@@ -168,15 +180,20 @@ public sealed class GameClient : IAsyncDisposable
         {
             case EventMessage: Player.Enqueue(m); break;
             case CombatSnapshot s:
+                SetScreen(ClientScreen.Combat);
                 Player.Enqueue(s);
                 Complete(s.ReplyTo, s);
                 break;
             case DungeonSnapshot d:
                 Dungeon = d;
+                SetScreen(d.Phase == "result" ? ClientScreen.Result : ClientScreen.Dungeon);
                 DungeonChanged?.Invoke(d);
                 Complete(d.ReplyTo, d);
                 break;
-            case Welcome w: Complete(w.ReplyTo, w); break;
+            case Welcome w:
+                if (w.Mode == "menu") SetScreen(ClientScreen.None);
+                Complete(w.ReplyTo, w);
+                break;
             case CommandResult c: Complete(c.ReplyTo, c); break;
             case Refused f:
                 if (!Complete(f.ReplyTo, f)) Unsolicited?.Invoke(f);
@@ -186,6 +203,12 @@ public sealed class GameClient : IAsyncDisposable
             case LegalActionsReply x: Complete(x.ReplyTo, x); break;
             case AuraZonesReply x: Complete(x.ReplyTo, x); break;
         }
+    }
+
+    private void SetScreen(ClientScreen s)
+    {
+        Screen = s;
+        ScreenChanged?.Invoke(s);
     }
 
     private bool Complete(long replyTo, ServerMessage m) => _waiting.TryRemove(replyTo, out var t) && t.TrySetResult(m);

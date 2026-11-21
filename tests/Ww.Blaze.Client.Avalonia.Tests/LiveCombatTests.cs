@@ -67,9 +67,10 @@ public class LiveCombatTests
     }
 
     /// <summary>Plays one hero decision with the clicks of a person: attack with a power that has a target, otherwise walk towards the nearest monster, otherwise end the turn.</summary>
-    private static async Task ActAsync(Screen s, Random rng, bool passive)
+    private static Task ActAsync(Screen s, Random rng, bool passive) => ActAsync(s.P, rng, passive);
+
+    internal static async Task ActAsync(CombatPresenter p, Random rng, bool passive)
     {
-        var p = s.P;
         if (passive) { p.EndTurnClicked(); await p.WhenIdleAsync(); return; }
 
         var turn = p.BuildScreen().TurnBar;
@@ -114,7 +115,7 @@ public class LiveCombatTests
         await p.WhenIdleAsync();
     }
 
-    private static List<(int Col, int Row)> Squares(CombatGridState g, CellOverlay flag)
+    internal static List<(int Col, int Row)> Squares(CombatGridState g, CellOverlay flag)
     {
         var list = new List<(int, int)>();
         for (int r = 0; r < g.Rows; r++) for (int c = 0; c < g.Columns; c++) if (g.Overlays[c, r].HasFlag(flag)) list.Add((c, r));
@@ -122,22 +123,24 @@ public class LiveCombatTests
     }
 
     /// <summary>Plays until the result overlay shows; returns it (null when the step limit ran out).</summary>
-    private static async Task<FightResultModel?> PlayAsync(Screen s, int seed, bool passive = false, int limit = 600)
+    private static Task<FightResultModel?> PlayAsync(Screen s, int seed, bool passive = false, int limit = 600) => PlayAsync(s.P, seed, passive, limit);
+
+    internal static async Task<FightResultModel?> PlayAsync(CombatPresenter presenter, int seed, bool passive = false, int limit = 600)
     {
         var rng = new Random(seed);
         for (int i = 0; i < limit; i++)
         {
-            await s.P.WhenIdleAsync();
-            var m = s.P.BuildScreen();
+            await presenter.WhenIdleAsync();
+            var m = presenter.BuildScreen();
             if (m.Result is not null) return m.Result;
             if (m.Reaction is not null)
             {
-                if (rng.Next(2) == 0) s.P.ReactClicked(); else s.P.PassClicked();
-                await s.P.WhenIdleAsync();
+                if (rng.Next(2) == 0) presenter.ReactClicked(); else presenter.PassClicked();
+                await presenter.WhenIdleAsync();
                 continue;
             }
-            if (!s.P.CanAct) { await s.P.PollAsync(); await Task.Delay(5); continue; }
-            await ActAsync(s, rng, passive);
+            if (!presenter.CanAct) { await presenter.PollAsync(); await Task.Delay(5); continue; }
+            await ActAsync(presenter, rng, passive);
         }
         return null;
     }
