@@ -188,8 +188,8 @@ in-process mode.
 | M2.7 | Protocol for combat | done 2026-11-21 |
 | M2.8 | Server: socket, token, session actor | done 2026-11-21 |
 | M2.9 | Client.Core over the socket, event player | done 2026-11-21 |
-| M2.10 | Combat screen live | built 2026-11-21; your play-through (a win and a loss) pending |
-| M2.11 | End-to-end test and milestone review | review written 2026-11-21; your acceptance and the second-move decision pending |
+| M2.10 | Combat screen live | done 2026-11-21 (accepted by the user) |
+| M2.11 | End-to-end test and milestone review | done 2026-11-21 (M2 accepted by the user) |
 
 **M2.0 Naming pass** (decision **D13**: before M2). Names for what M2 to M4 show: the creature templates of each level band, level
 bosses and the five final bosses, the five dungeons, a pool of hero names. Claude proposes a list in `docs/blaze/names.md` (id,
@@ -413,3 +413,4 @@ it is, then design and build it, or drop it), full combat-log popup (architectur
 | 2026-11-21 | M2.5 done: reactions asked of the player (`HeroReactionMode.Ask`, `ReactionPrompt`, `ReactCommand`, `DeclineCommand`), engine parks mid-action (problems.md P15). |
 | 2026-11-21 | M2.6 done: doors (`BattleMap.Doors`, `DoorSide`), `FightSetup.Entry`, spawns by entry door, `LayoutId` (problems.md P25). Reports unchanged (west door is the old spawn rule). |
 | 2026-11-21 | M2.7 done: `Ww.Blaze.Protocol` (messages, DTOs, source-generated JSON), `Ww.Blaze.Server` library (engine to wire mapping, catalog builder), `ContentNames` from names.md; round-trip tests (problems.md P26). |
+| 2026-11-21 | M2 accepted by the user "for now" (M2.10, M2.11 done). Next: M3.1. |
