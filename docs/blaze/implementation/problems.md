@@ -35,6 +35,7 @@ what to do. When a problem is solved, set its status to `solved` with the step a
 | P28 | M2.9 Client.Core | M2.9 | solved 2026-11-21 |
 | P29 | M2.10 live combat screen (and its test rounds) | M2.10 | built 2026-11-21; play-through pending |
 | P30 | M2 review: what M2 delivered, findings, carried items | M2.11 | written 2026-11-21; acceptance pending |
+| P31 | Canvas 1795283415-ab6d vs the app: kit-versus-screen conflicts | M5.6 | solved 2026-11-21: kit followed in app and boards (canvas now 1795284677-c646) |
 
 ## P1. Avalonia on .NET 11
 
@@ -457,3 +458,16 @@ Namespaces are now `Ww.Blaze.Content` and `Ww.Blaze.Rules`. Behaviour is unchang
 
 **Still needed to close M2:** you play a few fights by hand (a win and a loss at least) and say what feels wrong; and the second-move rule is decided (yes: engine command, legal actions, turn bar, balance re-run; or no: record it as a rule of the game).
 - **Second move built (2026-11-21, user: yes).** Engine: `MoveCommand.Dash` spends the standard action for a whole speed more (once per turn; refused after an attack or surge: `ActionSpent`; a dazed hero cannot dash after a move); `PreviewMove(dash: true)` and `LegalActions.CanDash`; the move event's kind is `dash`. Protocol: `MoveCmd.Dash`, `PreviewMoveQuery.Dash`, `LegalActionsReply.CanDash`. UI: the Move button stays on while a dash is possible; squares only a dash reaches are gold; the planned path says "N squares, uses Standard"; the Move chip is struck out when the plain walk is spent. Headless player dashes at random. Rules: rules.md 2.0. Balance: bots never dash, so simulator numbers and golden fights are unchanged (all 62 rules tests pass). Found on the way: the mirror kept statuses of a downed creature that the server's snapshot lists as none; fixed.
+
+## P31. Canvas 1795283415-ab6d against the app (2026-11-21)
+
+Tokens and frame geometry (`DSUsage`, `DSFrames`, `DSKit`) are unchanged since 1795201558-2a89. Applied (design and kit agree): the initiative strip is a Level 1 frame
+(padding 8 x 18), the turn bar sits in a Level 2 frame (1264 x 78) and its move, power and end-turn buttons are cut-corner squares, the map key moved to the right column
+under the log (as on `CombatIlluminated`, which also frees the height the taller turn bar needs).
+
+**Kit versus screens, not applied until decided:**
+1. `ReactionPrompt` is a Level 2 frame in **cyan** (a fifth frame colour; the kit has Normal, Current, Locked, Danger) with 50 px buttons (kit: 42). The app still draws it as a plain bordered box.
+2. `TurnBar` parts outside the kit: 34 px icon-only action chips (radius 3), a square active-hero token (radius 4, the kit portrait is cut-corner), a surge button with radius 4 and a double inset line. The app has pill chips with labels and a round-cornered surge button.
+3. Party rail: `PartyRail` (shared) shows aura line, 10 px ember/gold HP bar, diamond Wound pips and a surge-pool footer in Combat; the screens show status row, kit HP bar, drop pips and a "Round" footer. The app follows the screens and the kit.
+
+**Resolved 2026-11-21 (decision: follow the kit, update the boards).** App: reaction prompt is a Level 2 Current frame with kit buttons (Pass secondary, Use primary, 42 px); turn bar chips are kit text chips, the surge button a kit cut-corner button, the active hero a kit portrait. Boards republished as 1795284677-c646: `ReactionPrompt` (ember instead of cyan, 42 px buttons), `TurnBar` (same three changes), `PartyRail` (drop pips, kit HP bar, no aura line, "Round" footer in combat). Not added to `PartyRail`: the status row the screens show.

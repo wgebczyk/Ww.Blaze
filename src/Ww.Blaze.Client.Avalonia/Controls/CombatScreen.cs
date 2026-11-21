@@ -118,20 +118,22 @@ public sealed class BzMapKey : UserControl
 
     public BzMapKey()
     {
-        Width = 770;
-        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,*,*,*,*,*") };
-        g.Children.Add(PanelText.Caps("Map key"));
+        // CombatIlluminated: a Level 1 strip under the combat log, caption and items wrapping (gap 12 x 6).
+        Width = 470;
+        var g = new WrapPanel { ItemSpacing = 12, LineSpacing = 6 };
+        var caption = PanelText.Caps("Map key");
+        caption.VerticalAlignment = VerticalAlignment.Center;
+        g.Children.Add(caption);
         for (var i = 0; i < Items.Length; i++)
         {
             var (id, name, colour) = Items[i];
-            var item = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Center };
+            var item = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
             item.Children.Add(new Border { Width = 12, Height = 12, Background = new SolidColorBrush(Color.Parse(colour)), VerticalAlignment = VerticalAlignment.Center });
             item.Children.Add(new TextBlock { Text = name, FontSize = 14, LineHeight = 18 });
             Hover.SetTip(item, id);
-            Grid.SetColumn(item, i + 1);
             g.Children.Add(item);
         }
-        Content = new BzFrame { Level = 1, Padding = new Thickness(14, 6), Content = g };
+        Content = new BzFrame { Level = 1, Padding = new Thickness(14 - 1, 6 - 1), Content = g };
     }
 }
 
@@ -154,62 +156,45 @@ public sealed class BzRoomMarker : Control
     }
 }
 
-/// <summary>The reaction prompt (ReactionPrompt board, built as the canvas shows it today): who can react and with what, Pass and Use.</summary>
+/// <summary>The reaction prompt (ReactionPrompt board): a Level 2 frame in the Current state, who can react and with what, Pass (secondary) and Use (the one primary).</summary>
 public sealed class BzReactionPrompt : UserControl
 {
     public BzReactionPrompt(ReactionPromptModel m, ICombatActions? actions = null)
     {
         Width = 600;
-        var title = new TextBlock { FontSize = 21, LineHeight = 28 };
+        var title = new TextBlock { FontSize = 23, LineHeight = 28, FontFamily = (FontFamily)Application.Current!.FindResource("BzTitleFont")!, Foreground = ShellRes.Brush("Parchment"), TextWrapping = TextWrapping.Wrap };
         title.Inlines!.Add(new Run(m.HeroName) { FontWeight = FontWeight.Bold });
         title.Inlines.Add(new Run(" can react: "));
         title.Inlines.Add(new Run(m.ReactionName) { FontWeight = FontWeight.Bold });
 
-        var pass = Button("Pass", 17, false);
-        var use = Button($"Use {m.ReactionName}", 18, true);
+        var pass = new BzButton { Content = "Pass", Kind = ButtonKind.Secondary };
+        var use = new BzButton { Content = $"Use {m.ReactionName}", Kind = ButtonKind.Primary };
         if (actions is not null)
         {
-            pass.PointerReleased += (_, e) => { if (e.InitialPressMouseButton == MouseButton.Left) actions.PassClicked(); };
-            use.PointerReleased += (_, e) => { if (e.InitialPressMouseButton == MouseButton.Left) actions.ReactClicked(); };
+            pass.Click += (_, _) => actions.PassClicked();
+            use.Click += (_, _) => actions.ReactClicked();
         }
-        var buttons = new Grid { ColumnDefinitions = new ColumnDefinitions("*,2*"), ColumnSpacing = 12 };
-        buttons.Children.Add(pass);
-        Grid.SetColumn(use, 1);
-        buttons.Children.Add(use);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, HorizontalAlignment = HorizontalAlignment.Right, Children = { pass, use } };
 
         var note = new TextBlock { Text = "One reaction per round", FontSize = 14, Foreground = ShellRes.Brush("TextSoft") };
         Hover.SetTip(note, "reaction.once");
 
-        Content = new Border
+        Content = new BzFrame
         {
-            Background = ShellRes.Brush("Panel"), BorderBrush = ShellRes.Brush("Cyan"), BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(10),
-            Padding = new Thickness(20),
-            Child = new StackPanel
+            Level = 2, State = FrameState.Current, Padding = new Thickness(25, 23),
+            Content = new StackPanel
             {
                 Spacing = 12,
                 Children =
                 {
-                    PanelText.Caps("Reaction", "Cyan"),
+                    PanelText.Caps("Reaction", "Ember"),
                     title,
-                    new TextBlock { Text = m.Situation, FontSize = 17, LineHeight = 24, TextWrapping = TextWrapping.Wrap, Foreground = ShellRes.Brush("TextSoft") },
+                    new TextBlock { Text = m.Situation, FontSize = 17, LineHeight = 24, FontStyle = FontStyle.Italic, TextWrapping = TextWrapping.Wrap, Foreground = ShellRes.Brush("Muted") },
                     buttons, note,
                 },
             },
         };
     }
-
-    private static Border Button(string text, double size, bool primary) => new()
-    {
-        MinHeight = 52, CornerRadius = new CornerRadius(8), Focusable = true,
-        Cursor = new Cursor(StandardCursorType.Hand),
-        Background = primary ? ShellRes.Brush("Ember") : null,
-        BorderBrush = primary ? null : ShellRes.Brush("Faint"), BorderThickness = new Thickness(primary ? 0 : 1),
-        Child = new TextBlock
-        {
-            Text = text, FontSize = size, FontWeight = primary ? FontWeight.Bold : FontWeight.Normal,
-            Foreground = ShellRes.Brush(primary ? "Ground" : "Text"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-        },
-    };
 }
 
 /// <summary>
@@ -249,13 +234,13 @@ public sealed class BzCombatScreen : UserControl
             Content = new Border { Width = 770, Height = 626, Background = ShellRes.Brush("FrameGap"), BorderBrush = ShellRes.Brush("Line"), BorderThickness = new Thickness(1), Child = field },
         };
 
-        var left = new StackPanel { Spacing = 6, Children = { gridFrame, new BzMapKey() } };
-        var right = new StackPanel { Spacing = 12 };
+        var right = new StackPanel { Spacing = 10 };
         if (m.Notice is not null) right.Children.Add(new TextBlock { Text = m.Notice, FontSize = 15, Foreground = ShellRes.Brush("Red"), TextWrapping = TextWrapping.Wrap, Width = 470 });
         if (m.Targets is not null) right.Children.Add(new BzTargetsPanel(m.Targets, actions));
         right.Children.Add(new BzCombatLog(m.Log));
+        right.Children.Add(new BzMapKey());
 
-        var cols = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18, VerticalAlignment = VerticalAlignment.Top, Children = { left, right } };
+        var cols = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18, VerticalAlignment = VerticalAlignment.Top, Children = { gridFrame, right } };
         var body = new StackPanel { Margin = new Thickness(20, 4), Spacing = 6 };
         if (Initiative is not null) body.Children.Add(Initiative);
         body.Children.Add(cols);

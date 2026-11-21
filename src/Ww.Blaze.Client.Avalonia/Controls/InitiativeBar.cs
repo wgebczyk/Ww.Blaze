@@ -128,7 +128,8 @@ public sealed class BzInitiativeBar : UserControl
         Grid.SetColumn(legend, 1);
         grid.Children.Add(legend);
 
-        var frame = new BzFrame { Level = 2, Width = BarWidth, Padding = new Thickness(18, 5), Content = grid };
+        // DSUsage: the initiative strip is Level 1 (the board draws one gold-line frame, padding 8 x 18).
+        var frame = new BzFrame { Level = 1, Width = BarWidth, Padding = new Thickness(18 - 1, 8 - 1), Content = grid };
         Hover.SetTip(frame, "initiative");
         Content = frame;
     }
