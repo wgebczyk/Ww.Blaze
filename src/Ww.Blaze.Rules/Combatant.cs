@@ -260,11 +260,32 @@ public sealed class Combatant
     public int DamageReduction => Def.Resist + _modifiers.Sum(m => m.DamageReduction) + Passives.Resist(this) + BuffValue(AllyEffectKind.Resist);
 
     /// <summary>Total attack roll bonus of an attack: the attack's own modifier plus the attacker's modifiers.</summary>
-    public static int AttackRoll(in AttackContext c)
+    public static int AttackRoll(in AttackContext c, bool engage = true)
     {
         int aura = c.Attacker.AttackBonus(c), buff = c.Attacker.BuffValue(AllyEffectKind.AttackBonus);
         int fromOthers = c.Attacker.Config.AttackCap is { } cap ? Math.Min(aura, 0) + Math.Min(cap, Math.Max(aura, 0) + buff) : aura + buff;
-        return c.Attack.AttackHit.AttackModifier + fromOthers + Passives.Attack(c) - (c.Attacker.HasStatus(Status.Blinded) ? Statuses.BlindedPenalty : 0) - c.Attacker.MarkPenaltyAgainst(c.Target);
+        return c.Attack.AttackHit.AttackModifier + fromOthers + Passives.Attack(c) - (c.Attacker.HasStatus(Status.Blinded) ? Statuses.BlindedPenalty : 0) - c.Attacker.MarkPenaltyAgainst(c.Target) - (engage ? c.Attacker.EngagedPenalty(c.Attack) : 0);
+    }
+
+    /// <summary>Engagement experiment: does this creature hold its adjacent enemies in place? (all | melee basic attack | listed classes)</summary>
+    public bool HoldsInPlace()
+    {
+        string mode = Config.Engage;
+        if (mode == "all") return true;
+        if (mode == "melee") return Def.Attacks.FirstOrDefault(a => a.IsBasic) is { Kind: AttackKind.Melee } || Def.Attacks.Count > 0 && Def.Attacks[0].Kind == AttackKind.Melee;
+        foreach (var cls in mode.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            if (Def.Attacks.Any(a => a.PowerId is { } pid && pid.StartsWith(cls + ".", StringComparison.OrdinalIgnoreCase))) return true;
+        return false;
+    }
+
+    /// <summary>Engagement experiment: the attack roll penalty of a Ranged or Area attack made from <paramref name="at"/> (default: where this creature stands) next to an enemy that holds.</summary>
+    public int EngagedPenalty(AttackDefinition a, Pos? at = null)
+    {
+        if (Config.EngagePenalty == 0 || a.Kind is not (AttackKind.Ranged or AttackKind.Area)) return 0;
+        var p = at ?? Pos;
+        foreach (var f in Field)
+            if (f.Alive && f.IsHero != IsHero && !f.LosesTurn && p.DistanceTo(f.Pos) <= 1 && (Config.Engage == "none" || f.HoldsInPlace())) return Config.EngagePenalty;
+        return 0;
     }
     /// <summary>Defense the attack is rolled against: the target's defense plus the target's modifiers.</summary>
     public static int DefenseValue(in AttackContext c) => c.Target.Def.Defenses.Get(c.Attack.AttackHit.Defense) + c.Target.DefenseBonus(c) + Passives.Defense(c) + c.Target.BuffValue(AllyEffectKind.AllDefensesBonus)

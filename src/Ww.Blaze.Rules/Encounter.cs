@@ -128,9 +128,10 @@ public sealed partial class Encounter
         var value = new double[attacks.Length, foes.Length];
         for (int a = 0; a < attacks.Length; a++)
             for (int f = 0; f < foes.Length; f++)
-                value[a, f] = ExpectedValue(new AttackContext(self, foes[f], attacks[a], self.Pos.DistanceTo(foes[f].Pos)));
+                value[a, f] = ExpectedValue(new AttackContext(self, foes[f], attacks[a], self.Pos.DistanceTo(foes[f].Pos)), engage: false);   // the engaged penalty is judged per destination below
 
         int speed = extraAction ? 0 : self.Speed; // an extra action (a boss's second attack) does not move
+        if (speed > 1 && IsHeld(self)) speed = 1;  // engagement experiment: held by an adjacent enemy, only a shift
         double bestScore = double.NegativeInfinity;
         Pos bestDest = self.Pos;
         int bestCost = 0;
@@ -151,7 +152,7 @@ public sealed partial class Encounter
         int[]? costs = null, toFoe = null;
         if (_map.HasObstacles)
         {
-            costs = _map.MoveCosts(self.Pos, reach, FoeBlocked(self));
+            costs = _map.MoveCosts(self.Pos, reach, FoeBlocked(self), StopMask(self), flat: IsHeld(self));   // engaged: one step of any terrain
             toFoe = _map.DistanceField(foes.Select(f => f.Pos));
         }
 
@@ -194,6 +195,7 @@ public sealed partial class Encounter
                     if (m2 != 0 && s2 > s + 1) { s = s2; m = m2; o = o2; useMastery = true; }
                 }
                 if (m == 0) continue;
+                if (self.EngagedPenalty(attacks[a], dest) is > 0 and var pen) s *= Math.Max(0, 1 - 0.083 * pen);   // each -1 to hit is about -5 % of the hits (of about 60 %)
                 double tie = attacks[a].Kind == AttackKind.Ranged
                     ? 0.01 * nearest                                   // ranged: kite, keep distance
                     : -0.001 * dest.DistanceTo(self.Pos);              // others: don't walk more than needed
@@ -292,7 +294,7 @@ public sealed partial class Encounter
     private IReadOnlyList<Pos> PathForEvent(Pos from, Pos to, Combatant mover)
     {
         if (from == to) return [];
-        if (_map.HasObstacles) return _map.PathTo(from, to, 99, FoeBlocked(mover)) ?? [to];
+        if (_map.HasObstacles) return _map.PathTo(from, to, 99, FoeBlocked(mover), StopMask(mover), flat: from == mover.Pos && IsHeld(mover)) ?? [to];
         var path = new List<Pos>();
         var cur = from;
         while (cur != to) { cur = new Pos(cur.X + Math.Sign(to.X - cur.X), cur.Y + Math.Sign(to.Y - cur.Y)); path.Add(cur); }
@@ -300,6 +302,31 @@ public sealed partial class Encounter
     }
 
     // ---------------------------------------------------------------- positioning: shifts and Spell Mastery
+
+    /// <summary>Engagement experiment: a creature next to an enemy that holds it can only shift 1 square (instead of walking its whole speed).</summary>
+    private bool IsHeld(Combatant c)
+    {
+        if (_config.Engage == "none") return false;
+        if (c.IsHero && !_config.EngageHeroes) return false;
+        foreach (var f in _all)
+            if (f.Alive && f.IsHero != c.IsHero && !f.LosesTurn && c.Pos.DistanceTo(f.Pos) <= 1 && f.HoldsInPlace()) return true;
+        return false;
+    }
+
+    /// <summary>Engagement experiment: squares next to an enemy that holds <paramref name="c"/>. Walking onto one ends the move (null = no such rule, or no obstacles map).</summary>
+    private bool[]? StopMask(Combatant c)
+    {
+        if (_config.Engage == "none" || !_config.EngageStop || !_map.HasObstacles || (c.IsHero && !_config.EngageHeroes)) return null;
+        var mask = new bool[_map.Size * _map.Size];
+        foreach (var f in _all)
+        {
+            if (!f.Alive || f.IsHero == c.IsHero || f.LosesTurn || !f.HoldsInPlace()) continue;
+            for (int dx = -1; dx <= 1; dx++)
+            for (int dy = -1; dy <= 1; dy++)
+                if (_map.InBounds(f.Pos.X + dx, f.Pos.Y + dy)) mask[_map.Index(new Pos(f.Pos.X + dx, f.Pos.Y + dy))] = true;
+        }
+        return mask;
+    }
 
     /// <summary>Squares that hold an enemy of <paramref name="c"/> (they cannot be walked through).</summary>
     private bool[] FoeBlocked(Combatant c)
@@ -575,10 +602,10 @@ public sealed partial class Encounter
 
     /// <summary>Value of an attack for the bot. Distance-dependent modifiers are judged from where the attacker stands now,
     /// not from the square it will move to (an approximation; the roll in <see cref="Resolve"/> uses the real distance).</summary>
-    private static double ExpectedValue(AttackContext c)
+    private static double ExpectedValue(AttackContext c, bool engage = true)
     {
         var (atk, target) = (c.Attack, c.Target);
-        double p = Rules.HitChance(Combatant.AttackRoll(c), Combatant.DefenseValue(c));
+        double p = Rules.HitChance(Combatant.AttackRoll(c, engage), Combatant.DefenseValue(c));
         double direct = 0, ongoing = 0;
         foreach (var r in atk.Results)
         {

@@ -76,6 +76,16 @@ public sealed class RulesConfig
     /// <summary>False: the empty field without obstacles and line of sight (<c>--map empty</c>).</summary>
     public bool Obstacles { get; set; } = true;
 
+    // ---- engagement (decided 2026-11-22, rules.md 2.0): a creature next to an enemy can only move 1 square, and a move onto a square next to an enemy ends there; power shifts are free
+    /// <summary>Who holds enemies in place: none (the rule today) | all (every creature) | melee (creatures whose basic attack is melee) | a list of class ids (<c>--engage</c>); decided: all.</summary>
+    public string Engage { get; set; } = "all";
+    /// <summary>True: monsters hold heroes too (decided); false: only heroes hold monsters (<c>--engageheroes</c>).</summary>
+    public bool EngageHeroes { get; set; } = true;
+    /// <summary>True: walking onto a square next to a holding enemy ends the move (<c>--engagestop</c>; rooms map only).</summary>
+    public bool EngageStop { get; set; } = true;
+    /// <summary>Attack roll penalty for a Ranged or Area attack made next to an enemy that holds (<c>--engagepenalty</c>); 0 = none. With <c>Engage</c> none every adjacent enemy counts.</summary>
+    public int EngagePenalty { get; set; }
+
     // ---- the fight
     /// <summary>A creature has one reaction per round in all (decided 2026-11-20).</summary>
     public bool OneReactionPerRound { get; set; } = true;

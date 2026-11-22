@@ -37,6 +37,15 @@ simulator, not a settled rule. Levels run **1–30**.
 
 **Dash (decided 2026-11-21, M2.11).** A hero may spend the standard action on a second move: the walk may be a whole speed longer than the speed left (so the speed left plus one more speed). Once per turn, in the player's hands only (the step engine's `MoveCommand` with `Dash`; the legal actions say `CanDash`); no attack or surge follows in that turn. A dazed hero cannot dash after a move (a move or a standard action, not both). Monsters and the simulator's hero bots never dash, so the measured numbers (dungeon-runs.md 13) are unchanged; if heroes in play dash a lot, the balance check should be rerun with a dashing bot.
 
+**Engagement (decided 2026-11-22, measured in class-balance-review.md 8.11).** Applies to every creature, heroes and monsters alike.
+
+- **Engaged.** A creature is engaged when an enemy that can act stands on any of the 8 squares around it (diagonals included). A Stunned enemy, or one that loses its turn, does not engage; a downed creature does not.
+- **Stop.** A creature that moves onto a square next to an enemy stops there: its move ends, even with speed left. Such squares can be entered but not walked through. The square a creature starts on does not stop it.
+- **Disengage.** A creature that starts its move engaged can move only **1 square** instead of its whole speed, onto any terrain (rubble included, whatever it would cost) and onto a square next to an enemy too; it can still attack afterwards. It cannot dash while engaged.
+- **Shifts are free.** A shift that belongs to a power (Skirmish Shot, Vanishing Strike, Directing Strike, Evasive Roll) ignores Stop and Disengage; so does forced movement (push, pull, slide). An engaged hero can add the shift of its power to its 1 square.
+- **No penalty and no opportunity attacks.** Ranged and Area attacks made while engaged roll as normal (tested at −2: no measurable effect), and leaving an enemy does not provoke an attack.
+- **Rooms map only** for the Stop rule (the empty test field has no paths); the 1-square limit applies everywhere.
+
 Statuses: Dazed allows a move or a standard action but still a minor action; Stunned takes the whole turn: no move, standard or minor action and no reaction (2.1).
 
 ### 2.1 Statuses

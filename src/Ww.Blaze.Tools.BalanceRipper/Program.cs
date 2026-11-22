@@ -39,6 +39,11 @@ const string Usage = """
         --cure <x>     price to cure one Wound, x level-typical creature cost (default 0.5)
       --prologue        levels 1 to 5 as authored: the party grows from 1 hero to 4 (heroes join in --party order), minions, lighter boss, no Wounds, retry after a wipe;
                         prints first-try completion and expected attempts per level (dungeon-runs.md 10; --runs default 1000)
+      --noengage        switch engagement off (the rule before 2026-11-22: a creature next to an enemy walks its whole speed)
+      --engage <m>      engagement (decided 2026-11-22: all, both sides, stop on entry; flags below change it): a creature next to an enemy that holds it can only shift 1 square, not walk: none | all (the rule) | melee (basic attack is melee) | class list, e.g. duelist,marshal; monsters are held by heroes only unless --engageheroes
+      --engageheroes    monsters hold heroes too (the default); --heroesfree: only heroes hold monsters
+      --engagepenalty <n> experiment: a Ranged or Area attack made next to an enemy that holds rolls n lower (with --engage none: any adjacent enemy)
+      --engagestop      (the default) walking onto a square next to a holding enemy ends the move (rooms map)
       --onereaction     a creature has one reaction per round in all (decided 2026-11-20, the default); --perpowerreaction gives every reaction power its own limit (the earlier rule)
       --wind <m>        heroes may spend a pool surge during a fight (decided 2026-11-20: standard, the default): off (the earlier rule) | minor (a minor action) | standard (costs the turn); --windat <x> HP fraction (default 0.35), --windrevive also revives a downed adjacent ally
       --hpmode <m>      frail and sturdy HP: flat (the rule before 2026-11-20) | pct (--hppct, default 0.15; the rule, default) | floor (frail not below --hpfloor HP, default 10) | hybrid (flat to level 10, a percentage after)
@@ -233,6 +238,13 @@ try
             case "--nopassives": rules.PassivesEnabled = false; break;
             case "--noauras": rules.AurasEnabled = false; break;
             case "--dungeon": dungeon = true; break;
+            case "--noengage": rules.Engage = "none"; break;
+            case "--engage": rules.Engage = Next().ToLowerInvariant(); break;
+            case "--engageheroes": rules.EngageHeroes = true; break;
+            case "--engagestop": rules.EngageStop = true; break;
+            case "--nostop": rules.EngageStop = false; break;
+            case "--heroesfree": rules.EngageHeroes = false; break;
+            case "--engagepenalty": rules.EngagePenalty = int.Parse(Next()); break;
             case "--onereaction": rules.OneReactionPerRound = true; break;
             case "--perpowerreaction": rules.OneReactionPerRound = false; break;
             case "--wind": rules.WindMode = Next().ToLowerInvariant(); break;

@@ -558,3 +558,21 @@ floor (frail not below 10 HP): 10, 30, 55, 145, 295. The two fighters of the gen
 
 Decided 2026-11-20: **frail × 0.85, sturdy × 1.15** (the simulator default since then; `--hpmode flat` gives the earlier rule, so tables measured before this date used the flat ±10). It is one number, keeps frail and sturdy meaningful at levels 20 to 30 (−23 and −46 HP at 20 and 30 against −10 flat, but with no change in the class results above), and removes the 5-HP hero. The floor is the narrower
 alternative (it changes only level 1) if the percentage is thought too much at the top.
+
+### 8.11 Engagement: one square out of contact, stop on entry (2026-11-22)
+
+Question: a creature next to an enemy used to walk away at full speed. Tried: an engaged creature moves only 1 square (`--engage`), a move onto a square next to an enemy ends there (`--engagestop`), power shifts stay free, monsters hold heroes too (`--engageheroes`), and a −2 on Ranged and Area attacks while engaged (`--engagepenalty 2`). Opportunity attacks were not built.
+`--classes`, base party fighter, mage, rogue, fighter, 800 fights per room, rooms map, noise 1 to 2 points. Party win (mean over 2 to 4 monsters), level 5 / 10 / 20:
+
+| Rule | win | HP lost |
+|---|---|---|
+| before (`--noengage`) | 71 / 70 / 73 | 52 / 53 / 53 |
+| all hold, only heroes hold monsters, 1 square | 74 / 73 / 75 | 50 / 51 / 51 |
+| + stop on entry | 75 / 75 / 75 | 50 / 51 / 51 |
+| **all hold, both sides (decided), stop on entry** | **74 / 74 / 77** | **50 / 51 / 51** |
+| + ranged and area −2 | 74 / 75 / 78 | 50 / 50 / 50 |
+| −2 alone | 72 / 70 / 73 | 52 / 53 / 53 |
+
+- **Who gains** (own win, level 10 / 20, before → decided rule): Wizard 9.8 → 12.2 / 15.1 → 16.7, Cleric 4.2 → 6.0 / 12.1 → 12.0, Bard 9.6 → 9.0 / 12.3 → 13.5. **Who loses** when held too: Marshal 20.5 → 17.0 and Assassin 12.3 → 10.3 at level 20 (a melee class that wants to run past the front line).
+- **The penalty is not adopted:** alone it changes nothing, even at −10, because a free bot steps away before shooting; with both sides held it costs the Sorcerer about 1 point at level 20. Opportunity attacks and a class-skill version (`--engage duelist,berserker,marshal`: bearer +2 to +3 own win at level 10) are left unbuilt or unused.
+- **Caveat:** the bot does not kite or pin on purpose and monsters do not plan around being held, so a player who pins or kites on purpose gets more out of the rule than these numbers show. Dungeon-length runs and the boss were not re-measured under the rule; run `--dungeonclasses` once before relying on the tables above.

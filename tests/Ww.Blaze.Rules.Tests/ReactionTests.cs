@@ -170,8 +170,14 @@ public class ReactionTests
     [Fact]
     public void An_abandoned_fight_with_a_pending_prompt_can_be_disposed()
     {
-        var e = Fight(1, ask: true);
-        for (int i = 0; i < 400 && !e.IsOver && e.PendingReaction is null; i++) e.Apply(e.BotCommand()!);
+        Encounter e = null!;
+        for (int seed = 1; seed < 30; seed++)       // the first seed whose fight asks a hero within 400 steps
+        {
+            e = Fight(seed, ask: true);
+            for (int i = 0; i < 400 && !e.IsOver && e.PendingReaction is null; i++) e.Apply(e.BotCommand()!);
+            if (e.PendingReaction is not null) break;
+            e.Dispose();
+        }
         Assert.NotNull(e.PendingReaction);
         e.Dispose();
         e.Dispose();

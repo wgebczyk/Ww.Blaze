@@ -11,16 +11,18 @@ public sealed partial class Encounter
         var c = CurrentActor;
         if (c is null) return null;
         int budget = Math.Max(0, c.Speed - _turn.Walked);
+        bool held = IsHeld(c);
+        if (held) budget = Math.Min(budget, Math.Max(0, 1 - _turn.Walked));                            // engagement experiment: held, only a shift
         if (c.HasStatus(Status.Dazed) && _turn.Attacked && shiftForPower is null) budget = 0;          // dazed: move or attack, not both
         if (shiftForPower is not null && FindAttack(c, shiftForPower) is { ShiftBefore: > 0 } p) budget += p.ShiftBefore;
         if (_turn.PendingShift is not null && shiftForPower is null) budget = 0;
-        else if (dash && shiftForPower is null && DashCheck(c) == Refusal.None) budget += c.Speed;       // the standard action buys a whole speed more
+        else if (dash && !held && shiftForPower is null && DashCheck(c) == Refusal.None) budget += c.Speed;       // the standard action buys a whole speed more
 
         var tiles = new List<MoveTile>();
         bool Taken(Pos q) => _all.Any(o => o != c && o.Alive && o.Pos == q);
         if (_map.HasObstacles)
         {
-            var (cost, from) = _map.MoveField(c.Pos, budget, FoeBlocked(c));
+            var (cost, from) = _map.MoveField(c.Pos, budget, FoeBlocked(c), StopMask(c), flat: held);
             for (int i = 0; i < cost.Length; i++)
                 if (cost[i] != int.MaxValue)
                     tiles.Add(new MoveTile(_map.At(i), cost[i], from[i] < 0 ? null : _map.At(from[i]), !Taken(_map.At(i))));
@@ -53,7 +55,7 @@ public sealed partial class Encounter
         var move = PreviewMove();
         var surge = SurgeAllowed(c);
         if (surge == Refusal.None && c.Hp >= c.MaxHp) surge = Refusal.NotAllowed;
-        return new LegalActions(c.Index, Math.Max(0, c.Speed - _turn.Walked), move is { Tiles.Count: > 1 }, powers, surge == Refusal.None, surge,
+        return new LegalActions(c.Index, IsHeld(c) ? Math.Min(Math.Max(0, c.Speed - _turn.Walked), Math.Max(0, 1 - _turn.Walked)) : Math.Max(0, c.Speed - _turn.Walked), move is { Tiles.Count: > 1 }, powers, surge == Refusal.None, surge,
             c.Has(PassiveIds.SpellMastery) && !c.UsedInFight(PassiveIds.SpellMastery), DashCheck(c) == Refusal.None && c.Speed > 0);
     }
 

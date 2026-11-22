@@ -257,15 +257,17 @@ public sealed partial class Encounter
         int cost = 0;
         var prev = c.Pos;
         var foeBlocked = _map.HasObstacles ? FoeBlocked(c) : null;
+        var stop = StopMask(c);
         foreach (var p in m.Path)
         {
+            if (stop is not null && m.ShiftForPower is null && prev != c.Pos && stop[_map.Index(prev)]) { detail = "the move ends next to an enemy on " + prev; return Refusal.BadPath; } // engagement experiment
             if (!_map.InBounds(p.X, p.Y)) { detail = "square " + p + " is outside the field"; return Refusal.BadPath; }
             int step;
             if (_map.HasObstacles)
             {
                 if (_map.StepCost(prev, p) is not { } sc) { detail = "no step from " + prev + " to " + p; return Refusal.BadPath; }
                 if (foeBlocked![_map.Index(p)]) { detail = "an enemy stands on " + p; return Refusal.BadPath; } // enemies cannot be passed
-                step = sc;
+                step = IsHeld(c) ? 1 : sc;      // engaged: one step of any terrain (rubble too)
             }
             else
             {
@@ -280,6 +282,7 @@ public sealed partial class Encounter
         int shift = shiftPower?.ShiftBefore ?? 0;
         int speedLeft = Math.Max(0, c.Speed - _turn.Walked);
         int dashExtra = m.Dash ? c.Speed : 0;
+        if (IsHeld(c)) { speedLeft = Math.Min(speedLeft, Math.Max(0, 1 - _turn.Walked)); dashExtra = 0; } // engagement experiment: held, only a shift
         if (cost > speedLeft + shift + dashExtra) return Refusal.TooFar;
 
         if (m.Dash) { _turn.StandardUsed = true; _turn.Dashed = true; _turn.Walked -= c.Speed; }   // the second move: a whole speed more, paid with the standard action
@@ -295,6 +298,7 @@ public sealed partial class Encounter
     {
         if (_turn.StandardUsed) return Refusal.ActionSpent;
         if (_turn.PendingShift is not null) return Refusal.NotAllowed;
+        if (IsHeld(c)) return Refusal.NotAllowed;                                                  // engaged: only the 1-square shift out (rules.md 2.0)
         if (c.HasStatus(Status.Dazed) && (_turn.Moved || _turn.Attacked)) return Refusal.Dazed;   // dazed: a move or a standard action, not both
         return Refusal.None;
     }
