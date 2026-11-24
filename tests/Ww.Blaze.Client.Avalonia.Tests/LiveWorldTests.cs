@@ -49,12 +49,13 @@ public class LiveWorldTests
                 await dungeon.WhenIdleAsync();
                 await view.World.WhenIdleAsync();
                 await view.Town.WhenIdleAsync();
+                await view.Sheet.WhenIdleAsync();
                 Dispatcher.UIThread.RunJobs();
             }
         }
     }
 
-    private static async Task<Game> Open(Running s, int level = 6, double loot = 0, int[]? wounds = null)
+    private static async Task<Game> Open(Running s, int level = 6, double loot = 0, int[]? wounds = null, double essence = 0, string[]? runes = null)
     {
         var client = new GameClient(s.Http, new MemoryTokenStore(null));
         var combat = new CombatPresenter(client, 1);
@@ -64,7 +65,7 @@ public class LiveWorldTests
         shell.ScreenHost.Content = view;
         var window = new Window { Width = 1600, Height = 900, Content = shell };
         window.Show();
-        await view.StartAsync(level, "default", campaign: true, loot: loot, wounds: wounds);
+        await view.StartAsync(level, "default", campaign: true, loot: loot, wounds: wounds, essence: essence, runes: runes);
         var game = new Game(window, view, dungeon, client, shell);
         await game.SettleAsync();
         return game;

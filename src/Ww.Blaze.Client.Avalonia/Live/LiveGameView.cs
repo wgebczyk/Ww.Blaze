@@ -20,6 +20,7 @@ public sealed class LiveGameView : ContentControl
     private readonly LiveResultView _resultView;
     private readonly LiveWorldView _worldView;
     private readonly LiveTownView _townView;
+    private readonly LiveHeroSheetView _sheetView;
     private readonly AppShell _shell;
 
     public LiveGameView(GameClient client, AppShell shell, CombatPresenter combat, DungeonPresenter dungeon)
@@ -36,6 +37,9 @@ public sealed class LiveGameView : ContentControl
         _worldView = new LiveWorldView(World, shell);
         Town = new TownPresenter(client);
         _townView = new LiveTownView(Town, shell);
+        Sheet = new HeroSheetPresenter(client);
+        _sheetView = new LiveHeroSheetView(Sheet, shell);
+        World.OpenSheet = Town.OpenSheet = () => Sheet.Open(0);
         Content = _dungeonView;
         client.ScreenChanged += s => Dispatcher.UIThread.Post(() => Show(s));
         client.DungeonChanged += _ => Dispatcher.UIThread.Post(dungeon.Refresh);
@@ -51,14 +55,16 @@ public sealed class LiveGameView : ContentControl
     public WorldPresenter World { get; }
     public LiveTownView TownView => _townView;
     public TownPresenter Town { get; }
+    public HeroSheetPresenter Sheet { get; }
+    public LiveHeroSheetView SheetView => _sheetView;
 
     /// <summary>Connects, and starts a sandbox level when the server has none for this player (a level in progress is picked up where its last checkpoint left it).</summary>
-    public async Task StartAsync(int level, string preset, int rooms = 10, bool finalBoss = false, bool campaign = false, double loot = 0, int[]? wounds = null)
+    public async Task StartAsync(int level, string preset, int rooms = 10, bool finalBoss = false, bool campaign = false, double loot = 0, int[]? wounds = null, double essence = 0, string[]? runes = null)
     {
         await _combat.StartAsync(level, preset, sandbox: false);       // connects, loads the catalog
         if (_client.Welcome?.Mode == "menu")
         {
-            if (campaign) await World.StartCampaignAsync(preset, Math.Max(5, level - 1), loot, wounds);   // --level is the level to enter first
+            if (campaign) await World.StartCampaignAsync(preset, Math.Max(5, level - 1), loot, wounds, essence, runes);   // --level is the level to enter first
             else await _dungeon.StartLevelAsync(level, preset, rooms, finalBoss);
         }
         await _client.FlushAsync();
@@ -107,5 +113,16 @@ public sealed class LiveGameView : ContentControl
     }
 
     /// <summary>Forwards a key to the screen that is showing: 1-6, M, E, A, Enter, Esc in a fight; W, A, S, D on the map.</summary>
-    public bool HandleKey(Key key) => Current == ClientScreen.Combat ? _combatView.HandleKey(key) : _dungeonView.HandleKey(key);
+    public bool HandleKey(Key key)
+    {
+        if (Sheet.IsOpen)
+        {
+            if (key == Key.Escape) Sheet.CloseClicked();
+            return true;                                          // the sheet takes every key while it is open
+        }
+        if (key == Key.H && _client.World is not null) { Sheet.Open(0); return true; }
+        return HandleScreenKey(key);
+    }
+
+    private bool HandleScreenKey(Key key) => Current == ClientScreen.Combat ? _combatView.HandleKey(key) : _dungeonView.HandleKey(key);
 }

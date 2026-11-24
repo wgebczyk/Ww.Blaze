@@ -151,6 +151,14 @@ public sealed class PlayerSession
                 OnTownCommand(msg);
                 return;
 
+            case SocketRuneCmd or UnsocketRuneCmd or MoveRuneCmd or BreakRuneCmd:
+                OnRuneCommand(msg);
+                return;
+
+            case HeroSheetQuery q:
+                OnHeroSheet(q);
+                return;
+
             case MoveToRoomCmd or EnterBossCmd or SpendSurgesCmd or LeaveLevelCmd:
                 OnDungeonCommand(msg);
                 return;
@@ -236,6 +244,45 @@ public sealed class PlayerSession
         _ => "menu",
     };
 
+    /// <summary>The hero sheet is an overlay of every mode of a campaign (M4.5): the numbers come from the rules, the HP from the level in progress when there is one.</summary>
+    private void OnHeroSheet(HeroSheetQuery q)
+    {
+        if (_campaign is null || _party is null) { Send(new Refused(Next(), q.Seq, "NoCampaign")); return; }
+        if (q.Hero < 0 || q.Hero >= _party.Classes.Length) { Send(new Refused(Next(), q.Seq, "UnknownHero")); return; }
+        _campaign = Armory.Ensure(_campaign, _party);
+        (int, int)? live = _dungeon is { } d && q.Hero < d.PartySize ? (d.Hp(q.Hero), d.MaxHp(q.Hero)) : null;
+        bool town = _campaign.Mode is R.GameMode.Town or R.GameMode.Temple or R.GameMode.PartyHall or R.GameMode.Forge or R.GameMode.Stash;
+        Send(new HeroSheetReply(Next(), q.Seq, Armory.Sheet(_campaign, _party, q.Hero, q.Target, town, live)));
+    }
+
+    /// <summary>Socketing, unsocketing, moving and breaking runes: in the town only (powers-and-runes.md 5.3). Every change is saved.</summary>
+    private void OnRuneCommand(ClientMessage msg)
+    {
+        if (_campaign is null || _party is null) { Send(new Refused(Next(), msg.Seq, "NoCampaign")); return; }
+        if (_campaign.Mode is not (R.GameMode.Town or R.GameMode.Temple or R.GameMode.PartyHall or R.GameMode.Forge or R.GameMode.Stash))
+        {
+            Send(new CommandResult(Next(), msg.Seq, false, "WrongMode", Mode()));
+            return;
+        }
+        var c = Armory.Ensure(_campaign, _party);
+        var change = msg switch
+        {
+            SocketRuneCmd s => Armory.Socket(c, _party, s.Hero, s.Serial, s.Target),
+            UnsocketRuneCmd u => Armory.Unsocket(c, _party, u.Hero, u.Serial),
+            MoveRuneCmd m => Armory.Move(c, _party, m.Hero, m.Serial, m.Target),
+            BreakRuneCmd b => Armory.Break(c, _party, b.Serial),
+            _ => new Armory.Change(c, "UnknownMessage"),
+        };
+        if (!change.Ok)
+        {
+            Send(new CommandResult(Next(), msg.Seq, false, change.Refusal));
+            return;
+        }
+        _campaign = change.State;
+        SaveWorldMap();
+        Send(new CommandResult(Next(), msg.Seq, true));
+    }
+
     /// <summary>The world map and the town: moving between them and curing. The machine decides; every change is saved.</summary>
     private void OnTownCommand(ClientMessage msg)
     {
@@ -306,6 +353,7 @@ public sealed class PlayerSession
         _party = new PartySpec(classes);
         _campaign = R.CampaignState.New(classes.Length) with { HighestCleared = s.HighestCleared, Loot = Math.Max(0, s.Loot) };
         if (s.Wounds is { } wounds) _campaign = _campaign with { Wounds = [.. wounds] };
+        _campaign = _campaign with { Essence = Math.Max(0, s.Essence), Stash = Armory.StashOf(s.Runes) };
         _level = new LevelSpec(_campaign.NextLevel);
         _savedVersion = 0;
         SaveWorldMap();

@@ -27,6 +27,10 @@ public readonly record struct Square(int X, int Y);
 [JsonDerivedType(typeof(LeaveTownCmd), "leaveTown")]
 [JsonDerivedType(typeof(OpenTownScreenCmd), "openTownScreen")]
 [JsonDerivedType(typeof(CureCmd), "cure")]
+[JsonDerivedType(typeof(SocketRuneCmd), "socketRune")]
+[JsonDerivedType(typeof(UnsocketRuneCmd), "unsocketRune")]
+[JsonDerivedType(typeof(MoveRuneCmd), "moveRune")]
+[JsonDerivedType(typeof(BreakRuneCmd), "breakRune")]
 [JsonDerivedType(typeof(MoveToRoomCmd), "moveToRoom")]
 [JsonDerivedType(typeof(EnterBossCmd), "enterBoss")]
 [JsonDerivedType(typeof(SpendSurgesCmd), "spendSurges")]
@@ -43,6 +47,7 @@ public readonly record struct Square(int X, int Y);
 [JsonDerivedType(typeof(LegalActionsQuery), "legalActions")]
 [JsonDerivedType(typeof(AuraZonesQuery), "auraZones")]
 [JsonDerivedType(typeof(BossWarningQuery), "bossWarning")]
+[JsonDerivedType(typeof(HeroSheetQuery), "heroSheet")]
 public abstract record ClientMessage(long Seq);
 
 /// <summary>The first message of a connection: the device token (M2.8) and the content version the client knows (the hash of its catalog).</summary>
@@ -58,7 +63,7 @@ public sealed record StartSandboxLevel(long Seq, int Level, string PartyPreset, 
 
 /// <summary>Development only (decision D12): starts a campaign for testing (M4.2): the preset party standing on the world map with <paramref name="HighestCleared"/> levels behind it (the
 /// dungeons before it are open) and <paramref name="Loot"/> in hand. The server answers with a <see cref="WorldSnapshot"/>.</summary>
-public sealed record StartSandboxCampaign(long Seq, string PartyPreset, int HighestCleared = 5, double Loot = 0, IReadOnlyList<int>? Wounds = null) : ClientMessage(Seq);
+public sealed record StartSandboxCampaign(long Seq, string PartyPreset, int HighestCleared = 5, double Loot = 0, IReadOnlyList<int>? Wounds = null, double Essence = 0, IReadOnlyList<string>? Runes = null) : ClientMessage(Seq);
 
 // ---- world commands: on the world map. Answered by CommandResult, then a DungeonSnapshot.
 
@@ -78,6 +83,20 @@ public sealed record OpenTownScreenCmd(long Seq, string Screen) : ClientMessage(
 
 /// <summary>In the temple: cure all Wounds of one hero, or of the whole party when <paramref name="Hero"/> is null. Refused with <c>NothingToCure</c> or <c>CannotAfford</c>.</summary>
 public sealed record CureCmd(long Seq, int? Hero = null) : ClientMessage(Seq);
+
+// ---- rune commands (M4.5): in the town only. Answered by CommandResult; ask for the sheet again to see the result. Targets are socket ids as in <see cref="HeroSheetQuery"/>.
+
+/// <summary>Stash to socket.</summary>
+public sealed record SocketRuneCmd(long Seq, int Hero, int Serial, string Target) : ClientMessage(Seq);
+
+/// <summary>Socket to stash.</summary>
+public sealed record UnsocketRuneCmd(long Seq, int Hero, int Serial) : ClientMessage(Seq);
+
+/// <summary>Socket to another socket of the same hero. Free.</summary>
+public sealed record MoveRuneCmd(long Seq, int Hero, int Serial, string Target) : ClientMessage(Seq);
+
+/// <summary>Break a rune (from the stash, or out of any hero's socket) for half its forge price in essence.</summary>
+public sealed record BreakRuneCmd(long Seq, int Serial) : ClientMessage(Seq);
 
 // ---- dungeon commands: between fights, on the map. Answered by CommandResult, then a fresh DungeonSnapshot (or a CombatSnapshot when a fight starts).
 
@@ -121,6 +140,10 @@ public sealed record PreviewPowerQuery(long Seq, string AttackId, bool Mastery =
 public sealed record LegalActionsQuery(long Seq) : ClientMessage(Seq);
 public sealed record AuraZonesQuery(long Seq) : ClientMessage(Seq);
 
+/// <summary>The hero sheet of one hero (M4.5), with the stash runes marked by whether they fit <paramref name="Target"/> (a socket id: <c>armor:body</c>, <c>armor:helmet</c>, <c>armor:belt</c>, <c>weapon</c>,
+/// <c>power:&lt;id&gt;</c>; null: the hero's first power). Answered in every mode of a campaign.</summary>
+public sealed record HeroSheetQuery(long Seq, int Hero, string? Target = null) : ClientMessage(Seq);
+
 /// <summary>The facts of the gate warning (M3.6): what the player is about to walk into. Answered only on the map, next to an open boss door, on a final-boss level.</summary>
 public sealed record BossWarningQuery(long Seq) : ClientMessage(Seq);
 
@@ -143,6 +166,7 @@ public sealed record BossWarningQuery(long Seq) : ClientMessage(Seq);
 [JsonDerivedType(typeof(LegalActionsReply), "legalActionsReply")]
 [JsonDerivedType(typeof(AuraZonesReply), "auraZonesReply")]
 [JsonDerivedType(typeof(BossWarningReply), "bossWarningReply")]
+[JsonDerivedType(typeof(HeroSheetReply), "heroSheetReply")]
 [JsonDerivedType(typeof(FightStartedEvent), "fightStarted")]
 [JsonDerivedType(typeof(RoundStartedEvent), "roundStarted")]
 [JsonDerivedType(typeof(TurnStartedEvent), "turnStarted")]
@@ -186,6 +210,9 @@ public sealed record AuraZonesReply(long Seq, long ReplyTo, IReadOnlyList<AuraZo
 
 /// <summary>What the gate warning shows about a final boss: the dungeon and the boss by name, how many attacks it makes a turn, what it cannot be, whether it has a second big area attack,
 /// and the reward as a multiple of a room's. The party's HP, Wounds and surges are in the dungeon snapshot.</summary>
+/// <summary>The sheet of one hero: see <see cref="HeroSheetDto"/>.</summary>
+public sealed record HeroSheetReply(long Seq, long ReplyTo, HeroSheetDto Sheet) : ServerMessage(Seq);
+
 public sealed record BossWarningReply(long Seq, long ReplyTo, string Dungeon, string Boss, int Actions, bool ImmuneStunned, bool ImmuneDominated, bool SecondAreaAttack, double RewardFactor) : ServerMessage(Seq);
 
 // ---- the snapshot (combat mode): the full state, sent on connect, reconnect and mode change

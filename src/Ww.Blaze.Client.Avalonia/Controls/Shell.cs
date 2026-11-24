@@ -227,6 +227,22 @@ public sealed class AppShell : UserControl
 
     public ContentControl ScreenHost { get; }
 
+    private Control? _overlay;
+
+    /// <summary>The layer over the whole screen, party rail and top bar included (the hero sheet, M4.5). Null takes it away.</summary>
+    public void SetOverlay(Control? overlay)
+    {
+        if (_overlay is not null) _grid.Children.Remove(_overlay);
+        _overlay = overlay;
+        if (overlay is null) return;
+        Grid.SetRow(overlay, 1);
+        Grid.SetColumnSpan(overlay, 2);
+        Grid.SetRowSpan(overlay, 1);
+        _grid.Children.Add(overlay);
+    }
+
+    public bool OverlayShown => _overlay is not null;
+
     public bool RailVisible => _rail.IsVisible;
 
     /// <summary>The result screens have no party rail (the boards show the top bar over one centred panel): hides it and lets the screen host take the whole width.</summary>

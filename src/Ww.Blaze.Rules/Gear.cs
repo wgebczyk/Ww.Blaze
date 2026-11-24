@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text.Json.Serialization;
 using Ww.Blaze.Content;
 using Attr = Ww.Blaze.Content.Attribute;
 
@@ -101,6 +102,7 @@ public sealed record Loadout(string ClassId, int Level, HeroAttributes Attribute
     public IEnumerable<Rune> PowerRunesOf(string powerId) => PowerRunes.TryGetValue(powerId, out var l) ? l : [];
 
     /// <summary>Every rune that is socketed anywhere.</summary>
+    [JsonIgnore]
     public IEnumerable<Rune> AllRunes => ArmorRunes.Values.Concat(WeaponRune is { } w ? [w] : []).Concat(PowerRunes.Values.SelectMany(l => l));
 }
 

@@ -81,6 +81,9 @@ public interface IWorldActions
 
     /// <summary>Go to town first (the town comes with M4.3).</summary>
     void TownClicked();
+
+    /// <summary>The hero sheets (also the H key).</summary>
+    void HeroSheetsClicked();
 }
 
 /// <summary>The world map (kit screen "World map"): a Level 2 map of medallions joined by trails, and the dungeon panel with progress, facts,
@@ -161,6 +164,9 @@ public sealed class BzWorldMap : UserControl
         }
         stack.Children.Add(Enter);
         stack.Children.Add(new StackPanel { Spacing = 4, Children = { Town, Patterns.Detail(p.TownText) } });
+        Sheets = new BzButton { Content = "Hero sheets", Kind = ButtonKind.Ghost, HorizontalAlignment = HorizontalAlignment.Left };
+        if (actions is not null) Sheets.Click += (_, _) => actions.HeroSheetsClicked();
+        stack.Children.Add(Sheets);
 
         var details = new BzFrame { Level = 2, Padding = new Thickness(21, 17), Content = stack };
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 16, Margin = new Thickness(20, 16) };
@@ -171,6 +177,7 @@ public sealed class BzWorldMap : UserControl
 
     public BzButton Enter { get; }
     public BzButton Town { get; }
+    public BzButton Sheets { get; }
 }
 
 /// <summary>The Forge (kit screen "Town · Forge"): stash, the list of runes to forge by category, and the selected rune with its price
@@ -244,138 +251,6 @@ public sealed class BzForge : UserControl
         row.Children.Add(CardUi.Place(Patterns.Panel(stash, double.NaN), 1));
         row.Children.Add(CardUi.Place(Patterns.Panel(list, double.NaN), 2));
         row.Children.Add(CardUi.Place(Patterns.Panel(selectedPanel, double.NaN, FrameState.Current), 3));
-        Content = row;
-    }
-}
-
-/// <summary>The hero sheet (kit screen "Hero sheet"): who and what the hero is, what they wear and what is in the stash, and the powers with sockets. Mock content.</summary>
-public sealed class BzHeroSheet : UserControl
-{
-    public BzHeroSheet()
-    {
-        Control Stat(string cap, string v) => new StackPanel { Spacing = 0, Children = { CardUi.Caps(cap, 10).WithCentered(), CardUi.Text(v, 24, 28, null, FontWeight.Bold).WithCentered() } };
-        var attrs = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*") };
-        attrs.Children.Add(Stat("Mind", "13")); attrs.Children.Add(CardUi.Place(Stat("Might", "12"), 1)); attrs.Children.Add(CardUi.Place(Stat("Agility", "11"), 2));
-
-        var who = new StackPanel
-        {
-            Spacing = 8,
-            Children =
-            {
-                new StackPanel
-                {
-                    Orientation = Orientation.Horizontal, Spacing = 14,
-                    Children = { Parts.Portrait(80, "#2f4a7a"), new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { CardUi.Text("Isolde", 30, 34, null, FontWeight.Bold, title: true), CardUi.Text("Elf Wizard, level 10", 15, 20, CardUi.Res("InkSoft"), style: FontStyle.Italic), CardUi.Text("Mage, control, frail: 15% less HP", 14, 19, CardUi.Res("InkSoft")) } } },
-                },
-                new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), ColumnSpacing = 10, Children = { new BzBar { Fraction = 1, Fill = CardUi.Res("Verdigris"), VerticalAlignment = VerticalAlignment.Center }, CardUi.Place(CardUi.Text("55 of 55 HP", 15, 19, null, FontWeight.Bold), 1), CardUi.Place(CardUi.Text("no Wounds", 14, 19, CardUi.Res("InkSoft"), style: FontStyle.Italic), 2) } },
-                TownParts.Heading("Race and aura", "chosen at creation"),
-                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { CardUi.Text("Elf", 16, 20, null, FontWeight.Bold), CardUi.Text("Speed 7", 14, 19, CardUi.Res("InkSoft")) } },
-                new BzFrame
-                {
-                    Level = 1, State = FrameState.Current, Margin = new Thickness(4, 0), Padding = new Thickness(11, 7),
-                    Content = new StackPanel { Children = { new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { CardUi.Text("Keen Aim", 16, 20, null, FontWeight.Bold), CardUi.Chip("Ally aura", TagKind.AllyAura) } }, CardUi.Text("+3 on Ranged and Area attacks for you and allies within 5 squares. 1 socket, empty.", 13, 17, CardUi.Res("InkSoft"), wrap: true) } },
-                },
-                Patterns.Detail("Not chosen: Moonlit Veil, enemies in range have −3 on Ranged and Area attacks."),
-                TownParts.Heading("Attributes", "36 of 36 points"),
-                attrs,
-                Patterns.Detail("The Wizard pair is Mind and Might. Cloth armor needs both at 11."),
-                TownParts.Heading("Combat numbers"),
-                new StackPanel { Children = { Parts.Kv("Fortitude · from Might 12", "22"), Parts.Kv("Reflex · weak save", "21"), Parts.Kv("Will · from Mind 13", "23"), Parts.Kv("Armor Class · cloth robe, +6", "16"), Parts.Kv("Attack · ranged, Mind 13 + staff 1", "+14"), Parts.Kv("Basic damage · ranged, staff D2", "13") } },
-            },
-        };
-
-        Control Piece(string name, string note, string? rune, bool filled, bool empty = false)
-        {
-            var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto"), ColumnSpacing = 10 };
-            g.Children.Add(new BzMedallion { Diameter = 36, Icon = Geometry.Parse("M5 6 H19 V20 H5 Z M9 6 V3 H15 V6") });
-            g.Children.Add(CardUi.Place(new StackPanel { Children = { CardUi.Text(name, 16, 20, null, FontWeight.Bold, title: true), CardUi.Text(note, 13, 17, CardUi.Res("InkSoft")) } }, 1));
-            if (rune is not null)
-            {
-                g.Children.Add(CardUi.Place(TownParts.Rune(filled), 2));
-                g.Children.Add(CardUi.Place(CardUi.Text(rune, 13, 17, CardUi.Res("InkSoft")).With(t => t.VerticalAlignment = VerticalAlignment.Center), 3));
-            }
-            return new BzFrame { Level = 1, State = empty ? FrameState.Locked : FrameState.Normal, Margin = new Thickness(4, 0), Padding = new Thickness(11, 6), Content = g };
-        }
-        Control StashItem(string name, string detail, string? button, string? note) => TownParts.StashRow(name, detail, button, note);
-        var wears = new StackPanel
-        {
-            Spacing = 6,
-            Children =
-            {
-                TownParts.Heading("Equipment", "cloth, tier 4"),
-                Piece("Robe", "Body, +2", "Guard", true), Piece("Hood", "Helmet, +2", "empty", false), Piece("Sash", "Belt, +2", "empty", false),
-                Piece("Shield", "empty, +2 Armor Class", null, false, empty: true), Piece("Staff", "Standard type, tier D2", "empty", false),
-                Patterns.Detail("Armor holds defense runes: one Guard, one Ward and one Resist at most across the three pieces. The staff socket takes Ongoing or Slowed. Armor +6 in all; needs Mind and Might 11."),
-                TownParts.Heading("Stash", "4 runes"),
-                StashItem("Push II", "Movement, hit 0, 2 squares", "Socket", null), StashItem("Heal I", "Healing, hit −2, bonus +1", "Socket", null),
-                StashItem("Dazed", "Status, hit −2", null, "Weakened already fills Status"), StashItem("Pull I", "Movement, hit −1", null, "Push already fills Movement"),
-                new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { Patterns.Detail("Runes are changed in town only. Breaking one returns 50% of its essence."), CardUi.Place(new BzButton { Content = "Open forge", Kind = ButtonKind.Ghost, Size = ButtonSize.Small }, 1) } },
-            },
-        };
-
-        Control PowerRow(string name, string sub, int sockets, int filled, string? note = null, bool selected = false)
-        {
-            var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8 };
-            g.Children.Add(new StackPanel { Children = { CardUi.Text(name, 16, 20, null, FontWeight.Bold, title: true), CardUi.Text(sub, 13, 17, CardUi.Res("InkSoft")) } });
-            var runes = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
-            for (var i = 0; i < sockets; i++) runes.Children.Add(TownParts.Rune(i < filled));
-            if (sockets == 0) runes.Children.Add(CardUi.Text("no sockets", 13, 17, CardUi.Res("InkSoft")));
-            g.Children.Add(CardUi.Place(runes, 1));
-            return new BzFrame { Level = 1, State = selected ? FrameState.Current : FrameState.Normal, Margin = new Thickness(4, 0), Padding = new Thickness(11, 7), Content = g };
-        }
-        var detail = new BzFrame
-        {
-            Level = 1, Margin = new Thickness(4, 0), Padding = new Thickness(13, 10),
-            Content = new StackPanel
-            {
-                Spacing = 8,
-                Children =
-                {
-                    new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { CardUi.Text("Withering Wave", 23, 27, null, FontWeight.Bold, title: true), CardUi.Chip("Encounter", TagKind.Encounter) } },
-                    Patterns.Detail("Close blast 4, against Fortitude. Gained at level 10: tier 2, so 2 sockets. Built in: weakened, save ends."),
-                    new Grid
-                    {
-                        ColumnDefinitions = new ColumnDefinitions("*,*"), ColumnSpacing = 12,
-                        Children =
-                        {
-                            new StackPanel { Children = { CardUi.Caps("Plain power"), CardUi.Text("12 damage, weakened", 15, 19, null, FontWeight.Bold), CardUi.Text("+12 vs Fortitude", 13, 17, CardUi.Res("InkSoft")) } },
-                            CardUi.Place(new StackPanel { Children = { CardUi.Caps("With runes"), CardUi.Text("6 damage, ongoing 10, weakened", 15, 19, null, FontWeight.Bold, wrap: true), CardUi.Text("+14 vs Fortitude", 13, 17, CardUi.Res("InkSoft")) } }, 1),
-                        },
-                    },
-                    new Grid
-                    {
-                        ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto"), ColumnSpacing = 10,
-                        Children =
-                        {
-                            TownParts.Rune(true),
-                            CardUi.Place(new StackPanel { Children = { CardUi.Text("Ongoing II", 15, 19, null, FontWeight.Bold), CardUi.Text("Ongoing 10, save ends. Hit −6, bonus +2.", 13, 17, CardUi.Res("InkSoft"), wrap: true) } }, 1),
-                            CardUi.Place(new BzButton { Content = "Move", Kind = ButtonKind.Ghost, Size = ButtonSize.Small }, 2),
-                            CardUi.Place(new BzButton { Content = "Break", Kind = ButtonKind.Ghost, Size = ButtonSize.Small }, 3),
-                        },
-                    },
-                    new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { TownParts.Rune(false), CardUi.Text("Empty. Pick a rune in the stash.", 13, 17, CardUi.Res("InkSoft")) } },
-                    Patterns.Detail("Runes change shape, not strength. Each pays for its effect in damage or accuracy. One rune per category."),
-                },
-            },
-        };
-        var powers = new StackPanel
-        {
-            Spacing = 6,
-            Children =
-            {
-                TownParts.Heading("Powers", "diamonds are sockets"),
-                PowerRow("Force Dart", "Basic, at-will, ranged 10", 0, 0), PowerRow("Thunderclap", "At-will, Close blast 3, vs Fortitude", 1, 0),
-                PowerRow("Binding Mist", "Encounter, Area burst 1, vs Reflex", 1, 0), PowerRow("Gravity Well", "Encounter, Area burst 2, vs Fortitude", 2, 1),
-                PowerRow("Withering Wave", "Encounter, Close blast 4, vs Fortitude", 2, 1, selected: true),
-                Patterns.Detail("Passives: Spell Focus (level 1), Shimmering Barrier (level 3). Level 8 upgrade: Gravity Well +1 socket; next at level 12."),
-                detail,
-            },
-        };
-
-        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*"), ColumnSpacing = 16, Margin = new Thickness(20, 16), Height = 836 - 32 };
-        row.Children.Add(Patterns.Panel(who, double.NaN));
-        row.Children.Add(CardUi.Place(Patterns.Panel(wears, double.NaN), 1));
-        row.Children.Add(CardUi.Place(Patterns.Panel(powers, double.NaN), 2));
         Content = row;
     }
 }

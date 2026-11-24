@@ -1,0 +1,205 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Ww.Blaze.Client.Avalonia.Models;
+
+namespace Ww.Blaze.Client.Avalonia.Controls;
+
+/// <summary>What the player can do on the hero sheet (M4.5). The control raises these and knows nothing else; the live presenter implements them.</summary>
+public interface IHeroSheetActions
+{
+    /// <summary>An armor piece, the weapon (a socket id) or a power (<c>power:id</c>) was picked: it becomes the target of Socket, and the place a rune being moved goes to.</summary>
+    void TargetClicked(string socketId);
+
+    /// <summary>Socket on a stash row: the rune goes into the selected target.</summary>
+    void SocketClicked(int serial);
+
+    /// <summary>Move on a socketed rune: the next target picked is where it goes.</summary>
+    void MoveClicked(int serial);
+
+    /// <summary>To stash on a socketed rune.</summary>
+    void ToStashClicked(int serial);
+
+    /// <summary>Break on a rune (socketed or in the stash).</summary>
+    void BreakClicked(int serial);
+
+    /// <summary>Close the sheet.</summary>
+    void CloseClicked();
+}
+
+/// <summary>
+/// The hero sheet (kit screen "Hero sheet"): three columns, who the hero is, what they wear and what is in the stash, and the powers with their sockets. Built from a <see cref="HeroSheetModel"/>; the parameterless form
+/// shows the mock content. Runes change only in town (<see cref="HeroSheetModel.CanChange"/>); elsewhere the buttons are disabled.
+/// </summary>
+public sealed class BzHeroSheet : UserControl
+{
+    public BzHeroSheet() : this(MockHeroSheet.Model, null) { }
+
+    public List<BzButton> Buttons { get; } = [];
+    public List<Control> Targets { get; } = [];
+
+    public BzHeroSheet(HeroSheetModel m, IHeroSheetActions? actions)
+    {
+        Control Stat(string cap, string v) => new StackPanel { Spacing = 0, Children = { CardUi.Caps(cap, 10).WithCentered(), CardUi.Text(v, 24, 28, null, FontWeight.Bold).WithCentered() } };
+        var attrs = new Grid();
+        for (int i = 0; i < m.Attributes.Count; i++)
+        {
+            attrs.ColumnDefinitions.Add(new ColumnDefinition(1, GridUnitType.Star));
+            attrs.Children.Add(CardUi.Place(Stat(m.Attributes[i].Label, m.Attributes[i].Value), i));
+        }
+
+        var raceFrame = m.AuraName is null ? null : new BzFrame
+        {
+            Level = 1, State = FrameState.Current, Margin = new Thickness(4, 0), Padding = new Thickness(11, 7),
+            Content = new StackPanel
+            {
+                Children =
+                {
+                    new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { CardUi.Text(m.AuraName, 16, 20, null, FontWeight.Bold), CardUi.Chip(m.AuraAlly ? "Ally aura" : "Enemy aura", m.AuraAlly ? TagKind.AllyAura : TagKind.EnemyAura) } },
+                    CardUi.Text(m.AuraText, 13, 17, CardUi.Res("InkSoft"), wrap: true),
+                },
+            },
+        };
+
+        var who = new StackPanel
+        {
+            Spacing = 8,
+            Children =
+            {
+                new StackPanel
+                {
+                    Orientation = Orientation.Horizontal, Spacing = 14,
+                    Children = { Parts.Portrait(80, m.Tint), new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { CardUi.Text(m.Name, 30, 34, null, FontWeight.Bold, title: true), CardUi.Text(m.Line, 15, 20, CardUi.Res("InkSoft"), style: FontStyle.Italic), CardUi.Text(m.Descriptor, 14, 19, CardUi.Res("InkSoft")) } } },
+                },
+                new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), ColumnSpacing = 10, Children = { new BzBar { Fraction = m.HpFraction, Fill = CardUi.Res("Verdigris"), VerticalAlignment = VerticalAlignment.Center }, CardUi.Place(CardUi.Text(m.HpText, 15, 19, null, FontWeight.Bold), 1), CardUi.Place(CardUi.Text(m.WoundText, 14, 19, CardUi.Res("InkSoft"), style: FontStyle.Italic), 2) } },
+                TownParts.Heading("Race and aura", "chosen at creation"),
+                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { CardUi.Text(m.RaceName, 16, 20, null, FontWeight.Bold), CardUi.Text(m.RaceNote, 14, 19, CardUi.Res("InkSoft")) } },
+            },
+        };
+        if (raceFrame is not null) who.Children.Add(raceFrame);
+        if (m.OtherAura is not null) who.Children.Add(Patterns.Detail(m.OtherAura));
+        who.Children.Add(TownParts.Heading("Attributes", m.AttributePoints));
+        who.Children.Add(attrs);
+        who.Children.Add(Patterns.Detail(m.AttributeNote));
+        who.Children.Add(TownParts.Heading("Combat numbers"));
+        var numbers = new StackPanel();
+        foreach (var n in m.Numbers) numbers.Children.Add(Parts.Kv(n.Label, n.Value));
+        who.Children.Add(numbers);
+
+        BzButton Button(string text, ButtonKind kind, Action? click, bool enabled = true)
+        {
+            var b = new BzButton { Content = text, Kind = kind, Size = ButtonSize.Small, IsEnabled = enabled && click is not null && (actions is null || m.CanChange) };
+            if (click is not null && actions is not null) b.Click += (_, _) => click();
+            Buttons.Add(b);
+            return b;
+        }
+
+        Control Tile(string name, string note, SheetRuneModel? rune, bool empty, bool selected, string? socketId, string? problem)
+        {
+            var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto"), ColumnSpacing = 10 };
+            g.Children.Add(new BzMedallion { Diameter = 36, Icon = Geometry.Parse("M5 6 H19 V20 H5 Z M9 6 V3 H15 V6") });
+            g.Children.Add(CardUi.Place(new StackPanel { Children = { CardUi.Text(name, 16, 20, null, FontWeight.Bold, title: true), CardUi.Text(problem ?? note, 13, 17, CardUi.Res(problem is null ? "InkSoft" : "Rubric"), wrap: true) } }, 1));
+            if (socketId is not null)
+            {
+                g.Children.Add(CardUi.Place(TownParts.Rune(rune is not null), 2));
+                g.Children.Add(CardUi.Place(CardUi.Text(rune?.Name ?? "empty", 13, 17, CardUi.Res("InkSoft")).With(t => t.VerticalAlignment = VerticalAlignment.Center), 3));
+            }
+            var tile = new BzFrame { Level = 1, State = empty || problem is not null ? FrameState.Locked : selected ? FrameState.Current : FrameState.Normal, Margin = new Thickness(4, 0), Padding = new Thickness(11, 6), Content = g };
+            if (socketId is not null && actions is not null)
+            {
+                tile.Cursor = new Cursor(StandardCursorType.Hand);
+                tile.PointerPressed += (_, _) => actions.TargetClicked(socketId);
+                Targets.Add(tile);
+            }
+            return tile;
+        }
+
+        var wears = new StackPanel { Spacing = 6, Children = { TownParts.Heading("Equipment", m.EquipmentNote) } };
+        foreach (var it in m.Items) wears.Children.Add(Tile(it.Name, it.Note, it.Rune, it.Empty, it.Selected, it.SocketId, it.Problem));
+        wears.Children.Add(Patterns.Detail(m.EquipmentText));
+        wears.Children.Add(TownParts.Heading("Stash", m.StashNote));
+        foreach (var st in m.Stash)
+        {
+            var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto"), ColumnSpacing = 10, Opacity = st.Fits ? 1 : 0.65 };
+            g.Children.Add(TownParts.Rune(true));
+            g.Children.Add(CardUi.Place(new StackPanel { Children = { CardUi.Text(st.Rune.Name, 16, 20, null, FontWeight.Bold, title: true), CardUi.Text(st.Rune.Detail, 13, 17, CardUi.Res("InkSoft"), wrap: true) } }, 1));
+            if (st.Fits) g.Children.Add(CardUi.Place(Button("Socket", ButtonKind.Secondary, () => actions!.SocketClicked(st.Rune.Serial)), 2));
+            else g.Children.Add(CardUi.Place(CardUi.Text(st.WhyNot ?? "", 12, 15, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true).With(t => { t.MaxWidth = 140; t.VerticalAlignment = VerticalAlignment.Center; }), 2));
+            g.Children.Add(CardUi.Place(Button("Break", ButtonKind.Ghost, () => actions!.BreakClicked(st.Rune.Serial)), 3));
+            wears.Children.Add(new BzFrame { Level = 1, Margin = new Thickness(4, 0), Padding = new Thickness(11, 7), Content = g });
+        }
+        wears.Children.Add(new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+            Children = { Patterns.Detail(m.MoveHint ?? m.StashText), CardUi.Place(new BzButton { Content = "Open forge", Kind = ButtonKind.Ghost, Size = ButtonSize.Small, IsEnabled = false }, 1) },
+        });
+
+        Control PowerRow(SheetPowerRowModel p)
+        {
+            var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8 };
+            g.Children.Add(new StackPanel { Children = { CardUi.Text(p.Name, 16, 20, null, FontWeight.Bold, title: true), CardUi.Text(p.Sub, 13, 17, CardUi.Res("InkSoft")) } });
+            var runes = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
+            for (var i = 0; i < p.Sockets; i++) runes.Children.Add(TownParts.Rune(i < p.Filled));
+            if (p.Sockets == 0) runes.Children.Add(CardUi.Text("no sockets", 13, 17, CardUi.Res("InkSoft")));
+            g.Children.Add(CardUi.Place(runes, 1));
+            var row = new BzFrame { Level = 1, State = p.Selected ? FrameState.Current : FrameState.Normal, Margin = new Thickness(4, 0), Padding = new Thickness(11, 7), Content = g };
+            if (actions is not null && p.Sockets > 0)
+            {
+                row.Cursor = new Cursor(StandardCursorType.Hand);
+                row.PointerPressed += (_, _) => actions.TargetClicked("power:" + p.Id);
+                Targets.Add(row);
+            }
+            return row;
+        }
+
+        var powers = new StackPanel { Spacing = 6, Children = { TownParts.Heading("Powers", m.PowersNote) } };
+        foreach (var p in m.Powers) powers.Children.Add(PowerRow(p));
+        powers.Children.Add(Patterns.Detail(m.PowersText));
+        if (m.Detail is { } d)
+        {
+            var det = new StackPanel
+            {
+                Spacing = 8,
+                Children =
+                {
+                    new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { CardUi.Text(d.Name, 23, 27, null, FontWeight.Bold, title: true), CardUi.Chip(d.Usage, d.Usage == "Encounter" ? TagKind.Encounter : TagKind.Plain) } },
+                    Patterns.Detail(d.Text),
+                    new Grid
+                    {
+                        ColumnDefinitions = new ColumnDefinitions("*,*"), ColumnSpacing = 12,
+                        Children =
+                        {
+                            new StackPanel { Children = { CardUi.Caps("Plain power"), CardUi.Text(d.PlainHit, 15, 19, null, FontWeight.Bold, wrap: true), CardUi.Text(d.PlainBonus, 13, 17, CardUi.Res("InkSoft")) } },
+                            CardUi.Place(new StackPanel { Children = { CardUi.Caps("With runes"), CardUi.Text(d.WithHit, 15, 19, null, FontWeight.Bold, wrap: true), CardUi.Text(d.WithBonus, 13, 17, CardUi.Res("InkSoft")) } }, 1),
+                        },
+                    },
+                },
+            };
+            foreach (var sock in d.Sockets)
+            {
+                if (sock.Rune is { } r)
+                {
+                    var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto,Auto"), ColumnSpacing = 8 };
+                    g.Children.Add(TownParts.Rune(true));
+                    g.Children.Add(CardUi.Place(new StackPanel { Children = { CardUi.Text(r.Name, 15, 19, null, FontWeight.Bold), CardUi.Text(r.Detail, 13, 17, CardUi.Res("InkSoft"), wrap: true) } }, 1));
+                    g.Children.Add(CardUi.Place(Button("Move", ButtonKind.Ghost, () => actions!.MoveClicked(r.Serial)), 2));
+                    g.Children.Add(CardUi.Place(Button("Stash", ButtonKind.Ghost, () => actions!.ToStashClicked(r.Serial)), 3));
+                    g.Children.Add(CardUi.Place(Button("Break", ButtonKind.Ghost, () => actions!.BreakClicked(r.Serial)), 4));
+                    det.Children.Add(g);
+                }
+                else det.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { TownParts.Rune(false), CardUi.Text("Empty. Pick a rune in the stash.", 13, 17, CardUi.Res("InkSoft")) } });
+            }
+            det.Children.Add(Patterns.Detail(d.Note));
+            powers.Children.Add(new BzFrame { Level = 1, Margin = new Thickness(4, 0), Padding = new Thickness(13, 10), Content = det });
+        }
+        if (m.Notice is not null) powers.Children.Add(CardUi.Text(m.Notice, 14, 19, CardUi.Res("Rubric"), wrap: true));
+
+        var row3 = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*"), ColumnSpacing = 16, Margin = new Thickness(20, 16), Height = 836 - 32 };
+        row3.Children.Add(Patterns.Panel(who, double.NaN));
+        row3.Children.Add(CardUi.Place(Patterns.Panel(wears, double.NaN), 1));
+        row3.Children.Add(CardUi.Place(Patterns.Panel(powers, double.NaN), 2));
+        Content = row3;
+    }
+}

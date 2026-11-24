@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Ww.Blaze.Content;
 
 namespace Ww.Blaze.Rules;
@@ -15,6 +16,7 @@ public sealed record RuneDef(string Id, string Name, RuneCategory Category, int 
 /// <summary>A forged rune: its kind and its frozen tier (1 to 3, powers-and-runes.md 3.2). <paramref name="Serial"/> tells two runes of one kind and tier apart.</summary>
 public sealed record Rune(int Serial, string Def, int Tier)
 {
+    [JsonIgnore]
     public RuneDef Definition => Runes.Get(Def);
 }
 
@@ -77,6 +79,29 @@ public static class Runes
 
     /// <summary>Essence of a defeated creature: its cost divided by 4, elites double, bosses times 5 (5.1, tunable). A boss is not also an elite.</summary>
     public static double EssenceFor(double creatureCost, bool elite = false, bool boss = false) => creatureCost / 4 * (boss ? 5 : elite ? 2 : 1);
+
+    /// <summary>A short description of what the rune does, for the sheet and the forge (the prices are shown separately).</summary>
+    public static string Describe(Rune r) => r.Def switch
+    {
+        "ongoing" => $"Ongoing {Amount(r)}, save ends.",
+        "immobilized" => "Immobilized, save ends.",
+        "slowed" => "Slowed, save ends.",
+        "dazed" => "Dazed, save ends.",
+        "weakened" => "Weakened, save ends.",
+        "stunned" => "Stunned until the end of the target's next turn, no save.",
+        "blinded" => "Blinded, save ends.",
+        "push" => $"Pushes the target {PushDistance(r)} square{(PushDistance(r) == 1 ? "" : "s")}.",
+        "pull" => "Pulls the target toward you.",
+        "shift" => "Shift 2 squares before or after the attack.",
+        "slide" => "Slides the target anywhere.",
+        "heal" => $"Heals {Amount(r)}.",
+        "multi-attack" => "Two attacks.",
+        "minor-action" => "Used as a minor action.",
+        "guard" => "+1 Armor Class.",
+        "ward" => "+1 to Fortitude, Reflex and Will.",
+        "resist" => $"Damage reduction {ResistValue(r)} against every hit.",
+        _ => "",
+    };
 
     // ------------------------------------------------------------------ magnitudes
 

@@ -27,6 +27,11 @@ public sealed class WorldPresenter : IWorldActions
 
     public void Refresh() => Changed?.Invoke();
 
+    /// <summary>Opens the hero sheet overlay (set by the game view).</summary>
+    public Action? OpenSheet { get; set; }
+
+    public void HeroSheetsClicked() => OpenSheet?.Invoke();
+
     public async Task WhenIdleAsync()
     {
         while (Volatile.Read(ref _running) > 0) await Task.Delay(2);
@@ -50,9 +55,9 @@ public sealed class WorldPresenter : IWorldActions
     }
 
     /// <summary>Development only: puts a preset party on the world map with the prologue behind it.</summary>
-    public Task StartCampaignAsync(string preset, int highestCleared = 5, double loot = 0, int[]? wounds = null) => Run(async () =>
+    public Task StartCampaignAsync(string preset, int highestCleared = 5, double loot = 0, int[]? wounds = null, double essence = 0, string[]? runes = null) => Run(async () =>
     {
-        var reply = await _client.RequestAsync(q => new StartSandboxCampaign(q, preset, highestCleared, loot, wounds));
+        var reply = await _client.RequestAsync(q => new StartSandboxCampaign(q, preset, highestCleared, loot, wounds, essence, runes));
         Notice = reply is Refused r ? $"The server refused the campaign: {r.Reason}." : null;
         await _client.FlushAsync();
     });

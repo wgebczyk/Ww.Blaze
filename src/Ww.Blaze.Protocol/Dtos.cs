@@ -86,6 +86,34 @@ public sealed record LevelResultDto(string End, double Loot, double KeptLoot, in
     double RoomLoot = 0, double BossReward = 0, double BossRewardFactor = 3, double VisitFee = 0, int WoundCap = 3, string Dungeon = "", int LevelInDungeon = 1, int LevelsInDungeon = 1,
     string? FellIn = null, bool FinalBoss = false, bool NextLevelExists = true, int PartyWounds = 0);
 
+// ---- the hero sheet (M4.5)
+
+public sealed record RuneDto(int Serial, string Def, string Name, string Category, int Tier, string Text, int Price, int Refund);
+
+public sealed record SheetNumberDto(string Name, int Total, IReadOnlyList<PartDto> Parts);
+
+/// <summary><paramref name="Worn"/> false: the piece does not fit the hero (<paramref name="Problem"/> says why) and counts for nothing.</summary>
+public sealed record ArmorPieceDto(string Slot, string Family, int Tier, int ArmorClass, bool Worn, string? Problem, RuneDto? Rune);
+
+public sealed record ShieldDto(int Tier, int ArmorClass, bool Worn, string? Problem);
+
+public sealed record WeaponDto(string Type, int Tier, int Damage, int Accuracy, bool Worn, string? Problem, RuneDto? Rune, IReadOnlyList<string> RuneList);
+
+/// <summary>A rune in the stash and whether it fits the socket asked about (<paramref name="WhyNot"/> says why not).</summary>
+public sealed record StashRuneDto(RuneDto Rune, bool Fits, string? WhyNot);
+
+/// <summary>A class power with its sockets: its plain numbers and the numbers with its runes.</summary>
+public sealed record PowerSheetDto(string Id, string Name, string Kind, string Usage, int GainedLevel, int Tier, int Upgrades, int Sockets, IReadOnlyList<RuneDto> Runes, int PlainHit, int PlainBonus, int Hit, int Bonus);
+
+public sealed record GearProblemDto(string Item, string Code, string Detail);
+
+/// <summary>Everything the hero sheet shows (three columns: who, what they wear, what they can do). All numbers are computed by the rules; <paramref name="CanChangeRunes"/> is true in the town.</summary>
+public sealed record HeroSheetDto(int Hero, string Name, string ClassId, string? Race, string? Aura, bool AuraAlly, int Speed, int Level, int Hp, int MaxHp, int Wounds,
+    int Might, int Agility, int Mind, int Pool, string ArmorPair, int ArmorRequirement,
+    SheetNumberDto ArmorClass, SheetNumberDto Fortitude, SheetNumberDto Reflex, SheetNumberDto Will, SheetNumberDto Resist, SheetNumberDto Attack, SheetNumberDto BasicDamage,
+    IReadOnlyList<ArmorPieceDto> Armor, ShieldDto? Shield, WeaponDto? Weapon, IReadOnlyList<StashRuneDto> Stash, IReadOnlyList<PowerSheetDto> Powers,
+    string Target, int UpgradesEarned, int UpgradesUsed, int? NextUpgradeLevel, IReadOnlyList<string> Passives, IReadOnlyList<GearProblemDto> Problems, bool CanChangeRunes, double Essence);
+
 // ---- the world map (M4.2)
 
 /// <summary><paramref name="State"/>: "done" (every level cleared), "current" (holds the next level), "open" (reachable, but the next level is elsewhere: not produced while only the next level can be entered) or "locked"

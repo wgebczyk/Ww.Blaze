@@ -16,6 +16,9 @@ public interface ITownActions
     /// <summary>Leave town: back to the world map.</summary>
     void LeaveTownClicked();
 
+    /// <summary>The hero sheets (also the H key): runes are changed here.</summary>
+    void HeroSheetsClicked();
+
     /// <summary>Cure on a hero row: all of his Wounds.</summary>
     void CureClicked(int hero);
 
@@ -70,6 +73,12 @@ public sealed class BzTownNav : UserControl
         }
         Leave = new BzButton { Content = "Leave town", Kind = ButtonKind.Secondary, OnTable = true, HorizontalAlignment = HorizontalAlignment.Stretch };
         if (actions is not null) Leave.Click += (_, _) => actions.LeaveTownClicked();
+        if (actions is not null)
+        {
+            var sheets = new BzButton { Content = "Hero sheets", Kind = ButtonKind.Secondary, OnTable = true, HorizontalAlignment = HorizontalAlignment.Stretch };
+            sheets.Click += (_, _) => actions.HeroSheetsClicked();
+            list.Children.Add(sheets);
+        }
         list.Children.Add(Leave);
         Content = list;
     }

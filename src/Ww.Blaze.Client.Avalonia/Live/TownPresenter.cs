@@ -31,6 +31,11 @@ public sealed class TownPresenter : ITownActions
 
     public void Refresh() => Changed?.Invoke();
 
+    /// <summary>Opens the hero sheet overlay (set by the game view).</summary>
+    public Action? OpenSheet { get; set; }
+
+    public void HeroSheetsClicked() => OpenSheet?.Invoke();
+
     public async Task WhenIdleAsync()
     {
         while (Volatile.Read(ref _running) > 0) await Task.Delay(2);

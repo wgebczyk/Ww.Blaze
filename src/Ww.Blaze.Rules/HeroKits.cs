@@ -1,0 +1,60 @@
+using System.Collections.Immutable;
+using Ww.Blaze.Content;
+using Attr = Ww.Blaze.Content.Attribute;
+
+namespace Ww.Blaze.Rules;
+
+/// <summary>
+/// Where a hero's gear comes from until the game has a shop or loot for it (plan M4.5): every hero wears the best tier his level allows, of his class's armor family and weapon type, with a shield when the weapon
+/// allows one. Runes and upgrade picks are the player's own and survive a level change; tiers and attributes follow the level (attributes go back to the balanced build; the level-up screen, M5.3, will let the player spend them).
+/// </summary>
+public static class HeroKits
+{
+    /// <summary>The weapon type of a class (rules.md 5.4, powers-and-runes.md 2.2): implement classes an implement, the Berserker two-handed, Assassin and Bard finesse, the Marshal a spear, the Scout a bow, the rest one-handed.</summary>
+    public static WeaponType WeaponTypeOf(HeroArchetype a) => a.ImplementWeapon ? WeaponType.Implement : a.Id switch
+    {
+        "berserker" => WeaponType.TwoHanded,
+        "assassin" or "bard" => WeaponType.Finesse,
+        "marshal" => WeaponType.Spear,
+        "scout" => WeaponType.Bow,
+        _ => WeaponType.OneHanded,
+    };
+
+    /// <summary>The balanced build of the class at a level: primary L + 3, second L + 2, third L + 1.</summary>
+    public static HeroAttributes Balanced(HeroArchetype a, int level)
+    {
+        var (p, s, t) = Baseline.BalancedAttributes(level);
+        int Of(Attr x) => x == a.Primary ? p : x == a.Second ? s : t;
+        return new HeroAttributes(Of(Attr.Might), Of(Attr.Agility), Of(Attr.Mind));
+    }
+
+    public static Loadout Default(HeroArchetype a, int level, RulesConfig? config = null)
+    {
+        var ctx = HeroContext.For(a, level, config);
+        return Refit(Loadout.Start(a.Id, level, Balanced(a, level)), ctx);
+    }
+
+    public static Loadout Default(string classId, int level, RulesConfig? config = null) => Default(HeroContext.For(classId, level, config).Archetype, level, config);
+
+    /// <summary>The loadout for a new level: the same runes and picks (picks beyond what the level has earned are dropped), the balanced attributes and the best gear tiers of the new level.</summary>
+    public static Loadout ForLevel(Loadout l, int level, RulesConfig? config = null)
+    {
+        var ctx = HeroContext.For(l.ClassId, level, config);
+        var moved = l with { Level = level, Attributes = Balanced(ctx.Archetype, level), Upgrades = l.Upgrades.Take(ctx.UpgradesEarned).ToImmutableList() };
+        return Refit(moved, ctx);
+    }
+
+    private static Loadout Refit(Loadout l, HeroContext ctx)
+    {
+        var a = ctx.Archetype;
+        int armorTier = Math.Max(1, GearRules.ArmorTierCap(ctx));
+        var type = WeaponTypeOf(a);
+        var weapon = new Weapon(type, GearRules.WeaponTierCap(ctx));
+        return l with
+        {
+            Armor = [.. new[] { ArmorSlot.Body, ArmorSlot.Helmet, ArmorSlot.Belt }.Select(s => new ArmorPiece(s, a.Armor, armorTier))],
+            Shield = a.Shield && weapon.AllowsShield ? new Shield(armorTier) : null,
+            Weapon = weapon,
+        };
+    }
+}

@@ -19,7 +19,10 @@ public sealed record LevelOutcome(int Level, bool Completed, double KeptLoot, in
 /// <param name="Wounds">One entry per hero, 0 to 3.</param>
 /// <param name="Level">The level being played (Dungeon, Combat, LevelResult); 0 elsewhere.</param>
 /// <param name="VisitFeePaid">The fee of the current town visit is paid (town and its screens).</param>
-public sealed record CampaignState(GameMode Mode, int HighestCleared, double Loot, double Essence, int[] Wounds, int Level = 0, bool VisitFeePaid = false)
+/// <param name="Loadouts">One per hero (M4.5): gear, runes, upgrade picks. Null until the session first needs them.</param>
+/// <param name="Stash">The runes the player owns and has not socketed (M4.5). Null until needed.</param>
+public sealed record CampaignState(GameMode Mode, int HighestCleared, double Loot, double Essence, int[] Wounds, int Level = 0, bool VisitFeePaid = false,
+    System.Collections.Immutable.ImmutableList<Loadout>? Loadouts = null, Stash? Stash = null)
 {
     public const int LastLevel = 30;
     public const int MaxWounds = 3;
