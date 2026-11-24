@@ -16,7 +16,7 @@ public class ThemeTests
         foreach (var name in TypePage.ColourNames)
             Assert.IsAssignableFrom<IBrush>(Application.Current!.FindResource($"Bz{name}Brush"));
         var ember = (SolidColorBrush)Application.Current!.FindResource("BzEmberBrush")!;
-        Assert.Equal(Color.Parse("#e8833a"), ember.Color);
+        Assert.Equal(Color.Parse("#a8801f"), ember.Color);
     }
 
     [AvaloniaFact]

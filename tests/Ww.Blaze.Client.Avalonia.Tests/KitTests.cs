@@ -34,9 +34,9 @@ public class KitTests
         Math.Abs(a.R - b.R) <= tol && Math.Abs(a.G - b.G) <= tol && Math.Abs(a.B - b.B) <= tol;
 
     [Theory]
-    [InlineData(0.8, "Green")]
-    [InlineData(0.45, "Gold")]
-    [InlineData(0.15, "Red")]
+    [InlineData(0.8, "Verdigris")]
+    [InlineData(0.45, "GiltInk")]
+    [InlineData(0.15, "Rubric")]
     public void Bar_colour_follows_the_fraction(double fraction, string colour) =>
         Assert.Equal(colour, BzBar.HealthColour(fraction));
 
@@ -44,25 +44,24 @@ public class KitTests
     public void Bar_draws_box_fill_and_ticks()
     {
         var bmp = Render(new BzBar { Fraction = 0.5, Width = 200, Height = 12 }, 200, 12);
-        Assert.True(Close(Pixel(bmp, 10, 16), Res("Gold")), "box top line");
-        Assert.True(Close(Pixel(bmp, 12 + 50, 10 + 6), Res("Gold"), 45), "fill (gold, lit by the top gradient)");
-        Assert.True(Close(Pixel(bmp, 10 + 130, 10 + 6), Res("FrameGap"), 3), "empty part");
-        Assert.True(Close(Pixel(bmp, 10 + 101, 10 - 2 + 1), Res("GoldLine"), 3) || Close(Pixel(bmp, 10 + 100, 10 + 11), Res("GoldLine"), 3), "tick at 50 %");
+        Assert.True(Close(Pixel(bmp, 10 + 100, 10), Res("Ink")), "box top line");
+        var empty = Pixel(bmp, 10 + 190, 10 + 6);
+        Assert.True(empty.R > 60, "empty part is pale paper over the host");
+        Assert.True(Pixel(bmp, 10 + 100, 10 + 6).R < empty.R, "tick at 50 % is darker than the empty part");
     }
 
     [AvaloniaFact]
     public void Button_kinds_have_their_outline_and_fill()
     {
-        foreach (var (kind, line) in new[] { (ButtonKind.Secondary, "Gold"), (ButtonKind.Danger, "Red"), (ButtonKind.Ghost, "GoldLine") })
+        foreach (var (kind, line) in new[] { (ButtonKind.Secondary, "Ink"), (ButtonKind.Danger, "Rubric") })
         {
             var bmp = Render(new BzButton { Content = "X", Kind = kind, Width = 120 }, 120, 42);
-            Assert.True(Close(Pixel(bmp, 10, 10 + 21), Res(line)), $"{kind} outline");
+            Assert.True(Close(Pixel(bmp, 10, 10 + 21), Res(line)) || Close(Pixel(bmp, 11, 10 + 21), Res(line)), $"{kind} outline");
         }
         var primary = Render(new BzButton { Content = "X", Kind = ButtonKind.Primary, Width = 120 }, 120, 42);
-        Assert.True(Close(Pixel(primary, 10, 31), Color.Parse("#f0a35e")), "primary outline");
+        Assert.True(Close(Pixel(primary, 14, 31), Res("Ink")), "primary slab");
         var off = Render(new BzButton { Content = "X", Width = 120, IsEnabled = false }, 120, 42);
-        Assert.True(Close(Pixel(off, 10, 31), Res("Line")), "disabled outline");
-        Assert.True(Close(Pixel(off, 10 + 4, 10 + 4 - 4), Colors.Black, 2), "cut corner is empty");
+        Assert.True(Enumerable.Range(0, 12).Any(i => !Close(Pixel(off, 10 + 40 + i, 10 + 1), Colors.Black, 2)), "disabled outline is dashed");
     }
 
     [AvaloniaFact]
@@ -79,7 +78,7 @@ public class KitTests
         pips.Measure(Size.Infinity);
         Assert.Equal(5 * 11 + 4 * 4, pips.DesiredSize.Width);
         var bmp = Render(new BzPips { Total = 5, Filled = 3 }, 60, 11);
-        Assert.True(Close(Pixel(bmp, 10 + 5, 10 + 5), Res("Gold")), "filled pip");
+        Assert.True(Close(Pixel(bmp, 10 + 5, 10 + 5), Res("Lapis")), "filled pip");
         Assert.True(Close(Pixel(bmp, 10 + 4 * 15 + 5, 10 + 5), Colors.Black, 2), "free pip is hollow");
     }
 
@@ -87,16 +86,15 @@ public class KitTests
     public void Medallion_has_gold_ring()
     {
         var bmp = Render(new BzMedallion { Diameter = 52 }, 52, 52);
-        Assert.True(Close(Pixel(bmp, 10 + 26, 10 + 1), Res("Gold"), 40), "ring");
-        Assert.True(Close(Pixel(bmp, 10 + 26, 10 + 26), Res("FrameGap"), 4), "centre");
+        Assert.True(Close(Pixel(bmp, 10 + 26, 10 + 1), Res("Ink"), 40), "ring");
+        Assert.True(Close(Pixel(bmp, 10 + 26, 10 + 26), Res("Paper"), 4), "centre");
     }
 
     [AvaloniaFact]
-    public void Portrait_has_gold_edge_and_cut_corners()
+    public void Portrait_has_an_ink_edge()
     {
         var bmp = Render(new BzPortrait(), 58, 58);
-        Assert.True(Close(Pixel(bmp, 10 + 29, 10 + 1), Res("Gold")), "edge");
-        Assert.True(Close(Pixel(bmp, 10, 10), Colors.Black, 2), "cut corner");
+        Assert.True(Close(Pixel(bmp, 10 + 29, 10), Res("Ink"), 10), "edge");
     }
 
     [AvaloniaFact]

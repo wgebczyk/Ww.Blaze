@@ -297,13 +297,45 @@ public sealed class CombatPresenter : ICombatActions
 
     private string NameOf(CombatState st, int? id) => id is { } i && st.Units.Any(u => u.Id == i) ? DisplayName(st.Unit(i).Name) : "someone";
 
-    private void Row(string text, string result, LogTone tone, string tip, string? detail = null)
+    private void Row(string text, string result, LogTone tone, string tip, string? detail = null, string? power = null)
     {
+        _cur = null;
         string id = "live.log." + (++_logId);
         UiStrings.Set(id + ".tip", tip);
         if (detail is not null) UiStrings.Set(id + ".detail", detail);
-        _log.Add(new LogRowModel(text, result, tone, id));
+        _log.Add(new LogRowModel(text, result, tone, id, power));
         if (_log.Count > 40) _log.RemoveAt(0);
+    }
+
+    /// <summary>One action in the log: the attack, what it did and what followed are one row, with the steps in the long hover.</summary>
+    private sealed class LogAction
+    {
+        public int Index, Target;
+        public string Who = "", Power = "", Attack = "", Damage = "";
+        public readonly List<string> Then = [];
+        public bool Hit, Crit, HasDamage, Mine;
+        public int Total, HpAfter;
+        public string Id = "", Who2 = "";
+    }
+
+    private LogAction? _cur;
+    private string? _lastPower;
+    private int _lastPowerUnit = -1;
+
+    private void Commit(LogAction a, CombatState st)
+    {
+        var tone = !a.Hit ? LogTone.Miss : a.Mine ? LogTone.Good : LogTone.Hurt;
+        var result = !a.Hit ? "miss" : a.HasDamage ? (a.Crit ? $"critical, {a.Total}" : $"hit, {a.Total}") : (a.Crit ? "critical hit" : "hit");
+        if (a.Then.Count > 0 && a.Hit) result += " · " + string.Join(", ", a.Then.Select(t => t.Split(':')[0].ToLowerInvariant()).Take(2));
+        var tip = !a.Hit ? $"{a.Attack} Missed."
+            : a.HasDamage ? $"Hit for {a.Total}. {a.Who2} is at {a.HpAfter}." : "Hit.";
+        UiStrings.Set(a.Id + ".tip", tip);
+        // Steps of the long hover: the roll, the damage, and an optional third row for what followed.
+        var steps = new List<string> { "Attack   " + a.Attack };
+        if (a.HasDamage) steps.Add("Damage   " + a.Damage);
+        if (a.Then.Count > 0) steps.Add("Then   " + string.Join("; ", a.Then));
+        UiStrings.Set(a.Id + ".detail", string.Join("\n", steps));
+        _log[a.Index] = new LogRowModel($"{a.Who} → {a.Who2}", result, tone, a.Id, a.Power);
     }
 
     private static string Sum(IReadOnlyList<PartDto> parts) => string.Join(" ", parts.Select((p, i) => (i > 0 && p.Value >= 0 ? "+" : "") + p.Value + " " + p.Source));
@@ -312,29 +344,54 @@ public sealed class CombatPresenter : ICombatActions
     {
         switch (e)
         {
-            case RoundStartedEvent r: _logRound = r.Round; _log.Clear(); break;
+            case RoundStartedEvent r: _logRound = r.Round; _log.Clear(); _cur = null; break;
             case PowerUsedEvent p:
-                Row(NameOf(st, p.Unit), "used " + AttackName(p.AttackId), LogTone.Note, $"{NameOf(st, p.Unit)} uses {AttackName(p.AttackId)}.");
+                _lastPower = AttackName(p.AttackId); _lastPowerUnit = p.Unit; _cur = null;
+                if (p.Targets.Count == 0)
+                    Row(NameOf(st, p.Unit), "used", LogTone.Note, $"{NameOf(st, p.Unit)} uses {_lastPower}.", power: _lastPower);
                 break;
             case AttackRolledEvent a:
-                bool mine = st.Unit(a.Unit).IsHero;
-                Row($"{NameOf(st, a.Unit)} → {NameOf(st, a.Target)}", a.Crit ? "critical hit" : a.Hit ? "hit" : "miss", a.Hit ? (mine ? LogTone.Good : LogTone.Hurt) : LogTone.Miss,
-                    $"d20 {a.D20} + {a.AttackBonus} = {a.D20 + a.AttackBonus} against {a.DefenseKind} {a.Defense}.",
-                    $"Attack: {Sum(a.BonusParts)}. Defense: {Sum(a.DefenseParts)}.{(a.Note is null ? "" : " " + a.Note)}");
+            {
+                var cur = new LogAction
+                {
+                    Who = NameOf(st, a.Unit), Who2 = NameOf(st, a.Target), Target = a.Target, Power = a.Unit == _lastPowerUnit ? _lastPower ?? "" : "", Mine = st.Unit(a.Unit).IsHero,
+                    Hit = a.Hit, Crit = a.Crit,
+                    Attack = $"d20 {a.D20} + {a.AttackBonus} = {a.D20 + a.AttackBonus} vs {a.DefenseKind} {a.Defense}, {(a.Crit ? "critical hit" : a.Hit ? "hit" : "miss")}{(a.Note is null ? "" : " (" + a.Note + ")")}",
+                };
+                string id = "live.log." + (++_logId);
+                cur.Id = id; cur.Index = _log.Count;
+                _log.Add(new LogRowModel("", "", LogTone.Note, id));
+                if (_log.Count > 40) { _log.RemoveAt(0); cur.Index--; }
+                _cur = cur;
+                Commit(cur, st);
+                break;
+            }
+            case DamageDealtEvent d when _cur is { HasDamage: false } cur && cur.Target == d.Target && d.Cause is not "ongoing":
+                cur.HasDamage = true; cur.Total = d.Total; cur.HpAfter = d.HpAfter;
+                cur.Damage = $"{Sum(d.Parts)}{(d.Resisted > 0 ? $", resisted {d.Resisted}" : "")} = {d.Total}";
+                Commit(cur, st);
                 break;
             case DamageDealtEvent d:
                 bool hurtHero = st.Unit(d.Target).IsHero;
                 Row(NameOf(st, d.Target), $"takes {d.Total}", hurtHero ? LogTone.Hurt : LogTone.Good, $"{d.Total} damage ({d.Cause}); {d.HpAfter} HP left.",
-                    Sum(d.Parts) + (d.Resisted > 0 ? $" Resisted {d.Resisted}." : ""));
+                    "Damage   " + Sum(d.Parts) + (d.Resisted > 0 ? $", resisted {d.Resisted}" : ""), d.Cause);
+                break;
+            case StatusAppliedEvent s when _cur is { } cur && cur.Target == s.Unit:
+                cur.Then.Add($"{s.Status}: {NameOf(st, s.Unit)} is {s.Status.ToLowerInvariant()}");
+                Commit(cur, st);
+                break;
+            case UnitDownedEvent d when _cur is { } cur && cur.Target == d.Unit:
+                cur.Then.Add($"Down: {NameOf(st, d.Unit)} is down");
+                Commit(cur, st);
                 break;
             case HealedEvent h: Row(NameOf(st, h.Unit), $"heals {h.Amount}", LogTone.Good, $"{NameOf(st, h.Unit)} heals {h.Amount} ({h.Cause}); {h.HpAfter} HP."); break;
-            case SurgeUsedEvent s: Row(NameOf(st, s.Unit), $"surge +{s.Amount}", LogTone.Good, $"{NameOf(st, s.Unit)} uses a surge; {s.PoolLeft} left in the pool."); break;
+            case SurgeUsedEvent s: Row(NameOf(st, s.Unit), $"surge +{s.Amount}", LogTone.Good, $"{NameOf(st, s.Unit)} uses a surge; {s.PoolLeft} left in the pool.", power: "surge"); break;
             case UnitDownedEvent d: Row(NameOf(st, d.Unit), "is down", st.Unit(d.Unit).IsHero ? LogTone.Hurt : LogTone.Good, $"{NameOf(st, d.Unit)} is down."); break;
             case StatusAppliedEvent s: Row(NameOf(st, s.Unit), s.Status, LogTone.Note, $"{NameOf(st, s.Unit)} is {s.Status}."); break;
-            case StatusEndedEvent s: Row(NameOf(st, s.Unit), s.Status + " ends", LogTone.Good, s.Roll is { } roll ? $"Saving throw {roll}: {s.Status} ends." : $"{s.Status} ran out."); break;
+            case StatusEndedEvent s: Row(NameOf(st, s.Unit), s.Status + " ends", LogTone.Good, s.Roll is { } roll ? $"Saving throw {roll}: {s.Status} ends." : $"{s.Status} ran out.", power: "save"); break;
             case TurnSkippedEvent t: Row(NameOf(st, t.Unit), "loses the turn", LogTone.Note, $"{NameOf(st, t.Unit)} loses the turn ({t.Reason})."); break;
             case ReactionAnsweredEvent r:
-                Row(NameOf(st, r.Reactor), r.Taken ? "reacts" : "passes", LogTone.Note, r.Taken ? $"{NameOf(st, r.Reactor)} uses {ReactionName(r.ReactionId)}." : $"{NameOf(st, r.Reactor)} does not react.");
+                Row(NameOf(st, r.Reactor), r.Taken ? "reacts" : "passes", LogTone.Note, r.Taken ? $"{NameOf(st, r.Reactor)} uses {ReactionName(r.ReactionId)}." : $"{NameOf(st, r.Reactor)} does not react.", power: r.Taken ? ReactionName(r.ReactionId) : null);
                 break;
         }
     }

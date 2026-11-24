@@ -34,8 +34,8 @@ public class CardTests
     }
 
     [AvaloniaTheory]
-    [InlineData(CreatureTier.Regular, CardView.Compact, 280)]
-    [InlineData(CreatureTier.Elite, CardView.Compact, 280)]
+    [InlineData(CreatureTier.Regular, CardView.Compact, 300)]
+    [InlineData(CreatureTier.Elite, CardView.Compact, 300)]
     [InlineData(CreatureTier.LevelBoss, CardView.Expanded, 380)]
     [InlineData(CreatureTier.FinalBoss, CardView.Expanded, 380)]
     public void Creature_card_width_follows_the_view(CreatureTier tier, CardView view, double width)

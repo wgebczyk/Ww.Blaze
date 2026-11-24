@@ -46,21 +46,20 @@ public class FrameTests
     }
 
     [AvaloniaFact]
-    public void Level2_normal_has_gold_line_gap_and_gold_line_filet()
+    public void Level2_normal_has_ink_rule_open_gap_and_inner_rule()
     {
         var (_, bmp) = Render(new BzFrame { Level = 2 });
-        // Mid-height, left edge: x = 20 is the frame's left edge. Layers: 1 px gold, 3 px gap, 1 px gold line, then fill.
-        Assert.True(Close(Pixel(bmp, 20, 70), Brush("Gold")), "outer line");
-        Assert.True(Close(Pixel(bmp, 22, 70), Brush("FrameGap")), "gap");
-        Assert.True(Close(Pixel(bmp, 24, 70), Brush("GoldLine")), "inner filet");
+        // Mid-height, left edge: x = 20 is the frame's left edge. Layers: 1 px ink rule, 3 px gap (the table shows through), 1 px rule, paper.
+        Assert.True(Close(Pixel(bmp, 20, 70), Brush("Ink")), "outer rule");
+        Assert.True(Close(Pixel(bmp, 22, 70), Color.Parse("#000000"), 2), "gap shows what is behind");
+        Assert.True(Close(Pixel(bmp, 40, 70), Brush("Paper"), 40), "paper inside");
     }
 
     [AvaloniaFact]
-    public void Corners_are_scooped_out()
+    public void Corners_carry_fleurons_outside_the_frame()
     {
         var (_, bmp) = Render(new BzFrame { Level = 2 });
-        // The corner pixel is inside the cut-out circle: nothing of the frame is drawn there.
-        Assert.True(Close(Pixel(bmp, 21, 21), Color.Parse("#000000"), 2));
+        Assert.False(Close(Pixel(bmp, 15, 20), Color.Parse("#000000"), 2), "a fleuron hangs outside the corner");
     }
 
     [AvaloniaFact]
@@ -69,10 +68,9 @@ public class FrameTests
         var current = Render(new BzFrame { Level = 2, State = FrameState.Current }).Frame;
         var danger = Render(new BzFrame { Level = 2, State = FrameState.Danger }).Frame;
         var locked = Render(new BzFrame { Level = 2, State = FrameState.Locked }).Frame;
-        Assert.True(Close(Pixel(current, 20, 70), Brush("Ember")));
-        Assert.True(Close(Pixel(danger, 20, 70), Brush("Red")));
-        Assert.True(Close(Pixel(locked, 20, 70), Brush("Line")));
-        Assert.True(Close(Pixel(locked, 40, 70), Brush("LockedFill"), 3), "locked has a flat fill");
+        Assert.True(Close(Pixel(current, 20, 70), Brush("Gilt"), 12));
+        Assert.True(Close(Pixel(danger, 20, 70), Brush("Rubric")));
+        Assert.True(Close(Pixel(locked, 40, 70), Brush("PaperFaded"), 12), "locked has faded paper");
     }
 
     [AvaloniaFact]

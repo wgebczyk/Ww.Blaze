@@ -76,9 +76,9 @@ public sealed class BzPartyRail : UserControl
             Text = "Party",
             FontFamily = (FontFamily)Application.Current!.FindResource("BzTitleFont")!,
             FontWeight = FontWeight.Bold, FontSize = 23, LineHeight = 27,
-            Foreground = ShellRes.Brush("Ember"),
+            Foreground = ShellRes.Brush("TableTitle"),
         });
-        var level = new TextBlock { Text = $"Level {m.PartyLevel}", Classes = { "voice" }, FontSize = 14, VerticalAlignment = VerticalAlignment.Bottom };
+        var level = new TextBlock { Text = $"Level {m.PartyLevel}", Classes = { "voice" }, FontSize = 14, VerticalAlignment = VerticalAlignment.Bottom, Foreground = ShellRes.Brush("TableMuted") };
         Grid.SetColumn(level, 1);
         header.Children.Add(level);
 
@@ -112,7 +112,7 @@ public sealed class BzPartyRail : UserControl
     private static Control FooterRow(RailFooterModel f)
     {
         var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        g.Children.Add(new TextBlock { Text = f.Label, FontSize = 15, Foreground = ShellRes.Brush("Muted"), VerticalAlignment = VerticalAlignment.Center });
+        g.Children.Add(new TextBlock { Text = f.Label, FontSize = 15, Foreground = ShellRes.Brush("InkSoft"), VerticalAlignment = VerticalAlignment.Center });
         var v = new TextBlock { Text = f.Value, FontSize = 19, FontWeight = FontWeight.Bold, Foreground = ShellRes.Brush("Parchment") };
         Grid.SetColumn(v, 1);
         g.Children.Add(v);
@@ -132,16 +132,16 @@ public sealed class BzTopBar : UserControl
         {
             Text = "Blaze",
             FontFamily = (FontFamily)Application.Current!.FindResource("BzTitleFont")!,
-            FontWeight = FontWeight.Bold, FontSize = 30, LineHeight = 34, LetterSpacing = 1.2,
-            Foreground = ShellRes.Brush("Ember"),
+            FontWeight = FontWeight.Bold, FontSize = 28, LineHeight = 34, LetterSpacing = 1.2,
+            Foreground = ShellRes.Brush("GiltBright"),
         };
-        var crumb = new TextBlock { Text = m.Breadcrumb, Classes = { "voice" }, FontSize = 16, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 3) };
+        var crumb = new TextBlock { Text = m.Breadcrumb, FontSize = 16, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 3), Foreground = ShellRes.Brush("TableText") };
         var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18, VerticalAlignment = VerticalAlignment.Center, Children = { mark, crumb } };
 
         var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 28, VerticalAlignment = VerticalAlignment.Center };
         if (m.LootLabel is not null) right.Children.Add(Counter(m.LootLabel, Coin(), m.Loot));
         if (m.EssenceLabel is not null) right.Children.Add(Counter(m.EssenceLabel, EssenceGem(), m.Essence));
-        right.Children.Add(new BzButton { Content = "Menu", Kind = ButtonKind.Ghost, Size = ButtonSize.Small });
+        right.Children.Add(new BzButton { Content = "Menu", Kind = ButtonKind.Ghost, Size = ButtonSize.Small, OnTable = true });
 
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(48, 0) };
         row.Children.Add(left);
@@ -162,9 +162,9 @@ public sealed class BzTopBar : UserControl
         Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center,
         Children =
         {
-            new TextBlock { Text = label, FontSize = 17, Foreground = ShellRes.Brush("Muted"), VerticalAlignment = VerticalAlignment.Center },
+            new TextBlock { Text = label, FontSize = 17, Foreground = ShellRes.Brush("TableMuted"), VerticalAlignment = VerticalAlignment.Center },
             icon,
-            new TextBlock { Text = value.ToString(), FontSize = 17, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center },
+            new TextBlock { Text = value.ToString(), FontSize = 17, FontWeight = FontWeight.Bold, Foreground = ShellRes.Brush("TableText"), VerticalAlignment = VerticalAlignment.Center },
         },
     };
 
@@ -172,13 +172,13 @@ public sealed class BzTopBar : UserControl
     private static Control Coin() => new Ellipse
     {
         Width = 14.6, Height = 14.6, Margin = new Thickness(1.7), StrokeThickness = 2.25,
-        Stroke = ShellRes.Brush("Gold"), VerticalAlignment = VerticalAlignment.Center,
+        Stroke = ShellRes.Brush("GiltBright"), VerticalAlignment = VerticalAlignment.Center,
     };
 
     /// <summary>Essence: a cyan diamond, 18 px.</summary>
     private static Control EssenceGem() => new Polygon
     {
-        Width = 18, Height = 18, Fill = ShellRes.Brush("Cyan"), VerticalAlignment = VerticalAlignment.Center,
+        Width = 18, Height = 18, Fill = ShellRes.Brush("Lapis"), Stroke = ShellRes.Brush("TableMuted"), StrokeThickness = 1, VerticalAlignment = VerticalAlignment.Center,
         Points = [new Point(9, 1.1), new Point(15.75, 9), new Point(9, 16.9), new Point(2.25, 9)],
     };
 }
@@ -219,7 +219,8 @@ public sealed class AppShell : UserControl
 
         Content = new Border
         {
-            Background = ShellRes.Brush("Ground"),
+            Background = ShellRes.Brush("Table"),
+            [TextElement.ForegroundProperty] = ShellRes.Brush("TableText"),
             Child = new Viewbox { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.Both, Child = grid },
         };
     }

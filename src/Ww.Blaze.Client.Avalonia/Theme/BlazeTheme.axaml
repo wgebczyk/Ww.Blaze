@@ -2,89 +2,101 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <!-- Tokens: docs/design/tokens.md (canvas 1795201558-2a89). Colours: Bz<Name>Color and Bz<Name>Brush. -->
   <Styles.Resources>
-    <Color x:Key="BzGroundColor">#14110f</Color>
+    <Color x:Key="BzGroundColor">#1b1512</Color>
     <SolidColorBrush x:Key="BzGroundBrush" Color="{StaticResource BzGroundColor}" />
-    <Color x:Key="BzPanelColor">#1c1815</Color>
+    <Color x:Key="BzPanelColor">#efe3c6</Color>
     <SolidColorBrush x:Key="BzPanelBrush" Color="{StaticResource BzPanelColor}" />
-    <Color x:Key="BzRaisedColor">#242019</Color>
+    <Color x:Key="BzRaisedColor">#e4d3ab</Color>
     <SolidColorBrush x:Key="BzRaisedBrush" Color="{StaticResource BzRaisedColor}" />
-    <Color x:Key="BzLineColor">#4a4136</Color>
+    <Color x:Key="BzLineColor">#8a7b63</Color>
     <SolidColorBrush x:Key="BzLineBrush" Color="{StaticResource BzLineColor}" />
-    <Color x:Key="BzGoldLineColor">#8a6d2f</Color>
+    <Color x:Key="BzGoldLineColor">#7d6e58</Color>
     <SolidColorBrush x:Key="BzGoldLineBrush" Color="{StaticResource BzGoldLineColor}" />
-    <Color x:Key="BzGoldColor">#e2b857</Color>
+    <Color x:Key="BzGoldColor">#2b2118</Color>
     <SolidColorBrush x:Key="BzGoldBrush" Color="{StaticResource BzGoldColor}" />
-    <Color x:Key="BzEmberColor">#e8833a</Color>
+    <Color x:Key="BzEmberColor">#a8801f</Color>
     <SolidColorBrush x:Key="BzEmberBrush" Color="{StaticResource BzEmberColor}" />
-    <Color x:Key="BzCyanColor">#5fb8cf</Color>
+    <Color x:Key="BzCyanColor">#2f4a7a</Color>
     <SolidColorBrush x:Key="BzCyanBrush" Color="{StaticResource BzCyanColor}" />
-    <Color x:Key="BzGreenColor">#7fc9a0</Color>
+    <Color x:Key="BzGreenColor">#3f6b4e</Color>
     <SolidColorBrush x:Key="BzGreenBrush" Color="{StaticResource BzGreenColor}" />
-    <Color x:Key="BzRedColor">#e0604f</Color>
+    <Color x:Key="BzRedColor">#9e2a1f</Color>
     <SolidColorBrush x:Key="BzRedBrush" Color="{StaticResource BzRedColor}" />
-    <Color x:Key="BzTextColor">#efe6d6</Color>
+    <Color x:Key="BzTextColor">#2b2118</Color>
     <SolidColorBrush x:Key="BzTextBrush" Color="{StaticResource BzTextColor}" />
-    <Color x:Key="BzParchmentColor">#f3e6c4</Color>
+    <Color x:Key="BzParchmentColor">#2b2118</Color>
     <SolidColorBrush x:Key="BzParchmentBrush" Color="{StaticResource BzParchmentColor}" />
-    <Color x:Key="BzMutedColor">#c9b88f</Color>
+    <Color x:Key="BzMutedColor">#5a4a38</Color>
     <SolidColorBrush x:Key="BzMutedBrush" Color="{StaticResource BzMutedColor}" />
-    <Color x:Key="BzTextSoftColor">#b3a690</Color>
+    <Color x:Key="BzTextSoftColor">#5a4a38</Color>
     <SolidColorBrush x:Key="BzTextSoftBrush" Color="{StaticResource BzTextSoftColor}" />
-    <Color x:Key="BzDimColor">#8f8372</Color>
+    <Color x:Key="BzDimColor">#8a7b63</Color>
     <SolidColorBrush x:Key="BzDimBrush" Color="{StaticResource BzDimColor}" />
-    <Color x:Key="BzFaintColor">#7a6f5f</Color>
+    <Color x:Key="BzFaintColor">#8a7b63</Color>
     <SolidColorBrush x:Key="BzFaintBrush" Color="{StaticResource BzFaintColor}" />
-    <Color x:Key="BzDisabledColor">#6f6556</Color>
+    <Color x:Key="BzDisabledColor">#7d6f5a</Color>
     <SolidColorBrush x:Key="BzDisabledBrush" Color="{StaticResource BzDisabledColor}" />
-    <Color x:Key="BzHairlineColor">#3a332a</Color>
+    <Color x:Key="BzHairlineColor">#b5a583</Color>
     <SolidColorBrush x:Key="BzHairlineBrush" Color="{StaticResource BzHairlineColor}" />
-    <Color x:Key="BzFrameGapColor">#120f0c</Color>
+    <Color x:Key="BzFrameGapColor">#efe3c6</Color>
     <SolidColorBrush x:Key="BzFrameGapBrush" Color="{StaticResource BzFrameGapColor}" />
-    <Color x:Key="BzLockedFillColor">#171310</Color>
+    <Color x:Key="BzLockedFillColor">#ddd3bd</Color>
     <SolidColorBrush x:Key="BzLockedFillBrush" Color="{StaticResource BzLockedFillColor}" />
-    <Color x:Key="BzDangerLineColor">#8a3a30</Color>
+    <Color x:Key="BzDangerLineColor">#9e2a1f</Color>
     <SolidColorBrush x:Key="BzDangerLineBrush" Color="{StaticResource BzDangerLineColor}" />
-    <Color x:Key="BzBtnSecondaryColor">#2b2113</Color>
+    <Color x:Key="BzBtnSecondaryColor">#efe3c6</Color>
     <SolidColorBrush x:Key="BzBtnSecondaryBrush" Color="{StaticResource BzBtnSecondaryColor}" />
-    <Color x:Key="BzBtnDangerColor">#2e1512</Color>
+    <Color x:Key="BzBtnDangerColor">#9e2a1f</Color>
     <SolidColorBrush x:Key="BzBtnDangerBrush" Color="{StaticResource BzBtnDangerColor}" />
-    <Color x:Key="BzDangerTextColor">#f0a79a</Color>
+    <Color x:Key="BzDangerTextColor">#9e2a1f</Color>
     <SolidColorBrush x:Key="BzDangerTextBrush" Color="{StaticResource BzDangerTextColor}" />
-    <Color x:Key="BzEncounterTextColor">#f2c48f</Color>
+    <Color x:Key="BzEncounterTextColor">#8a4a12</Color>
     <SolidColorBrush x:Key="BzEncounterTextBrush" Color="{StaticResource BzEncounterTextColor}" />
-    <Color x:Key="BzStatusTextColor">#e9d9b0</Color>
+    <Color x:Key="BzStatusTextColor">#2b2118</Color>
     <SolidColorBrush x:Key="BzStatusTextBrush" Color="{StaticResource BzStatusTextColor}" />
-    <Color x:Key="BzPrimaryTopColor">#f2a15a</Color>
+    <Color x:Key="BzPrimaryTopColor">#2b2118</Color>
     <SolidColorBrush x:Key="BzPrimaryTopBrush" Color="{StaticResource BzPrimaryTopColor}" />
-    <Color x:Key="BzPrimaryBottomColor">#c9601f</Color>
+    <Color x:Key="BzPrimaryBottomColor">#2b2118</Color>
     <SolidColorBrush x:Key="BzPrimaryBottomBrush" Color="{StaticResource BzPrimaryBottomColor}" />
 
-    <!-- Shell chrome (DungeonIlluminated): top bar and rail lines, gradients, screen glow. -->
-    <Color x:Key="BzChromeLineColor">#4a3d22</Color>
-    <SolidColorBrush x:Key="BzChromeLineBrush" Color="{StaticResource BzChromeLineColor}" />
-    <LinearGradientBrush x:Key="BzTopBarBrush" StartPoint="0%,0%" EndPoint="0%,100%">
-      <GradientStop Offset="0" Color="#1d1712" />
-      <GradientStop Offset="1" Color="#14110f" />
-    </LinearGradientBrush>
-    <LinearGradientBrush x:Key="BzRailBrush" StartPoint="0%,0%" EndPoint="0%,100%">
-      <GradientStop Offset="0" Color="#1d1712" />
-      <GradientStop Offset="1" Color="#16120e" />
-    </LinearGradientBrush>
-    <RadialGradientBrush x:Key="BzScreenBrush" Center="50%,30%" GradientOrigin="50%,30%" RadiusX="90%" RadiusY="70%">
-      <GradientStop Offset="0" Color="#221a12" />
-      <GradientStop Offset="0.7" Color="#14110f" />
-      <GradientStop Offset="1" Color="#14110f" />
+
+    <!-- Parchment kit (canvas 1795463123-26e5): paper, ink, pigments, table. -->
+    <Color x:Key="BzPaperColor">#efe3c6</Color><SolidColorBrush x:Key="BzPaperBrush" Color="{StaticResource BzPaperColor}" />
+    <Color x:Key="BzPaperDeepColor">#e4d3ab</Color><SolidColorBrush x:Key="BzPaperDeepBrush" Color="{StaticResource BzPaperDeepColor}" />
+    <Color x:Key="BzPaperFadedColor">#ddd3bd</Color><SolidColorBrush x:Key="BzPaperFadedBrush" Color="{StaticResource BzPaperFadedColor}" />
+    <Color x:Key="BzInkColor">#2b2118</Color><SolidColorBrush x:Key="BzInkBrush" Color="{StaticResource BzInkColor}" />
+    <Color x:Key="BzInkSoftColor">#5a4a38</Color><SolidColorBrush x:Key="BzInkSoftBrush" Color="{StaticResource BzInkSoftColor}" />
+    <Color x:Key="BzInkFaintColor">#8a7b63</Color><SolidColorBrush x:Key="BzInkFaintBrush" Color="{StaticResource BzInkFaintColor}" />
+    <Color x:Key="BzRuleColor">#8c2b2118</Color><SolidColorBrush x:Key="BzRuleBrush" Color="{StaticResource BzRuleColor}" />
+    <SolidColorBrush x:Key="BzRuleSoftBrush" Color="#402b2118" />
+    <Color x:Key="BzRubricColor">#9e2a1f</Color><SolidColorBrush x:Key="BzRubricBrush" Color="{StaticResource BzRubricColor}" />
+    <Color x:Key="BzGiltColor">#a8801f</Color><SolidColorBrush x:Key="BzGiltBrush" Color="{StaticResource BzGiltColor}" />
+    <Color x:Key="BzGiltInkColor">#7a5c12</Color><SolidColorBrush x:Key="BzGiltInkBrush" Color="{StaticResource BzGiltInkColor}" />
+    <Color x:Key="BzGiltBrightColor">#e2b857</Color><SolidColorBrush x:Key="BzGiltBrightBrush" Color="{StaticResource BzGiltBrightColor}" />
+    <Color x:Key="BzLapisColor">#2f4a7a</Color><SolidColorBrush x:Key="BzLapisBrush" Color="{StaticResource BzLapisColor}" />
+    <Color x:Key="BzVerdigrisColor">#3f6b4e</Color><SolidColorBrush x:Key="BzVerdigrisBrush" Color="{StaticResource BzVerdigrisColor}" />
+    <Color x:Key="BzUmberColor">#8a4a12</Color><SolidColorBrush x:Key="BzUmberBrush" Color="{StaticResource BzUmberColor}" />
+    <Color x:Key="BzVioletColor">#5b3f7a</Color><SolidColorBrush x:Key="BzVioletBrush" Color="{StaticResource BzVioletColor}" />
+    <Color x:Key="BzPaperHighlightColor">#f7ead0</Color><SolidColorBrush x:Key="BzPaperHighlightBrush" Color="{StaticResource BzPaperHighlightColor}" />
+    <Color x:Key="BzTableColor">#1b1512</Color><SolidColorBrush x:Key="BzTableBrush" Color="{StaticResource BzTableColor}" />
+    <Color x:Key="BzTableLineColor">#4a3d2c</Color><SolidColorBrush x:Key="BzTableLineBrush" Color="{StaticResource BzTableLineColor}" />
+    <Color x:Key="BzTableTextColor">#e9dcc0</Color><SolidColorBrush x:Key="BzTableTextBrush" Color="{StaticResource BzTableTextColor}" />
+    <Color x:Key="BzTableMutedColor">#b9a67e</Color><SolidColorBrush x:Key="BzTableMutedBrush" Color="{StaticResource BzTableMutedColor}" />
+    <Color x:Key="BzTableTitleColor">#f3e6c4</Color><SolidColorBrush x:Key="BzTableTitleBrush" Color="{StaticResource BzTableTitleColor}" />
+    <!-- Paper: the kit's radial highlight and warm corner on vellum. -->
+    <RadialGradientBrush x:Key="BzPaperSheetBrush" Center="22%,12%" GradientOrigin="22%,12%" RadiusX="80%" RadiusY="70%">
+      <GradientStop Offset="0" Color="#fffbee" /><GradientStop Offset="0.55" Color="#efe3c6" /><GradientStop Offset="1" Color="#e6d6aa" />
     </RadialGradientBrush>
 
-    <RadialGradientBrush x:Key="BzPanelGradientBrush" Center="30%,0%" GradientOrigin="30%,0%" RadiusX="120%" RadiusY="90%">
-      <GradientStop Offset="0" Color="#33291d" />
-      <GradientStop Offset="0.6" Color="#1d1712" />
-      <GradientStop Offset="1" Color="#15110d" />
-    </RadialGradientBrush>
-    <LinearGradientBrush x:Key="BzPrimaryButtonBrush" StartPoint="0%,0%" EndPoint="0%,100%">
-      <GradientStop Offset="0" Color="{StaticResource BzPrimaryTopColor}" />
-      <GradientStop Offset="1" Color="{StaticResource BzPrimaryBottomColor}" />
-    </LinearGradientBrush>
+    <!-- Shell chrome (DungeonIlluminated): top bar and rail lines, gradients, screen glow. -->
+    <Color x:Key="BzChromeLineColor">#4a3d2c</Color>
+    <SolidColorBrush x:Key="BzChromeLineBrush" Color="{StaticResource BzChromeLineColor}" />
+    <SolidColorBrush x:Key="BzTopBarBrush" Color="#241b15" />
+    <SolidColorBrush x:Key="BzRailBrush" Color="#201812" />
+    <RadialGradientBrush x:Key="BzScreenBrush" Center="50%,45%" GradientOrigin="50%,45%" RadiusX="80%" RadiusY="80%"><GradientStop Offset="0" Color="#2c2119" /><GradientStop Offset="1" Color="#15100c" /></RadialGradientBrush>
+
+    <RadialGradientBrush x:Key="BzPanelGradientBrush" Center="22%,12%" GradientOrigin="22%,12%" RadiusX="80%" RadiusY="70%"><GradientStop Offset="0" Color="#fffbee" /><GradientStop Offset="0.55" Color="#efe3c6" /><GradientStop Offset="1" Color="#e6d6aa" /></RadialGradientBrush>
+    <SolidColorBrush x:Key="BzPrimaryButtonBrush" Color="#2b2118" />
 
     <FontFamily x:Key="BzTitleFont">avares://Ww.Blaze.Client.Avalonia/Assets/Fonts#Alegreya SC</FontFamily>
     <FontFamily x:Key="BzBodyFont">avares://Ww.Blaze.Client.Avalonia/Assets/Fonts#Alegreya Sans</FontFamily>
@@ -95,32 +107,31 @@
     <Setter Property="FontFamily" Value="{StaticResource BzBodyFont}" />
     <Setter Property="FontSize" Value="16" />
     <Setter Property="LineHeight" Value="22" />
-    <Setter Property="Foreground" Value="{StaticResource BzTextBrush}" />
-  </Style>
+    </Style>
   <Style Selector="TextBlock.title">
     <Setter Property="FontFamily" Value="{StaticResource BzTitleFont}" />
     <Setter Property="FontWeight" Value="Bold" />
     <Setter Property="FontSize" Value="30" /><Setter Property="LineHeight" Value="34" />
-    <Setter Property="Foreground" Value="{StaticResource BzParchmentBrush}" />
+    
   </Style>
   <Style Selector="TextBlock.heading">
     <Setter Property="FontFamily" Value="{StaticResource BzTitleFont}" />
     <Setter Property="FontWeight" Value="Bold" />
     <Setter Property="FontSize" Value="23" /><Setter Property="LineHeight" Value="27" />
-    <Setter Property="Foreground" Value="{StaticResource BzParchmentBrush}" />
+    
   </Style>
   <Style Selector="TextBlock.frame-title">
     <Setter Property="FontFamily" Value="{StaticResource BzTitleFont}" />
     <Setter Property="FontWeight" Value="Bold" />
     <Setter Property="FontSize" Value="21" /><Setter Property="LineHeight" Value="24" />
-    <Setter Property="Foreground" Value="{StaticResource BzParchmentBrush}" />
+    
   </Style>
   <Style Selector="TextBlock.kit-heading">
     <Setter Property="FontFamily" Value="{StaticResource BzTitleFont}" />
     <Setter Property="FontWeight" Value="Bold" />
-    <Setter Property="FontSize" Value="18" /><Setter Property="LineHeight" Value="22" />
-    <Setter Property="LetterSpacing" Value="0.72" />
-    <Setter Property="Foreground" Value="{StaticResource BzEmberBrush}" />
+    <Setter Property="FontSize" Value="15" /><Setter Property="LineHeight" Value="20" />
+    <Setter Property="LetterSpacing" Value="1.2" />
+    <Setter Property="Foreground" Value="{StaticResource BzRubricBrush}" />
   </Style>
   <Style Selector="TextBlock.voice">
     <Setter Property="FontStyle" Value="Italic" />
@@ -142,8 +153,8 @@
   <!-- Caption: the caller writes the text in capitals (Avalonia has no text-transform). -->
   <Style Selector="TextBlock.caption">
     <Setter Property="FontWeight" Value="Bold" />
-    <Setter Property="FontSize" Value="12" /><Setter Property="LineHeight" Value="16" />
-    <Setter Property="LetterSpacing" Value="0.96" />
+    <Setter Property="FontSize" Value="11" /><Setter Property="LineHeight" Value="14" />
+    <Setter Property="LetterSpacing" Value="1.2" />
     <Setter Property="Foreground" Value="{StaticResource BzMutedBrush}" />
   </Style>
 </Styles>

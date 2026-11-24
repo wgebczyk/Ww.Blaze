@@ -7,74 +7,84 @@ using Ww.Blaze.Client.Avalonia.Models;
 
 namespace Ww.Blaze.Client.Avalonia.Controls;
 
-/// <summary>The little round badge on a turn order token and in the legend: a cyan shield for a hero, a red chevron for a creature (CombatIlluminated board).</summary>
+/// <summary>The little marks of the legend: a hero is a rounded square with a letter, a creature a rubric circle with a skull.</summary>
 internal static class InitiativeBadge
 {
-    private static readonly Geometry Shield = Geometry.Parse("M5.5 5H14.5V10C14.5 13 12 14.5 10 15.5C8 14.5 5.5 13 5.5 10Z");
-    private static readonly Geometry Chevron = Geometry.Parse("M6 6L10 14L14 6");
+    private static readonly Geometry Skull = Geometry.Parse("M12 3C7 3 5 7 5 10C5 13 7 14 8 15V19H16V15C17 14 19 13 19 10C19 7 17 3 12 3Z");
 
-    public static void Draw(DrawingContext ctx, bool hero, Point at, double size)
+    /// <summary>Draws a token of <paramref name="size"/> px at <paramref name="at"/>. <paramref name="tint"/> is the hero's colour.</summary>
+    public static void Draw(DrawingContext ctx, bool hero, Point at, double size, Color paper, Color ink, Color rubric, Color? tint = null, string? letter = null, bool acting = false, bool done = false)
     {
-        var k = size / 20;
-        var colour = Color.Parse(hero ? "#5fb8cf" : "#e0604f");
-        ctx.DrawEllipse(new SolidColorBrush(Color.Parse("#14110f")), new Pen(new SolidColorBrush(colour), 2 * k), new Point(at.X + size / 2, at.Y + size / 2), size / 2 - k, size / 2 - k);
+        var k = size / 34;
         using (ctx.PushTransform(Matrix.CreateScale(k, k) * Matrix.CreateTranslation(at.X, at.Y)))
-            ctx.DrawGeometry(null, new Pen(new SolidColorBrush(colour), hero ? 1.8 : 2), hero ? Shield : Chevron);
+        {
+            var inkBrush = new SolidColorBrush(ink);
+            if (hero)
+            {
+                var r = new RoundedRect(new Rect(0.75, 0.75, 32.5, 32.5), 7);
+                if (acting)
+                {
+                    var c = tint ?? Colors.Gray;
+                    ctx.DrawRectangle(new SolidColorBrush(c), new Pen(inkBrush, 1.2), r);
+                    ctx.DrawRectangle(null, new Pen(new SolidColorBrush(paper), 1), new RoundedRect(new Rect(3.5, 3.5, 27, 27), 5));
+                }
+                else
+                {
+                    ctx.DrawRectangle(new SolidColorBrush(paper), new Pen(new SolidColorBrush(tint ?? Colors.Gray, 0.6), 1.5), r);
+                }
+                if (letter is not null)
+                {
+                    var family = Application.Current!.FindResource("BzTitleFont") as FontFamily ?? FontFamily.Default;
+                    var f = new FormattedText(letter, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(family, FontStyle.Normal, FontWeight.Bold), 17,
+                        new SolidColorBrush(acting ? Color.Parse("#f7ecd2") : Color.Parse("#5a4a38")));
+                    ctx.DrawText(f, new Point((34 - f.Width) / 2, (34 - f.Height) / 2));
+                }
+            }
+            else
+            {
+                ctx.DrawEllipse(new SolidColorBrush(rubric), new Pen(inkBrush, 1.5), new Point(17, 17), 16.25, 16.25);
+                using (ctx.PushTransform(Matrix.CreateScale(0.7, 0.7) * Matrix.CreateTranslation(8.6, 8.6)))
+                    ctx.DrawGeometry(null, new Pen(new SolidColorBrush(Color.Parse("#f7ecd2")), 2, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), Skull);
+            }
+        }
     }
 }
 
-/// <summary>One creature in the turn order: a chamfered 52 px token with the hero's letter or a skull, a 3 px border (ember and glowing for the one acting now, dimmed with a check once it has acted) and the hero or creature badge.</summary>
+/// <summary>One creature in the turn order (kit "Initiative bar"): a 34 px token (hero: rounded square with a letter; creature: rubric
+/// circle with a skull) and the name beside it. The one acting now is solid with a paper ring and a bold name; one that has acted this
+/// round fades.</summary>
 public sealed class BzInitiativeToken : Control
 {
-    private static readonly Geometry Skull = Geometry.Parse("M12 3C7 3 5 7 5 10C5 13 7 14 8 15V19H16V15C17 14 19 13 19 10C19 7 17 3 12 3Z");
-    private static readonly Geometry Check = Geometry.Parse("M4 11.5L9 16L18 6");
-
     public BzInitiativeToken(InitiativeTokenModel m)
     {
         Model = m;
-        Width = 52; Height = 52;
+        Height = 34;
     }
 
     public InitiativeTokenModel Model { get; }
 
-    private static StreamGeometry Chamfer(double x, double y, double w, double h, double c)
+    private FormattedText Name()
     {
-        var g = new StreamGeometry();
-        using var gc = g.Open();
-        gc.BeginFigure(new Point(x + c, y), true);
-        foreach (var p in new[] { new Point(x + w - c, y), new Point(x + w, y + c), new Point(x + w, y + h - c), new Point(x + w - c, y + h), new Point(x + c, y + h), new Point(x, y + h - c), new Point(x, y + c) })
-            gc.LineTo(p);
-        gc.EndFigure(true);
-        return g;
+        var family = Application.Current!.FindResource("BzBodyFont") as FontFamily ?? FontFamily.Default;
+        var acting = Model.State == InitiativeState.Acting;
+        return new FormattedText(Model.Name, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+            new Typeface(family, FontStyle.Normal, acting ? FontWeight.Bold : FontWeight.Normal), 13,
+            new SolidColorBrush(Model.State == InitiativeState.Done ? this.ColorOf("InkFaint") : this.ColorOf("Ink")));
     }
+
+    protected override Size MeasureOverride(Size available) => new(34 + 8 + Name().Width, 34);
 
     public override void Render(DrawingContext ctx)
     {
         var m = Model;
-        var ember = Color.Parse("#e8833a");
         bool acting = m.State == InitiativeState.Acting, done = m.State == InitiativeState.Done;
-        if (acting)
-            foreach (var (grow, alpha) in new[] { (5.0, 40), (3.0, 70) })
-                ctx.DrawGeometry(null, new Pen(new SolidColorBrush(Color.FromArgb((byte)alpha, 232, 131, 58)), grow), Chamfer(0, 0, 52, 52, 9));
-
-        using (done ? ctx.PushOpacity(0.55) : default)
+        using (done ? ctx.PushOpacity(0.45) : default)
         {
-            ctx.DrawGeometry(new SolidColorBrush(acting ? ember : Color.Parse("#8a6d2f")), null, Chamfer(0, 0, 52, 52, 9));
-            ctx.DrawGeometry(new SolidColorBrush(Color.Parse(m.IsHero ? m.Tint : "#8c2f26")), null, Chamfer(3, 3, 46, 46, 7));
-            if (m.IsHero)
-            {
-                var family = Application.Current!.FindResource("BzTitleFont") as FontFamily ?? FontFamily.Default;
-                var f = new FormattedText(m.Letter, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(family, FontStyle.Normal, FontWeight.Bold), 22, new SolidColorBrush(Color.Parse("#14110f")));
-                ctx.DrawText(f, new Point((52 - f.Width) / 2, (52 - f.Height) / 2));
-            }
+            InitiativeBadge.Draw(ctx, m.IsHero, default, 34, this.ColorOf("Paper"), this.ColorOf("Ink"), this.ColorOf("Rubric"),
+                Color.Parse(m.IsHero ? m.Tint : "#9e2a1f"), m.Letter, acting, done);
+            var name = Name();
+            ctx.DrawText(name, new Point(34 + 8, (34 - name.Height) / 2));
         }
-        if (!m.IsHero)
-            using (ctx.PushTransform(Matrix.CreateTranslation(14, 14)))
-                ctx.DrawGeometry(null, new Pen(new SolidColorBrush(Color.Parse("#efe6d6")), 2), Skull);
-        if (done)
-            using (ctx.PushTransform(Matrix.CreateTranslation(15, 15)))
-                ctx.DrawGeometry(null, new Pen(new SolidColorBrush(Color.Parse("#e2b857")), 3, lineCap: PenLineCap.Round), Check);
-        InitiativeBadge.Draw(ctx, m.IsHero, new Point(40, 40), 18);
     }
 }
 
@@ -87,7 +97,7 @@ public sealed class BzInitiativeBar : UserControl
     {
         private static readonly Geometry Path = Geometry.Parse("M2 2L8 8L2 14");
         public Chevron() { Width = 10; Height = 16; VerticalAlignment = VerticalAlignment.Center; }
-        public override void Render(DrawingContext ctx) => ctx.DrawGeometry(null, new Pen(new SolidColorBrush(Color.Parse("#8a6d2f")), 2), Path);
+        public override void Render(DrawingContext ctx) => ctx.DrawGeometry(null, new Pen(new SolidColorBrush(Color.Parse("#8a7b63")), 1.5, lineCap: PenLineCap.Round), Path);
     }
 
     private sealed class LegendItem : StackPanel
@@ -95,14 +105,14 @@ public sealed class BzInitiativeBar : UserControl
         private sealed class Dot(bool hero) : Control
         {
             protected override Size MeasureOverride(Size available) => new(16, 16);
-            public override void Render(DrawingContext ctx) => InitiativeBadge.Draw(ctx, hero, default, 16);
+            public override void Render(DrawingContext ctx) => InitiativeBadge.Draw(ctx, hero, default, 16, this.ColorOf("Paper"), this.ColorOf("Ink"), this.ColorOf("Rubric"), this.ColorOf("Gilt"));
         }
 
         public LegendItem(bool hero)
         {
             Orientation = Orientation.Horizontal; Spacing = 6; VerticalAlignment = VerticalAlignment.Center;
             Children.Add(new Dot(hero) { VerticalAlignment = VerticalAlignment.Center });
-            Children.Add(new TextBlock { Text = hero ? "Hero" : "Creature", FontSize = 14, Foreground = ShellRes.Brush("Muted"), VerticalAlignment = VerticalAlignment.Center });
+            Children.Add(new TextBlock { Text = hero ? "Hero" : "Creature", FontSize = 13, Foreground = ShellRes.Brush("InkSoft"), VerticalAlignment = VerticalAlignment.Center });
         }
     }
 
@@ -110,11 +120,11 @@ public sealed class BzInitiativeBar : UserControl
     {
         Model = m;
         Width = BarWidth;
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, VerticalAlignment = VerticalAlignment.Center };
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
         row.Children.Add(new TextBlock
         {
-            Text = $"Round {m.Round}", FontFamily = (FontFamily)Application.Current!.FindResource("BzTitleFont")!, FontSize = 24, LineHeight = 30, FontWeight = FontWeight.Bold,
-            Foreground = ShellRes.Brush("Parchment"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0),
+            Text = $"Round {m.Round}", FontFamily = (FontFamily)Application.Current!.FindResource("BzTitleFont")!, FontSize = 22, LineHeight = 28, FontWeight = FontWeight.Bold,
+            Foreground = ShellRes.Brush("Ink"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0),
         });
         for (int i = 0; i < m.Tokens.Count; i++)
         {
@@ -129,7 +139,11 @@ public sealed class BzInitiativeBar : UserControl
         grid.Children.Add(legend);
 
         // DSUsage: the initiative strip is Level 1 (the board draws one gold-line frame, padding 8 x 18).
-        var frame = new BzFrame { Level = 1, Width = BarWidth, Padding = new Thickness(18 - 1, 8 - 1), Content = grid };
+        var frame = new Border
+        {
+            Width = BarWidth, Padding = new Thickness(18, 8), Child = grid, Background = ShellRes.Brush("PanelGradient"),
+            BorderBrush = ShellRes.Brush("Ink"), BorderThickness = new Thickness(0, 1), Margin = new Thickness(4, 0),
+        };
         Hover.SetTip(frame, "initiative");
         Content = frame;
     }

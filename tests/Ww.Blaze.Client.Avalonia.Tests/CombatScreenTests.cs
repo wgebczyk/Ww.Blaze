@@ -65,9 +65,8 @@ public class CombatScreenTests
         var log = new BzCombatLog(MockCombatScreen.Log);
         var window = new Window { Width = 600, Height = 500, Content = log };
         window.Show();
-        var rows = log.GetVisualDescendants().OfType<BzFrame>().Where(f => f.Level == 1).ToList();
-        Assert.Equal(6, rows.Count);
-        Assert.All(rows, r => Assert.NotNull(Ww.Blaze.Client.Avalonia.Interaction.Hover.GetTip(r)));
+        var rows = log.GetVisualDescendants().OfType<Border>().Where(b => Ww.Blaze.Client.Avalonia.Interaction.Hover.GetTip(b) is not null).ToList();
+        Assert.Equal(MockCombatScreen.Log.Rows.Count, rows.Count);
     }
 
     [AvaloniaTheory]

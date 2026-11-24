@@ -32,7 +32,7 @@ public sealed record TargetsModel(string Heading, IReadOnlyList<TargetRowModel> 
 
 public enum LogTone { Hit, Miss, Hurt, Note, Good }
 
-public sealed record LogRowModel(string Text, string Result, LogTone Tone, string HoverId);
+public sealed record LogRowModel(string Text, string Result, LogTone Tone, string HoverId, string? Power = null);
 
 /// <summary>The combat log: rows of one round, newest last; the dice go in the tip, the consequence in the long hover.</summary>
 public sealed record CombatLogModel(int Round, IReadOnlyList<LogRowModel> Rows);

@@ -9,8 +9,8 @@ using Ww.Blaze.Client.Avalonia.Models;
 
 namespace Ww.Blaze.Client.Avalonia.Controls;
 
-/// <summary>Action indicator of the turn bar: a 34 px cut-corner square with one icon (boot = move, sword = standard, bolt = minor,
-/// circular arrow = reaction); the name is in the tip. Used ones are dimmed.</summary>
+/// <summary>Action indicator of the turn bar (kit "Turn bar"): an icon and a small-caps word. A ready action is underlined in its
+/// colour (ink; reaction lapis), a used one is struck out in faint ink; a Minor with no minor power is dim.</summary>
 public sealed class BzActionChip : Control
 {
     private static readonly Dictionary<ActionKind, Geometry> Icons = new()
@@ -25,38 +25,43 @@ public sealed class BzActionChip : Control
     {
         Kind = kind;
         State = state;
-        Width = 34; Height = 34;
+        Height = 44;
         Hover.SetTip(this, "turn." + kind.ToString().ToLowerInvariant());
     }
 
     public ActionKind Kind { get; }
     public ActionChipState State { get; }
 
-    private static StreamGeometry Cut(double at, double size, double c)
+    private FormattedText Label(Color c)
     {
-        var g = new StreamGeometry();
-        using var gc = g.Open();
-        gc.BeginFigure(new Point(at + c, at), true);
-        foreach (var p in new[] { new Point(at + size - c, at), new Point(at + size, at + c), new Point(at + size, at + size - c), new Point(at + size - c, at + size), new Point(at + c, at + size), new Point(at, at + size - c), new Point(at, at + c) })
-            gc.LineTo(p);
-        gc.EndFigure(true);
-        return g;
+        var family = Application.Current!.FindResource("BzTitleFont") as FontFamily ?? FontFamily.Default;
+        return new FormattedText(Kind.ToString(), CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(family, FontStyle.Normal, FontWeight.Bold), 15, new SolidColorBrush(c));
     }
+
+    protected override Size MeasureOverride(Size available) => new(8 + 20 + 6 + Label(Colors.Black).Width + 8, 44);
 
     public override void Render(DrawingContext ctx)
     {
         var ready = State == ActionChipState.Ready;
         var reaction = Kind == ActionKind.Reaction;
-        var fg = ready ? this.ColorOf("Text") : Color.Parse("#8a7f6d");
-        var line = ready ? this.ColorOf(reaction ? "Cyan" : "Ember") : this.ColorOf("Hairline");
-        ctx.DrawGeometry(new SolidColorBrush(line), null, Cut(0, 34, 6));
-        ctx.DrawGeometry(new SolidColorBrush(Color.Parse(ready ? (reaction ? "#12303a" : "#2d2018") : "#1c1815")), null, Cut(1, 32, 5));
-        using (ctx.PushTransform(Matrix.CreateScale(18 / 24.0, 18 / 24.0) * Matrix.CreateTranslation(8, 8)))
-            ctx.DrawGeometry(null, new Pen(new SolidColorBrush(fg), 1.8 * 24 / 18, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), Icons[Kind]);
+        var ink = this.ColorOf("Ink");
+        var accent = reaction ? this.ColorOf("Lapis") : ink;
+        var colour = ready ? accent : Color.Parse(State == ActionChipState.Used ? "#8a7b63" : "#a89a80");
+        var label = Label(ready ? ink : colour);
+        var h = Bounds.Height;
+        using (ctx.PushTransform(Matrix.CreateScale(20 / 24.0, 20 / 24.0) * Matrix.CreateTranslation(8, (h - 20) / 2)))
+            ctx.DrawGeometry(null, new Pen(new SolidColorBrush(colour), 1.8 * 24 / 20, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), Icons[Kind]);
+        var x = 8 + 20 + 6;
+        var y = (h - label.Height) / 2;
+        ctx.DrawText(label, new Point(x, y));
+        if (State == ActionChipState.Used)
+            ctx.DrawLine(new Pen(new SolidColorBrush(colour), 1.5), new Point(x, h / 2 + 1), new Point(x + label.Width, h / 2 + 1));
+        if (ready)
+            ctx.DrawRectangle(new SolidColorBrush(accent), null, new Rect(0, h - 2, Bounds.Width, 2));
     }
 }
 
-/// <summary>A 52 px square button of the turn bar: move, power slot 1-4 (number, icon, rune sockets), or end turn.</summary>
+/// <summary>A 58 px square button of the turn bar: move, power slot 1-4 (number, icon, rune sockets), or end turn.</summary>
 public sealed class BzIconButton : Control
 {
     private readonly Geometry _icon;
@@ -74,7 +79,6 @@ public sealed class BzIconButton : Control
         _sockets = sockets;
         _filled = filled;
         _outlined = outlined;
-        Width = 52; Height = 52;
         Cursor = new Cursor(StandardCursorType.Hand);
         Focusable = state != PowerSlotState.Used;
         Hover.SetTip(this, hoverId);
@@ -102,48 +106,66 @@ public sealed class BzIconButton : Control
         if (e.InitialPressMouseButton == MouseButton.Left && _state != PowerSlotState.Used && new Rect(Bounds.Size).Contains(e.GetPosition(this))) Clicked?.Invoke();
     }
 
+    protected override Size MeasureOverride(Size available) => _outlined ? new Size(EndWidth, 42) : new Size(58, 58);
+
+    private const double EndWidth = 128;
+
     public override void Render(DrawingContext ctx)
     {
         var selected = _state == PowerSlotState.Selected;
         var used = _state == PowerSlotState.Used;
-        // TurnBar board: cut-corner square, 1 px outline (cut 6) around the fill (cut 5). Ready: GoldLine on Raised; selected: Ember on
-        // #2d2018; used: Line on Panel; End turn: GoldLine on Panel.
-        var fill = new SolidColorBrush(Color.Parse(selected ? "#2d2018" : used || _outlined ? "#1c1815" : "#242019"));
-        var lineColour = selected ? this.ColorOf("Ember") : used ? this.ColorOf("Line") : this.ColorOf("GoldLine");
-        ctx.DrawGeometry(new SolidColorBrush(lineColour), null, Cut(0, 52, 6));
-        ctx.DrawGeometry(fill, null, Cut(1, 50, 5));
+        var ink = this.ColorOf("Ink");
+        var family = Application.Current!.FindResource("BzBodyFont") as FontFamily ?? FontFamily.Default;
+        var title = Application.Current!.FindResource("BzTitleFont") as FontFamily ?? FontFamily.Default;
+        var w = Bounds.Width; var h = Bounds.Height;
 
-        var iconColour = selected ? this.ColorOf("Ember") : used ? Color.Parse("#8a7f6d") : this.ColorOf("Text");
+        if (_outlined)
+        {
+            // End turn: the screen's one primary, an ink slab with a double rule.
+            var hot = IsPointerOver;
+            ctx.DrawRectangle(new SolidColorBrush(hot ? Color.Parse("#3e3024") : ink), null, new Rect(0, 0, w, h));
+            ctx.DrawRectangle(null, new Pen(new SolidColorBrush(hot ? this.ColorOf("Gilt") : Color.Parse("#6b5a45")), 1), new Rect(2.5, 2.5, w - 5, h - 5));
+            var text = new FormattedText("End turn", CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(title, FontStyle.Normal, FontWeight.Bold), 17, new SolidColorBrush(this.ColorOf("TableTitle")));
+            var tx = (w - text.Width + 26) / 2;
+            using (ctx.PushTransform(Matrix.CreateScale(18 / 24.0, 18 / 24.0) * Matrix.CreateTranslation(tx - 26, (h - 18) / 2)))
+                ctx.DrawGeometry(null, new Pen(new SolidColorBrush(this.ColorOf("TableTitle")), 1.8 * 24 / 18, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), _icon);
+            ctx.DrawText(text, new Point(tx, (h - text.Height) / 2));
+            return;
+        }
+
+        // Power slot: a Level 1 paper square, Current (gilt rule and glow) when selected, faded when used.
+        if (selected)
+            ctx.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, w, h), 0, 0, new BoxShadows(new BoxShadow { Blur = 8, Color = Color.FromArgb(0x80, 0xc9, 0x96, 0x28) }));
+        ctx.DrawRectangle(new SolidColorBrush(Color.Parse(used ? "#ddd3bd" : "#efe3c6")), null, new Rect(0, 0, w, h));
+        ctx.DrawRectangle(null, used ? new Pen(new SolidColorBrush(this.ColorOf("InkFaint")), 1, new DashStyle([3, 2], 0))
+            : selected ? new Pen(new SolidColorBrush(this.ColorOf("Gilt")), 1.5) : new Pen(new SolidColorBrush(ink, 0.55), 1), new Rect(0.5, 0.5, w - 1, h - 1));
+
+        var iconColour = selected ? this.ColorOf("GiltInk") : used ? Color.Parse("#8a7b63") : ink;
         var dy = _sockets > 0 ? -4 : 0;
-        using (ctx.PushTransform(Matrix.CreateScale(28 / 24.0, 28 / 24.0) * Matrix.CreateTranslation(12, 12 + dy)))
+        using (ctx.PushTransform(Matrix.CreateScale(28 / 24.0, 28 / 24.0) * Matrix.CreateTranslation(15, 15 + dy)))
             ctx.DrawGeometry(null, new Pen(new SolidColorBrush(iconColour), 1.8, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), _icon);
 
         if (_number is not null)
         {
-            var family = Application.Current!.FindResource("BzBodyFont") as FontFamily ?? FontFamily.Default;
-            var f = new FormattedText(_number, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(family), 11,
-                new SolidColorBrush(used ? Color.Parse("#8a7f6d") : this.ColorOf("TextSoft")));
-            ctx.DrawText(f, new Point(selected ? 4 : 5, selected ? 1 : 2));
+            var f = new FormattedText(_number, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(family, FontStyle.Normal, FontWeight.Bold), 11,
+                new SolidColorBrush(used ? Color.Parse("#8a7b63") : this.ColorOf("InkSoft")));
+            ctx.DrawText(f, new Point(5, 2));
         }
 
-        if (_sockets > 0)
+        // Rune sockets: 7 px diamonds bottom right, lapis, solid when socketed.
+        for (var i = 0; i < _sockets; i++)
         {
-            var total = _sockets * 8 + (_sockets - 1) * 4;
-            var x0 = (52 - total) / 2.0;
-            for (var i = 0; i < _sockets; i++)
+            var cx = w - 5 - 3.5 - (_sockets - 1 - i) * 10;
+            var cy = h - 4 - 3.5;
+            var g = new StreamGeometry();
+            using (var gc = g.Open())
             {
-                var g = new StreamGeometry();
-                using (var gc = g.Open())
-                {
-                    gc.BeginFigure(new Point(x0 + i * 12 + 4, 52 - 4 - 8), true);
-                    gc.LineTo(new Point(x0 + i * 12 + 8, 52 - 4 - 4));
-                    gc.LineTo(new Point(x0 + i * 12 + 4, 52 - 4));
-                    gc.LineTo(new Point(x0 + i * 12, 52 - 4 - 4));
-                    gc.EndFigure(true);
-                }
-                var on = i < _filled;
-                ctx.DrawGeometry(on ? new SolidColorBrush(this.ColorOf("Cyan")) : null, on ? null : new Pen(new SolidColorBrush(this.ColorOf("Faint")), 1), g);
+                gc.BeginFigure(new Point(cx, cy - 4.5), true);
+                gc.LineTo(new Point(cx + 4.5, cy)); gc.LineTo(new Point(cx, cy + 4.5)); gc.LineTo(new Point(cx - 4.5, cy));
+                gc.EndFigure(true);
             }
+            var lapis = this.ColorOf("Lapis");
+            ctx.DrawGeometry(i < _filled ? new SolidColorBrush(lapis) : null, new Pen(new SolidColorBrush(lapis), 1), g);
         }
     }
 }
@@ -168,7 +190,7 @@ public sealed class BzSurgeButton : Control
     {
         _available = available;
         _left = left;
-        Height = 52;
+        Height = 42;
         Focusable = available;
         Cursor = new Cursor(StandardCursorType.Hand);
         Hover.SetTip(this, available ? "turn.surge" : "turn.surge.used");
@@ -181,21 +203,22 @@ public sealed class BzSurgeButton : Control
     }
 
     protected override Size MeasureOverride(Size available) =>
-        new(16 + 18 + 8 + Text("Surge", 16, FontWeight.Bold, Colors.White).Width + 8 + Text($"{_left} left", 14, FontWeight.Medium, Colors.White).Width + 16, 52);
+        new(22 + 18 + 8 + Text("Surge", 17, FontWeight.Bold, Colors.White).Width + 8 + Text($"{_left} left", 13, FontWeight.Normal, Colors.White).Width + 22, 42);
 
     public override void Render(DrawingContext ctx)
     {
-        // Kit secondary button shape: cut corners, Gold outline on the secondary fill; Locked look once used.
-        var colour = _available ? this.ColorOf("Parchment") : Color.Parse("#6f6556");
+        // Kit secondary button: 1.5 px ink outline on paper; dashed and faint once the pool is used up.
         var box = new Rect(Bounds.Size);
-        ctx.DrawGeometry(new SolidColorBrush(this.ColorOf(_available ? "Gold" : "Line")), null, Kit.CutCorners(box, 0, 9));
-        ctx.DrawGeometry(new SolidColorBrush(Color.Parse(_available ? "#2b2113" : "#1c1815")), null, Kit.CutCorners(box, 1, 8));
-        using (ctx.PushTransform(Matrix.CreateScale(18 / 16.0, 18 / 16.0) * Matrix.CreateTranslation(16, 17)))
-            ctx.DrawGeometry(new SolidColorBrush(this.ColorOf(_available ? "Cyan" : "Faint")), null, Drop);
-        var name = Text("Surge", 16, FontWeight.Bold, colour);
-        ctx.DrawText(name, new Point(16 + 18 + 8, (52 - name.Height) / 2));
-        var left = Text($"{_left} left", 14, FontWeight.Medium, this.ColorOf("TextSoft"));
-        ctx.DrawText(left, new Point(16 + 18 + 8 + name.Width + 8, (52 - left.Height) / 2));
+        var colour = _available ? this.ColorOf("Ink") : Color.Parse("#7d6f5a");
+        ctx.DrawRectangle(null, _available ? new Pen(new SolidColorBrush(this.ColorOf("Ink")), 1.5) : new Pen(new SolidColorBrush(Color.Parse("#9a8b72")), 1.5, new DashStyle([3, 2], 0)),
+            new Rect(0.75, 0.75, box.Width - 1.5, box.Height - 1.5));
+        using (ctx.PushTransform(Matrix.CreateScale(18 / 16.0, 18 / 16.0) * Matrix.CreateTranslation(22, 12)))
+            ctx.DrawGeometry(new SolidColorBrush(this.ColorOf(_available ? "Lapis" : "InkFaint")), null, Drop);
+        var title = Application.Current!.FindResource("BzTitleFont") as FontFamily ?? FontFamily.Default;
+        var name = new FormattedText("Surge", CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(title, FontStyle.Normal, FontWeight.Bold), 17, new SolidColorBrush(colour));
+        ctx.DrawText(name, new Point(22 + 18 + 8, (42 - name.Height) / 2));
+        var left = Text($"{_left} left", 13, FontWeight.Normal, this.ColorOf("InkSoft"));
+        ctx.DrawText(left, new Point(22 + 18 + 8 + name.Width + 8, (42 - left.Height) / 2));
     }
 }
 
@@ -215,7 +238,7 @@ public sealed class BzTurnBar : UserControl
 
         var chips = new StackPanel
         {
-            Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center,
+            Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center,
             Children = { new BzActionChip(ActionKind.Move, m.Move), new BzActionChip(ActionKind.Standard, m.Standard), new BzActionChip(ActionKind.Minor, m.Minor), new BzActionChip(ActionKind.Reaction, m.Reaction) },
         };
 
@@ -254,14 +277,14 @@ public sealed class BzTurnBar : UserControl
         {
             overlay.Children.Add(new Border
             {
-                Background = new SolidColorBrush(Color.Parse("#14110f"), 0.82), CornerRadius = new CornerRadius(10),
+                Background = new SolidColorBrush(Color.Parse("#efe3c6"), 0.86),
                 Child = new StackPanel
                 {
                     Orientation = Orientation.Horizontal, Spacing = 12, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
                     Children =
                     {
-                        new TextBlock { Text = m.LostTitle, FontSize = 18, FontWeight = FontWeight.Bold, Foreground = ShellRes.Brush("Gold") },
-                        new TextBlock { Text = m.LostText ?? "", FontSize = 18, Foreground = ShellRes.Brush("TextSoft") },
+                        new TextBlock { Text = m.LostTitle, FontSize = 18, FontWeight = FontWeight.Bold, Foreground = ShellRes.Brush("Rubric") },
+                        new TextBlock { Text = m.LostText ?? "", FontSize = 18, Foreground = ShellRes.Brush("InkSoft") },
                     },
                 },
             });
@@ -273,5 +296,5 @@ public sealed class BzTurnBar : UserControl
 
     public TurnBarModel Model { get; }
 
-    private static Control Divider() => new Border { Width = 1, Height = 44, Background = ShellRes.Brush("Line"), Margin = new Thickness(4, 0), VerticalAlignment = VerticalAlignment.Center };
+    private static Control Divider() => new Border { Width = 1, Height = 44, Background = ShellRes.Brush("Rule"), Margin = new Thickness(4, 0), VerticalAlignment = VerticalAlignment.Center };
 }

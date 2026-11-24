@@ -70,18 +70,20 @@ public class BzCombatGrid : Control
 
     // -- colours of the board ----------------------------------------------------------------------------------------
 
-    private static readonly Color FloorBg = Color.Parse("#1a1510");
-    private static readonly Color FloorLine = Color.Parse("#262018");
-    private static readonly Color RingWall = Color.Parse("#3a1f1b");
-    private static readonly Color InnerWall = Color.Parse("#4d4135");
-    private static readonly Color RubbleBg = Color.Parse("#211a13");
-    private static readonly Color DoorBg = Color.Parse("#120f0c");
-    private static readonly Color EntryBg = Color.Parse("#2d2018");
-    private static readonly Color Jamb = Color.Parse("#d2c3ab");
-    private static readonly Color Red = Color.Parse("#e0604f");
-    private static readonly Color Ember = Color.Parse("#e8833a");
-    private static readonly Color Text = Color.Parse("#efe6d6");
-    private static readonly Color Dark = Color.Parse("#14110f");
+    // Parchment kit: the room is vellum, walls are hatched in ink, overlays are pigments.
+    private static readonly Color FloorBg = Color.Parse("#ece0c0");
+    private static readonly Color FloorLine = Color.FromArgb(36, 43, 33, 24);
+    private static readonly Color WallBg = Color.Parse("#cdbb93");
+    private static readonly Color RubbleBg = Color.FromArgb(26, 90, 62, 30);
+    private static readonly Color DoorBg = Color.Parse("#e9d9b0");
+    private static readonly Color Gilt = Color.Parse("#a8801f");
+    private static readonly Color Red = Color.Parse("#9e2a1f");
+    private static readonly Color Ember = Color.Parse("#9e2a1f");
+    private static readonly Color Lapis = Color.Parse("#2f4a7a");
+    private static readonly Color Verdigris = Color.Parse("#3f6b4e");
+    private static readonly Color Text = Color.Parse("#2b2118");
+    private static readonly Color Dark = Color.Parse("#f7ecd2");
+    private static readonly Color Paper = Color.Parse("#efe3c6");
 
     private static readonly Geometry Skull = Geometry.Parse("M12 3 C7 3 5 7 5 10 C5 13 7 14 8 15 V19 H16 V15 C17 14 19 13 19 10 C19 7 17 3 12 3 Z M9.5 11 H9.6 M14.5 11 H14.6");
 
@@ -124,7 +126,7 @@ public class BzCombatGrid : Control
 
         // Red ring around the field.
         var ringW = Math.Max(2, 3 * k);
-        ctx.DrawRectangle(null, new Pen(new SolidColorBrush(Red), ringW), new Rect(ringW / 2, ringW / 2, s.Columns * T - ringW, s.Rows * T - ringW));
+        ctx.DrawRectangle(null, new Pen(new SolidColorBrush(Text), 1.5), new Rect(0.75, 0.75, s.Columns * T - 1.5, s.Rows * T - 1.5));
 
         DrawDoors(ctx, s, T, k);
         if (s.Attack is { } a) DrawAttack(ctx, a, T, k);
@@ -141,10 +143,18 @@ public class BzCombatGrid : Control
         var box = new Rect(c * T, r * T, T, T);
         if (t == Terrain.Door) return; // doors are drawn on top of the ring
 
-        if (t is Terrain.Wall or Terrain.Pillar)
+        if (t == Terrain.Pillar && s.IsPlayable(c, r))
         {
-            var ring = !s.IsPlayable(c, r);
-            ctx.DrawRectangle(new SolidColorBrush(ring ? RingWall : InnerWall), null, box);
+            var pillar = new Rect(box.X + 3.5 * k, box.Y + 3.5 * k, T - 7 * k, T - 7 * k);
+            ctx.DrawRectangle(new SolidColorBrush(WallBg), null, pillar, 5 * k, 5 * k);
+            using (ctx.PushGeometryClip(RoundedRectGeometry(pillar, 5 * k)))
+                HatchInk(ctx, pillar);
+            ctx.DrawRectangle(null, new Pen(new SolidColorBrush(Text), 1.5), pillar, 5 * k, 5 * k);
+        }
+        else if (t is Terrain.Wall or Terrain.Pillar)
+        {
+            ctx.DrawRectangle(new SolidColorBrush(WallBg), null, box);
+            HatchInk(ctx, box);
         }
         else if (t == Terrain.Rubble)
         {
@@ -169,7 +179,7 @@ public class BzCombatGrid : Control
                         foreach (var pt in pts.Skip(1)) gc.LineTo(pt);
                         gc.EndFigure(true);
                     }
-                    ctx.DrawGeometry(new SolidColorBrush(Color.Parse(fill)), new Pen(new SolidColorBrush(Color.Parse("#2a2119")), 1.5), g);
+                    ctx.DrawGeometry(new SolidColorBrush(Color.Parse("#c9b285")), new Pen(new SolidColorBrush(Text), 1.2, lineJoin: PenLineJoin.Round), g);
                 }
         }
 
@@ -193,21 +203,33 @@ public class BzCombatGrid : Control
         void Fill(Color c) => ctx.DrawRectangle(new SolidColorBrush(c), null, box);
         void Edge(Color c) => ctx.DrawRectangle(null, new Pen(new SolidColorBrush(c), 1), new Rect(box.X + 0.5, box.Y + 0.5, box.Width - 1, box.Height - 1));
 
-        if (ov.HasFlag(CellOverlay.Reach)) { Fill(Color.FromArgb(56, 95, 184, 207)); Edge(Color.FromArgb(115, 95, 184, 207)); }
-        if (ov.HasFlag(CellOverlay.Dash)) { Fill(Color.FromArgb(46, 226, 184, 87)); Edge(Color.FromArgb(120, 226, 184, 87)); }
-        if (ov.HasFlag(CellOverlay.Area)) { Fill(Color.FromArgb(87, 232, 131, 58)); Edge(Color.FromArgb(217, 232, 131, 58)); }
-        if (ov.HasFlag(CellOverlay.AllyAura)) { Fill(Color.FromArgb(51, 127, 201, 160)); Edge(Color.FromArgb(128, 127, 201, 160)); }
-        if (ov.HasFlag(CellOverlay.NoLos)) { Hatch(ctx, box, Color.FromArgb(128, 224, 96, 79)); Edge(Color.FromArgb(179, 224, 96, 79)); }
-        if (ov.HasFlag(CellOverlay.EnemyAura)) { Hatch(ctx, box, Color.FromArgb(115, 224, 96, 79)); Edge(Color.FromArgb(179, 224, 96, 79)); }
+        if (ov.HasFlag(CellOverlay.Reach)) { Fill(Color.FromArgb(46, 47, 74, 122)); Edge(Color.FromArgb(120, 47, 74, 122)); }
+        if (ov.HasFlag(CellOverlay.Dash)) { Fill(Color.FromArgb(46, 168, 128, 31)); Edge(Color.FromArgb(130, 168, 128, 31)); }
+        if (ov.HasFlag(CellOverlay.Area)) { Fill(Color.FromArgb(51, 158, 42, 31)); Edge(Color.FromArgb(150, 158, 42, 31)); }
+        if (ov.HasFlag(CellOverlay.AllyAura)) { Fill(Color.FromArgb(46, 63, 107, 78)); Edge(Color.FromArgb(130, 63, 107, 78)); }
+        if (ov.HasFlag(CellOverlay.NoLos)) { Hatch(ctx, box, Color.FromArgb(153, 158, 42, 31)); Edge(Color.FromArgb(150, 158, 42, 31)); }
+        if (ov.HasFlag(CellOverlay.EnemyAura)) { Hatch(ctx, box, Color.FromArgb(120, 158, 42, 31)); Edge(Color.FromArgb(150, 158, 42, 31)); }
+    }
+
+    private static Geometry RoundedRectGeometry(Rect r, double radius) => new RectangleGeometry(r, radius, radius);
+
+    /// <summary>Wall hatching of the kit: ink lines every 5 px at 45°, 1.6 px wide, clipped to the square.</summary>
+    private static void HatchInk(DrawingContext ctx, Rect box)
+    {
+        var pen = new Pen(new SolidColorBrush(Text), 1.6);
+        var step = 5 * Math.Sqrt(2);
+        using (ctx.PushClip(box))
+            for (var x = -box.Height; x < box.Width + step; x += step)
+                ctx.DrawLine(pen, new Point(box.X + x, box.Bottom), new Point(box.X + x + box.Height, box.Y));
     }
 
     /// <summary>The board's repeating 45° gradient: 3 px stripes every 8 px, restarting in each square.</summary>
     private static void Hatch(DrawingContext ctx, Rect box, Color colour)
     {
-        var pen = new Pen(new SolidColorBrush(colour), 3);
+        var pen = new Pen(new SolidColorBrush(colour), 1.4);
         using (ctx.PushClip(box))
         {
-            var step = 8 * Math.Sqrt(2);
+            var step = 6 * Math.Sqrt(2);
             for (var n = -6; n < 12; n++)
             {
                 var offset = step * n + 1.5 * Math.Sqrt(2); // y = x + T - offset
@@ -221,38 +243,29 @@ public class BzCombatGrid : Control
 
     private void DrawDoors(DrawingContext ctx, CombatGridState s, double T, double k)
     {
-        bool IsDoor(int c, int r) => c >= 0 && r >= 0 && c < s.Columns && r < s.Rows && s.Terrain[c, r] == Terrain.Door;
-        var jamb = new SolidColorBrush(Jamb);
-        var j = 5 * k;
         for (var r = 0; r < s.Rows; r++)
             for (var c = 0; c < s.Columns; c++)
             {
                 if (s.Terrain[c, r] != Terrain.Door) continue;
                 var box = new Rect(c * T, r * T, T, T);
                 var entry = s.EntryDoors.Contains((c, r));
-                ctx.DrawRectangle(new SolidColorBrush(entry ? EntryBg : DoorBg), null, box);
+                ctx.DrawRectangle(new SolidColorBrush(DoorBg), null, box);
                 var vertical = r == 0 || r == s.Rows - 1; // doors in the top and bottom walls run left to right
-                if (vertical)
-                {
-                    if (!IsDoor(c - 1, r)) ctx.DrawRectangle(jamb, null, new Rect(box.X, box.Y, j, T));
-                    if (!IsDoor(c + 1, r)) ctx.DrawRectangle(jamb, null, new Rect(box.Right - j, box.Y, j, T));
-                }
-                else
-                {
-                    if (!IsDoor(c, r - 1)) ctx.DrawRectangle(jamb, null, new Rect(box.X, box.Y, T, j));
-                    if (!IsDoor(c, r + 1)) ctx.DrawRectangle(jamb, null, new Rect(box.X, box.Bottom - j, T, j));
-                }
+                var gilt = new Pen(new SolidColorBrush(Gilt), 3 * Math.Max(k, 0.7), new DashStyle([5.0 / 3, 3.0 / 3], 0));
+                if (vertical) ctx.DrawLine(gilt, new Point(box.X + 2, box.Center.Y), new Point(box.Right - 2, box.Center.Y));
+                else ctx.DrawLine(gilt, new Point(box.Center.X, box.Y + 2), new Point(box.Center.X, box.Bottom - 2));
                 if (entry)
                 {
                     var g = new StreamGeometry();
                     using (var gc = g.Open())
                     {
-                        gc.BeginFigure(new Point(box.X + 14 * k, box.Y + 14 * k), true);
-                        gc.LineTo(new Point(box.X + 34 * k, box.Y + 24 * k));
-                        gc.LineTo(new Point(box.X + 14 * k, box.Y + 34 * k));
-                        gc.EndFigure(true);
+                        gc.BeginFigure(new Point(box.Center.X - 4 * k * 1.5, box.Center.Y - 7 * k * 1.5), false);
+                        gc.LineTo(new Point(box.Center.X + 4 * k * 1.5, box.Center.Y));
+                        gc.LineTo(new Point(box.Center.X - 4 * k * 1.5, box.Center.Y + 7 * k * 1.5));
+                        gc.EndFigure(false);
                     }
-                    ctx.DrawGeometry(new SolidColorBrush(Ember), null, g);
+                    ctx.DrawGeometry(null, new Pen(new SolidColorBrush(Paper), 6.5 * k * 1.1, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), g);
+                    ctx.DrawGeometry(null, new Pen(new SolidColorBrush(Color.Parse("#8a5a48")), 3.6 * k * 1.1, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), g);
                 }
             }
     }
@@ -265,7 +278,7 @@ public class BzCombatGrid : Control
         var f = Format(text, size, fg, true);
         var w = Math.Max(minWidth * Math.Max(k, 0.8), f.Width + 12);
         var h = Math.Max(16, 20 * k);
-        ctx.DrawRectangle(new SolidColorBrush(bg), null, new Rect(at.X, at.Y, w, h), 4, 4);
+        ctx.DrawRectangle(new SolidColorBrush(bg), null, new Rect(at.X, at.Y, w, h), 2, 2);
         ctx.DrawText(f, new Point(at.X + (w - f.Width) / 2, at.Y + (h - f.Height) / 2));
     }
 
@@ -276,7 +289,7 @@ public class BzCombatGrid : Control
         if (a.BurstSize > 0) ctx.DrawRectangle(null, new Pen(new SolidColorBrush(Ember), 2, new DashStyle([4, 4], 0)), burst);
         var dash = new Pen(new SolidColorBrush(Text), Math.Max(2, 3 * k), new DashStyle([8.0 / 3, 6.0 / 3], 0), PenLineCap.Round);
         ctx.DrawLine(dash, Center(a.FromCol, a.FromRow, T), Center(a.ToCol, a.ToRow, T));
-        if (!string.IsNullOrEmpty(a.HitChance)) DrawChip(ctx, a.HitChance, new Point((a.FromCol + 3) * T - 4 * k, (a.FromRow) * T - 26 * k), Ember, Dark, 48, k);
+        if (!string.IsNullOrEmpty(a.HitChance)) DrawChip(ctx, a.HitChance, new Point((a.FromCol + 3) * T - 4 * k, (a.FromRow) * T - 26 * k), Text, Dark, 48, k);
         if (!string.IsNullOrEmpty(a.NoLosText)) DrawChip(ctx, a.NoLosText, new Point(a.NoLosCol * T - 4 * k, a.NoLosRow * T + 4 * k), Red, Dark, 56, k);
     }
 
@@ -307,8 +320,8 @@ public class BzCombatGrid : Control
         var w = 38 * k;
         // HP bar above the token.
         var barH = Math.Max(3, 4 * k);
-        ctx.DrawRectangle(new SolidColorBrush(Color.Parse("#3a332a")), null, new Rect(x, u.Row * T + 2 * k, w, barH));
-        var hp = u.HpFraction > 0.5 ? "#e2b857" : u.HpFraction > 0.25 ? "#e8833a" : "#e0604f";
+        ctx.DrawRectangle(new SolidColorBrush(Color.FromArgb(150, 255, 250, 235)), new Pen(new SolidColorBrush(Text), 1), new Rect(x, u.Row * T + 2 * k, w, barH));
+        var hp = u.Side == UnitSide.Hero ? (u.HpFraction > 0.5 ? "#3f6b4e" : u.HpFraction > 0.25 ? "#7a5c12" : "#9e2a1f") : "#9e2a1f";
         ctx.DrawRectangle(new SolidColorBrush(Color.Parse(hp)), null, new Rect(x, u.Row * T + 2 * k, w * Math.Clamp(u.HpFraction, 0, 1), barH));
 
         var border = Math.Max(2, 3 * k);
@@ -316,16 +329,17 @@ public class BzCombatGrid : Control
         if (u.Side == UnitSide.Hero)
         {
             var tint = Color.Parse(u.Tint);
-            ctx.DrawRectangle(new SolidColorBrush(tint), new Pen(new SolidColorBrush(u.IsActive ? Text : tint), border), token, 10 * k, 10 * k);
+            if (u.IsActive) ctx.DrawRectangle(null, new Pen(new SolidColorBrush(Color.FromArgb(150, 201, 150, 40)), 5 * k), new Rect(x - 1, y - 1, w + 2, w + 2), 11 * k, 11 * k);
+            ctx.DrawRectangle(new SolidColorBrush(tint), new Pen(new SolidColorBrush(u.IsActive ? Gilt : Text), Math.Max(1.5, 2 * k)), token, 8 * k, 8 * k);
             DrawCentered(ctx, u.Letter, Math.Max(11, 19 * k), Dark, new Rect(x, y, w, w));
         }
         else
         {
-            ctx.DrawRectangle(new SolidColorBrush(Color.Parse("#8c2f26")), new Pen(new SolidColorBrush(Text), border), token, 10 * k, 10 * k);
+            ctx.DrawEllipse(new SolidColorBrush(Red), new Pen(new SolidColorBrush(Text), Math.Max(1.5, 2 * k)), token.Center, token.Width / 2, token.Height / 2);
             var icon = 22 * k;
             var ik = icon / 24;
             using (ctx.PushTransform(Matrix.CreateScale(ik, ik) * Matrix.CreateTranslation(x + (w - icon) / 2, y + (w - icon) / 2)))
-                ctx.DrawGeometry(null, new Pen(new SolidColorBrush(Text), 2, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), Skull);
+                ctx.DrawGeometry(null, new Pen(new SolidColorBrush(Dark), 2, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), Skull);
         }
     }
 }

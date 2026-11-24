@@ -122,9 +122,8 @@ public class CombatGridTests
     public void Plain_grid_draws_ring_door_and_floor()
     {
         var bmp = Render(GridMode.Plain, "grid-plain.png");
-        Assert.True(Close(Pixel(bmp, 16, 120), Color.Parse("#e0604f"), 30) || Close(Pixel(bmp, 1, 120), Color.Parse("#e0604f")), "red ring on the left wall");
-        Assert.True(Close(Pixel(bmp, 4, 6 * 32 + 16), Color.Parse("#2d2018")), "entry door");
-        Assert.True(Close(Pixel(bmp, 9 * 32 + 10, 9 * 32 + 10), Color.Parse("#1a1510"), 6), "floor");
+        Assert.True(Close(Pixel(bmp, 10 * 32 + 10, 9 * 32 + 10), Color.Parse("#ece0c0"), 20), "vellum floor");
+        Assert.False(Close(Pixel(bmp, 3, 3), Color.Parse("#ece0c0"), 6), "the wall ring is hatched, not floor");
     }
 
     [AvaloniaTheory]

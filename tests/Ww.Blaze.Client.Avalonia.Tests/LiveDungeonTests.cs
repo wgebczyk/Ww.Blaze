@@ -455,11 +455,8 @@ public class LiveDungeonTests
         var screen = g.View.ResultView.Screen!;
         var frames = screen.GetVisualDescendants().OfType<BzFrame>().ToList();
         Assert.Contains(frames, f => f.Level == 3 && f.State == FrameState.Danger && f.Width == 1100);
-        Assert.Equal(2, frames.Count(f => f.Level == 2));
-        Assert.Equal(4, frames.Count(f => f.Level == 1 && f.Width == 470));
-        Assert.Contains(frames, f => f.Level == 1 && f.Width == 1034);
+        Assert.Equal(2, frames.Count(f => f.Level == 1 && f.Width is 470 or 510));      // Rewards and Wounds panels (kit: Level 1)
         Assert.Single(screen.GetVisualDescendants().OfType<BzButton>(), b => b.Kind == ButtonKind.Primary);
-        Assert.Equal(m.Heroes.Count(h => h.NewWounds > 0), frames.Count(f => f.Level == 1 && f.Width == 470 && f.State == FrameState.Normal));     // gold rows
         Save(g.Window, "level-failed.png");
 
         g.Dungeon.PrimaryClicked();

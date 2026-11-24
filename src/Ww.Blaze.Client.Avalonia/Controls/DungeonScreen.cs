@@ -31,7 +31,7 @@ public sealed class BzDungeonScreen : UserControl
             Children =
             {
                 poolHead,
-                new BzBar { Fraction = (double)m.Surges.Left / m.Surges.Max, Width = 200, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 6), Fill = ShellRes.Brush("Green") },
+                new BzBar { Fraction = (double)m.Surges.Left / m.Surges.Max, Width = 200, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 6), Fill = ShellRes.Brush("Lapis") },
                 CardUi.Text(m.Surges.Note, 14, 20, CardUi.Res("Muted"), style: FontStyle.Italic),
             },
         };
@@ -58,7 +58,7 @@ public sealed class BzDungeonScreen : UserControl
         {
             Children =
             {
-                CardUi.Text("YOU ARE HERE", 12, 15, CardUi.Res("Ember"), spacing: 0.96, title: true),
+                CardUi.Text("YOU ARE HERE", 12, 15, CardUi.Res("Rubric"), spacing: 0.96, title: true),
                 CardUi.Text(m.HereTitle, 25, 29, CardUi.Res("Parchment"), FontWeight.Bold, title: true),
                 CardUi.Text(m.HereText, 15, 21, CardUi.Res("Muted"), style: FontStyle.Italic, wrap: true),
             },
@@ -76,8 +76,8 @@ public sealed class BzDungeonScreen : UserControl
         }
 
         // Buttons with notes under them.
-        SpendButton = new BzButton { Content = "Spend surges", Kind = ButtonKind.Secondary, HorizontalAlignment = HorizontalAlignment.Stretch };
-        LeaveButton = new BzButton { Content = m.LeaveArmed ? "Leave now" : "Leave level", Kind = ButtonKind.Ghost, HorizontalAlignment = HorizontalAlignment.Stretch };
+        SpendButton = new BzButton { Content = "Spend surges", Kind = ButtonKind.Secondary, OnTable = true, HorizontalAlignment = HorizontalAlignment.Stretch };
+        LeaveButton = new BzButton { Content = m.LeaveArmed ? "Leave now" : "Leave level", Kind = ButtonKind.Ghost, OnTable = true, HorizontalAlignment = HorizontalAlignment.Stretch };
         if (actions is not null)
         {
             SpendButton.Click += (_, _) => actions.SpendSurgesToggled();
@@ -86,8 +86,8 @@ public sealed class BzDungeonScreen : UserControl
         Hover.SetTip(SpendButton, "dungeon.spend");
         Hover.SetTip(LeaveButton, "dungeon.leave");
         var buttons = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), ColumnSpacing = 12, Width = 420 };
-        buttons.Children.Add(new StackPanel { Spacing = 4, Children = { SpendButton, CardUi.Text("Heal the party between fights.", 14, 20, CardUi.Res("Muted"), style: FontStyle.Italic) } });
-        buttons.Children.Add(CardUi.Place(new StackPanel { Spacing = 4, Children = { LeaveButton, CardUi.Text(m.LeaveNote, 14, 20, CardUi.Res("Muted"), style: FontStyle.Italic, wrap: true) } }, 1));
+        buttons.Children.Add(new StackPanel { Spacing = 4, Children = { SpendButton, CardUi.Text("Heal the party between fights.", 14, 20, CardUi.Res("TableMuted"), style: FontStyle.Italic) } });
+        buttons.Children.Add(CardUi.Place(new StackPanel { Spacing = 4, Children = { LeaveButton, CardUi.Text(m.LeaveNote, 14, 20, CardUi.Res("TableMuted"), style: FontStyle.Italic, wrap: true) } }, 1));
 
         Control lower = m.SurgeHeroes is { } heroes ? Picker(heroes, actions) : new BzFrame { Level = 1, Width = 420, Padding = new Thickness(14, 8), Content = legend, HorizontalAlignment = HorizontalAlignment.Left };
         var right = new StackPanel
@@ -103,13 +103,13 @@ public sealed class BzDungeonScreen : UserControl
             },
         };
         if (m.Notice is not null)
-            right.Children.Add(CardUi.Text(m.Notice, 14, 20, CardUi.Res("Ember"), style: FontStyle.Italic, wrap: true));
+            right.Children.Add(CardUi.Text(m.Notice, 14, 20, CardUi.Res("GiltBright"), style: FontStyle.Italic, wrap: true));
 
         var body = new StackPanel { Orientation = Orientation.Horizontal, Children = { new Border { Padding = new Thickness(16, 14, 16, 0), Child = mapFrame }, right } };
         var root = new Grid();
         root.Children.Add(body);
         if (m.Gate is { } gate)
-            root.Children.Add(new Border { Background = new SolidColorBrush(Color.Parse("#14110f"), 0.82), Child = new BzGateBoss(gate, actions) });
+            root.Children.Add(new Border { Background = new SolidColorBrush(Color.Parse("#0a0705"), 0.55), Child = new BzGateBoss(gate, actions) });
         Content = root;
     }
 

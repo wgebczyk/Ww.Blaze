@@ -7,10 +7,10 @@ namespace Ww.Blaze.Client.Avalonia.Controls;
 public enum FrameState { Normal, Current, Locked, Danger }
 
 /// <summary>
-/// The Illuminated frame (DSFrames): nested shapes with scooped corners, drawn as geometry. Level 1 is one line, level 2 a
-/// double line with corner diamonds, level 3 a triple line with an ornament on the top edge. The state changes only line,
-/// diamond and fill colours. <see cref="TemplatedControl.Padding"/> is the content's own padding; the control adds the inset
-/// of its lines. Level 3 draws its top ornament 8 px above and its bottom diamond 3 px below the control, so leave that room.
+/// The Parchment frame (kit "Frames"): ruled manuscript lines on vellum, drawn as geometry. Level 1 is one rule, level 2 a
+/// double rule with fleurons on the corners, level 3 three rules with a fleuron, a top ornament and a bottom diamond. The state
+/// changes only the colour of the rules and fleurons, plus the gilt glow for Current; Locked is dashed on faded paper. <see cref="TemplatedControl.Padding"/> is the content's own padding; the control adds the inset
+/// of its lines. Fleurons hang 6 px (level 3: 8 px) outside the corners, the level 3 ornament 11 px above and its diamond 7 px below, so leave that room.
 /// </summary>
 public class BzFrame : ContentControl
 {
@@ -56,133 +56,100 @@ public class BzFrame : ContentControl
 
     // -- colours by state -------------------------------------------------------------------------------------------
 
-    private sealed record Palette(string Outer, string Inner, bool FlatFill);
-
-    private static Palette PaletteFor(int level, FrameState s) => s switch
+    /// <summary>Rule colours of a level: the outer line (and fleurons), the middle line (level 3), the innermost rule.</summary>
+    private (IBrush Outer, IBrush Inner) Lines(int level)
     {
-        FrameState.Current => new("Ember", "GoldLine", false),
-        FrameState.Locked => new("Line", "Hairline", true),
-        FrameState.Danger => new("Red", "DangerLine", false),
-        _ => new(level == 1 ? "GoldLine" : "Gold", "GoldLine", false),
-    };
-
-    private IBrush Brush(string name) =>
-        this.TryFindResource($"Bz{name}Brush", ActualThemeVariant, out var v) && v is IBrush b ? b : Brushes.Magenta;
-
-    // -- geometry ----------------------------------------------------------------------------------------------------
-
-    /// <summary>Rectangle inset by <paramref name="inset"/> with each corner cut by a circle of radius <paramref name="r"/>
-    /// centred on that corner (the CSS radial-gradient mask the boards use).</summary>
-    public static StreamGeometry Scooped(Rect box, double inset, double r)
-    {
-        var x = box.X + inset; var y = box.Y + inset;
-        var w = box.Width - 2 * inset; var h = box.Height - 2 * inset;
-        var g = new StreamGeometry();
-        using (var c = g.Open())
+        var rule = this.Brush("Rule");
+        return State switch
         {
-            var size = new Size(r, r);
-            c.BeginFigure(new Point(x + r, y), true);
-            c.LineTo(new Point(x + w - r, y));
-            c.ArcTo(new Point(x + w, y + r), size, 0, false, SweepDirection.CounterClockwise);
-            c.LineTo(new Point(x + w, y + h - r));
-            c.ArcTo(new Point(x + w - r, y + h), size, 0, false, SweepDirection.CounterClockwise);
-            c.LineTo(new Point(x + r, y + h));
-            c.ArcTo(new Point(x, y + h - r), size, 0, false, SweepDirection.CounterClockwise);
-            c.LineTo(new Point(x, y + r));
-            c.ArcTo(new Point(x + r, y), size, 0, false, SweepDirection.CounterClockwise);
-            c.EndFigure(true);
-        }
-        return g;
+            FrameState.Current => (this.Brush("Gilt"), level == 1 ? this.Brush("Gilt") : new SolidColorBrush(this.ColorOf("Gilt"), 0.7)),
+            FrameState.Danger => (this.Brush("Rubric"), level == 1 ? this.Brush("Rubric") : new SolidColorBrush(this.ColorOf("Rubric"), 0.6)),
+            FrameState.Locked => (this.Brush("InkFaint"), this.Brush("InkFaint")),
+            _ => (level == 1 ? rule : this.Brush("Ink"), rule),
+        };
     }
 
-    /// <summary>The line layers of a level: inset from the outer edge and scoop radius of each 1 px line, outer first.</summary>
-    public static (double Inset, double Radius)[] LinesOf(int level) => level switch
-    {
-        1 => [(0, 9)],
-        2 => [(0, 14), (4, 10)],
-        _ => [(0, 22), (4, 18), (8, 14)],
-    };
+    private static readonly Geometry Fleuron = Geometry.Parse("M7 0 L9 5 L14 7 L9 9 L7 14 L5 9 L0 7 L5 5 Z");
+    private static readonly Geometry Lozenge = Geometry.Parse("M7 0 L14 7 L7 14 L0 7 Z");
+    private static readonly Geometry OrnamentLines = Geometry.Parse("M12 11 H46 M74 11 H108");
+    private static readonly Geometry OrnamentCentre = Geometry.Parse("M60 1 L70 11 L60 21 L50 11 Z");
+    private static readonly Geometry OrnamentSide = Geometry.Parse("M41 8 L44 11 L41 14 L38 11 Z M79 8 L82 11 L79 14 L76 11 Z");
 
-    /// <summary>Radius of the fill shape (inside the innermost line).</summary>
-    public static double FillRadius(int level) => level switch { 1 => 8, 2 => 9, _ => 13 };
+    /// <summary>Line layers of a level as insets from the outer edge, outer first (1 px each, 3 px apart).</summary>
+    public static double[] LinesOf(int level) => level switch { 1 => [0], 2 => [0, 4], _ => [0, 4, 8] };
 
-    /// <summary>Gap shapes painted in the gap colour: (inset, radius).</summary>
-    public static (double Inset, double Radius)[] GapsOf(int level) => level switch
-    {
-        1 => [],
-        2 => [(1, 13)],
-        _ => [(1, 21), (5, 17)],
-    };
-
-    private static readonly Geometry CornerDiamond = Geometry.Parse("M3.5 0 L7 3.5 L3.5 7 L0 3.5 Z");
-    private static readonly Geometry OrnamentLines = Geometry.Parse("M10 8 H38 M58 8 H86");
-    private static readonly Geometry OrnamentDiamonds =
-        Geometry.Parse("M48 1 L55 8 L48 15 L41 8 Z M33 5 L36 8 L33 11 L30 8 Z M63 5 L66 8 L63 11 L60 8 Z");
+    private static Rect Line(Rect box, double inset) => new(box.X + inset + 0.5, box.Y + inset + 0.5, Math.Max(0, box.Width - 2 * inset - 1), Math.Max(0, box.Height - 2 * inset - 1));
 
     public override void Render(DrawingContext ctx)
     {
         var level = Level;
-        var pal = PaletteFor(level, State);
         var box = new Rect(Bounds.Size);
         if (box.Width < 2 * InsetOf(level) || box.Height < 2 * InsetOf(level)) return;
 
-        var outer = Brush(pal.Outer);
-        var inner = Brush(pal.Inner);
-        var gap = Brush("FrameGap");
+        var (outer, inner) = Lines(level);
+        var locked = State == FrameState.Locked;
+        var fill = locked ? this.Brush("PaperFaded") : this.Brush("PanelGradient");
 
-        // Current: ember glow around the shape (the boards' CSS glow), drawn first so the frame covers its inner half.
+        // Shadow or glow first, then the paper over the whole shape (the gaps between rules are paper too).
+        BoxShadows shadow = default;
         if (State == FrameState.Current)
-        {
-            var glow = new BoxShadows(new BoxShadow { Blur = 14, Spread = 0, Color = Color.FromArgb(0x59, 0xe8, 0x7b, 0x2c) });
-            ctx.DrawRectangle(gap, null, new RoundedRect(box, LinesOf(level)[0].Radius), glow);
-        }
+            shadow = new BoxShadows(new BoxShadow { Blur = level == 1 ? 8 : level == 2 ? 12 : 14, Color = Color.FromArgb(0x8c, 0xc9, 0x96, 0x28) });
+        else if (level == 3)
+            shadow = new BoxShadows(new BoxShadow { OffsetY = 18, Blur = 40, Color = Color.FromArgb(0x80, 0, 0, 0) });
+        ctx.DrawRectangle(Brushes.Transparent, null, box, 0, 0, shadow);
+        // Paper sits inside the innermost gap only: a level 2 frame's gap between its two rules is the table showing through
+        // (kit CSS: .f2 has no background, .in has), a level 3's inner gap is paper (.mid). Level 1 is paper throughout.
+        var paperInset = level switch { 1 => 0.0, 2 => 4.0, _ => 4.0 };
+        ctx.DrawRectangle(fill, null, new Rect(box.X + paperInset, box.Y + paperInset, box.Width - 2 * paperInset, box.Height - 2 * paperInset));
 
-        // Gaps (levels 2 and 3) are painted in the gap colour so the lines read as separate filets.
-        foreach (var (inset, r) in GapsOf(level))
-            ctx.DrawGeometry(gap, null, Scooped(box, inset, r));
-
-        // Fill inside the innermost line.
-        ctx.DrawGeometry(pal.FlatFill ? Brush("LockedFill") : Brush("PanelGradient"), null,
-            Scooped(box, InsetOf(level), FillRadius(level)));
-
-        // Lines: 1 px strokes centred half a pixel inside their shape's edge.
         var lines = LinesOf(level);
         for (var i = 0; i < lines.Length; i++)
         {
-            var (inset, r) = lines[i];
-            ctx.DrawGeometry(null, new Pen(i == 0 ? outer : inner, 1), Scooped(box, inset + 0.5, Math.Max(0, r - 0.5)));
+            var last = i == lines.Length - 1;
+            IBrush brush = i == 0 ? outer : last ? inner : outer;
+            var thick = level == 1 && State == FrameState.Current ? 1.5 : 1;
+            var pen = new Pen(brush, thick, locked ? new DashStyle([3, 2], 0) : null);
+            ctx.DrawRectangle(null, pen, Line(box, lines[i]));
         }
 
-        if (level >= 2) DrawDiamonds(ctx, box, level, outer);
-        if (level == 3) DrawOrnament(ctx, box, outer, gap);
+        if (level >= 2) DrawFleurons(ctx, box, level, outer, fill);
+        if (level == 3) DrawOrnament(ctx, box, outer, fill);
     }
 
-    private static void DrawDiamonds(DrawingContext ctx, Rect box, int level, IBrush brush)
+    private void DrawFleurons(DrawingContext ctx, Rect box, int level, IBrush line, IBrush fill)
     {
-        double size = level == 3 ? 10 : 7, off = level == 3 ? 4 : 2;
-        var s = size / 7;
+        double size = level == 3 ? 18 : 14, off = level == 3 ? 8 : 6;
+        var k = size / 14;
+        var paper = State == FrameState.Locked ? this.Brush("PaperFaded") : this.Brush("Paper");
+        var pen = new Pen(line, 1.2);
+        var dot = line;
         void At(double x, double y)
         {
-            using (ctx.PushTransform(Matrix.CreateScale(s, s) * Matrix.CreateTranslation(x, y)))
-                ctx.DrawGeometry(brush, null, CornerDiamond);
+            using (ctx.PushTransform(Matrix.CreateScale(k, k) * Matrix.CreateTranslation(x, y)))
+            {
+                ctx.DrawGeometry(paper, pen, Fleuron);
+                ctx.DrawEllipse(dot, null, new Point(7, 7), 1.6, 1.6);
+            }
         }
-        At(box.Left + off, box.Top + off);
-        At(box.Right - off - size, box.Top + off);
-        At(box.Left + off, box.Bottom - off - size);
-        At(box.Right - off - size, box.Bottom - off - size);
+        At(box.Left - off, box.Top - off);
+        At(box.Right + off - size, box.Top - off);
+        At(box.Left - off, box.Bottom + off - size);
+        At(box.Right + off - size, box.Bottom + off - size);
     }
 
-    private static void DrawOrnament(DrawingContext ctx, Rect box, IBrush brush, IBrush gap)
+    private void DrawOrnament(DrawingContext ctx, Rect box, IBrush line, IBrush fill)
     {
-        // 96 × 16 ornament centred on the top edge, 8 px above it.
-        using (ctx.PushTransform(Matrix.CreateTranslation(box.Center.X - 48, box.Top - 8)))
+        var paper = this.Brush("Paper");
+        var pen = new Pen(line, 1.2);
+        using (ctx.PushTransform(Matrix.CreateTranslation(box.Center.X - 60, box.Top - 11)))
         {
-            ctx.DrawRectangle(gap, null, new Rect(6, 2, 84, 12));
-            ctx.DrawGeometry(null, new Pen(brush, 1), OrnamentLines);
-            ctx.DrawGeometry(brush, null, OrnamentDiamonds);
+            ctx.DrawRectangle(paper, null, new Rect(10, 3, 100, 16));
+            ctx.DrawGeometry(null, pen, OrnamentLines);
+            ctx.DrawGeometry(paper, pen, OrnamentCentre);
+            ctx.DrawEllipse(this.Brush("Rubric"), null, new Point(60, 11), 2.6, 2.6);
+            ctx.DrawGeometry(line, null, OrnamentSide);
         }
-        // 7 px diamond centred on the bottom edge, 3 px below it.
-        using (ctx.PushTransform(Matrix.CreateTranslation(box.Center.X - 3.5, box.Bottom - 3)))
-            ctx.DrawGeometry(brush, null, CornerDiamond);
+        using (ctx.PushTransform(Matrix.CreateTranslation(box.Center.X - 7, box.Bottom - 7)))
+            ctx.DrawGeometry(paper, pen, Lozenge);
     }
 }

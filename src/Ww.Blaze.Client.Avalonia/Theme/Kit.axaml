@@ -25,14 +25,19 @@
     <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=c:BzButton}}" />
   </Style>
 
+  <Style Selector="c|BzButton.ghost ContentPresenter > TextBlock">
+    <Setter Property="TextDecorations" Value="Underline" />
+  </Style>
+
   <!-- Chips: text only, italic 14, colour by meaning. -->
   <Style Selector="TextBlock.chip">
     <Setter Property="FontStyle" Value="Italic" />
     <Setter Property="FontSize" Value="14" /><Setter Property="LineHeight" Value="20" />
     <Setter Property="Padding" Value="4,1" />
-    <Setter Property="Foreground" Value="{DynamicResource BzMutedBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource BzInkSoftBrush}" />
+    <Setter Property="TextDecorations" Value="Underline" />
   </Style>
-  <Style Selector="TextBlock.chip.encounter"><Setter Property="Foreground" Value="{DynamicResource BzEncounterTextBrush}" /></Style>
-  <Style Selector="TextBlock.chip.ally"><Setter Property="Foreground" Value="{DynamicResource BzGreenBrush}" /></Style>
-  <Style Selector="TextBlock.chip.enemy"><Setter Property="Foreground" Value="{DynamicResource BzDangerTextBrush}" /></Style>
+  <Style Selector="TextBlock.chip.encounter"><Setter Property="Foreground" Value="{DynamicResource BzUmberBrush}" /></Style>
+  <Style Selector="TextBlock.chip.ally"><Setter Property="Foreground" Value="{DynamicResource BzVerdigrisBrush}" /></Style>
+  <Style Selector="TextBlock.chip.enemy"><Setter Property="Foreground" Value="{DynamicResource BzRubricBrush}" /></Style>
 </Styles>

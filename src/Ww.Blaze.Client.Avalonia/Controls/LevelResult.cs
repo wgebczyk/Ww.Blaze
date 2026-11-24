@@ -18,30 +18,32 @@ public sealed class BzLevelResult : UserControl
         Model = m;
         bool failed = m.Tone == ResultTone.Failed;
 
-        var rewards = new StackPanel { Children = { CardUi.Text("Rewards", 22, 26, CardUi.Res("Parchment"), FontWeight.Bold, title: true) } };
+        var rewards = new StackPanel { Children = { CardUi.Text("Rewards", 22, 26, CardUi.Res("Ink"), FontWeight.Bold, title: true) } };
         var rows = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
         foreach (var r in m.Rewards)
         {
-            if (r.DividerBefore) rows.Children.Add(new Border { Height = 1, Background = ShellRes.Brush("Line"), Margin = new Thickness(0, 4) });
-            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 5) };
-            row.Children.Add(CardUi.Text(r.Label, 16, 22, CardUi.Res("Muted")));
-            row.Children.Add(CardUi.Place(Coin(r.Value, r.Big ? 26 : 19), 1));
+            if (r.DividerBefore) rows.Children.Add(new Border { Height = 1, Background = ShellRes.Brush("Rule"), Margin = new Thickness(0, 4, 0, 0) });
+            var row = new Border { BorderBrush = ShellRes.Brush("RuleSoft"), BorderThickness = new Thickness(0, 0, 0, r.DividerBefore ? 0 : 1), Padding = new Thickness(0, 5) };
+            var cells = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+            row.Child = cells;
+            cells.Children.Add(CardUi.Text(r.Label, 16, 22, CardUi.Res("Ink")));
+            cells.Children.Add(CardUi.Place(Coin(r.Value, r.Big ? 24 : 18), 1));
             if (r.TipId is not null) Interaction.Hover.SetTip(row, r.TipId);
             rows.Children.Add(row);
         }
         rewards.Children.Add(rows);
 
-        var wounds = new StackPanel { Spacing = 8, Children = { CardUi.Text("Wounds", 22, 26, CardUi.Res("Parchment"), FontWeight.Bold, title: true) } };
+        var wounds = new StackPanel { Spacing = 8, Children = { CardUi.Text("Wounds", 22, 26, CardUi.Res("Ink"), FontWeight.Bold, title: true) } };
         foreach (var h in m.Heroes) wounds.Children.Add(HeroRow(h));
-        wounds.Children.Add(CardUi.Text("A hero who drops to 0 HP gains one Wound per fight, up to 3.", 14, 19, CardUi.Res("Muted"), style: FontStyle.Italic, wrap: true));
+        wounds.Children.Add(CardUi.Text("A hero who drops to 0 HP gains one Wound per fight, up to 3.", 14, 19, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true));
 
         var columns = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 24, Margin = new Thickness(0, 22, 0, 0), HorizontalAlignment = HorizontalAlignment.Center,
             Children =
             {
-                new BzFrame { Level = 2, Width = 470, Padding = new Thickness(20, 14), Content = rewards, VerticalAlignment = VerticalAlignment.Top },
-                new BzFrame { Level = 2, Width = 510, Padding = new Thickness(20, 14), Content = wounds, VerticalAlignment = VerticalAlignment.Top },
+                new BzFrame { Level = 1, Width = 470, Padding = new Thickness(20, 14), Content = rewards, VerticalAlignment = VerticalAlignment.Top },
+                new BzFrame { Level = 1, Width = 510, Padding = new Thickness(20, 14), Content = wounds, VerticalAlignment = VerticalAlignment.Top },
             },
         };
 
@@ -60,27 +62,28 @@ public sealed class BzLevelResult : UserControl
         {
             Children =
             {
-                PanelText.Caps("What is next", "Muted"),
-                CardUi.Text(m.NextText, 18, 26, CardUi.Res("Parchment"), wrap: true),
+                PanelText.Caps("What is next", "InkSoft"),
+                CardUi.Text(m.NextText, 18, 26, CardUi.Res("Ink"), wrap: true),
             },
         };
-        if (m.NextNote is not null) text.Children.Add(CardUi.Text(m.NextNote, 15, 20, CardUi.Res("Muted"), style: FontStyle.Italic, wrap: true));
+        if (m.NextNote is not null) text.Children.Add(CardUi.Text(m.NextNote, 15, 20, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true));
         var nextGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 30 };
         nextGrid.Children.Add(text);
         nextGrid.Children.Add(CardUi.Place(buttons, 1));
-        var next = new BzFrame { Level = 1, Width = 1034, Padding = new Thickness(18, 12), Content = nextGrid, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 22, 0, 0) };
+        var next = new Border { Width = 1034, Padding = new Thickness(4, 14, 4, 0), BorderBrush = ShellRes.Brush("RuleSoft"), BorderThickness = new Thickness(0, 1, 0, 0), Child = nextGrid, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 22, 0, 0) };
 
         var body = new StackPanel
         {
             Width = 1034,
             Children =
             {
+                PanelText.Caps("Level result").With(t => t.HorizontalAlignment = HorizontalAlignment.Center),
                 new TextBlock
                 {
                     Text = m.Title, FontSize = 46, LineHeight = 52, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center,
-                    FontFamily = (FontFamily)Application.Current!.FindResource("BzTitleFont")!, Foreground = failed ? CardUi.Hex("#f0a79a") : CardUi.Res("Parchment"),
+                    FontFamily = (FontFamily)Application.Current!.FindResource("BzTitleFont")!, Foreground = CardUi.Res("Ink"),
                 },
-                CardUi.Text(m.Subtitle, 17, 22, CardUi.Res("Muted"), style: FontStyle.Italic).With(t => { t.HorizontalAlignment = HorizontalAlignment.Center; t.Margin = new Thickness(0, 2, 0, 10); }),
+                CardUi.Text(m.Subtitle, 17, 22, CardUi.Res("InkSoft"), style: FontStyle.Italic).With(t => { t.HorizontalAlignment = HorizontalAlignment.Center; t.Margin = new Thickness(0, 2, 0, 10); }),
                 Rule(failed),
                 columns, next,
             },
@@ -101,8 +104,8 @@ public sealed class BzLevelResult : UserControl
         Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center,
         Children =
         {
-            new global::Avalonia.Controls.Shapes.Ellipse { Width = 14.6, Height = 14.6, Margin = new Thickness(1.7), StrokeThickness = 2.25, Stroke = ShellRes.Brush("Gold"), VerticalAlignment = VerticalAlignment.Center },
-            CardUi.Text(value, size, size + 6, CardUi.Res("Parchment"), FontWeight.Bold),
+            new global::Avalonia.Controls.Shapes.Ellipse { Width = 14.6, Height = 14.6, Margin = new Thickness(1.7), StrokeThickness = 2.25, Stroke = ShellRes.Brush("GiltInk"), VerticalAlignment = VerticalAlignment.Center },
+            CardUi.Text(value, size, size + 6, CardUi.Res("Ink"), FontWeight.Bold),
         },
     };
 
@@ -111,32 +114,20 @@ public sealed class BzLevelResult : UserControl
         string status = h.NewWounds == 0 ? "no new Wound" : h.NewWounds == 1 ? "new Wound" : $"{h.NewWounds} new Wounds";
         if (h.NewWounds > 0 && h.AtLimit) status += ", at the limit";
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 12 };
-        row.Children.Add(new BzPortrait { Size = 38, ClassBrush = CardUi.Hex(h.Tint), VerticalAlignment = VerticalAlignment.Center });
-        var name = CardUi.Text(h.Name, 19, 24, CardUi.Res("Parchment"), FontWeight.Bold, title: true);
+        row.Children.Add(CardUi.HeroLetter(h.Name.Length > 0 ? h.Name[..1] : "?", h.Tint, 32));
+        var name = CardUi.Text(h.Name, 18, 22, CardUi.Res("Ink"), FontWeight.Bold, title: true);
         name.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(name, 1);
         row.Children.Add(name);
-        var text = CardUi.Text(status, 16, 22, h.NewWounds > 0 ? CardUi.Res("Red") : CardUi.Res("Muted"), style: FontStyle.Italic);
+        var text = CardUi.Text(status, 16, 22, h.NewWounds > 0 ? CardUi.Res("Rubric") : CardUi.Res("InkSoft"), style: FontStyle.Italic);
         text.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(text, 2);
         row.Children.Add(text);
-        return new BzFrame { Level = 1, State = h.NewWounds > 0 ? FrameState.Normal : FrameState.Locked, Width = 470, Padding = new Thickness(12, 6), Content = row };
+        return new Border { Width = 470, Padding = new Thickness(2, 4), Child = row, Opacity = h.NewWounds > 0 ? 1 : 0.7 };
     }
 
-    /// <summary>A thin rule with a diamond in the middle, gold or red.</summary>
-    private static Control Rule(bool failed)
-    {
-        var brush = ShellRes.Brush(failed ? "Red" : "Gold");
-        var g = new Grid { Height = 16, ColumnDefinitions = new ColumnDefinitions("*,Auto,*"), ColumnSpacing = 8, Margin = new Thickness(0, 4, 0, 0) };
-        g.Children.Add(new Border { Height = 1, Background = brush, Opacity = 0.6, VerticalAlignment = VerticalAlignment.Center });
-        var d = new global::Avalonia.Controls.Shapes.Path { Data = Geometry.Parse("M7 0 L14 7 L7 14 L0 7 Z"), Fill = brush, Width = 14, Height = 14, VerticalAlignment = VerticalAlignment.Center };
-        Grid.SetColumn(d, 1);
-        g.Children.Add(d);
-        var r = new Border { Height = 1, Background = brush, Opacity = 0.6, VerticalAlignment = VerticalAlignment.Center };
-        Grid.SetColumn(r, 2);
-        g.Children.Add(r);
-        return g;
-    }
+    /// <summary>The kit divider: a rule either side of a rubric diamond.</summary>
+    private static Control Rule(bool failed) => new BzDivider { StyleKind = DividerStyle.Ornate, Width = 360, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0) };
 }
 
 internal static class ControlExtensions
