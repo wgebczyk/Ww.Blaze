@@ -66,5 +66,22 @@ public class StoryScreenTests
         Assert.Single(d.GetVisualDescendants().OfType<BzFrame>(), f => f.Level == 3);
     }
 
+    [AvaloniaFact]
+    public void World_map_has_six_places_and_one_primary()
+    {
+        var w = Show("Cinder Vault / World", new BzWorldMap(), "screen-world.png");
+        Assert.Equal(6, w.GetVisualDescendants().OfType<BzMedallion>().Count());
+        Assert.Single(w.GetVisualDescendants().OfType<BzButton>(), b => b.Kind == ButtonKind.Primary);
+    }
+
+    [AvaloniaFact]
+    public void Forge_has_one_primary()
+    {
+        var w = Show("Cinder Vault / Town / Forge", new BzForge(), "screen-forge.png");
+        Assert.Single(w.GetVisualDescendants().OfType<BzButton>(), b => b.Kind == ButtonKind.Primary);
+    }
+
+    [AvaloniaFact] public void Hero_sheet_renders() => Show("Cinder Vault / Town / Party hall", new BzHeroSheet(), "screen-hero-sheet.png");
+
     [AvaloniaFact] public void Epilogue_renders() => Show("After the last boss", new BzEpilogue(), "screen-epilogue.png");
 }
