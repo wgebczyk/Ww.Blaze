@@ -1,0 +1,46 @@
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
+using Ww.Blaze.Client.Avalonia.Controls;
+using Ww.Blaze.Client.Avalonia.Mock;
+using Ww.Blaze.Client.Avalonia.Models;
+using Xunit;
+
+namespace Ww.Blaze.Client.Avalonia.Tests;
+
+public class StoryScreenTests
+{
+    private static Window Show(string breadcrumb, Control screen, string png)
+    {
+        var shell = new AppShell(new TopBarModel(breadcrumb), MockCombatScreen.Rail());
+        shell.SetRailVisible(false);
+        shell.ScreenHost.Content = screen;
+        var window = new Window { Width = 1600, Height = 900, Content = shell };
+        window.Show();
+        var frame = window.CaptureRenderedFrame();
+        Assert.NotNull(frame);
+        var dir = Path.Combine(AppContext.BaseDirectory, "renders");
+        Directory.CreateDirectory(dir);
+        frame!.Save(Path.Combine(dir, png));
+        return window;
+    }
+
+    [AvaloniaFact]
+    public void Main_menu_has_one_primary_in_a_level3_frame()
+    {
+        var w = Show("Main menu", new BzMainMenu(), "screen-main-menu.png");
+        Assert.Single(w.GetVisualDescendants().OfType<BzButton>(), b => b.Kind == ButtonKind.Primary);
+        Assert.Contains(w.GetVisualDescendants().OfType<BzFrame>(), f => f.Level == 3);
+    }
+
+    [AvaloniaFact]
+    public void Main_menu_without_a_world_makes_new_game_the_primary()
+    {
+        var w = Show("Main menu", new BzMainMenu(hasWorld: false), "screen-main-menu-new.png");
+        Assert.Equal("New game", w.GetVisualDescendants().OfType<BzButton>().Single(b => b.Kind == ButtonKind.Primary).Content);
+    }
+
+    [AvaloniaFact] public void Hero_joins_renders() => Show("Prologue / A hero joins", new BzHeroJoins(), "screen-hero-joins.png");
+    [AvaloniaFact] public void Epilogue_renders() => Show("After the last boss", new BzEpilogue(), "screen-epilogue.png");
+}
