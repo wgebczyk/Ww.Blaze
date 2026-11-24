@@ -73,14 +73,18 @@ public sealed class KitPage : UserControl
         right.Children.Add(Section(260, "Dividers", dividers));
         right.Children.Add(Section(330, "Medallions and portrait", medallions));
 
-        Background = Res("Ground");
-        Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 70, Margin = new Thickness(48, 36), Children = { left, right } };
+        Background = Res("Table");
+        Content = new BzFrame
+        {
+            Level = 2, Margin = new Thickness(40, 36), Padding = new Thickness(28, 24), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
+            Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 70, Children = { left, right } },
+        };
     }
 
     private static Control StepperRow()
     {
         var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        g.Children.Add(new TextBlock { Text = "Might", VerticalAlignment = VerticalAlignment.Center, Foreground = Res("Muted") });
+        g.Children.Add(new TextBlock { Text = "Might", VerticalAlignment = VerticalAlignment.Center, Foreground = Res("InkSoft") });
         var s = new BzStepper { Value = 12, Maximum = 18, VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(s, 1);
         g.Children.Add(s);

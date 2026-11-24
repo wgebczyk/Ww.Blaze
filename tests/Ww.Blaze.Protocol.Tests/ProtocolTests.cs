@@ -109,7 +109,7 @@ public class ProtocolTests
     public void A_whole_fight_plays_through_the_wire_with_snapshots_and_previews()
     {
         var kinds = new HashSet<string>();
-        for (int seed = 1; seed <= 6; seed++)
+        for (int seed = 1; seed <= 30; seed++)
         {
             using var e = Fight(seed, ask: true);
             long server = 0, client = 0;

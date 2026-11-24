@@ -1,86 +1,29 @@
-# Illuminated design tokens
+# Parchment design tokens
 
-Read from the claude.ai Design canvas "Blaze UI" (https://claude.ai/artifact/NUWvtUb2bNXKqojT2XfqTe), version
-**1795201558-2a89**, on 2026-11-20 (step M1.2). Boards: `DSUsage` (colour, levels, frame states), `DSFrames` (geometry),
-`DSKit` (buttons, chips, type). Per decision D10 nothing else from the canvas is copied into the repo. Names, text and numbers
-shown on the boards are made up; only the look is taken. If the canvas version differs, re-read the three boards and update this file.
+Read from the claude.ai Design canvas "Blaze — Parchment kit" (canvas version 1795463123-26e5, 2026-11-23), boards **Foundations**,
+**Frames**, **Controls** and the kit stylesheet. This replaces the earlier "Illuminated" tokens (dark panels, gold lines). Per decision D10
+the boards stay on the canvas; only the tokens are written here. Text, names and numbers on the canvas are placeholder content.
 
-## Colours (13 named on `DSUsage`)
+Theme resources live in `src/Ww.Blaze.Client.Avalonia/Theme/BlazeTheme.axaml` as `Bz<Name>Color` / `Bz<Name>Brush`.
 
-| Token | Hex | Use |
-|---|---|---|
-| Ground | `#14110f` | page |
-| Panel | `#1c1815` | panels |
-| Raised | `#242019` | rows, tooltip fill |
-| Line | `#4a4136` | quiet edges |
-| GoldLine | `#8a6d2f` | inner filet |
-| Gold | `#e2b857` | frame, accents |
-| Ember | `#e8833a` | primary, current, titles of sections |
-| Cyan | `#5fb8cf` | sockets, mind |
-| Green | `#7fc9a0` | health, ally |
-| Red | `#e0604f` | danger, wounds |
-| Text | `#efe6d6` | body |
-| Parchment | `#f3e6c4` | titles |
-| Muted | `#c9b88f` | voice, captions |
-
-Other values used on the boards (not in the 13): `#b3a690` secondary text, `#8f8372` dim labels, `#7a6f5f` tooltip border and
-empty pips, `#6f6556` disabled text, `#3a332a` hairline and locked inner line, `#120f0c` frame gap fill, `#171310` locked
-fill, `#8a3a30` danger inner line, `#2b2113` secondary button fill, `#2e1512` danger button fill, `#f0a79a` danger text,
-`#f2c48f` encounter chip text, `#e9d9b0` status text. Primary button gradient `#f2a15a` → `#c9601f` (top to bottom), text `#14110f`.
-Panel fill (inside frames): radial gradient at 30 % 0 %, 120 % × 90 %: `#33291d`, `#1d1712` at 60 %, `#15110d`.
-
-## Type
-
-| Style | Font | Size / line | Weight | Colour |
-|---|---|---|---|---|
-| Title | Alegreya SC | 30 / 34 | 700 | Parchment |
-| Heading | Alegreya SC | 23 / 27 | 700 | Parchment (section titles Ember) |
-| Frame title | Alegreya SC | 21 / 24 | 700 | Parchment |
-| Kit heading | Alegreya SC | 18, letter-spacing .04 em | 700 | Ember |
-| Button | Alegreya SC | 17 (small 15), letter-spacing .04 em | 700 | per button |
-| Body | Alegreya Sans | 16 / 22 | 400 | Text |
-| Voice | Alegreya Sans italic | 15 (14 in chips) | 400 | Muted |
-| Tip | Alegreya Sans | 15 / 20; details 14 / 19 | 400 | Text; details `#b3a690` |
-| Status | Alegreya Sans italic | 13 / 20 | 400 | `#e9d9b0` |
-| Caption | Alegreya Sans | 12, caps, letter-spacing .08 em | 700 | Muted (state labels `#8f8372`, weight 400) |
-
-Fonts to embed: Alegreya SC 500, 700; Alegreya Sans 400, 500, 700 (plus italic, see assets.md).
-
-## Frames (`DSFrames`)
-
-Built from nested shapes with circular scooped corners (CSS radial-gradient masks); drawn as geometry in Avalonia.
-
-| Level | Layers, outside in (padding, line colour, corner radius) | Content padding | Extras |
+| Group | Name | Value | Use |
 |---|---|---|---|
-| 1 Line | 1 px Gold-line `#8a6d2f`, r 9; fill panel gradient r 8 | 8 × 12 | none |
-| 2 Filet | 1 px Gold, r 14; 3 px gap `#120f0c`, r 13; 1 px GoldLine, r 10; fill r 9 | 10 × 18 | 7 px diamonds in the four corners, 2 px inset (10 px diamond, 4 px inset at L3) |
-| 3 Grand | 1 px Gold r 22; 3 px gap r 21; 1 px GoldLine r 18; 3 px gap r 17; 1 px GoldLine r 14; fill r 13 | 20 × 26 | 10 px corner diamonds; top ornament 96 × 16 centred, 8 px above the edge; 7 px diamond at the bottom centre, 3 px below the edge |
+| Paper | Paper / PaperDeep / PaperFaded | #efe3c6 / #e4d3ab / #ddd3bd | panels and cards / tooltips and raised rows / locked |
+| Ink | Ink / InkSoft / InkFaint | #2b2118 / #5a4a38 / #8a7b63 | text, rules, primary / voice and captions / disabled |
+| Pigments | Rubric, Gilt, GiltInk, Lapis, Verdigris, Umber, Violet | #9e2a1f, #a8801f, #7a5c12, #2f4a7a, #3f6b4e, #8a4a12, #5b3f7a | danger and enemy / current (lines only) / gilt as text / reach and mind / health and ally / encounter / dazed |
+| Table | Table, TableLine, TableText, TableMuted, TableTitle, GiltBright | #1b1512, #4a3d2c, #e9dcc0, #b9a67e, #f3e6c4, #e2b857 | screen ground, chrome, text on the table, game mark |
 
-Top ornament (96 × 16): `#120f0c` rect (x 6, y 2, 84 × 12), lines `M10 8 H38 M58 8 H86` in Gold 1 px, centre diamond
-`M48 1 L55 8 L48 15 L41 8 Z`, side diamonds at x 33 and 63 (6 × 6 around y 8). Corner diamond path `M3.5 0 L7 3.5 L3.5 7 L0 3.5 Z`.
+Rules: text on paper is Ink or a pigment, never Gilt (use GiltInk). Colour never carries meaning alone. The only glow is the gilt
+"current" glow. Level 1 inside 2 inside 3 is fine, a level never sits inside itself; frames in one layout are 16 px apart.
 
-States change only line and diamond colours:
+**Type:** Alegreya SC 700 for titles (30/34), headings (23/27), frame titles (21/24) and kit headings (15, +.08 em, rubric); Alegreya for
+body (16/22), voice (italic 15/20, ink soft), tip (15/20), detail (14/19), status (italic 13/18), caption (700, 11, caps, +.11 em), numbers
+(700, lining tabular). Embedded as `Alegreya-Variable.ttf` and `Alegreya-Italic-Variable.ttf` (OFL).
 
-| State | Outer line (and diamonds) | Inner lines | Fill | Extra |
-|---|---|---|---|---|
-| Normal | Gold (L1: GoldLine) | GoldLine | gradient | none |
-| Current | Ember `#e8833a` | GoldLine (L1: none) | gradient | glow, drop-shadow 0 0 7 px Ember at 50 % |
-| Locked | Line `#4a4136` | `#3a332a` | flat `#171310` | none |
-| Danger | Red `#e0604f` | `#8a3a30` | gradient | none |
+**Frames:** Level 1 is a 1 px rule at 55 % ink, square, padding 8 × 12 (Current 1.5 px gilt and glow, Locked dashed). Level 2 is a 1 px rule,
+a 3 px gap where the table shows through, an inner rule, 14 px fleurons on the corners, padding 16 × 18. Level 3 is three rules, 18 px fleurons,
+a 120 × 22 top ornament with a rubric dot and a bottom diamond, drop shadow. State recolours rules and fleurons only.
 
-Where each level is used (`DSUsage`): L1 tooltips, rows, steppers, inputs, log rows. L2 hero tile, creature and power cards,
-turn bar tokens, world node, town tile, side panels. L3 dialogs, results, level up, hero joins, main menu, prologue,
-epilogue, final boss card (Danger). Level 1 in 2 in 3 is fine, never a level inside itself.
-
-## Kit measures (`DSKit`)
-
-- **Button:** height 42 (small 34), padding 0 × 22, cut corner 8 px inside a 1 px outline cut 9 px; text Alegreya SC 700.
-  Primary: gradient fill, dark text. Secondary: fill `#2b2113`, text Parchment. Danger: fill `#2e1512`, text `#f0a79a`.
-  Disabled: fill Panel, text `#6f6556`.
-- **Chip:** text only, italic 14 / 20, padding 1 × 4, colour by meaning (encounter `#f2c48f`, ally Green, enemy `#f0a79a`,
-  neutral Muted).
-- **Status:** icon 15 px (24 px grid, 2 px stroke, round caps) + italic 13 text, 1 px underline in the status colour (Slowed: Cyan).
-- **Tooltip:** fill Raised, border `#7a6f5f`, radius 8, padding 10 × 12, shadow 0 12 32 rgba(0,0,0,.55); tip after 0.15 s,
-  2 px Ember wait bar, details after 2.5 s.
-- **Divider:** 240 × 16, 1 px Gold at 70 % with a centre diamond and two side diamonds.
-- **Stepper row:** Level 1 frame, padding 6 × 12, label Muted, value bold.
+**Controls:** buttons are square, Alegreya SC 17 (small 15), 42 px (small 34); primary is an ink slab with a double rule, secondary a 1.5 px
+ink outline, danger rubric, ghost an underlined word, disabled a dashed outline. Bars are 12 px (thin 7), 1 px ink box, hatched fill, ticks at
+25 / 50 / 75 %. Chips are italic 14 with a rule underneath. Wounds and runes are diamonds.

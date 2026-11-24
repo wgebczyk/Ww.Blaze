@@ -6,9 +6,9 @@ namespace Ww.Blaze.Client.Avalonia.Gallery;
 
 public partial class TypePage : UserControl
 {
-    /// <summary>The 13 named colours of DSUsage, in board order.</summary>
+    /// <summary>The named colours of the Parchment kit (Foundations board).</summary>
     public static readonly string[] ColourNames =
-        ["Ground", "Panel", "Raised", "Line", "GoldLine", "Gold", "Ember", "Cyan", "Green", "Red", "Text", "Parchment", "Muted"];
+        ["Paper", "PaperDeep", "PaperFaded", "Ink", "InkSoft", "InkFaint", "Rubric", "Gilt", "GiltInk", "Lapis", "Verdigris", "Umber", "Violet", "Table", "TableLine", "TableText", "TableMuted", "GiltBright"];
 
     public TypePage()
     {
@@ -23,7 +23,7 @@ public partial class TypePage : UserControl
                 Margin = new Thickness(0, 0, 12, 12),
                 Children =
                 {
-                    new Border { Height = 44, Background = brush, BorderBrush = (IBrush)Application.Current.FindResource("BzLineBrush")!, BorderThickness = new Thickness(1) },
+                    new Border { Height = 44, Background = brush, BorderBrush = (IBrush)Application.Current.FindResource("BzInkFaintBrush")!, BorderThickness = new Thickness(1) },
                     new TextBlock { Text = name, FontWeight = FontWeight.Bold, FontSize = 14 },
                 },
             });

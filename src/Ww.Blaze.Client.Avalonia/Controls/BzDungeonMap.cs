@@ -200,12 +200,12 @@ public class BzDungeonMap : Control
     }
 }
 
-/// <summary>The map with its heading and foot note, in the board's 800 × 796 panel (Clean look, D4).</summary>
+/// <summary>The map with its heading and foot note, in the board's 800 × 772 panel (Clean look, D4).</summary>
 public sealed class BzDungeonMapPanel : UserControl
 {
     public BzDungeonMapPanel(MapPanelModel m)
     {
-        Width = 800; Height = 796;
+        Width = 800; Height = 772;
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         head.Children.Add(new TextBlock { Text = m.Title, FontFamily = (FontFamily)Application.Current!.FindResource("BzTitleFont")!, FontWeight = FontWeight.Bold, FontSize = 26, LineHeight = 32 });
         head.Children.Add(CardUi.Place(new TextBlock { Text = $"{(m.Seed.Length > 0 ? $"Seed {m.Seed}, " : "")}{(m.Map.FogOn ? "fog of war on" : "fog of war off")}", FontSize = 15, LineHeight = 20, Foreground = ShellRes.Brush("InkSoft"), VerticalAlignment = VerticalAlignment.Bottom }, 1));

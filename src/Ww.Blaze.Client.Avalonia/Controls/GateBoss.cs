@@ -23,11 +23,11 @@ public sealed class BzGateBoss : UserControl
         {
             Children =
             {
-                new TextBlock { Text = m.Eyebrow.ToUpperInvariant(), FontSize = 14, LineHeight = 18, FontWeight = FontWeight.Bold, LetterSpacing = 1.12, Foreground = ShellRes.Brush("Red") },
-                CardUi.Text(m.Title, 42, 48, CardUi.Res("Parchment"), FontWeight.Bold, title: true, wrap: true),
+                new TextBlock { Text = m.Eyebrow.ToUpperInvariant(), FontSize = 14, LineHeight = 18, FontWeight = FontWeight.Bold, LetterSpacing = 1.12, Foreground = ShellRes.Brush("Rubric") },
+                CardUi.Text(m.Title, 42, 48, CardUi.Res("Ink"), FontWeight.Bold, title: true, wrap: true),
             },
         });
-        var portrait = new BzPortrait { Size = 96, ClassBrush = ShellRes.Brush("Red"), VerticalAlignment = VerticalAlignment.Top };
+        var portrait = new BzPortrait { Size = 96, ClassBrush = ShellRes.Brush("Rubric"), VerticalAlignment = VerticalAlignment.Top };
         head.Children.Add(CardUi.Place(portrait, 1));
 
         var facts = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Margin = new Thickness(0, 16, 0, 0) };
@@ -36,7 +36,7 @@ public sealed class BzGateBoss : UserControl
             var frame = new BzFrame
             {
                 Level = 1, Width = 250, Padding = new Thickness(12, 8),
-                Content = new StackPanel { Children = { CardUi.Text(f.Label, 13, 17, CardUi.Res("Muted")), CardUi.Text(f.Value, 19, 24, CardUi.Res("Parchment"), FontWeight.Bold) } },
+                Content = new StackPanel { Children = { CardUi.Text(f.Label, 13, 17, CardUi.Res("InkSoft")), CardUi.Text(f.Value, 19, 24, CardUi.Res("Ink"), FontWeight.Bold) } },
             };
             Hover.SetTip(frame, f.TipId);
             facts.Children.Add(frame);
@@ -44,9 +44,9 @@ public sealed class BzGateBoss : UserControl
 
         var strip = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*") };
         strip.Children.Add(Stat("Party HP", m.PartyHp, null, 0, HorizontalAlignment.Left));
-        strip.Children.Add(Stat("Wounds", m.Wounds.ToString(), m.Wounds > 0 ? "Red" : null, 1, HorizontalAlignment.Center));
+        strip.Children.Add(Stat("Wounds", m.Wounds.ToString(), m.Wounds > 0 ? "Rubric" : null, 1, HorizontalAlignment.Center));
         strip.Children.Add(Stat("Surges left", m.SurgesLeft, null, 2, HorizontalAlignment.Right));
-        var summary = new BzFrame { Level = 1, Width = 776, Padding = new Thickness(14, 8), Content = strip, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 16, 0, 0) };
+        var summary = new Border { Width = 776, Padding = new Thickness(4, 8), Child = strip, BorderBrush = ShellRes.Brush("Rule"), BorderThickness = new Thickness(0, 1), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 16, 0, 0) };
         Hover.SetTip(summary, "gate.party");
 
         SurgesButton = new BzButton { Content = "Spend surges first", Kind = ButtonKind.Secondary };
@@ -59,7 +59,8 @@ public sealed class BzGateBoss : UserControl
             LeaveButton.Click += (_, _) => actions.GateLeaveClicked();
             EnterButton.Click += (_, _) => actions.GateEnterClicked();
         }
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 20, 0, 0), Children = { SurgesButton, LeaveButton, EnterButton } };
+        var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, Children = { SurgesButton, EnterButton } };
+        var buttons = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(0, 20, 0, 0), Children = { LeaveButton, CardUi.Place(right, 2) } };
 
         var body = new StackPanel
         {
@@ -68,7 +69,7 @@ public sealed class BzGateBoss : UserControl
             {
                 head,
                 Divider(),
-                CardUi.Text(m.Warning, 19, 28, CardUi.Res("Parchment"), wrap: true),
+                CardUi.Text(m.Warning, 19, 28, CardUi.Res("Ink"), wrap: true),
                 facts, summary, buttons,
             },
         };
@@ -85,23 +86,12 @@ public sealed class BzGateBoss : UserControl
         var line = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = align,
-            Children = { CardUi.Text(label, 16, 22, CardUi.Res("Muted")), CardUi.Text(value, 16, 22, colour is null ? CardUi.Res("Parchment") : CardUi.Res(colour), FontWeight.Bold) },
+            Children = { CardUi.Text(label, 16, 22, CardUi.Res("InkSoft")), CardUi.Text(value, 16, 22, colour is null ? CardUi.Res("Ink") : CardUi.Res(colour), FontWeight.Bold) },
         };
         Grid.SetColumn(line, column);
         return line;
     }
 
-    /// <summary>A thin red rule with a diamond in the middle (the board's ornament).</summary>
-    private static Control Divider()
-    {
-        var g = new Grid { Margin = new Thickness(0, 12, 0, 8), Height = 16, ColumnDefinitions = new ColumnDefinitions("*,Auto,*"), ColumnSpacing = 8 };
-        g.Children.Add(new Border { Height = 1, Background = ShellRes.Brush("Red"), VerticalAlignment = VerticalAlignment.Center, Opacity = 0.6 });
-        var diamond = new global::Avalonia.Controls.Shapes.Path { Data = Geometry.Parse("M7 0 L14 7 L7 14 L0 7 Z"), Fill = ShellRes.Brush("Red"), Width = 14, Height = 14, VerticalAlignment = VerticalAlignment.Center };
-        Grid.SetColumn(diamond, 1);
-        g.Children.Add(diamond);
-        var right = new Border { Height = 1, Background = ShellRes.Brush("Red"), VerticalAlignment = VerticalAlignment.Center, Opacity = 0.6 };
-        Grid.SetColumn(right, 2);
-        g.Children.Add(right);
-        return g;
-    }
+    /// <summary>The kit divider: a rule either side of a rubric diamond.</summary>
+    private static Control Divider() => new BzDivider { StyleKind = DividerStyle.Ornate, Margin = new Thickness(0, 12, 0, 8) };
 }
