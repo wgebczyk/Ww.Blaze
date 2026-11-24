@@ -3,3 +3,6 @@ obj/
 .vs/
 *.user
 .design-cache/
+*.db
+*.db-shm
+*.db-wal

@@ -99,7 +99,7 @@
     <SolidColorBrush x:Key="BzPrimaryButtonBrush" Color="#2b2118" />
 
     <FontFamily x:Key="BzTitleFont">avares://Ww.Blaze.Client.Avalonia/Assets/Fonts#Alegreya SC</FontFamily>
-    <FontFamily x:Key="BzBodyFont">avares://Ww.Blaze.Client.Avalonia/Assets/Fonts#Alegreya Sans</FontFamily>
+    <FontFamily x:Key="BzBodyFont">avares://Ww.Blaze.Client.Avalonia/Assets/Fonts#Alegreya</FontFamily>
   </Styles.Resources>
 
   <!-- Text styles: class names title, heading, frame-title, kit-heading, body, voice, tip, tip-detail, status, caption. -->

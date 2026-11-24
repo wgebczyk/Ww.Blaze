@@ -27,7 +27,7 @@ public class ThemeTests
         Assert.True(FontManager.Current.TryGetGlyphTypeface(new Typeface(title, FontStyle.Normal, FontWeight.Bold), out var t));
         Assert.Contains("Alegreya SC", t!.FamilyName);
         Assert.True(FontManager.Current.TryGetGlyphTypeface(new Typeface(body, FontStyle.Italic, FontWeight.Normal), out var b));
-        Assert.Contains("Alegreya Sans", b!.FamilyName);
+        Assert.Contains("Alegreya", b!.FamilyName);
     }
 
     [AvaloniaFact]
