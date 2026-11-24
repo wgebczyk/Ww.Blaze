@@ -312,7 +312,7 @@ accepts M3.
 |---|---|---|
 | M4.1 | Campaign state: world, dungeons, levels, money | built 2026-11-24 in Rules (server and protocol wiring come with M4.2 and M4.3, see P40) |
 | M4.2 | World map | built 2026-11-24 (compared by look with the kit mock; user play pending, see P41) |
-| M4.3 | Town and temple | todo |
+| M4.3 | Town and temple | built 2026-11-24 (compared by look with the kit mock; user play pending, see P42) |
 | M4.4 | Equipment and runes in Rules | todo |
 | M4.5 | Hero sheet overlay | todo |
 | M4.6 | Party hall and respec | todo |
@@ -425,3 +425,4 @@ it is, then design and build it, or drop it), full combat-log popup (architectur
 | 2026-11-24 | M3 accepted by the user (M3.5 and M3.8 done). |
 | 2026-11-24 | M4.1 built: `CampaignState`, `CampaignMachine` and `GameMode` in Rules (modes Menu, World, Dungeon, Combat, LevelResult, Town, Temple, PartyHall, Forge, Stash; checkpoints on town entry and level end), `WorldSave.Campaign`; 13 tests over every pair of modes (problems.md P40). |
 | 2026-11-24 | M4.2 built: `WorldSnapshot`, `StartSandboxCampaign`, `EnterLevelCmd`; the session holds a `CampaignState` (world mode, level result leads back to the world map, saved in `WorldSave.Campaign`, resumed on connect); the live world map (`WorldPresenter`, `LiveWorldView`, `BzWorldMap` fed by a model). Town button disabled until M4.3 (problems.md P41). |
+| 2026-11-24 | M4.3 built: town and temple (`GoToTownCmd`, `LeaveTownCmd`, `OpenTownScreenCmd`, `CureCmd`, `TownSnapshot`; `CampaignMachine.Cure` and `CureAll`; the cure price is rounded to whole loot); live town square and temple (`TownPresenter`, `LiveTownView`, `BzTown`, `BzTemple` from a model, cure-all dialog). Forge, party hall and stash stay dim until M4.7, M4.5 and M4.6 (problems.md P42). |

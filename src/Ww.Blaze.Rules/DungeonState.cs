@@ -217,9 +217,7 @@ public sealed class DungeonState
     /// <summary>The cost to cure the Wounds the party now has.</summary>
     public double CureCost => DungeonRun.CureCost(Config, _wounds.Sum());
 
-    private int MaxHpFor(int i) => Config.WoundsEnabled
-        ? Math.Max(1, (int)Math.Round(_party[i].HitPoints * (1 - Config.WoundPenalty * _wounds[i])))
-        : _party[i].HitPoints;
+    private int MaxHpFor(int i) => DungeonRun.MaxHp(Config, _party[i].HitPoints, _wounds[i]);
 
     private int SurgeAmount(int hero) => Math.Max(1, (int)Math.Ceiling(Config.SurgeFraction * _maxHp[hero]));
 

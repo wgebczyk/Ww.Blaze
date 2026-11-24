@@ -144,6 +144,18 @@ public static class Wire
             R.DungeonRun.PoolSize(cfg, heroes.Length), R.CampaignMachine.VisitFee(next), R.DungeonRun.CureCost(cfg, c.TotalWounds), !c.Finished && cfg.FinalBoss);
     }
 
+    /// <summary>The town for a campaign in the town or one of its screens. The cure price and the visit fee are those of the level the party is at.</summary>
+    public static P.TownSnapshot Town(R.CampaignState c, PartySpec party, double feePaid, long seq, long replyTo)
+    {
+        int next = c.Finished ? R.CampaignState.LastLevel : c.NextLevel;
+        var (heroes, cfg) = DungeonSaves.Build(party, new LevelSpec(next, FinalBoss: ContentIds.HasFinalBoss(next)));
+        double price = R.CampaignMachine.CureFee(next, cfg.WoundCureFactor);
+        var rows = heroes.Select((h, i) => new P.TownHeroDto(i, h.Id, h.Name, c.Wounds[i], R.DungeonRun.MaxHp(cfg, h.HitPoints, c.Wounds[i]), h.HitPoints, price * c.Wounds[i])).ToArray();
+        string screen = c.Mode == R.GameMode.Temple ? "temple" : "town";
+        return new P.TownSnapshot(seq, replyTo, screen, c.Loot, c.Essence, R.CampaignMachine.VisitFee(next, cfg.VisitFeeFactor), feePaid, price, next, rows, c.TotalWounds, price * c.TotalWounds,
+            cfg.WoundCap, (int)Math.Round(cfg.WoundPenalty * 100));
+    }
+
     /// <summary>The gate warning's facts (M3.6), from the boss the party is about to meet. Names come from the content's name table.</summary>
     public static P.BossWarningReply BossWarning(R.DungeonState d, long seq, long replyTo)
     {

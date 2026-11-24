@@ -48,12 +48,13 @@ public class LiveWorldTests
             {
                 await dungeon.WhenIdleAsync();
                 await view.World.WhenIdleAsync();
+                await view.Town.WhenIdleAsync();
                 Dispatcher.UIThread.RunJobs();
             }
         }
     }
 
-    private static async Task<Game> Open(Running s, int level = 6)
+    private static async Task<Game> Open(Running s, int level = 6, double loot = 0, int[]? wounds = null)
     {
         var client = new GameClient(s.Http, new MemoryTokenStore(null));
         var combat = new CombatPresenter(client, 1);
@@ -63,7 +64,7 @@ public class LiveWorldTests
         shell.ScreenHost.Content = view;
         var window = new Window { Width = 1600, Height = 900, Content = shell };
         window.Show();
-        await view.StartAsync(level, "default", campaign: true);
+        await view.StartAsync(level, "default", campaign: true, loot: loot, wounds: wounds);
         var game = new Game(window, view, dungeon, client, shell);
         await game.SettleAsync();
         return game;
@@ -90,7 +91,7 @@ public class LiveWorldTests
         Assert.Contains(g.View.WorldView.GetVisualDescendants(), v => v is BzWorldMap);
         Assert.Equal("Enter level 6", screen!.Enter.Content);
         Assert.True(screen.Enter.IsEnabled);
-        Assert.False(screen.Town.IsEnabled);                       // the town comes with M4.3
+        Assert.True(screen.Town.IsEnabled);
 
         var m = g.View.World.BuildScreen();
         Assert.Equal(6, m.Nodes.Count);                            // the town and five dungeons
@@ -133,5 +134,79 @@ public class LiveWorldTests
         Assert.Equal(ClientScreen.World, g.View.Current);
         Assert.Equal(5, g.View.World.Snapshot!.HighestCleared);    // left, not cleared
         Assert.Equal("Enter level 6", g.View.WorldView.Screen!.Enter.Content);
+    }
+
+    [AvaloniaFact]
+    public async Task The_party_goes_to_town_pays_the_fee_and_cures_in_the_temple()
+    {
+        await using var server = await Start();
+        await using var g = await Open(server, loot: 1000, wounds: [1, 0, 2, 0]);
+        Assert.True(g.View.WorldView.Screen!.Town.IsEnabled);
+        Assert.Contains("Wounds", g.View.World.BuildScreen().Panel.Warning);
+
+        g.View.World.TownClicked();
+        await g.SettleAsync();
+        Assert.Equal(ClientScreen.Town, g.View.Current);
+        var hub = g.View.TownView.Hub;
+        Assert.NotNull(hub);
+        Assert.Equal(1, hub!.Nav.Tiles.Count(t => t.Opacity == 1));       // only the temple is built
+        Assert.Equal("Town", g.View.Town.BuildTopBar().Breadcrumb);
+        Assert.True(g.View.Town.Snapshot!.FeePaid > 0);
+        Assert.Equal(1000 - g.View.Town.Snapshot!.FeePaid, g.View.Town.Snapshot.Loot);
+
+        g.View.Town.TempleClicked();
+        await g.SettleAsync();
+        var temple = g.View.TownView.Temple;
+        Assert.NotNull(temple);
+        Assert.Equal(2, temple!.CureButtons.Count);                      // two hurt heroes
+        Assert.All(temple.CureButtons, b => Assert.True(b.IsEnabled));
+        Assert.True(temple.CureAll.IsEnabled);
+        var m = g.View.Town.BuildTemple();
+        Assert.Equal(4, m.Heroes.Count);
+        Assert.Equal(3, m.Heroes.Sum(h => h.Wounds));
+        Save(g.Window, "live-temple.png");
+
+        g.View.Town.CureClicked(0);
+        await g.SettleAsync();
+        Assert.Equal(2, g.View.Town.Snapshot!.PartyWounds);
+        Assert.Single(g.View.TownView.Temple!.CureButtons);
+
+        g.View.Town.CureAllClicked();                                    // asks first
+        await g.SettleAsync();
+        Assert.NotNull(g.View.Town.BuildTemple().Dialog);
+        Assert.NotNull(g.View.TownView.Temple!.DialogConfirm);
+        Save(g.Window, "live-temple-dialog.png");
+        g.View.Town.CureAllDismissed();
+        await g.SettleAsync();
+        Assert.Equal(2, g.View.Town.Snapshot!.PartyWounds);
+
+        g.View.Town.CureAllClicked();
+        g.View.Town.CureAllConfirmed();
+        await g.SettleAsync();
+        Assert.Equal(0, g.View.Town.Snapshot!.PartyWounds);
+        Assert.False(g.View.TownView.Temple!.CureAll.IsEnabled);
+
+        g.View.Town.LeaveTownClicked();
+        await g.SettleAsync();
+        Assert.Equal(ClientScreen.World, g.View.Current);
+        Assert.Null(g.View.World.BuildScreen().Panel.Warning);           // no Wounds any more
+    }
+
+    [AvaloniaFact]
+    public async Task A_party_that_cannot_pay_sees_Cure_disabled_with_the_reason()
+    {
+        await using var server = await Start();
+        await using var g = await Open(server, loot: 0, wounds: [3, 3, 3, 3]);
+        g.View.World.TownClicked();
+        await g.SettleAsync();
+        g.View.Town.TempleClicked();
+        await g.SettleAsync();
+
+        var m = g.View.Town.BuildTemple();
+        Assert.False(m.CanCureAll);
+        Assert.Contains("curing everyone costs", m.CureAllWhyNot);
+        Assert.All(m.Heroes, h => { Assert.False(h.CanCure); Assert.NotNull(h.WhyNot); });
+        Assert.All(g.View.TownView.Temple!.CureButtons, b => Assert.False(b.IsEnabled));
+        Assert.False(g.View.TownView.Temple.CureAll.IsEnabled);
     }
 }

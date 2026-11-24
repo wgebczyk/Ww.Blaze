@@ -35,6 +35,7 @@ public sealed class PlayerSession
     private R.DungeonState? _dungeon;
     private PartySpec? _party;
     private LevelSpec? _level;
+    private double _feePaid;               // what the arrival in the current town visit cost (shown in the temple)
     private R.CampaignState? _campaign;   // set when the player is in a campaign (M4); null in a sandbox level or fight
     private long _savedVersion;
     private long _loggedSeed = long.MinValue;
@@ -146,6 +147,10 @@ public sealed class PlayerSession
                 OnEnterLevel(e);
                 return;
 
+            case GoToTownCmd or LeaveTownCmd or OpenTownScreenCmd or CureCmd:
+                OnTownCommand(msg);
+                return;
+
             case MoveToRoomCmd or EnterBossCmd or SpendSurgesCmd or LeaveLevelCmd:
                 OnDungeonCommand(msg);
                 return;
@@ -221,7 +226,70 @@ public sealed class PlayerSession
         d.HeroReactions = R.HeroReactionMode.Ask;
     }
 
-    private string Mode() => _fight is not null ? "combat" : _dungeon is null ? (_campaign is { Mode: R.GameMode.World } ? "world" : "menu") : _dungeon.Phase == R.DungeonPhase.Over ? "result" : "dungeon";
+    private string Mode() => _fight is not null ? "combat" : _dungeon is null ? CampaignMode() : _dungeon.Phase == R.DungeonPhase.Over ? "result" : "dungeon";
+
+    private string CampaignMode() => _campaign?.Mode switch
+    {
+        R.GameMode.World => "world",
+        R.GameMode.Town => "town",
+        R.GameMode.Temple => "temple",
+        _ => "menu",
+    };
+
+    /// <summary>The world map and the town: moving between them and curing. The machine decides; every change is saved.</summary>
+    private void OnTownCommand(ClientMessage msg)
+    {
+        if (_campaign is not { } c || _dungeon is not null || _fight is not null)
+        {
+            Send(new Refused(Next(), msg.Seq, "WrongMode", Mode()));
+            return;
+        }
+        double price = R.CampaignMachine.CureFee(Math.Min(c.NextLevel, R.CampaignState.LastLevel));
+        R.CampaignStep step;
+        switch (msg)
+        {
+            case GoToTownCmd:
+            {
+                double fee = R.CampaignMachine.VisitFee(Math.Min(c.NextLevel, R.CampaignState.LastLevel));
+                step = R.CampaignMachine.EnterTown(c, fee);
+                if (step.Ok) _feePaid = c.Loot - step.State.Loot;
+                break;
+            }
+            case LeaveTownCmd:
+                // from a town screen the party walks out through the square: two legal moves
+                if (c.Mode is R.GameMode.Temple) c = R.CampaignMachine.CloseTownScreen(c).State;
+                step = R.CampaignMachine.LeaveTown(c);
+                break;
+            case OpenTownScreenCmd o:
+                switch (o.Screen)
+                {
+                    case "temple": step = R.CampaignMachine.OpenTownScreen(c, R.GameMode.Temple); break;
+                    case "town": step = R.CampaignMachine.CloseTownScreen(c); break;
+                    case "forge" or "partyHall" or "stash":
+                        Send(new CommandResult(Next(), msg.Seq, false, "NotAvailable", o.Screen));
+                        return;
+                    default:
+                        Send(new CommandResult(Next(), msg.Seq, false, "UnknownScreen", o.Screen));
+                        return;
+                }
+                break;
+            case CureCmd cure:
+                step = cure.Hero is { } h ? R.CampaignMachine.Cure(c, h, price) : R.CampaignMachine.CureAll(c, price);
+                break;
+            default:
+                step = new R.CampaignStep(c, R.CampaignRefusal.WrongMode);
+                break;
+        }
+        if (!step.Ok)
+        {
+            Send(new CommandResult(Next(), msg.Seq, false, step.Refusal.ToString()));
+            return;
+        }
+        _campaign = step.State;
+        SaveWorldMap();
+        Send(new CommandResult(Next(), msg.Seq, true));
+        SendCurrent(0);
+    }
 
     /// <summary>Development only: a campaign on the world map with a preset party (M4.2). Replaces whatever the player was doing.</summary>
     private void StartCampaign(StartSandboxCampaign s)
@@ -233,9 +301,11 @@ public sealed class PlayerSession
         }
         if (s.HighestCleared is < PrologueEnd or >= R.CampaignState.LastLevel) { Send(new Refused(Next(), s.Seq, "BadLevel")); return; }
         if (!Sandbox.Presets.TryGetValue(s.PartyPreset, out var classes)) { Send(new Refused(Next(), s.Seq, "UnknownPreset", s.PartyPreset)); return; }
+        if (s.Wounds is { } given && (given.Count != classes.Length || given.Any(w => w is < 0 or > R.CampaignState.MaxWounds))) { Send(new Refused(Next(), s.Seq, "BadWounds")); return; }
         DropEverything();
         _party = new PartySpec(classes);
         _campaign = R.CampaignState.New(classes.Length) with { HighestCleared = s.HighestCleared, Loot = Math.Max(0, s.Loot) };
+        if (s.Wounds is { } wounds) _campaign = _campaign with { Wounds = [.. wounds] };
         _level = new LevelSpec(_campaign.NextLevel);
         _savedVersion = 0;
         SaveWorldMap();
@@ -296,7 +366,7 @@ public sealed class PlayerSession
             if (DungeonSaves.Resume(_store, PlayerId) is not { } r)
             {
                 // no level in progress: a campaign standing on the world map
-                if (_store.LoadWorld(PlayerId) is { Mode: DungeonSaves.WorldMode, Campaign: { } c } save)
+                if (_store.LoadWorld(PlayerId) is { Mode: DungeonSaves.WorldMode, Campaign: { } c } save)   // the world map, or the town (a visit's fee is not remembered across a restart)
                 {
                     (_campaign, _party, _level) = (c, save.Party, save.Level);
                     _log.LogInformation("Session {Player}: campaign resumed on the world map", PlayerId);
@@ -340,6 +410,7 @@ public sealed class PlayerSession
         if (_fight is not null) SendSnapshot(replyTo);
         else if (_dungeon is not null) Send(Wire.Dungeon(_dungeon, Next(), replyTo));
         else if (_campaign is { Mode: R.GameMode.World } c) Send(Wire.World(c, _party!, Next(), replyTo));
+        else if (_campaign is { Mode: R.GameMode.Town or R.GameMode.Temple } t) Send(Wire.Town(t, _party!, _feePaid, Next(), replyTo));
     }
 
     private void OnDungeonCommand(ClientMessage msg)

@@ -50,9 +50,9 @@ public sealed class WorldPresenter : IWorldActions
     }
 
     /// <summary>Development only: puts a preset party on the world map with the prologue behind it.</summary>
-    public Task StartCampaignAsync(string preset, int highestCleared = 5, double loot = 0) => Run(async () =>
+    public Task StartCampaignAsync(string preset, int highestCleared = 5, double loot = 0, int[]? wounds = null) => Run(async () =>
     {
-        var reply = await _client.RequestAsync(q => new StartSandboxCampaign(q, preset, highestCleared, loot));
+        var reply = await _client.RequestAsync(q => new StartSandboxCampaign(q, preset, highestCleared, loot, wounds));
         Notice = reply is Refused r ? $"The server refused the campaign: {r.Reason}." : null;
         await _client.FlushAsync();
     });
@@ -69,7 +69,17 @@ public sealed class WorldPresenter : IWorldActions
         });
     }
 
-    public void TownClicked() { }   // the town comes with M4.3
+    public void TownClicked()
+    {
+        if (Snapshot is null || _running > 0) return;
+        Notice = null;
+        _ = Run(async () =>
+        {
+            var result = await _client.CommandAsync(q => new GoToTownCmd(q));
+            await _client.FlushAsync();
+            if (!result.Ok) Notice = $"Not allowed: {result.Refusal}.";
+        });
+    }
 
     public TopBarModel BuildTopBar() => Snapshot is { } w
         ? new TopBarModel("World", "Loot", (int)Math.Round(w.Loot), "Essence", (int)Math.Round(w.Essence))
@@ -94,9 +104,9 @@ public sealed class WorldPresenter : IWorldActions
 
         string progress = w.Finished ? "Every dungeon is cleared." : $"Level {w.NextLevel} is next" + (w.NextIsFinalBoss ? ", and it ends in the final boss." : ".");
         string town = $"A visit costs {Math.Round(w.VisitFee)} loot" + (wounds > 0 ? $", plus {Math.Round(w.CureCost / wounds)} for each Wound cured. " : ". ")
-                      + "The fee is paid when you arrive. Wounds you do not cure keep your maximum HP lower. The town is not open yet.";
+                      + "The fee is paid when you arrive. Wounds you do not cure keep your maximum HP lower.";
         var panel = new WorldPanelModel($"Dungeon {index + 1} of {w.Dungeons.Count} · levels {d0.FirstLevel} to {d0.LastLevel}", d0.Name, d0.LastLevel - d0.FirstLevel + 1, d0.Cleared, progress,
-            w.Rooms.ToString(), $"{w.BossDoorNeeded} rooms", w.PoolOnEntry.ToString(), warning, w.Finished ? "Campaign cleared" : $"Enter level {w.NextLevel}", !w.Finished, false, town);
+            w.Rooms.ToString(), $"{w.BossDoorNeeded} rooms", w.PoolOnEntry.ToString(), warning, w.Finished ? "Campaign cleared" : $"Enter level {w.NextLevel}", !w.Finished, true, town);
         return new WorldScreenModel(nodes, panel);
     }
 }

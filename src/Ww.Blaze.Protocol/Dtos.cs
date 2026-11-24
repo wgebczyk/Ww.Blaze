@@ -93,3 +93,6 @@ public sealed record LevelResultDto(string End, double Loot, double KeptLoot, in
 public sealed record WorldDungeonDto(string Id, string Name, string Flavour, int FirstLevel, int LastLevel, string State, int Cleared);
 
 public sealed record HeroWoundsDto(int Id, string DefinitionId, string Name, int Wounds);
+
+/// <summary>A hero in the town: his Wounds, his max HP now and without them, and what curing him costs.</summary>
+public sealed record TownHeroDto(int Id, string DefinitionId, string Name, int Wounds, int MaxHp, int CuredMaxHp, double CureCost);

@@ -50,7 +50,7 @@ public sealed record CampaignStep(CampaignState State, CampaignRefusal Refusal =
     public bool Ok => Refusal == CampaignRefusal.None;
 }
 
-public enum CampaignRefusal { None, WrongMode, LevelNotAvailable, BadOutcome, UnknownScreen }
+public enum CampaignRefusal { None, WrongMode, LevelNotAvailable, BadOutcome, UnknownScreen, UnknownHero, NothingToCure, CannotAfford }
 
 /// <summary>
 /// Every legal move between modes, and nothing else (architecture 6.2: the client cannot skip a mode). A refused command returns the state unchanged.
@@ -136,6 +136,32 @@ public static class CampaignMachine
 
     /// <summary>Town to the world map.</summary>
     public static CampaignStep LeaveTown(CampaignState s) => Go(s, GameMode.World, s with { VisitFeePaid = false }, checkpoint: true);
+
+    /// <summary>The price of curing one Wound: the factor times the level-typical creature cost (boss-and-town.md 3, factor 0.5), rounded to whole loot.</summary>
+    public static double CureFee(int level, double factor = 0.5) => Math.Max(1, Math.Round(factor * Baseline.Cost(Math.Max(1, level)), MidpointRounding.AwayFromZero));   // whole loot, so rows and totals add up on screen
+
+    /// <summary>In the temple: cures every Wound of one hero for <paramref name="pricePerWound"/> each. Refused when the hero is healthy or the party cannot pay (nothing changes).</summary>
+    public static CampaignStep Cure(CampaignState s, int hero, double pricePerWound)
+    {
+        if (s.Mode != GameMode.Temple) return Refuse(s, CampaignRefusal.WrongMode);
+        if (hero < 0 || hero >= s.Wounds.Length) return Refuse(s, CampaignRefusal.UnknownHero);
+        if (s.Wounds[hero] == 0) return Refuse(s, CampaignRefusal.NothingToCure);
+        double cost = pricePerWound * s.Wounds[hero];
+        if (cost > s.Loot) return Refuse(s, CampaignRefusal.CannotAfford);
+        var wounds = (int[])s.Wounds.Clone();
+        wounds[hero] = 0;
+        return new(s with { Loot = s.Loot - cost, Wounds = wounds }, CampaignRefusal.None, Checkpoint: true);
+    }
+
+    /// <summary>In the temple: cures every Wound of the party at once (the price is the same as curing each hero).</summary>
+    public static CampaignStep CureAll(CampaignState s, double pricePerWound)
+    {
+        if (s.Mode != GameMode.Temple) return Refuse(s, CampaignRefusal.WrongMode);
+        if (s.TotalWounds == 0) return Refuse(s, CampaignRefusal.NothingToCure);
+        double cost = pricePerWound * s.TotalWounds;
+        if (cost > s.Loot) return Refuse(s, CampaignRefusal.CannotAfford);
+        return new(s with { Loot = s.Loot - cost, Wounds = new int[s.Wounds.Length] }, CampaignRefusal.None, Checkpoint: true);
+    }
 
     /// <summary>Town to one of its screens (temple, party hall, forge, stash), or back to the town from it.</summary>
     public static CampaignStep OpenTownScreen(CampaignState s, GameMode screen)

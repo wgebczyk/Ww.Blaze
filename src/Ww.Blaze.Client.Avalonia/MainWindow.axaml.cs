@@ -17,7 +17,7 @@ public partial class MainWindow : Window
     /// <summary>
     /// Arguments: <c>--server=http://localhost:5080</c> plays a live sandbox fight on that server (started with <c>--dev</c>); also <c>--level=5</c>, <c>--preset=default|duo|solo</c> and
     /// <c>--playback=ms</c> (time between events, 150 by default). By default the server runs a whole sandbox level (the Dungeon screen, then its fights); <c>--mode=fight</c> plays single
-    /// sandbox fights instead, and <c>--rooms=10</c> sets the fight rooms of a level, <c>--campaign=true</c> starts on the world map (the party has cleared the level before <c>--level</c>, at least the prologue), <c>--final=true</c> gives a sandbox level a final boss (and the gate warning). <c>--screen=dungeon</c> shows the Dungeon mock, <c>--screen=gallery</c> a page picker over the gallery pages and story screens. Without <c>--server</c> the M1 mock screens show.
+    /// sandbox fights instead, and <c>--rooms=10</c> sets the fight rooms of a level, <c>--campaign=true</c> (with <c>--loot=500</c> and <c>--wounds=1,0,2,0</c> for a start with money and Wounds) starts on the world map (the party has cleared the level before <c>--level</c>, at least the prologue), <c>--final=true</c> gives a sandbox level a final boss (and the gate warning). <c>--screen=dungeon</c> shows the Dungeon mock, <c>--screen=gallery</c> a page picker over the gallery pages and story screens. Without <c>--server</c> the M1 mock screens show.
     /// </summary>
     public MainWindow(string[] args)
     {
@@ -33,7 +33,9 @@ public partial class MainWindow : Window
             _game = new LiveGameView(client, Shell, combat, dungeon);
             Shell.ScreenHost.Content = _game;
             KeyDown += (_, e) => e.Handled = _game.HandleKey(e.Key);
-            Opened += (_, _) => _ = _game.StartAsync(int.TryParse(Arg("level"), out var lv) ? lv : 5, Arg("preset") ?? "default", int.TryParse(Arg("rooms"), out var rm) ? rm : 10, Arg("final") == "true", Arg("campaign") == "true");
+            Opened += (_, _) => _ = _game.StartAsync(int.TryParse(Arg("level"), out var lv) ? lv : 5, Arg("preset") ?? "default", int.TryParse(Arg("rooms"), out var rm) ? rm : 10, Arg("final") == "true", Arg("campaign") == "true",
+                double.TryParse(Arg("loot"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var loot) ? loot : 0,
+                Arg("wounds")?.Split(',').Select(w => int.TryParse(w, out var n) ? n : 0).ToArray());
             Closing += (_, _) => _ = client.DisposeAsync();
         }
         else if (Arg("server") is { } server)

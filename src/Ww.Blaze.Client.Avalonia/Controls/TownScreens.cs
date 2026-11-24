@@ -1,14 +1,39 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Ww.Blaze.Client.Avalonia.Models;
 
 namespace Ww.Blaze.Client.Avalonia.Controls;
 
-/// <summary>The town navigation (kit pattern "town nav"): a Level 2 tile per place, the open one Current, and Leave town on the table.</summary>
+/// <summary>What the player can do in the town and the temple (M4.3). The controls raise these and know nothing else; the live presenter implements them.</summary>
+public interface ITownActions
+{
+    /// <summary>The Temple tile (opens it from the square, or goes back to the square from the temple).</summary>
+    void TempleClicked();
+
+    /// <summary>Leave town: back to the world map.</summary>
+    void LeaveTownClicked();
+
+    /// <summary>Cure on a hero row: all of his Wounds.</summary>
+    void CureClicked(int hero);
+
+    /// <summary>The Cure all Wounds button: opens the confirmation.</summary>
+    void CureAllClicked();
+
+    /// <summary>The confirmation's Cure all button.</summary>
+    void CureAllConfirmed();
+
+    /// <summary>The confirmation's Not now.</summary>
+    void CureAllDismissed();
+}
+
+/// <summary>The town navigation (kit pattern "town nav"): a Level 2 tile per place, the open one Current, and Leave town on the table. Only the places that are built react (<paramref name="built"/>); the
+/// others stay dim until their step (M4.5 to M4.7).</summary>
 public sealed class BzTownNav : UserControl
 {
-    public BzTownNav(int current)
+    public BzTownNav(int current, ITownActions? actions = null, params int[] built)
     {
         Width = 276;
         var places = new[] { ("Temple", "Cure Wounds for loot", "M12 3 V21 M7 8 H17"), ("Forge", "Forge, move and break runes", "M4 8 H16 L20 4 V10 H4 Z M8 10 V16 H16 V10 M6 20 H18"),
@@ -22,7 +47,7 @@ public sealed class BzTownNav : UserControl
                 Width = 40, Height = 40,
                 Children = { new BzMedallion { Diameter = 40, Icon = Geometry.Parse(icon), IconBrush = CardUi.Res(i == current ? "GiltInk" : "Ink") } },
             };
-            list.Children.Add(new BzFrame
+            var tile = new BzFrame
             {
                 Level = 2, State = i == current ? FrameState.Current : FrameState.Normal, Padding = new Thickness(10, 9),
                 Content = new StackPanel
@@ -30,18 +55,58 @@ public sealed class BzTownNav : UserControl
                     Orientation = Orientation.Horizontal, Spacing = 12,
                     Children = { medal, new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { CardUi.Text(name, 18, 21, null, FontWeight.Bold, title: true), CardUi.Text(voice, 13, 16, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true) } } },
                 },
-            });
+            };
+            if (actions is not null)
+            {
+                if (built.Contains(i))
+                {
+                    tile.Cursor = new Cursor(StandardCursorType.Hand);
+                    tile.PointerPressed += (_, _) => actions.TempleClicked();
+                }
+                else tile.Opacity = 0.55;
+            }
+            list.Children.Add(tile);
+            Tiles.Add(tile);
         }
-        list.Children.Add(new BzButton { Content = "Leave town", Kind = ButtonKind.Secondary, OnTable = true, HorizontalAlignment = HorizontalAlignment.Stretch });
+        Leave = new BzButton { Content = "Leave town", Kind = ButtonKind.Secondary, OnTable = true, HorizontalAlignment = HorizontalAlignment.Stretch };
+        if (actions is not null) Leave.Click += (_, _) => actions.LeaveTownClicked();
+        list.Children.Add(Leave);
         Content = list;
     }
+
+    public List<BzFrame> Tiles { get; } = [];
+    public BzButton Leave { get; }
+}
+
+/// <summary>The town square: the navigation beside a Level 2 panel with what the party has and owes.</summary>
+public sealed class BzTown : UserControl
+{
+    public BzTown(TownHubModel m, ITownActions? actions)
+    {
+        var facts = new StackPanel();
+        foreach (var (label, value) in m.Facts) facts.Children.Add(Parts.Kv(label, value));
+        var panel = new BzFrame
+        {
+            Level = 2, Padding = new Thickness(21, 17),
+            Content = new StackPanel { Spacing = 14, Children = { Parts.Title("Town", 30), CardUi.Text(m.Voice, 15, 20, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true), facts, Patterns.Detail(m.Text) } },
+        };
+        var main = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 24, Margin = new Thickness(20, 16) };
+        Nav = new BzTownNav(-1, actions, 0);
+        main.Children.Add(Nav);
+        main.Children.Add(CardUi.Place(panel, 1));
+        Content = main;
+    }
+
+    public BzTownNav Nav { get; }
 }
 
 /// <summary>The Temple (kit screen "Town · Temple"): a Level 2 panel with a hero table (Wounds, max HP, price, Cure), the visit-fee note
-/// and Cure all as the one primary. Mock numbers from the canvas; the real cost comes from the rules in M4.3.</summary>
+/// and Cure all as the one primary. Built from a <see cref="TempleModel"/>; the parameterless form shows the mock content.</summary>
 public sealed class BzTemple : UserControl
 {
-    public BzTemple(bool withDialog = false)
+    public BzTemple(bool withDialog = false) : this(MockTemple.Model(withDialog), null) { }
+
+    public BzTemple(TempleModel m, ITownActions? actions)
     {
         const string Columns = "220,*,150,80,120";
         Control Header()
@@ -52,35 +117,34 @@ public sealed class BzTemple : UserControl
             return g;
         }
 
-        Control Row(string letter, string tint, string name, string cls, int wounds, string woundText, string hp, string hpNote, string price)
+        Control Row(TempleHeroModel r)
         {
             var who = new StackPanel
             {
                 Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center,
-                Children = { CardUi.HeroLetter(letter, tint, 40), new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { CardUi.Text(name, 18, 21, null, FontWeight.Bold, title: true), CardUi.Text(cls, 13, 16, CardUi.Res("InkSoft"), style: FontStyle.Italic) } } },
+                Children = { CardUi.HeroLetter(r.Letter, r.Tint, 40), new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { CardUi.Text(r.Name, 18, 21, null, FontWeight.Bold, title: true), CardUi.Text(r.Class, 13, 16, CardUi.Res("InkSoft"), style: FontStyle.Italic) } } },
             };
-            var pips = new BzPips { Total = 3, Filled = wounds, Shape = PipShape.Drop, VerticalAlignment = VerticalAlignment.Center };
-            var w = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center, Children = { pips, CardUi.Text(woundText, 14, 19, null, wrap: true).With(t => t.MaxWidth = 300) } };
-            var h = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { CardUi.Text(hp, 15, 19, null, FontWeight.Bold), CardUi.Text(hpNote, 12, 15, CardUi.Res("InkSoft")) } };
-            var p = CardUi.Text(price, 18, 22, null, FontWeight.Bold).With(t => t.VerticalAlignment = VerticalAlignment.Center);
-            Control action = wounds > 0 ? new BzButton { Content = "Cure", Size = ButtonSize.Small, HorizontalAlignment = HorizontalAlignment.Right }
-                : CardUi.Text("Healthy", 14, 18, CardUi.Res("InkSoft"), style: FontStyle.Italic).With(t => { t.HorizontalAlignment = HorizontalAlignment.Right; t.VerticalAlignment = VerticalAlignment.Center; });
+            var pips = new BzPips { Total = 3, Filled = r.Wounds, Shape = PipShape.Drop, VerticalAlignment = VerticalAlignment.Center };
+            var w = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center, Children = { pips, CardUi.Text(r.WoundText, 14, 19, null, wrap: true).With(t => t.MaxWidth = 300) } };
+            var h = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { CardUi.Text(r.Hp, 15, 19, null, FontWeight.Bold), CardUi.Text(r.HpNote, 12, 15, CardUi.Res("InkSoft")) } };
+            var p = CardUi.Text(r.Price, 18, 22, null, FontWeight.Bold).With(t => t.VerticalAlignment = VerticalAlignment.Center);
+            Control action;
+            if (r.Wounds > 0)
+            {
+                var cure = new BzButton { Content = "Cure", Size = ButtonSize.Small, HorizontalAlignment = HorizontalAlignment.Right, IsEnabled = r.CanCure };
+                if (actions is not null) cure.Click += (_, _) => actions.CureClicked(r.Id);
+                if (!r.CanCure && r.WhyNot is { } why) ToolTip.SetTip(cure, why);
+                CureButtons.Add(cure);
+                action = cure;
+            }
+            else action = CardUi.Text("Healthy", 14, 18, CardUi.Res("InkSoft"), style: FontStyle.Italic).With(t => { t.HorizontalAlignment = HorizontalAlignment.Right; t.VerticalAlignment = VerticalAlignment.Center; });
             var g = new Grid { ColumnDefinitions = new ColumnDefinitions(Columns), ColumnSpacing = 12 };
             for (var c = 0; c < 5; c++) g.Children.Add(CardUi.Place(new Control[] { who, w, h, p, action }[c], c));
-            return new BzFrame { Level = 1, State = wounds > 0 ? FrameState.Normal : FrameState.Locked, Padding = new Thickness(13, 8), Content = g };
+            return new BzFrame { Level = 1, State = r.Wounds > 0 ? FrameState.Normal : FrameState.Locked, Padding = new Thickness(13, 8), Content = g };
         }
 
-        var rows = new StackPanel
-        {
-            Spacing = 8,
-            Children =
-            {
-                Row("B", "#a8801f", "Brann", "Duelist 10", 1, "1 Wound. Max HP is 10 per cent lower.", "68 to 75", "Max HP 68. Cured, it is 75.", "18"),
-                Row("I", "#2f4a7a", "Isolde", "Wizard 10", 0, "No Wounds.", "55", "Max HP 55. Nothing to cure.", "—"),
-                Row("K", "#3f6b4e", "Kess", "Scout 10", 2, "2 Wounds. Max HP is 20 per cent lower.", "52 to 65", "Max HP 52. Cured, it is 65.", "36"),
-                Row("O", "#8a4a12", "Orm", "Marshal 10", 0, "No Wounds.", "75", "Max HP 75. Nothing to cure.", "—"),
-            },
-        };
+        var rows = new StackPanel { Spacing = 8 };
+        foreach (var r in m.Heroes) rows.Children.Add(Row(r));
 
         var fee = new BzFrame
         {
@@ -90,11 +154,14 @@ public sealed class BzTemple : UserControl
                 Spacing = 3,
                 Children =
                 {
-                    new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { CardUi.Text("Visit fee paid", 17, 21, null, FontWeight.Bold, title: true), CardUi.Place(CardUi.Text("54 loot", 17, 21, null, FontWeight.Bold), 1) } },
-                    CardUi.Text("You paid 54 loot to enter town. The fee is the same however many Wounds you cure. It is why a trip home is a real choice.", 13, 17, CardUi.Res("InkSoft"), wrap: true),
+                    new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { CardUi.Text("Visit fee paid", 17, 21, null, FontWeight.Bold, title: true), CardUi.Place(CardUi.Text(m.FeeValue, 17, 21, null, FontWeight.Bold), 1) } },
+                    CardUi.Text(m.FeeText, 13, 17, CardUi.Res("InkSoft"), wrap: true),
                 },
             },
         };
+        CureAll = new BzButton { Content = "Cure all Wounds", Kind = ButtonKind.Primary, VerticalAlignment = VerticalAlignment.Center, IsEnabled = m.CanCureAll };
+        if (actions is not null) CureAll.Click += (_, _) => actions.CureAllClicked();
+        var note = CardUi.Text(m.CureAllWhyNot ?? m.CureAllNote, 13, 17, CardUi.Res("InkSoft"), wrap: true);
         var cureAll = new BzFrame
         {
             Level = 1, Padding = new Thickness(13, 9),
@@ -107,11 +174,11 @@ public sealed class BzTemple : UserControl
                     {
                         Children =
                         {
-                            new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { CardUi.Text("Cure all", 17, 21, null, FontWeight.Bold, title: true), CardUi.Place(CardUi.Text("54 loot", 17, 21, null, FontWeight.Bold), 1) } },
-                            CardUi.Text("3 Wounds. Leaves 1,132 loot.", 13, 17, CardUi.Res("InkSoft")),
+                            new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { CardUi.Text("Cure all", 17, 21, null, FontWeight.Bold, title: true), CardUi.Place(CardUi.Text(m.CureAllValue, 17, 21, null, FontWeight.Bold), 1) } },
+                            note,
                         },
                     },
-                    CardUi.Place(new BzButton { Content = "Cure all Wounds", Kind = ButtonKind.Primary, VerticalAlignment = VerticalAlignment.Center }, 1),
+                    CardUi.Place(CureAll, 1),
                 },
             },
         };
@@ -127,35 +194,46 @@ public sealed class BzTemple : UserControl
                 Spacing = 12,
                 Children =
                 {
-                    new StackPanel { Children = { CardUi.Text("Temple", 23, 27, null, FontWeight.Bold, title: true), CardUi.Text("Curing costs 18 loot per Wound. A Wound is 10 per cent of base HP; a hero holds up to 3 and can gain one per fight.", 15, 20, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true) } },
+                    new StackPanel { Children = { CardUi.Text("Temple", 23, 27, null, FontWeight.Bold, title: true), CardUi.Text(m.Voice, 15, 20, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true) } },
                     Header(), rows, foot,
                 },
             },
         };
 
         var main = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 24, Margin = new Thickness(20, 16) };
-        main.Children.Add(new BzTownNav(0));
+        Nav = new BzTownNav(0, actions, 0);
+        main.Children.Add(Nav);
         main.Children.Add(CardUi.Place(panel, 1));
 
-        if (!withDialog) { Content = main; return; }
+        if (m.Dialog is not { } d) { Content = main; return; }
         var dialog = new BzFrame
         {
             Level = 3, State = FrameState.Current, Width = 560, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(33, 30, 33, 24),
-            Content = new StackPanel
+            Content = null,
+        };
+        var lines = new StackPanel { Children = { CardUi.Caps("Wounds to cure") } };
+        foreach (var (name, w) in d.Lines) lines.Children.Add(Parts.Kv(name, w));
+        DialogConfirm = new BzButton { Content = d.ButtonText, Kind = ButtonKind.Primary };
+        DialogCancel = new BzButton { Content = "Not now" };
+        if (actions is not null)
+        {
+            DialogConfirm.Click += (_, _) => actions.CureAllConfirmed();
+            DialogCancel.Click += (_, _) => actions.CureAllDismissed();
+        }
+        dialog.Content = new StackPanel
+        {
+            Spacing = 12,
+            Children =
             {
-                Spacing = 12,
-                Children =
+                CardUi.Caps("Temple", 11, "Rubric"),
+                Parts.Title("Cure all Wounds?", 30),
+                CardUi.Text("Each Wound takes 10% of a hero's base hit points until it is cured.", 15, 20, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true),
+                lines,
+                new StackPanel { Children = { Parts.Kv(d.CureLabel, d.CureValue), Parts.Kv("Total", d.CureValue, total: true) } },
+                new StackPanel
                 {
-                    CardUi.Caps("Temple", 11, "Rubric"),
-                    Parts.Title("Cure all Wounds?", 30),
-                    CardUi.Text("Each Wound takes 10% of a hero's base hit points until it is cured.", 15, 20, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true),
-                    new StackPanel { Children = { CardUi.Caps("Wounds to cure"), Parts.Kv("Brann", "1 Wound"), Parts.Kv("Kess", "2 Wounds") } },
-                    new StackPanel { Children = { Parts.Kv("Visit fee", "54"), Parts.Kv("3 Wounds at 18", "54"), Parts.Kv("Total", "108", total: true) } },
-                    new StackPanel
-                    {
-                        Orientation = Orientation.Horizontal, Spacing = 12, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 6, 0, 0),
-                        Children = { new BzButton { Content = "Not now" }, new BzButton { Content = "Cure all, 108 loot", Kind = ButtonKind.Primary } },
-                    },
+                    Orientation = Orientation.Horizontal, Spacing = 12, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 6, 0, 0),
+                    Children = { DialogCancel, DialogConfirm },
                 },
             },
         };
@@ -164,4 +242,10 @@ public sealed class BzTemple : UserControl
         root.Children.Add(new Border { Background = new SolidColorBrush(Color.Parse("#0a0705"), 0.55), Child = dialog });
         Content = root;
     }
+
+    public BzTownNav Nav { get; }
+    public BzButton CureAll { get; }
+    public List<BzButton> CureButtons { get; } = [];
+    public BzButton? DialogConfirm { get; private set; }
+    public BzButton? DialogCancel { get; private set; }
 }

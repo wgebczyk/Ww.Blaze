@@ -23,6 +23,10 @@ public readonly record struct Square(int X, int Y);
 [JsonDerivedType(typeof(StartSandboxLevel), "startSandboxLevel")]
 [JsonDerivedType(typeof(StartSandboxCampaign), "startSandboxCampaign")]
 [JsonDerivedType(typeof(EnterLevelCmd), "enterLevel")]
+[JsonDerivedType(typeof(GoToTownCmd), "goToTown")]
+[JsonDerivedType(typeof(LeaveTownCmd), "leaveTown")]
+[JsonDerivedType(typeof(OpenTownScreenCmd), "openTownScreen")]
+[JsonDerivedType(typeof(CureCmd), "cure")]
 [JsonDerivedType(typeof(MoveToRoomCmd), "moveToRoom")]
 [JsonDerivedType(typeof(EnterBossCmd), "enterBoss")]
 [JsonDerivedType(typeof(SpendSurgesCmd), "spendSurges")]
@@ -54,12 +58,26 @@ public sealed record StartSandboxLevel(long Seq, int Level, string PartyPreset, 
 
 /// <summary>Development only (decision D12): starts a campaign for testing (M4.2): the preset party standing on the world map with <paramref name="HighestCleared"/> levels behind it (the
 /// dungeons before it are open) and <paramref name="Loot"/> in hand. The server answers with a <see cref="WorldSnapshot"/>.</summary>
-public sealed record StartSandboxCampaign(long Seq, string PartyPreset, int HighestCleared = 5, double Loot = 0) : ClientMessage(Seq);
+public sealed record StartSandboxCampaign(long Seq, string PartyPreset, int HighestCleared = 5, double Loot = 0, IReadOnlyList<int>? Wounds = null) : ClientMessage(Seq);
 
 // ---- world commands: on the world map. Answered by CommandResult, then a DungeonSnapshot.
 
 /// <summary>Enter a dungeon level from the world map. Only the next level of an open dungeon is allowed (refusal <c>LevelNotAvailable</c>).</summary>
 public sealed record EnterLevelCmd(long Seq, int Level) : ClientMessage(Seq);
+
+// ---- town commands (M4.3). Answered by CommandResult, then a TownSnapshot (or a WorldSnapshot when the party leaves).
+
+/// <summary>World map to the town. The visit fee is paid on arrival, as far as the loot reaches.</summary>
+public sealed record GoToTownCmd(long Seq) : ClientMessage(Seq);
+
+/// <summary>Town to the world map.</summary>
+public sealed record LeaveTownCmd(long Seq) : ClientMessage(Seq);
+
+/// <summary>From the town to one of its screens ("temple"; "forge", "partyHall" and "stash" are refused until they are built), or back to the town ("town").</summary>
+public sealed record OpenTownScreenCmd(long Seq, string Screen) : ClientMessage(Seq);
+
+/// <summary>In the temple: cure all Wounds of one hero, or of the whole party when <paramref name="Hero"/> is null. Refused with <c>NothingToCure</c> or <c>CannotAfford</c>.</summary>
+public sealed record CureCmd(long Seq, int? Hero = null) : ClientMessage(Seq);
 
 // ---- dungeon commands: between fights, on the map. Answered by CommandResult, then a fresh DungeonSnapshot (or a CombatSnapshot when a fight starts).
 
@@ -117,6 +135,7 @@ public sealed record BossWarningQuery(long Seq) : ClientMessage(Seq);
 [JsonDerivedType(typeof(CombatSnapshot), "combatSnapshot")]
 [JsonDerivedType(typeof(DungeonSnapshot), "dungeonSnapshot")]
 [JsonDerivedType(typeof(WorldSnapshot), "worldSnapshot")]
+[JsonDerivedType(typeof(TownSnapshot), "townSnapshot")]
 [JsonDerivedType(typeof(CommandResult), "commandResult")]
 [JsonDerivedType(typeof(Refused), "refused")]
 [JsonDerivedType(typeof(MovePreviewReply), "movePreview")]
@@ -194,6 +213,15 @@ public sealed record DungeonSnapshot(long Seq, long ReplyTo, string Phase, int L
 /// </summary>
 public sealed record WorldSnapshot(long Seq, long ReplyTo, int HighestCleared, int NextLevel, bool Finished, double Loot, double Essence, IReadOnlyList<WorldDungeonDto> Dungeons,
     IReadOnlyList<HeroWoundsDto> Heroes, int Rooms, int BossDoorNeeded, int PoolOnEntry, double VisitFee, double CureCost, bool NextIsFinalBoss) : ServerMessage(Seq);
+
+// ---- the snapshot (town mode, M4.3)
+
+/// <summary>
+/// The town and its screens. <paramref name="Screen"/>: "town" or "temple". <paramref name="CurePrice"/> is the price of one Wound; a hero's <see cref="TownHeroDto.CureCost"/> is that times his Wounds.
+/// <paramref name="CuredMaxHp"/> is the max HP he would have without Wounds. <paramref name="FeePaid"/> is what the arrival cost (the visit fee, as far as the loot reached).
+/// </summary>
+public sealed record TownSnapshot(long Seq, long ReplyTo, string Screen, double Loot, double Essence, double VisitFee, double FeePaid, double CurePrice, int PartyLevel,
+    IReadOnlyList<TownHeroDto> Heroes, int PartyWounds, double CureAllCost, int WoundCap, int WoundPercent) : ServerMessage(Seq);
 
 // ---- events: ordered facts for the animation and the combat log (architecture 7.4). Creatures are unit ids.
 

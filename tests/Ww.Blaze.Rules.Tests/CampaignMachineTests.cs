@@ -198,3 +198,72 @@ public class CampaignMachineTests
             Assert.False(CampaignMachine.OpenMenu(In(m, level: 1)).Ok);
     }
 }
+
+public class TempleTests
+{
+    private static CampaignState Temple(double loot, params int[] wounds) => new(GameMode.Temple, 9, loot, 0, wounds);
+
+    [Fact]
+    public void Curing_a_hero_takes_all_his_Wounds_and_pays_per_Wound()
+    {
+        var s = Temple(100, 1, 0, 2, 0);
+        var step = CampaignMachine.Cure(s, 2, 18);
+        Assert.True(step.Ok);
+        Assert.Equal([1, 0, 0, 0], step.State.Wounds);
+        Assert.Equal(64, step.State.Loot);
+        Assert.True(step.Checkpoint);
+    }
+
+    [Fact]
+    public void Cure_all_costs_the_same_as_curing_each_hero()
+    {
+        var s = Temple(100, 1, 0, 2, 0);
+        var all = CampaignMachine.CureAll(s, 18);
+        Assert.Equal(46, all.State.Loot);
+        Assert.Equal(new int[4], all.State.Wounds);
+        var one = CampaignMachine.Cure(CampaignMachine.Cure(s, 0, 18).State, 2, 18).State;
+        Assert.Equal(all.State.Loot, one.Loot);
+    }
+
+    [Fact]
+    public void A_cure_the_party_cannot_pay_is_refused_and_changes_nothing()
+    {
+        var s = Temple(30, 1, 0, 2, 0);
+        Assert.Equal(CampaignRefusal.CannotAfford, CampaignMachine.CureAll(s, 18).Refusal);
+        Assert.Equal(CampaignRefusal.CannotAfford, CampaignMachine.Cure(s, 2, 18).Refusal);
+        Assert.True(CampaignMachine.Cure(s, 0, 18).Ok);            // one Wound is 18
+        Assert.Equal(s, CampaignMachine.CureAll(s, 18).State);
+    }
+
+    [Fact]
+    public void Healthy_heroes_unknown_heroes_and_other_screens_are_refused()
+    {
+        var s = Temple(100, 1, 0);
+        Assert.Equal(CampaignRefusal.NothingToCure, CampaignMachine.Cure(s, 1, 18).Refusal);
+        Assert.Equal(CampaignRefusal.UnknownHero, CampaignMachine.Cure(s, 2, 18).Refusal);
+        Assert.Equal(CampaignRefusal.UnknownHero, CampaignMachine.Cure(s, -1, 18).Refusal);
+        Assert.Equal(CampaignRefusal.NothingToCure, CampaignMachine.CureAll(Temple(100, 0, 0), 18).Refusal);
+        foreach (var mode in new[] { GameMode.Town, GameMode.World, GameMode.Forge })
+        {
+            Assert.Equal(CampaignRefusal.WrongMode, CampaignMachine.Cure(s with { Mode = mode }, 0, 18).Refusal);
+            Assert.Equal(CampaignRefusal.WrongMode, CampaignMachine.CureAll(s with { Mode = mode }, 18).Refusal);
+        }
+    }
+
+    [Fact]
+    public void The_price_of_a_Wound_is_half_a_creature_of_the_level()
+    {
+        Assert.Equal(Math.Round(0.5 * Baseline.Cost(10), MidpointRounding.AwayFromZero), CampaignMachine.CureFee(10));
+        Assert.True(CampaignMachine.CureFee(1) >= 1);
+        Assert.Equal(CampaignMachine.CureFee(1), CampaignMachine.CureFee(0));
+    }
+
+    [Fact]
+    public void Wounds_lower_max_HP_by_a_tenth_of_base_each()
+    {
+        var cfg = new DungeonConfig(10) { Rules = new RulesConfig() };
+        Assert.Equal(100, DungeonRun.MaxHp(cfg, 100, 0));
+        Assert.Equal(90, DungeonRun.MaxHp(cfg, 100, 1));
+        Assert.Equal(70, DungeonRun.MaxHp(cfg, 100, 3));
+    }
+}

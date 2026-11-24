@@ -33,7 +33,7 @@ public static class DungeonSaves
 
     /// <summary>The save for a campaign standing on the world map (or in the town): no level in progress.</summary>
     public static WorldSave CaptureWorld(PartySpec party, CampaignState campaign) =>
-        new(SaveMigrations.CurrentVersion, CatalogBuilder.Build().Version, WorldMode, party, new LevelSpec(Math.Min(campaign.NextLevel, CampaignState.LastLevel)), null, campaign);
+        new(SaveMigrations.CurrentVersion, CatalogBuilder.Build().Version, WorldMode, party, new LevelSpec(Math.Min(campaign.NextLevel, CampaignState.LastLevel)), null, campaign);   // the town and its screens are saved as "world" with the campaign's own mode
 
     /// <summary>Writes the run's last checkpoint if it is newer than the stored one.</summary>
     public static bool Checkpoint(ISaveStore store, string playerId, DungeonState state, PartySpec party, LevelSpec level)

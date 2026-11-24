@@ -127,3 +127,131 @@ public sealed class WorldSocketTests
         Assert.Equal("NotAvailable", (await c.Expect<Refused>()).Reason);
     }
 }
+
+/// <summary>M4.3: the town and the temple over the socket.</summary>
+public sealed class TownSocketTests
+{
+    private static async Task<(Client C, WorldSnapshot World)> Open(Running s, double loot, int[] wounds, string preset = "duo", string? token = null)
+    {
+        var c = await Client.Open(s);
+        await c.Hello(token ?? await s.RegisterAsync());
+        await c.Expect<Welcome>();
+        await c.Send(q => new StartSandboxCampaign(q, preset, 9, loot, wounds));
+        return (c, await c.Expect<WorldSnapshot>());
+    }
+
+    [Fact]
+    public async Task The_visit_fee_is_paid_on_arrival_and_leaving_goes_back_to_the_world_map()
+    {
+        await using var s = await Start();
+        var (c, w) = await Open(s, 500, [1, 0]);
+        await using var _ = c;
+
+        await c.Send(q => new GoToTownCmd(q));
+        Assert.True((await c.Expect<CommandResult>()).Ok);
+        var town = await c.Expect<TownSnapshot>();
+        Assert.Equal("town", town.Screen);
+        Assert.Equal(w.VisitFee, town.VisitFee);
+        Assert.Equal(town.VisitFee, town.FeePaid);
+        Assert.Equal(500 - town.VisitFee, town.Loot);
+        Assert.Equal(1, town.PartyWounds);
+
+        await c.Send(q => new LeaveTownCmd(q));
+        Assert.True((await c.Expect<CommandResult>()).Ok);
+        var back = await c.Expect<WorldSnapshot>();
+        Assert.Equal(town.Loot, back.Loot);                      // no second fee, no refund
+        Assert.Equal(1, back.Heroes.Sum(h => h.Wounds));
+    }
+
+    [Fact]
+    public async Task Curing_in_the_temple_takes_the_Wounds_pays_the_price_and_raises_max_HP()
+    {
+        await using var s = await Start();
+        var (c, _) = await Open(s, 1000, [2, 1]);
+        await using var _ = c;
+
+        await c.Send(q => new GoToTownCmd(q));
+        await c.Expect<CommandResult>();
+        var town = await c.Expect<TownSnapshot>();
+
+        await c.Send(q => new OpenTownScreenCmd(q, "temple"));
+        Assert.True((await c.Expect<CommandResult>()).Ok);
+        var temple = await c.Expect<TownSnapshot>();
+        Assert.Equal("temple", temple.Screen);
+        Assert.Equal(3, temple.PartyWounds);
+        Assert.Equal(3 * temple.CurePrice, temple.CureAllCost);
+        Assert.Equal(2 * temple.CurePrice, temple.Heroes[0].CureCost);
+        Assert.True(temple.Heroes[0].MaxHp < temple.Heroes[0].CuredMaxHp);
+        Assert.Equal(10, temple.WoundPercent);
+
+        await c.Send(q => new CureCmd(q, 0));
+        Assert.True((await c.Expect<CommandResult>()).Ok);
+        var one = await c.Expect<TownSnapshot>();
+        Assert.Equal(0, one.Heroes[0].Wounds);
+        Assert.Equal(one.Heroes[0].CuredMaxHp, one.Heroes[0].MaxHp);
+        Assert.Equal(temple.Loot - 2 * temple.CurePrice, one.Loot);
+
+        await c.Send(q => new CureCmd(q, 0));
+        Assert.Equal("NothingToCure", (await c.Expect<CommandResult>()).Refusal);
+
+        await c.Send(q => new CureCmd(q));
+        Assert.True((await c.Expect<CommandResult>()).Ok);
+        Assert.Equal(0, (await c.Expect<TownSnapshot>()).PartyWounds);
+    }
+
+    [Fact]
+    public async Task A_cure_the_party_cannot_pay_is_refused_and_unbuilt_screens_say_so()
+    {
+        await using var s = await Start();
+        var (c, _) = await Open(s, 0, [3, 3]);
+        await using var _ = c;
+
+        await c.Send(q => new GoToTownCmd(q));
+        await c.Expect<CommandResult>();
+        await c.Expect<TownSnapshot>();
+        await c.Send(q => new CureCmd(q));
+        Assert.Equal("WrongMode", (await c.Expect<CommandResult>()).Refusal);   // cures are done in the temple only
+
+        await c.Send(q => new OpenTownScreenCmd(q, "forge"));
+        Assert.Equal("NotAvailable", (await c.Expect<CommandResult>()).Refusal);
+
+        await c.Send(q => new OpenTownScreenCmd(q, "temple"));
+        await c.Expect<CommandResult>();
+        await c.Expect<TownSnapshot>();
+        await c.Send(q => new CureCmd(q));
+        Assert.Equal("CannotAfford", (await c.Expect<CommandResult>()).Refusal);
+    }
+
+    [Fact]
+    public async Task A_party_standing_in_the_temple_is_found_there_after_a_reconnect()
+    {
+        await using var s = await Start();
+        string token = await s.RegisterAsync();
+        var (c, _) = await Open(s, 500, [1, 0], token: token);
+        await c.Send(q => new GoToTownCmd(q));
+        await c.Expect<CommandResult>();
+        await c.Expect<TownSnapshot>();
+        await c.Send(q => new OpenTownScreenCmd(q, "temple"));
+        await c.Expect<CommandResult>();
+        await c.Expect<TownSnapshot>();
+        await c.DisposeAsync();
+
+        var again = await Client.Open(s);
+        await using var _ = again;
+        await again.Hello(token);
+        Assert.Equal("temple", (await again.Expect<Welcome>()).Mode);
+        Assert.Equal("temple", (await again.Expect<TownSnapshot>()).Screen);
+    }
+
+    [Fact]
+    public async Task Town_commands_are_refused_on_the_wrong_screen()
+    {
+        await using var s = await Start();
+        var (c, _) = await Open(s, 100, [0, 0]);
+        await using var _ = c;
+        await c.Send(q => new LeaveTownCmd(q));
+        Assert.Equal("WrongMode", (await c.Expect<CommandResult>()).Refusal);
+        await c.Send(q => new OpenTownScreenCmd(q, "temple"));
+        Assert.Equal("WrongMode", (await c.Expect<CommandResult>()).Refusal);
+    }
+}

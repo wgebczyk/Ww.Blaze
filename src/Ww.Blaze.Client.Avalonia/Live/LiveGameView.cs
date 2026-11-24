@@ -19,6 +19,7 @@ public sealed class LiveGameView : ContentControl
     private readonly LiveDungeonView _dungeonView;
     private readonly LiveResultView _resultView;
     private readonly LiveWorldView _worldView;
+    private readonly LiveTownView _townView;
     private readonly AppShell _shell;
 
     public LiveGameView(GameClient client, AppShell shell, CombatPresenter combat, DungeonPresenter dungeon)
@@ -33,10 +34,13 @@ public sealed class LiveGameView : ContentControl
         _resultView = new LiveResultView(dungeon, shell);
         World = new WorldPresenter(client);
         _worldView = new LiveWorldView(World, shell);
+        Town = new TownPresenter(client);
+        _townView = new LiveTownView(Town, shell);
         Content = _dungeonView;
         client.ScreenChanged += s => Dispatcher.UIThread.Post(() => Show(s));
         client.DungeonChanged += _ => Dispatcher.UIThread.Post(dungeon.Refresh);
         client.WorldChanged += _ => Dispatcher.UIThread.Post(World.Refresh);
+        client.TownChanged += _ => Dispatcher.UIThread.Post(Town.Refresh);
     }
 
     public ClientScreen Current { get; private set; } = ClientScreen.None;
@@ -45,14 +49,16 @@ public sealed class LiveGameView : ContentControl
     public LiveResultView ResultView => _resultView;
     public LiveWorldView WorldView => _worldView;
     public WorldPresenter World { get; }
+    public LiveTownView TownView => _townView;
+    public TownPresenter Town { get; }
 
     /// <summary>Connects, and starts a sandbox level when the server has none for this player (a level in progress is picked up where its last checkpoint left it).</summary>
-    public async Task StartAsync(int level, string preset, int rooms = 10, bool finalBoss = false, bool campaign = false)
+    public async Task StartAsync(int level, string preset, int rooms = 10, bool finalBoss = false, bool campaign = false, double loot = 0, int[]? wounds = null)
     {
         await _combat.StartAsync(level, preset, sandbox: false);       // connects, loads the catalog
         if (_client.Welcome?.Mode == "menu")
         {
-            if (campaign) await World.StartCampaignAsync(preset, Math.Max(5, level - 1));   // --level is the level to enter first
+            if (campaign) await World.StartCampaignAsync(preset, Math.Max(5, level - 1), loot, wounds);   // --level is the level to enter first
             else await _dungeon.StartLevelAsync(level, preset, rooms, finalBoss);
         }
         await _client.FlushAsync();
@@ -63,9 +69,10 @@ public sealed class LiveGameView : ContentControl
     {
         if (screen == Current && screen != ClientScreen.Combat) { Rebuild(screen); return; }
         Current = screen;
-        _dungeon.Campaign = _dungeon.Campaign || screen == ClientScreen.World;
+        _dungeon.Campaign = _dungeon.Campaign || screen is ClientScreen.World or ClientScreen.Town;
+        _townView.Current = screen == ClientScreen.Town;
         _worldView.Current = screen == ClientScreen.World;
-        _shell.SetRailVisible(screen is not (ClientScreen.Result or ClientScreen.World));
+        _shell.SetRailVisible(screen is not (ClientScreen.Result or ClientScreen.World or ClientScreen.Town));
         switch (screen)
         {
             case ClientScreen.Combat:
@@ -75,6 +82,10 @@ public sealed class LiveGameView : ContentControl
             case ClientScreen.Dungeon:
                 Content = _dungeonView;
                 _dungeonView.Rebuild();
+                break;
+            case ClientScreen.Town:
+                Content = _townView;
+                _townView.Rebuild();
                 break;
             case ClientScreen.World:
                 Content = _worldView;
@@ -92,6 +103,7 @@ public sealed class LiveGameView : ContentControl
         if (screen == ClientScreen.Dungeon) _dungeonView.Rebuild();
         else if (screen == ClientScreen.Result) _resultView.Rebuild();
         else if (screen == ClientScreen.World) _worldView.Rebuild();
+        else if (screen == ClientScreen.Town) _townView.Rebuild();
     }
 
     /// <summary>Forwards a key to the screen that is showing: 1-6, M, E, A, Enter, Esc in a fight; W, A, S, D on the map.</summary>

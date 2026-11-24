@@ -77,6 +77,10 @@ public sealed class RunResult
 
 public static class DungeonRun
 {
+    /// <summary>A hero's maximum HP with Wounds: each Wound takes the penalty off the base HP (at least 1).</summary>
+    public static int MaxHp(DungeonConfig cfg, int baseHp, int wounds) =>
+        cfg.WoundsEnabled ? Math.Max(1, (int)Math.Round(baseHp * (1 - cfg.WoundPenalty * wounds))) : baseHp;
+
     public static int PoolSize(DungeonConfig cfg, int partySize) => (int)Math.Round(cfg.PoolSurgesPerHero * partySize);
 
     public static double CureCost(DungeonConfig cfg, int wounds) => wounds * cfg.WoundCureFactor * Baseline.Cost(cfg.Level);
