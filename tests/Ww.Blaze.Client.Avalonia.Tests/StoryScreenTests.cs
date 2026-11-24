@@ -83,5 +83,21 @@ public class StoryScreenTests
 
     [AvaloniaFact] public void Hero_sheet_renders() => Show("Cinder Vault / Town / Party hall", new BzHeroSheet(), "screen-hero-sheet.png");
 
+    [AvaloniaFact]
+    public void Respec_has_one_primary_and_the_preview_adds_a_level3_dialog()
+    {
+        var w = Show("Cinder Vault / Town / Party hall", new BzRespec(), "screen-respec.png");
+        Assert.Single(w.GetVisualDescendants().OfType<BzButton>(), b => b.Kind == ButtonKind.Primary);
+        var d = Show("Cinder Vault / Town / Party hall", new BzRespec(withDialog: true), "screen-respec-preview.png");
+        Assert.Single(d.GetVisualDescendants().OfType<BzFrame>(), f => f.Level == 3);
+    }
+
+    [AvaloniaFact]
+    public void Level_up_has_one_primary()
+    {
+        var w = Show("Cinder Vault / Level up", new BzLevelUp(), "screen-level-up.png");
+        Assert.Single(w.GetVisualDescendants().OfType<BzButton>(), b => b.Kind == ButtonKind.Primary);
+    }
+
     [AvaloniaFact] public void Epilogue_renders() => Show("After the last boss", new BzEpilogue(), "screen-epilogue.png");
 }
