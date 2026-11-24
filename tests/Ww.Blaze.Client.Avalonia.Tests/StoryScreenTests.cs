@@ -42,5 +42,20 @@ public class StoryScreenTests
     }
 
     [AvaloniaFact] public void Hero_joins_renders() => Show("Prologue / A hero joins", new BzHeroJoins(), "screen-hero-joins.png");
+    [AvaloniaFact]
+    public void Prologue_has_one_primary()
+    {
+        var w = Show("Prologue / Level 1 of 5", new BzPrologue(), "screen-prologue.png");
+        Assert.Single(w.GetVisualDescendants().OfType<BzButton>(), b => b.Kind == ButtonKind.Primary);
+    }
+
+    [AvaloniaFact]
+    public void New_hero_has_four_steps_and_one_primary()
+    {
+        var w = Show("New hero", new BzNewHero(), "screen-new-hero.png");
+        Assert.Equal(4, w.GetVisualDescendants().OfType<BzFrame>().Count(f => f.Level == 2 && double.IsNaN(f.Width)));
+        Assert.Single(w.GetVisualDescendants().OfType<BzButton>(), b => b.Kind == ButtonKind.Primary);
+    }
+
     [AvaloniaFact] public void Epilogue_renders() => Show("After the last boss", new BzEpilogue(), "screen-epilogue.png");
 }
