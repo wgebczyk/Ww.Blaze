@@ -56,6 +56,7 @@ public class BzButton : Button
         KindProperty.Changed.AddClassHandler<BzButton>((b, _) => b.UpdateLook());
         SizeProperty.Changed.AddClassHandler<BzButton>((b, _) => b.UpdateLook());
         OnTableProperty.Changed.AddClassHandler<BzButton>((b, _) => b.UpdateLook());
+        OnDarkProperty.Changed.AddClassHandler<BzButton>((b, _) => b.UpdateLook());
         IsEnabledProperty.Changed.AddClassHandler<BzButton>((b, _) => b.UpdateLook());
     }
 
@@ -63,6 +64,10 @@ public class BzButton : Button
 
     public ButtonKind Kind { get => GetValue(KindProperty); set => SetValue(KindProperty, value); }
     public ButtonSize Size { get => GetValue(SizeProperty); set => SetValue(SizeProperty, value); }
+    public static readonly StyledProperty<bool> OnDarkProperty = AvaloniaProperty.Register<BzButton, bool>(nameof(OnDark));
+    /// <summary>On the dark top bar (light text), not on the linen table.</summary>
+    public bool OnDark { get => GetValue(OnDarkProperty); set => SetValue(OnDarkProperty, value); }
+
     public bool OnTable { get => GetValue(OnTableProperty); set => SetValue(OnTableProperty, value); }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -75,8 +80,8 @@ public class BzButton : Button
     {
         ButtonKind.Primary => OnTable ? "Ink" : "TableTitle",
         ButtonKind.Danger => "PaperHighlight",
-        ButtonKind.Ghost => OnTable ? "TableText" : "Ink",
-        _ => OnTable ? "TableText" : "Ink",
+        ButtonKind.Ghost => OnDark ? "TopBarText" : OnTable ? "TableText" : "Ink",
+        _ => OnDark ? "TopBarText" : OnTable ? "TableText" : "Ink",
     };
 
     private void UpdateLook()
@@ -121,8 +126,8 @@ public class BzButton : Button
                 break;
             default:
                 if (hover)
-                    ctx.DrawRectangle(OnTable ? new SolidColorBrush(Color.Parse("#efe3c6"), 0.12) : new SolidColorBrush(Color.Parse("#2b2118"), 0.08), null, box);
-                ctx.DrawRectangle(null, new Pen(OnTable ? this.Brush("TableMuted") : this.Brush("Ink"), 1.5), Inset(box, 0.75));
+                    ctx.DrawRectangle(OnTable ? new SolidColorBrush(Color.Parse(OnDark ? "#efe3c6" : "#2b2118"), OnDark ? 0.12 : 0.08) : new SolidColorBrush(Color.Parse("#2b2118"), 0.08), null, box);
+                ctx.DrawRectangle(null, new Pen(OnDark ? this.Brush("TopBarMuted") : this.Brush("Ink"), 1.5), Inset(box, 0.75));
                 break;
         }
         if (IsPressed && Kind != ButtonKind.Ghost)

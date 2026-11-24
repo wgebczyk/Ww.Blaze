@@ -2,7 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <!-- Tokens: docs/design/tokens.md (canvas 1795201558-2a89). Colours: Bz<Name>Color and Bz<Name>Brush. -->
   <Styles.Resources>
-    <Color x:Key="BzGroundColor">#1b1512</Color>
+    <Color x:Key="BzGroundColor">#cbb894</Color>
     <SolidColorBrush x:Key="BzGroundBrush" Color="{StaticResource BzGroundColor}" />
     <Color x:Key="BzPanelColor">#efe3c6</Color>
     <SolidColorBrush x:Key="BzPanelBrush" Color="{StaticResource BzPanelColor}" />
@@ -78,22 +78,25 @@
     <Color x:Key="BzUmberColor">#8a4a12</Color><SolidColorBrush x:Key="BzUmberBrush" Color="{StaticResource BzUmberColor}" />
     <Color x:Key="BzVioletColor">#5b3f7a</Color><SolidColorBrush x:Key="BzVioletBrush" Color="{StaticResource BzVioletColor}" />
     <Color x:Key="BzPaperHighlightColor">#f7ead0</Color><SolidColorBrush x:Key="BzPaperHighlightBrush" Color="{StaticResource BzPaperHighlightColor}" />
-    <Color x:Key="BzTableColor">#1b1512</Color><SolidColorBrush x:Key="BzTableBrush" Color="{StaticResource BzTableColor}" />
-    <Color x:Key="BzTableLineColor">#4a3d2c</Color><SolidColorBrush x:Key="BzTableLineBrush" Color="{StaticResource BzTableLineColor}" />
-    <Color x:Key="BzTableTextColor">#e9dcc0</Color><SolidColorBrush x:Key="BzTableTextBrush" Color="{StaticResource BzTableTextColor}" />
-    <Color x:Key="BzTableMutedColor">#b9a67e</Color><SolidColorBrush x:Key="BzTableMutedBrush" Color="{StaticResource BzTableMutedColor}" />
-    <Color x:Key="BzTableTitleColor">#f3e6c4</Color><SolidColorBrush x:Key="BzTableTitleBrush" Color="{StaticResource BzTableTitleColor}" />
+    <Color x:Key="BzTableColor">#cbb894</Color><SolidColorBrush x:Key="BzTableBrush" Color="{StaticResource BzTableColor}" />
+    <Color x:Key="BzTableLineColor">#9e8e71</Color><SolidColorBrush x:Key="BzTableLineBrush" Color="{StaticResource BzTableLineColor}" />
+    <Color x:Key="BzTableTextColor">#2b2118</Color><SolidColorBrush x:Key="BzTableTextBrush" Color="{StaticResource BzTableTextColor}" />
+    <Color x:Key="BzTableMutedColor">#4a3a28</Color><SolidColorBrush x:Key="BzTableMutedBrush" Color="{StaticResource BzTableMutedColor}" />
+    <Color x:Key="BzTableTitleColor">#2b2118</Color><SolidColorBrush x:Key="BzTableTitleBrush" Color="{StaticResource BzTableTitleColor}" />
     <!-- Paper: the kit's radial highlight and warm corner on vellum. -->
     <RadialGradientBrush x:Key="BzPaperSheetBrush" Center="22%,12%" GradientOrigin="22%,12%" RadiusX="80%" RadiusY="70%">
       <GradientStop Offset="0" Color="#fffbee" /><GradientStop Offset="0.55" Color="#efe3c6" /><GradientStop Offset="1" Color="#e6d6aa" />
     </RadialGradientBrush>
 
     <!-- Shell chrome (DungeonIlluminated): top bar and rail lines, gradients, screen glow. -->
-    <Color x:Key="BzChromeLineColor">#4a3d2c</Color>
+    <Color x:Key="BzChromeLineColor">#9e8e71</Color>
     <SolidColorBrush x:Key="BzChromeLineBrush" Color="{StaticResource BzChromeLineColor}" />
-    <SolidColorBrush x:Key="BzTopBarBrush" Color="#241b15" />
-    <SolidColorBrush x:Key="BzRailBrush" Color="#201812" />
-    <RadialGradientBrush x:Key="BzScreenBrush" Center="50%,45%" GradientOrigin="50%,45%" RadiusX="80%" RadiusY="80%"><GradientStop Offset="0" Color="#2c2119" /><GradientStop Offset="1" Color="#15100c" /></RadialGradientBrush>
+    <LinearGradientBrush x:Key="BzTopBarBrush" StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Offset="0" Color="#f02b2017" /><GradientStop Offset="1" Color="#e0342710" /></LinearGradientBrush>
+    <SolidColorBrush x:Key="BzTopBarLineBrush" Color="#992b2118" />
+    <SolidColorBrush x:Key="BzTopBarTextBrush" Color="#f6efdf" />
+    <SolidColorBrush x:Key="BzTopBarMutedBrush" Color="#d6c8aa" />
+    <LinearGradientBrush x:Key="BzRailBrush" StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Offset="0" Color="#59967e5c" /><GradientStop Offset="1" Color="#26967e5c" /></LinearGradientBrush>
+    <SolidColorBrush x:Key="BzScreenBrush" Color="Transparent" />
 
     <RadialGradientBrush x:Key="BzPanelGradientBrush" Center="22%,12%" GradientOrigin="22%,12%" RadiusX="80%" RadiusY="70%"><GradientStop Offset="0" Color="#fffbee" /><GradientStop Offset="0.55" Color="#efe3c6" /><GradientStop Offset="1" Color="#e6d6aa" /></RadialGradientBrush>
     <SolidColorBrush x:Key="BzPrimaryButtonBrush" Color="#2b2118" />

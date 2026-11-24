@@ -135,13 +135,13 @@ public sealed class BzTopBar : UserControl
             FontWeight = FontWeight.Bold, FontSize = 28, LineHeight = 34, LetterSpacing = 1.2,
             Foreground = ShellRes.Brush("GiltBright"),
         };
-        var crumb = new TextBlock { Text = m.Breadcrumb, FontSize = 16, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 3), Foreground = ShellRes.Brush("TableText") };
+        var crumb = new TextBlock { Text = m.Breadcrumb, FontSize = 16, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 3), Foreground = ShellRes.Brush("TopBarText") };
         var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18, VerticalAlignment = VerticalAlignment.Center, Children = { mark, crumb } };
 
         var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 28, VerticalAlignment = VerticalAlignment.Center };
         if (m.LootLabel is not null) right.Children.Add(Counter(m.LootLabel, Coin(), m.Loot));
         if (m.EssenceLabel is not null) right.Children.Add(Counter(m.EssenceLabel, EssenceGem(), m.Essence));
-        right.Children.Add(new BzButton { Content = "Menu", Kind = ButtonKind.Ghost, Size = ButtonSize.Small, OnTable = true });
+        right.Children.Add(new BzButton { Content = "Menu", Kind = ButtonKind.Ghost, Size = ButtonSize.Small, OnTable = true, OnDark = true });
 
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(48, 0) };
         row.Children.Add(left);
@@ -151,7 +151,7 @@ public sealed class BzTopBar : UserControl
         Content = new Border
         {
             Background = ShellRes.Brush("TopBar"),
-            BorderBrush = ShellRes.Brush("ChromeLine"),
+            BorderBrush = ShellRes.Brush("TopBarLine"),
             BorderThickness = new Thickness(0, 0, 0, 1),
             Child = row,
         };
@@ -162,9 +162,9 @@ public sealed class BzTopBar : UserControl
         Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center,
         Children =
         {
-            new TextBlock { Text = label, FontSize = 17, Foreground = ShellRes.Brush("TableMuted"), VerticalAlignment = VerticalAlignment.Center },
+            new TextBlock { Text = label, FontSize = 17, Foreground = ShellRes.Brush("TopBarMuted"), VerticalAlignment = VerticalAlignment.Center },
             icon,
-            new TextBlock { Text = value.ToString(), FontSize = 17, FontWeight = FontWeight.Bold, Foreground = ShellRes.Brush("TableText"), VerticalAlignment = VerticalAlignment.Center },
+            new TextBlock { Text = value.ToString(), FontSize = 17, FontWeight = FontWeight.Bold, Foreground = ShellRes.Brush("TopBarText"), VerticalAlignment = VerticalAlignment.Center },
         },
     };
 
@@ -178,7 +178,7 @@ public sealed class BzTopBar : UserControl
     /// <summary>Essence: a cyan diamond, 18 px.</summary>
     private static Control EssenceGem() => new Polygon
     {
-        Width = 18, Height = 18, Fill = ShellRes.Brush("Lapis"), Stroke = ShellRes.Brush("TableMuted"), StrokeThickness = 1, VerticalAlignment = VerticalAlignment.Center,
+        Width = 18, Height = 18, Fill = ShellRes.Brush("Lapis"), Stroke = ShellRes.Brush("TopBarMuted"), StrokeThickness = 1, VerticalAlignment = VerticalAlignment.Center,
         Points = [new Point(9, 1.1), new Point(15.75, 9), new Point(9, 16.9), new Point(2.25, 9)],
     };
 }
@@ -202,11 +202,11 @@ public sealed class AppShell : UserControl
         var grid = new Grid
         {
             Width = LogicalWidth, Height = LogicalHeight,
-            Background = ShellRes.Brush("Screen"),
             RowDefinitions = new RowDefinitions($"{BzTopBar.BarHeight},*"),
             ColumnDefinitions = new ColumnDefinitions($"{BzPartyRail.RailWidth},*"),
         };
         _grid = grid;
+        grid.Children.Add(new LinenTable());
         _topBar = new BzTopBar(topBar);
         Grid.SetColumnSpan(_topBar, 2);
         grid.Children.Add(_topBar);
