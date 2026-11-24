@@ -41,6 +41,9 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
 
     public DungeonSnapshot? Snapshot => _client.Dungeon;
 
+    /// <summary>The player is in a campaign (M4.2): a level result goes back to the world map, not to a new sandbox level.</summary>
+    public bool Campaign { get; set; }
+
     // ------------------------------------------------------------------------------------------------ running
 
     private async Task Run(Func<Task> op)
@@ -227,13 +230,14 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
         _ = Run(async () =>
         {
             var result = await Send(q => new ContinueCmd(q));
-            if (result.Ok) await StartLevel();
+            if (result.Ok && !Campaign) await StartLevel();
         });
     }
 
     /// <summary>The result screen's "Next level": the level after this one with the same party. Levels 10, 14, 19, 24 and 30 get their final boss from the server.</summary>
     public void NextLevelClicked()
     {
+        if (Campaign) { ContinueClicked(); return; }
         if (Snapshot is not { Phase: "result", Result: { NextLevelExists: true } } snap || _running > 0) return;
         _level = snap.Level + 1;
         _final = false;
@@ -246,7 +250,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
 
     public void PrimaryClicked()
     {
-        if (Snapshot is { Phase: "result", Result: { End: "Completed", NextLevelExists: true } }) NextLevelClicked();
+        if (!Campaign && Snapshot is { Phase: "result", Result: { End: "Completed", NextLevelExists: true } }) NextLevelClicked();
         else ContinueClicked();
     }
 
@@ -397,6 +401,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
             ? $"Curing {r.PartyWounds} Wound{(r.PartyWounds == 1 ? "" : "s")} in town would cost {Math.Round(r.CureCost)}, plus the {Math.Round(r.VisitFee)} visit fee."
             : "The party has no Wounds to cure.";
         bool next = tone == ResultTone.Cleared && r.NextLevelExists;
+        if (Campaign) return new LevelResultScreenModel(tone, title, subtitle, rewards, heroes, text, note, null, "Back to the world map", $"{r.Dungeon} / Level result", (int)Math.Round(r.KeptLoot));
         return new LevelResultScreenModel(tone, title, subtitle, rewards, heroes, text, note, next ? "Back to the sandbox" : null, next ? "Next level" : "Back to the sandbox", $"{r.Dungeon} / Level result", (int)Math.Round(r.KeptLoot));
     }
 

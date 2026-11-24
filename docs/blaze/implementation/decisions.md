@@ -30,6 +30,7 @@ New questions found during a step are added at the end with the next free id. Id
 | D16 | Text and localization | M1.6 | integrated: English with a string table (M1.6) |
 | D17 | Doors in 16 × 16 combat rooms | M1.8, M2.6, M3.1 | integrated: wall ring with doors (M1.8, M2.6, M3.1) |
 | D18 | Classes of the heroes who join in the prologue | M5.4 | open |
+| D19 | Campaign rules M4.1 had to assume | M4.1, M4.2, M4.3 | open (defaults built, see below) |
 
 ## D1. Where M1 data comes from
 
@@ -203,3 +204,11 @@ Follows D9 (fixed order). The player creates the first hero (any of the nine cla
 fighter, mage, rogue, fighter, starting with the first hero. Open: are the joiners fixed classes, or fixed archetypes that fill
 what the player's hero leaves out (for example a mage player gets fighter, rogue, fighter)? Needed only for M5.4; re-run
 `--prologue` for the chosen rule.
+
+## D19. Campaign rules assumed in M4.1
+
+The docs do not say these; M4.1 took the first option of each so the mode machine could be built. Change any of them cheaply.
+
+- **Replaying levels.** A. Only the next level can be entered; a failed level is tried again, a cleared one is gone (built). B. Any cleared level in an open dungeon can be replayed for loot (needs a rule against farming).
+- **Visit fee when the party is broke.** A. The fee is capped at the loot the party has, so going home is never blocked (built). B. A party that cannot pay cannot enter town, which can strand it after a bad level.
+- **Menu from the town.** A. Opens the main menu and Continue returns to the world map (built). B. Returns to the town.

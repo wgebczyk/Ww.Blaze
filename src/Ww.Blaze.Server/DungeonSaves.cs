@@ -11,6 +11,7 @@ namespace Ww.Blaze.Server;
 public static class DungeonSaves
 {
     public const string DungeonMode = "dungeon";
+    public const string WorldMode = "world";
 
     /// <summary>The party and configuration that the specs stand for (derived every time; the numbers change when the balance does).</summary>
     public static (CreatureDefinition[] Party, DungeonConfig Config) Build(PartySpec party, LevelSpec level)
@@ -20,15 +21,19 @@ public static class DungeonSaves
         return (heroes, new DungeonConfig(level.Level, level.Rooms, FinalBoss: level.FinalBoss) { Rules = rules });
     }
 
-    public static DungeonState Start(PartySpec party, LevelSpec level, long seed)
+    public static DungeonState Start(PartySpec party, LevelSpec level, long seed, int[]? startWounds = null)
     {
         var (heroes, cfg) = Build(party, level);
-        return DungeonState.Start(heroes, cfg, seed);
+        return DungeonState.Start(heroes, cfg, seed, startWounds);
     }
 
     /// <summary>The save for the run's last checkpoint.</summary>
-    public static WorldSave Capture(DungeonState state, PartySpec party, LevelSpec level) =>
-        new(SaveMigrations.CurrentVersion, CatalogBuilder.Build().Version, DungeonMode, party, level, state.Checkpoint);
+    public static WorldSave Capture(DungeonState state, PartySpec party, LevelSpec level, CampaignState? campaign = null) =>
+        new(SaveMigrations.CurrentVersion, CatalogBuilder.Build().Version, DungeonMode, party, level, state.Checkpoint, campaign);
+
+    /// <summary>The save for a campaign standing on the world map (or in the town): no level in progress.</summary>
+    public static WorldSave CaptureWorld(PartySpec party, CampaignState campaign) =>
+        new(SaveMigrations.CurrentVersion, CatalogBuilder.Build().Version, WorldMode, party, new LevelSpec(Math.Min(campaign.NextLevel, CampaignState.LastLevel)), null, campaign);
 
     /// <summary>Writes the run's last checkpoint if it is newer than the stored one.</summary>
     public static bool Checkpoint(ISaveStore store, string playerId, DungeonState state, PartySpec party, LevelSpec level)

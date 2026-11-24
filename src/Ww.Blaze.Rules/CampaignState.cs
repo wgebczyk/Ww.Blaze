@@ -1,0 +1,148 @@
+using Ww.Blaze.Content;
+
+namespace Ww.Blaze.Rules;
+
+/// <summary>The screens of the game as a server-side state machine (architecture 6.2). The hero sheet is an overlay in every mode, not a mode. Level up and new hero join in M5.</summary>
+public enum GameMode { Menu, World, Dungeon, Combat, LevelResult, Town, Temple, PartyHall, Forge, Stash }
+
+/// <summary>How a level ended, as the campaign needs it (from the dungeon state's figures).</summary>
+/// <param name="Completed">The boss fell. A level the party left or fell in is not completed.</param>
+/// <param name="KeptLoot">What the party keeps: all of it when completed, half otherwise (dungeon-runs.md 11.3).</param>
+/// <param name="Wounds">Each hero's Wounds after the level (the starting Wounds plus the new ones).</param>
+public sealed record LevelOutcome(int Level, bool Completed, double KeptLoot, int[] Wounds);
+
+/// <summary>
+/// What the campaign remembers between levels (plan M4.1): how far the party has come, the money, the Wounds and the screen it is on.
+/// Immutable; <see cref="CampaignMachine"/> makes the next one. Hero HP is not here: it is restored between levels.
+/// </summary>
+/// <param name="HighestCleared">The highest level completed (0 at the start). The next level to play is one more.</param>
+/// <param name="Wounds">One entry per hero, 0 to 3.</param>
+/// <param name="Level">The level being played (Dungeon, Combat, LevelResult); 0 elsewhere.</param>
+/// <param name="VisitFeePaid">The fee of the current town visit is paid (town and its screens).</param>
+public sealed record CampaignState(GameMode Mode, int HighestCleared, double Loot, double Essence, int[] Wounds, int Level = 0, bool VisitFeePaid = false)
+{
+    public const int LastLevel = 30;
+    public const int MaxWounds = 3;
+
+    /// <summary>A new world: the party at level 1 in the prologue, standing in the world map.</summary>
+    public static CampaignState New(int heroes) => new(GameMode.World, 0, 0, 0, new int[heroes]);
+
+    public int NextLevel => HighestCleared + 1;
+    public bool Finished => HighestCleared >= LastLevel;
+
+    /// <summary>A dungeon opens when the final boss before it has fallen; the prologue is open from the start (dungeon-runs.md 11.1).</summary>
+    public bool DungeonOpen(string dungeonId)
+    {
+        int i = ContentIds.Dungeons.ToList().FindIndex(d => d.Id == dungeonId);
+        if (i < 0) return false;
+        return i == 0 || HighestCleared >= ContentIds.Dungeons[i - 1].LastLevel;
+    }
+
+    /// <summary>The levels the party may enter now: only the next one, and only when its dungeon is open (it always is: the next level follows the last one cleared).</summary>
+    public bool CanEnter(int level) => level == NextLevel && level <= LastLevel && DungeonOpen(ContentIds.DungeonOfLevel(level).Id);
+
+    public int TotalWounds => Wounds.Sum();
+}
+
+/// <summary>What happened to a command: the new state, or why not.</summary>
+public sealed record CampaignStep(CampaignState State, CampaignRefusal Refusal = CampaignRefusal.None, bool Checkpoint = false)
+{
+    public bool Ok => Refusal == CampaignRefusal.None;
+}
+
+public enum CampaignRefusal { None, WrongMode, LevelNotAvailable, BadOutcome, UnknownScreen }
+
+/// <summary>
+/// Every legal move between modes, and nothing else (architecture 6.2: the client cannot skip a mode). A refused command returns the state unchanged.
+/// Checkpoints (architecture 6.3) are asked for on entering the town and when a level ends; the dungeon's own checkpoints stay in <see cref="DungeonState"/>.
+/// <code>
+/// Menu ⇄ World ⇄ Town ⇄ { Temple, PartyHall, Forge, Stash }          (Menu from World or Town)
+/// World → Dungeon ⇄ Combat → LevelResult → World
+/// </code>
+/// </summary>
+public static class CampaignMachine
+{
+    private static readonly IReadOnlyDictionary<GameMode, GameMode[]> Edges = new Dictionary<GameMode, GameMode[]>
+    {
+        [GameMode.Menu] = [GameMode.World],
+        [GameMode.World] = [GameMode.Menu, GameMode.Dungeon, GameMode.Town],
+        [GameMode.Dungeon] = [GameMode.Combat, GameMode.LevelResult],
+        [GameMode.Combat] = [GameMode.Dungeon, GameMode.LevelResult],
+        [GameMode.LevelResult] = [GameMode.World],
+        [GameMode.Town] = [GameMode.World, GameMode.Menu, GameMode.Temple, GameMode.PartyHall, GameMode.Forge, GameMode.Stash],
+        [GameMode.Temple] = [GameMode.Town],
+        [GameMode.PartyHall] = [GameMode.Town],
+        [GameMode.Forge] = [GameMode.Town],
+        [GameMode.Stash] = [GameMode.Town],
+    };
+
+    /// <summary>Is the move from one mode to another one of the legal edges?</summary>
+    public static bool IsLegal(GameMode from, GameMode to) => Edges[from].Contains(to);
+
+    /// <summary>The visit fee: the factor times the level-typical creature cost of the level the party is at (boss-and-town.md 3.2, factor 1.5 by default).</summary>
+    public static double VisitFee(int level, double factor = 1.5) => factor * Baseline.Cost(Math.Max(1, level));
+
+    private static CampaignStep Refuse(CampaignState s, CampaignRefusal why) => new(s, why);
+
+    private static CampaignStep Go(CampaignState s, GameMode to, CampaignState next, bool checkpoint = false) =>
+        IsLegal(s.Mode, to) ? new(next with { Mode = to }, CampaignRefusal.None, checkpoint) : Refuse(s, CampaignRefusal.WrongMode);
+
+    /// <summary>The world map to the main menu (also from the town).</summary>
+    public static CampaignStep OpenMenu(CampaignState s) => Go(s, GameMode.Menu, s with { VisitFeePaid = false });
+
+    /// <summary>The main menu back to the world map (Continue or New game).</summary>
+    public static CampaignStep CloseMenu(CampaignState s) => Go(s, GameMode.World, s);
+
+    /// <summary>World map to a dungeon level. Only the next level of an open dungeon.</summary>
+    public static CampaignStep EnterLevel(CampaignState s, int level)
+    {
+        if (s.Mode != GameMode.World) return Refuse(s, CampaignRefusal.WrongMode);
+        if (!s.CanEnter(level)) return Refuse(s, CampaignRefusal.LevelNotAvailable);
+        return Go(s, GameMode.Dungeon, s with { Level = level });
+    }
+
+    /// <summary>Dungeon map to a fight (a room, or the boss).</summary>
+    public static CampaignStep StartFight(CampaignState s) => Go(s, GameMode.Combat, s);
+
+    /// <summary>A fight won with the level still going: back to the map.</summary>
+    public static CampaignStep EndFight(CampaignState s) => Go(s, GameMode.Dungeon, s);
+
+    /// <summary>The level ended (boss fell, party fell, party left, nobody can go on), from the map or from the last fight. The result screen follows; nothing is applied until Continue.</summary>
+    public static CampaignStep EndLevel(CampaignState s) => Go(s, GameMode.LevelResult, s, checkpoint: true);
+
+    /// <summary>Continue on the result screen: the outcome is applied (loot kept, Wounds carried, progress if completed) and the world map shows.</summary>
+    public static CampaignStep Continue(CampaignState s, LevelOutcome outcome)
+    {
+        if (s.Mode != GameMode.LevelResult) return Refuse(s, CampaignRefusal.WrongMode);
+        if (outcome.Level != s.Level || outcome.Wounds.Length != s.Wounds.Length || outcome.KeptLoot < 0
+            || outcome.Wounds.Any(w => w is < 0 or > CampaignState.MaxWounds)) return Refuse(s, CampaignRefusal.BadOutcome);
+        var next = s with
+        {
+            Level = 0,
+            Loot = s.Loot + outcome.KeptLoot,
+            Wounds = [.. outcome.Wounds],
+            HighestCleared = outcome.Completed ? Math.Max(s.HighestCleared, outcome.Level) : s.HighestCleared,
+        };
+        return Go(s, GameMode.World, next, checkpoint: true);
+    }
+
+    /// <summary>World map to the town. The visit fee is paid on arrival, as far as the party's loot reaches (a broke party must still be able to come home: the fee never blocks the way).</summary>
+    public static CampaignStep EnterTown(CampaignState s, double fee)
+    {
+        if (fee < 0) return Refuse(s, CampaignRefusal.BadOutcome);
+        double paid = Math.Min(fee, s.Loot);
+        return Go(s, GameMode.Town, s with { Loot = s.Loot - paid, VisitFeePaid = true }, checkpoint: true);
+    }
+
+    /// <summary>Town to the world map.</summary>
+    public static CampaignStep LeaveTown(CampaignState s) => Go(s, GameMode.World, s with { VisitFeePaid = false }, checkpoint: true);
+
+    /// <summary>Town to one of its screens (temple, party hall, forge, stash), or back to the town from it.</summary>
+    public static CampaignStep OpenTownScreen(CampaignState s, GameMode screen)
+    {
+        if (screen is not (GameMode.Temple or GameMode.PartyHall or GameMode.Forge or GameMode.Stash)) return Refuse(s, CampaignRefusal.UnknownScreen);
+        return Go(s, screen, s);
+    }
+
+    public static CampaignStep CloseTownScreen(CampaignState s) => Go(s, GameMode.Town, s);
+}

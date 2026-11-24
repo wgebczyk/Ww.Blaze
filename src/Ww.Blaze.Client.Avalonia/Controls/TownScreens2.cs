@@ -45,58 +45,75 @@ internal static class TownParts
     }
 }
 
-/// <summary>The route lines of the world map: a bright ink trail on the open road, faint dashed trails to locked dungeons, a river.</summary>
+/// <summary>The route lines of the world map: a bright ink trail on the open road, faint dashed trails to locked dungeons, a river. <see cref="OpenTrails"/> has one flag per trail, town to the first dungeon first.</summary>
 internal sealed class WorldRoutes : Control
 {
+    private static readonly string[] Trails =
+    [
+        "M120 300 Q250 210 340 180",
+        "M340 180 Q470 225 560 330",
+        "M560 330 Q510 385 420 500",
+        "M420 500 Q570 500 680 560",
+        "M680 560 Q745 345 770 190",
+    ];
+
+    public IReadOnlyList<bool> OpenTrails { get; init; } = [true, false, false, false, false];
+
     protected override Size MeasureOverride(Size available) => new(860, 660);
 
     public override void Render(DrawingContext ctx)
     {
-        void Trail(string d, bool open)
-        {
-            var pen = open ? new Pen(CardUi.Res("Ink"), 3, lineCap: PenLineCap.Round) : new Pen(CardUi.Res("InkFaint"), 2, new DashStyle([3, 3], 0), PenLineCap.Round);
-            ctx.DrawGeometry(null, pen, Geometry.Parse(d));
-        }
         ctx.DrawGeometry(null, new Pen(new SolidColorBrush(Color.Parse("#2f4a7a"), 0.35), 6, lineCap: PenLineCap.Round), Geometry.Parse("M20 600 C120 560 180 620 260 590 S380 640 460 610"));
-        Trail("M120 300 Q250 210 340 180", true);
-        Trail("M340 180 Q470 225 560 330", false);
-        Trail("M560 330 Q510 385 420 500", false);
-        Trail("M420 500 Q570 500 680 560", false);
-        Trail("M680 560 Q745 345 770 190", false);
+        for (int i = 0; i < Trails.Length; i++)
+        {
+            bool open = i < OpenTrails.Count && OpenTrails[i];
+            var pen = open ? new Pen(CardUi.Res("Ink"), 3, lineCap: PenLineCap.Round) : new Pen(CardUi.Res("InkFaint"), 2, new DashStyle([3, 3], 0), PenLineCap.Round);
+            ctx.DrawGeometry(null, pen, Geometry.Parse(Trails[i]));
+        }
     }
 }
 
+/// <summary>What the player can do on the world map (M4.2). The control raises these and knows nothing else; the live presenter implements them.</summary>
+public interface IWorldActions
+{
+    /// <summary>The primary button: enter the next level.</summary>
+    void EnterLevelClicked();
+
+    /// <summary>Go to town first (the town comes with M4.3).</summary>
+    void TownClicked();
+}
+
 /// <summary>The world map (kit screen "World map"): a Level 2 map of medallions joined by trails, and the dungeon panel with progress, facts,
-/// the Wounds warning and Enter level as the one primary. Mock content.</summary>
+/// the Wounds warning and Enter level as the one primary. Built from a <see cref="WorldScreenModel"/>; the parameterless form shows the mock content.</summary>
 public sealed class BzWorldMap : UserControl
 {
-    public BzWorldMap()
+    private static readonly (double X, double Y)[] Spots = [(120, 300), (340, 180), (560, 330), (420, 500), (680, 560), (770, 190)];
+    private const string Castle = "M4 20 V9 H7 V6 H10 V9 H14 V6 H17 V9 H20 V20 Z M10 20 V14 H14 V20";
+    private const string Peak = "M3 19 L9 7 L13 14 L16 10 L21 19 Z";
+
+    public BzWorldMap() : this(MockWorld.Model, null) { }
+
+    public BzWorldMap(WorldScreenModel m, IWorldActions? actions)
     {
         var canvas = new Canvas { Width = 860, Height = 660 };
-        canvas.Children.Add(new WorldRoutes());
-        void Node(double cx, double cy, string name, string voice, string icon, bool current, bool locked)
+        canvas.Children.Add(new WorldRoutes { OpenTrails = m.Nodes.Skip(1).Select(n => n.State != WorldNodeState.Locked).ToArray() });
+        for (int i = 0; i < m.Nodes.Count && i < Spots.Length; i++)
         {
+            var n = m.Nodes[i];
+            bool current = n.State == WorldNodeState.Current, locked = n.State == WorldNodeState.Locked;
             var box = new StackPanel
             {
                 Width = 160, Spacing = 4, Opacity = locked ? 0.7 : 1,
                 Children =
                 {
-                    new BzMedallion { Diameter = 56, Icon = Geometry.Parse(icon), IconBrush = CardUi.Res(current ? "GiltInk" : "Ink"), HorizontalAlignment = HorizontalAlignment.Center },
-                    CardUi.Text(name, 16, 20, null, current ? FontWeight.Bold : FontWeight.Normal, title: true).WithCentered(),
-                    CardUi.Text(voice, 13, 16, CardUi.Res("InkSoft"), style: FontStyle.Italic).WithCentered(),
+                    new BzMedallion { Diameter = 56, Icon = Geometry.Parse(i == 0 ? Castle : Peak), IconBrush = CardUi.Res(current ? "GiltInk" : "Ink"), HorizontalAlignment = HorizontalAlignment.Center },
+                    CardUi.Text(n.Name, 16, 20, null, current ? FontWeight.Bold : FontWeight.Normal, title: true).WithCentered(),
+                    CardUi.Text(n.Voice, 13, 16, CardUi.Res("InkSoft"), style: FontStyle.Italic).WithCentered(),
                 },
             };
-            Canvas.SetLeft(box, cx - 80); Canvas.SetTop(box, cy - 28);
+            Canvas.SetLeft(box, Spots[i].X - 80); Canvas.SetTop(box, Spots[i].Y - 28);
             canvas.Children.Add(box);
         }
-        const string Castle = "M4 20 V9 H7 V6 H10 V9 H14 V6 H17 V9 H20 V20 Z M10 20 V14 H14 V20";
-        const string Peak = "M3 19 L9 7 L13 14 L16 10 L21 19 Z";
-        Node(120, 300, "Town", "temple, forge, party hall", Castle, false, false);
-        Node(340, 180, "Cinder Vault", "levels 6 to 10, 4 cleared", Peak, true, false);
-        Node(560, 330, "Hollow Mine", "levels 11 to 14, locked", Peak, false, true);
-        Node(420, 500, "Drowned Crypt", "levels 15 to 19, locked", Peak, false, true);
-        Node(680, 560, "Glass Spire", "levels 20 to 24, locked", Peak, false, true);
-        Node(770, 190, "Ember Throne", "levels 25 to 30, locked", Peak, false, true);
 
         var legend = new StackPanel
         {
@@ -105,42 +122,55 @@ public sealed class BzWorldMap : UserControl
         };
         var map = new BzFrame { Level = 2, Width = 896, Padding = new Thickness(7, 6), Content = new StackPanel { Children = { canvas, legend } } };
 
-        var segs = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-        for (var i = 0; i < 5; i++)
-            segs.Children.Add(new Border { Width = 118, Height = 8, BorderBrush = CardUi.Res(i == 4 ? "GiltInk" : "Ink"), BorderThickness = new Thickness(1), Background = i < 4 ? CardUi.Res("Verdigris") : Brushes.Transparent });
-
-        var details = new BzFrame
+        var p = m.Panel;
+        var segs = new Grid { ColumnSpacing = 4 };
+        for (var i = 0; i < p.Levels; i++)
         {
-            Level = 2, Padding = new Thickness(21, 17),
-            Content = new StackPanel
+            segs.ColumnDefinitions.Add(new ColumnDefinition(1, GridUnitType.Star));
+            segs.Children.Add(CardUi.Place(new Border
             {
-                Spacing = 12,
-                Children =
-                {
-                    CardUi.Caps("Dungeon 1 of 5 · levels 6 to 10"),
-                    Parts.Title("Cinder Vault", 30),
-                    new StackPanel { Spacing = 6, Children = { CardUi.Caps("Progress"), segs, CardUi.Text("Level 5 is next, and it ends in the final boss.", 15, 20) } },
-                    new StackPanel { Children = { Parts.Kv("Rooms on this level", "10"), Parts.Kv("Boss door opens after", "6 rooms"), Parts.Kv("Surge pool on entry", "20"), Parts.Kv("Loot if the level fails", "half kept") } },
-                    Patterns.Detail("Clear 6 rooms to open the way to the boss. You may clear more rooms for loot, but every fight costs surges and risks Wounds. You keep half the loot of the rooms you cleared if the level fails; the boss reward is paid only for a boss you defeat. Essence follows the same rule."),
-                    new Border
-                    {
-                        Background = new SolidColorBrush(Color.Parse("#9e2a1f"), 0.09), Padding = new Thickness(12, 8),
-                        Child = CardUi.Text("3 Wounds in the party. Full HP for the final boss is worth a trip to the temple.", 14, 19, null, wrap: true),
-                    },
-                    new BzButton { Content = "Enter level 5", Kind = ButtonKind.Primary, HorizontalAlignment = HorizontalAlignment.Stretch },
-                    new StackPanel
-                    {
-                        Spacing = 4,
-                        Children = { new BzButton { Content = "Go to town first", HorizontalAlignment = HorizontalAlignment.Left }, Patterns.Detail("A visit costs 54 loot, plus 18 for each Wound cured. The fee is paid when you arrive. Wounds you do not cure keep your maximum HP lower.") },
-                    },
-                },
+                Height = 8, BorderThickness = new Thickness(1),
+                BorderBrush = CardUi.Res(i == p.Cleared ? "GiltInk" : "Ink"), Background = i < p.Cleared ? CardUi.Res("Verdigris") : Brushes.Transparent,
+            }, i));
+        }
+
+        var stack = new StackPanel
+        {
+            Spacing = 12,
+            Children =
+            {
+                CardUi.Caps(p.Eyebrow),
+                Parts.Title(p.Title, 30),
+                new StackPanel { Spacing = 6, Children = { CardUi.Caps("Progress"), segs, CardUi.Text(p.ProgressText, 15, 20) } },
+                new StackPanel { Children = { Parts.Kv("Rooms on this level", p.Rooms), Parts.Kv("Boss door opens after", p.BossDoor), Parts.Kv("Surge pool on entry", p.Pool), Parts.Kv("Loot if the level fails", "half kept") } },
+                Patterns.Detail("Clear " + p.BossDoor + " to open the way to the boss. You may clear more rooms for loot, but every fight costs surges and risks Wounds. You keep half the loot of the rooms you cleared if the level fails; the boss reward is paid only for a boss you defeat. Essence follows the same rule."),
             },
         };
+        if (p.Warning is { } warn)
+            stack.Children.Add(new Border
+            {
+                Background = new SolidColorBrush(Color.Parse("#9e2a1f"), 0.09), Padding = new Thickness(12, 8),
+                Child = CardUi.Text(warn, 14, 19, null, wrap: true),
+            });
+        Enter = new BzButton { Content = p.EnterLabel, Kind = ButtonKind.Primary, HorizontalAlignment = HorizontalAlignment.Stretch, IsEnabled = p.CanEnter };
+        Town = new BzButton { Content = "Go to town first", HorizontalAlignment = HorizontalAlignment.Left, IsEnabled = p.CanGoToTown };
+        if (actions is not null)
+        {
+            Enter.Click += (_, _) => actions.EnterLevelClicked();
+            Town.Click += (_, _) => actions.TownClicked();
+        }
+        stack.Children.Add(Enter);
+        stack.Children.Add(new StackPanel { Spacing = 4, Children = { Town, Patterns.Detail(p.TownText) } });
+
+        var details = new BzFrame { Level = 2, Padding = new Thickness(21, 17), Content = stack };
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 16, Margin = new Thickness(20, 16) };
         row.Children.Add(map);
         row.Children.Add(CardUi.Place(details, 1));
         Content = row;
     }
+
+    public BzButton Enter { get; }
+    public BzButton Town { get; }
 }
 
 /// <summary>The Forge (kit screen "Town · Forge"): stash, the list of runes to forge by category, and the selected rune with its price

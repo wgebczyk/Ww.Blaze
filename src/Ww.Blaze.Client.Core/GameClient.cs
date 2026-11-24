@@ -19,7 +19,7 @@ public sealed class ServerRefusedException(Refused refusal) : Exception($"{refus
 /// complete the <see cref="RequestAsync"/> that asked. Because the server numbers every message and the socket keeps order, when a reply arrives every event
 /// sent before it is already queued: pump the player after a reply and the state is up to date.
 /// </summary>
-public enum ClientScreen { None, Dungeon, Combat, Result }
+public enum ClientScreen { None, Dungeon, Combat, Result, World }
 
 public sealed class GameClient : IAsyncDisposable
 {
@@ -46,6 +46,12 @@ public sealed class GameClient : IAsyncDisposable
 
     /// <summary>The latest dungeon snapshot (the map, surges, heroes between fights, the level result); null outside a level. M3.5 builds the Dungeon screen on it.</summary>
     public DungeonSnapshot? Dungeon { get; private set; }
+
+    /// <summary>The latest world map snapshot (M4.2); null until the server has put the player on the world map. Kept after the player goes into a level: a client that has seen one is in a campaign.</summary>
+    public WorldSnapshot? World { get; private set; }
+
+    /// <summary>A world snapshot arrived (also after a reconnect).</summary>
+    public event Action<WorldSnapshot>? WorldChanged;
 
     /// <summary>A dungeon snapshot arrived (also after a reconnect).</summary>
     public event Action<DungeonSnapshot>? DungeonChanged;
@@ -189,6 +195,12 @@ public sealed class GameClient : IAsyncDisposable
                 SetScreen(d.Phase == "result" ? ClientScreen.Result : ClientScreen.Dungeon);
                 DungeonChanged?.Invoke(d);
                 Complete(d.ReplyTo, d);
+                break;
+            case WorldSnapshot w:
+                World = w;
+                SetScreen(ClientScreen.World);
+                WorldChanged?.Invoke(w);
+                Complete(w.ReplyTo, w);
                 break;
             case Welcome w:
                 if (w.Mode == "menu") SetScreen(ClientScreen.None);

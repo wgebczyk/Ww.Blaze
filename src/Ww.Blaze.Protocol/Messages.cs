@@ -21,6 +21,8 @@ public readonly record struct Square(int X, int Y);
 [JsonDerivedType(typeof(Hello), "hello")]
 [JsonDerivedType(typeof(StartSandboxEncounter), "startSandboxEncounter")]
 [JsonDerivedType(typeof(StartSandboxLevel), "startSandboxLevel")]
+[JsonDerivedType(typeof(StartSandboxCampaign), "startSandboxCampaign")]
+[JsonDerivedType(typeof(EnterLevelCmd), "enterLevel")]
 [JsonDerivedType(typeof(MoveToRoomCmd), "moveToRoom")]
 [JsonDerivedType(typeof(EnterBossCmd), "enterBoss")]
 [JsonDerivedType(typeof(SpendSurgesCmd), "spendSurges")]
@@ -49,6 +51,15 @@ public sealed record StartSandboxEncounter(long Seq, int Level, string PartyPres
 /// <summary>Development only (decision D12): starts a whole dungeon level for testing (M3.4). <paramref name="Seed"/> fixes the map and every roll; <paramref name="Rooms"/> is the number of fight rooms (8 to 12 by the rules).
 /// The server answers with a <see cref="DungeonSnapshot"/>.</summary>
 public sealed record StartSandboxLevel(long Seq, int Level, string PartyPreset, long Seed, int Rooms = 10, bool FinalBoss = false) : ClientMessage(Seq);
+
+/// <summary>Development only (decision D12): starts a campaign for testing (M4.2): the preset party standing on the world map with <paramref name="HighestCleared"/> levels behind it (the
+/// dungeons before it are open) and <paramref name="Loot"/> in hand. The server answers with a <see cref="WorldSnapshot"/>.</summary>
+public sealed record StartSandboxCampaign(long Seq, string PartyPreset, int HighestCleared = 5, double Loot = 0) : ClientMessage(Seq);
+
+// ---- world commands: on the world map. Answered by CommandResult, then a DungeonSnapshot.
+
+/// <summary>Enter a dungeon level from the world map. Only the next level of an open dungeon is allowed (refusal <c>LevelNotAvailable</c>).</summary>
+public sealed record EnterLevelCmd(long Seq, int Level) : ClientMessage(Seq);
 
 // ---- dungeon commands: between fights, on the map. Answered by CommandResult, then a fresh DungeonSnapshot (or a CombatSnapshot when a fight starts).
 
@@ -105,6 +116,7 @@ public sealed record BossWarningQuery(long Seq) : ClientMessage(Seq);
 [JsonDerivedType(typeof(Welcome), "welcome")]
 [JsonDerivedType(typeof(CombatSnapshot), "combatSnapshot")]
 [JsonDerivedType(typeof(DungeonSnapshot), "dungeonSnapshot")]
+[JsonDerivedType(typeof(WorldSnapshot), "worldSnapshot")]
 [JsonDerivedType(typeof(CommandResult), "commandResult")]
 [JsonDerivedType(typeof(Refused), "refused")]
 [JsonDerivedType(typeof(MovePreviewReply), "movePreview")]
@@ -173,6 +185,15 @@ public sealed record CombatSnapshot(long Seq, long ReplyTo, MapDto Map, string E
 /// </summary>
 public sealed record DungeonSnapshot(long Seq, long ReplyTo, string Phase, int Level, bool FinalBoss, DungeonMapDto Map, string Here, int Pool, int PoolMax, int FreeSurges,
     double Loot, double LootAtStake, int RoomsCleared, int BossDoorNeeded, bool BossDoorOpen, IReadOnlyList<HeroStateDto> Heroes, LevelResultDto? Result) : ServerMessage(Seq);
+
+// ---- the snapshot (world mode, M4.2)
+
+/// <summary>
+/// The world map: the five dungeons after the prologue (plus the prologue), the party's Wounds and what a trip costs. <paramref name="NextLevel"/> is the level "Enter" starts (0 when the campaign is
+/// finished). <paramref name="Dungeons"/> are in order; exactly one is the current one (the one holding the next level), unless the campaign is finished.
+/// </summary>
+public sealed record WorldSnapshot(long Seq, long ReplyTo, int HighestCleared, int NextLevel, bool Finished, double Loot, double Essence, IReadOnlyList<WorldDungeonDto> Dungeons,
+    IReadOnlyList<HeroWoundsDto> Heroes, int Rooms, int BossDoorNeeded, int PoolOnEntry, double VisitFee, double CureCost, bool NextIsFinalBoss) : ServerMessage(Seq);
 
 // ---- events: ordered facts for the animation and the combat log (architecture 7.4). Creatures are unit ids.
 

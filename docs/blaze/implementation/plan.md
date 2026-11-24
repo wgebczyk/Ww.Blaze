@@ -265,10 +265,10 @@ balance surprises are recorded. *Done when:* the user accepts M2.
 | M3.2 | Dungeon state machine in Rules | done 2026-11-21 |
 | M3.3 | Persistence: SQLite, checkpoints, stored combat logs | done 2026-11-21 |
 | M3.4 | Protocol and server modes for the dungeon | done 2026-11-21 |
-| M3.5 | Dungeon screen live | built 2026-11-21 (user play pending, see P36) |
+| M3.5 | Dungeon screen live | done 2026-11-21 (accepted with M3 on 2026-11-24, see P36) |
 | M3.6 | Gate boss warning | done 2026-11-21 (canvas 1795285128-4b94); compared by look with the board, see P37 |
 | M3.7 | Level result: cleared and failed | done 2026-11-21 (canvas 1795285128-4b94); compared by look with the boards, see P38 |
-| M3.8 | End-to-end and milestone review | built 2026-11-21 (user play-through and acceptance pending, see P39) |
+| M3.8 | End-to-end and milestone review | done 2026-11-24 (M3 accepted by the user, see P39) |
 
 **M3.1 Level generator.** A room graph of 8–12 rooms laid out for the map (problem P7: the simulator level is a list of rooms
 with no layout), the start stairs, the boss room behind a door that opens after 6 cleared rooms, at least 6 fights on every path
@@ -310,8 +310,8 @@ accepts M3.
 
 | Step | Title | Status |
 |---|---|---|
-| M4.1 | Campaign state: world, dungeons, levels, money | todo |
-| M4.2 | World map | todo |
+| M4.1 | Campaign state: world, dungeons, levels, money | built 2026-11-24 in Rules (server and protocol wiring come with M4.2 and M4.3, see P40) |
+| M4.2 | World map | built 2026-11-24 (compared by look with the kit mock; user play pending, see P41) |
 | M4.3 | Town and temple | todo |
 | M4.4 | Equipment and runes in Rules | todo |
 | M4.5 | Hero sheet overlay | todo |
@@ -422,3 +422,6 @@ it is, then design and build it, or drop it), full combat-log popup (architectur
 | 2026-11-21 | M3.6 done: gate-boss warning (`BzGateBoss`, `BossWarningQuery` / `BossWarningReply`, `EnterBossCmd.Confirmed`, refusal `BossWarning`); shown before a final boss only; the boss shows twice on the initiative bar (problems.md P37). |
 | 2026-11-21 | M3.7 done: level result screens (`BzLevelResult`: cleared in gold, failed in Danger, a left level in gold), no party rail, live numbers from the dungeon snapshot (loot split, boss reward, per-hero new Wounds, cure estimate and visit fee); next step until M4 and M5: Next level or Back to the sandbox. Levels 10, 14, 19, 24 and 30 now always get a final boss in the sandbox (problems.md P38). |
 | 2026-11-21 | M3.8 built: `HeadlessLevelPlayer` plays whole levels over the socket (fog-honest map walk, surges, greedy fights, gate warning, result); end-to-end tests incl. a server stopped and started again mid-level; milestone review written (problems.md P39). Acceptance of M3 waits for the user's play-through. |
+| 2026-11-24 | M3 accepted by the user (M3.5 and M3.8 done). |
+| 2026-11-24 | M4.1 built: `CampaignState`, `CampaignMachine` and `GameMode` in Rules (modes Menu, World, Dungeon, Combat, LevelResult, Town, Temple, PartyHall, Forge, Stash; checkpoints on town entry and level end), `WorldSave.Campaign`; 13 tests over every pair of modes (problems.md P40). |
+| 2026-11-24 | M4.2 built: `WorldSnapshot`, `StartSandboxCampaign`, `EnterLevelCmd`; the session holds a `CampaignState` (world mode, level result leads back to the world map, saved in `WorldSave.Campaign`, resumed on connect); the live world map (`WorldPresenter`, `LiveWorldView`, `BzWorldMap` fed by a model). Town button disabled until M4.3 (problems.md P41). |

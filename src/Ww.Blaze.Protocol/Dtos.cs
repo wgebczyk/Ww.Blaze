@@ -85,3 +85,11 @@ public sealed record HeroStateDto(int Id, string DefinitionId, string Name, int 
 public sealed record LevelResultDto(string End, double Loot, double KeptLoot, int RoomsCleared, int WoundsGained, int Downs, double CureCost,
     double RoomLoot = 0, double BossReward = 0, double BossRewardFactor = 3, double VisitFee = 0, int WoundCap = 3, string Dungeon = "", int LevelInDungeon = 1, int LevelsInDungeon = 1,
     string? FellIn = null, bool FinalBoss = false, bool NextLevelExists = true, int PartyWounds = 0);
+
+// ---- the world map (M4.2)
+
+/// <summary><paramref name="State"/>: "done" (every level cleared), "current" (holds the next level), "open" (reachable, but the next level is elsewhere: not produced while only the next level can be entered) or "locked"
+/// (the final boss before it has not fallen). <paramref name="Cleared"/> counts the levels of this dungeon the party has cleared.</summary>
+public sealed record WorldDungeonDto(string Id, string Name, string Flavour, int FirstLevel, int LastLevel, string State, int Cleared);
+
+public sealed record HeroWoundsDto(int Id, string DefinitionId, string Name, int Wounds);

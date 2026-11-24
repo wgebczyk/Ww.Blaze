@@ -123,6 +123,27 @@ public static class Wire
             d.Pool, d.PoolMax, d.FreeSurges, d.Loot, d.LootAtStake, d.RoomsCleared, d.Config.BossDoorAfter, d.BossDoorOpen, heroes, result);
     }
 
+    // ------------------------------------------------------------------ the world map (M4.2)
+
+    /// <summary>The world map for a campaign: the dungeons with their state, the party's Wounds, and what the next level and a town visit cost.</summary>
+    public static P.WorldSnapshot World(R.CampaignState c, PartySpec party, long seq, long replyTo)
+    {
+        int next = c.Finished ? R.CampaignState.LastLevel : c.NextLevel;
+        var spec = new LevelSpec(next, FinalBoss: ContentIds.HasFinalBoss(next));
+        var (heroes, cfg) = DungeonSaves.Build(party, spec);
+        var dungeons = ContentIds.Dungeons.Where(d => d.Id != "undercroft").Select(d =>   // the prologue is played before the world map exists (M5.4)
+        {
+            int levels = d.LastLevel - d.FirstLevel + 1;
+            int cleared = Math.Clamp(c.HighestCleared - d.FirstLevel + 1, 0, levels);
+            string state = cleared == levels ? "done" : !c.Finished && c.NextLevel >= d.FirstLevel && c.NextLevel <= d.LastLevel ? "current" : c.DungeonOpen(d.Id) ? "open" : "locked";
+            var (name, flavour) = ContentNames.Dungeons[d.Id];
+            return new P.WorldDungeonDto(d.Id, name, flavour, d.FirstLevel, d.LastLevel, state, cleared);
+        }).ToArray();
+        var wounds = heroes.Select((h, i) => new P.HeroWoundsDto(i, h.Id, h.Name, c.Wounds[i])).ToArray();
+        return new P.WorldSnapshot(seq, replyTo, c.HighestCleared, c.Finished ? 0 : c.NextLevel, c.Finished, c.Loot, c.Essence, dungeons, wounds, cfg.Rooms, cfg.BossDoorAfter,
+            R.DungeonRun.PoolSize(cfg, heroes.Length), R.CampaignMachine.VisitFee(next), R.DungeonRun.CureCost(cfg, c.TotalWounds), !c.Finished && cfg.FinalBoss);
+    }
+
     /// <summary>The gate warning's facts (M3.6), from the boss the party is about to meet. Names come from the content's name table.</summary>
     public static P.BossWarningReply BossWarning(R.DungeonState d, long seq, long replyTo)
     {

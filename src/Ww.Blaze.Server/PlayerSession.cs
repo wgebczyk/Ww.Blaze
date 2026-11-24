@@ -35,6 +35,7 @@ public sealed class PlayerSession
     private R.DungeonState? _dungeon;
     private PartySpec? _party;
     private LevelSpec? _level;
+    private R.CampaignState? _campaign;   // set when the player is in a campaign (M4); null in a sandbox level or fight
     private long _savedVersion;
     private long _loggedSeed = long.MinValue;
     private int _generation, _sentEvents;
@@ -137,6 +138,14 @@ public sealed class PlayerSession
                 StartLevel(s);
                 return;
 
+            case StartSandboxCampaign s:
+                StartCampaign(s);
+                return;
+
+            case EnterLevelCmd e:
+                OnEnterLevel(e);
+                return;
+
             case MoveToRoomCmd or EnterBossCmd or SpendSurgesCmd or LeaveLevelCmd:
                 OnDungeonCommand(msg);
                 return;
@@ -195,6 +204,7 @@ public sealed class PlayerSession
         if (!Sandbox.Presets.TryGetValue(s.PartyPreset, out var classes)) { Send(new Refused(Next(), s.Seq, "UnknownPreset", s.PartyPreset)); return; }
 
         DropEverything();
+        _campaign = null;
         _party = new PartySpec(classes);
         _level = new LevelSpec(s.Level, s.Rooms, s.FinalBoss || Ww.Blaze.Content.ContentIds.HasFinalBoss(s.Level));   // levels 10, 14, 19, 24 and 30 always end in their final boss
         _dungeon = DungeonSaves.Start(_party, _level, s.Seed);
@@ -211,16 +221,92 @@ public sealed class PlayerSession
         d.HeroReactions = R.HeroReactionMode.Ask;
     }
 
-    private string Mode() => _fight is not null ? "combat" : _dungeon is null ? "menu" : _dungeon.Phase == R.DungeonPhase.Over ? "result" : "dungeon";
+    private string Mode() => _fight is not null ? "combat" : _dungeon is null ? (_campaign is { Mode: R.GameMode.World } ? "world" : "menu") : _dungeon.Phase == R.DungeonPhase.Over ? "result" : "dungeon";
+
+    /// <summary>Development only: a campaign on the world map with a preset party (M4.2). Replaces whatever the player was doing.</summary>
+    private void StartCampaign(StartSandboxCampaign s)
+    {
+        if (!_options.Development)
+        {
+            Send(new Refused(Next(), s.Seq, "NotAvailable", "Sandbox commands exist only in development."));
+            return;
+        }
+        if (s.HighestCleared is < PrologueEnd or >= R.CampaignState.LastLevel) { Send(new Refused(Next(), s.Seq, "BadLevel")); return; }
+        if (!Sandbox.Presets.TryGetValue(s.PartyPreset, out var classes)) { Send(new Refused(Next(), s.Seq, "UnknownPreset", s.PartyPreset)); return; }
+        DropEverything();
+        _party = new PartySpec(classes);
+        _campaign = R.CampaignState.New(classes.Length) with { HighestCleared = s.HighestCleared, Loot = Math.Max(0, s.Loot) };
+        _level = new LevelSpec(_campaign.NextLevel);
+        _savedVersion = 0;
+        SaveWorldMap();
+        _generation++;
+        Send(Wire.World(_campaign, _party, Next(), s.Seq));
+    }
+
+    private const int PrologueEnd = 5;   // the campaign (world map, town) starts after level 5
+
+    private void SaveWorldMap() => _store.SaveWorld(PlayerId, DungeonSaves.CaptureWorld(_party!, _campaign!));
+
+    /// <summary>World map to a dungeon level: the campaign's machine decides, the level is started with the party's Wounds carried in.</summary>
+    private void OnEnterLevel(EnterLevelCmd e)
+    {
+        if (_campaign is not { Mode: R.GameMode.World } c || _dungeon is not null || _fight is not null)
+        {
+            Send(new Refused(Next(), e.Seq, "WrongMode", Mode()));
+            return;
+        }
+        var step = R.CampaignMachine.EnterLevel(c, e.Level);
+        if (!step.Ok)
+        {
+            Send(new CommandResult(Next(), e.Seq, false, step.Refusal.ToString()));
+            return;
+        }
+        _campaign = step.State;
+        _level = new LevelSpec(e.Level, 10, Ww.Blaze.Content.ContentIds.HasFinalBoss(e.Level));
+        _dungeon = DungeonSaves.Start(_party!, _level, Random.Shared.NextInt64(), _campaign.Wounds);
+        Prepare(_dungeon);
+        _savedVersion = 0;
+        Checkpoint();
+        _generation++;
+        Send(new CommandResult(Next(), e.Seq, true));
+        Send(Wire.Dungeon(_dungeon, Next(), 0));
+    }
+
+    /// <summary>Keeps the campaign's mode in step with what the session shows (map, fight, result), through the machine's legal moves.</summary>
+    private void SyncCampaign()
+    {
+        if (_campaign is not { } c || _dungeon is null) return;
+        var want = _fight is not null ? R.GameMode.Combat : _dungeon.Phase == R.DungeonPhase.Over ? R.GameMode.LevelResult : R.GameMode.Dungeon;
+        if (c.Mode == want) return;
+        var step = want switch
+        {
+            R.GameMode.Combat => R.CampaignMachine.StartFight(c),
+            R.GameMode.LevelResult => R.CampaignMachine.EndLevel(c),
+            _ => R.CampaignMachine.EndFight(c),
+        };
+        if (step.Ok) _campaign = step.State;
+        else _log.LogWarning("Session {Player}: campaign could not go from {From} to {To}", PlayerId, c.Mode, want);
+    }
 
     /// <summary>Picks up the level the player left (a restart, a crash): back on the map at the last checkpoint.</summary>
     private void ResumeLevel()
     {
         try
         {
-            if (DungeonSaves.Resume(_store, PlayerId) is not { } r) return;
+            if (DungeonSaves.Resume(_store, PlayerId) is not { } r)
+            {
+                // no level in progress: a campaign standing on the world map
+                if (_store.LoadWorld(PlayerId) is { Mode: DungeonSaves.WorldMode, Campaign: { } c } save)
+                {
+                    (_campaign, _party, _level) = (c, save.Party, save.Level);
+                    _log.LogInformation("Session {Player}: campaign resumed on the world map", PlayerId);
+                }
+                return;
+            }
             (_dungeon, _party, _level) = r;
+            _campaign = _store.LoadWorld(PlayerId)?.Campaign;
             Prepare(_dungeon);
+            SyncCampaign();
             _savedVersion = _dungeon.Checkpoint.Version;
             _log.LogInformation("Session {Player}: level resumed at checkpoint {Version}", PlayerId, _savedVersion);
         }
@@ -243,7 +329,8 @@ public sealed class PlayerSession
     private void Checkpoint()
     {
         if (_dungeon is null || _party is null || _level is null || _dungeon.Checkpoint.Version <= _savedVersion) return;
-        _store.SaveWorld(PlayerId, DungeonSaves.Capture(_dungeon, _party, _level));
+        SyncCampaign();
+        _store.SaveWorld(PlayerId, DungeonSaves.Capture(_dungeon, _party, _level, _campaign));
         _savedVersion = _dungeon.Checkpoint.Version;
     }
 
@@ -252,6 +339,7 @@ public sealed class PlayerSession
     {
         if (_fight is not null) SendSnapshot(replyTo);
         else if (_dungeon is not null) Send(Wire.Dungeon(_dungeon, Next(), replyTo));
+        else if (_campaign is { Mode: R.GameMode.World } c) Send(Wire.World(c, _party!, Next(), replyTo));
     }
 
     private void OnDungeonCommand(ClientMessage msg)
@@ -324,8 +412,23 @@ public sealed class PlayerSession
             CancelTimer();
             _fight.Dispose();
             _fight = null;
+            SyncCampaign();
             Send(new CommandResult(Next(), seq, true));
             if (_dungeon is not null) Send(Wire.Dungeon(_dungeon, Next(), 0));
+            return;
+        }
+        if (_fight is null && _dungeon is { Phase: R.DungeonPhase.Over } over && _campaign is not null)
+        {
+            SyncCampaign();
+            var outcome = new R.LevelOutcome(over.Config.Level, over.Result.End == R.EndState.Completed, over.KeptLoot, Enumerable.Range(0, over.PartySize).Select(over.Wounds).ToArray());
+            var step = R.CampaignMachine.Continue(_campaign, outcome);
+            if (!step.Ok) { Send(new Refused(Next(), seq, "CampaignRefused", step.Refusal.ToString())); return; }
+            _campaign = step.State;
+            _dungeon = null;
+            _savedVersion = 0;
+            SaveWorldMap();
+            Send(new CommandResult(Next(), seq, true));
+            Send(Wire.World(_campaign, _party!, Next(), 0));
             return;
         }
         if (_fight is null && _dungeon is { Phase: R.DungeonPhase.Over })

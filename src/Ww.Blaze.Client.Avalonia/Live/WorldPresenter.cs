@@ -1,0 +1,102 @@
+using Ww.Blaze.Client.Avalonia.Controls;
+using Ww.Blaze.Client.Avalonia.Models;
+using Ww.Blaze.Client.Core;
+using Ww.Blaze.Protocol;
+
+namespace Ww.Blaze.Client.Avalonia.Live;
+
+/// <summary>
+/// The live world map's logic (plan M4.2): the server's <see cref="WorldSnapshot"/> becomes the model the map draws, and the player's click on Enter becomes <see cref="EnterLevelCmd"/>.
+/// No rules here: which dungeon is open, which level is next and the costs all come from the snapshot; a refusal is shown in the panel.
+/// </summary>
+public sealed class WorldPresenter : IWorldActions
+{
+    private readonly GameClient _client;
+    private readonly SemaphoreSlim _lock = new(1, 1);
+    private int _running;
+
+    public WorldPresenter(GameClient client) => _client = client;
+
+    /// <summary>The screen changed (a new model is ready).</summary>
+    public event Action? Changed;
+
+    /// <summary>The last thing the server refused, shown in the panel until the next action.</summary>
+    public string? Notice { get; private set; }
+
+    public WorldSnapshot? Snapshot => _client.World;
+
+    public void Refresh() => Changed?.Invoke();
+
+    public async Task WhenIdleAsync()
+    {
+        while (Volatile.Read(ref _running) > 0) await Task.Delay(2);
+    }
+
+    private async Task Run(Func<Task> op)
+    {
+        Interlocked.Increment(ref _running);
+        await _lock.WaitAsync();
+        try { await op(); }
+        catch (Exception e) when (e is IOException or InvalidOperationException or TimeoutException or OperationCanceledException or System.Net.WebSockets.WebSocketException)
+        {
+            Notice = e is TimeoutException ? "The server did not answer." : e.Message;
+        }
+        finally
+        {
+            _lock.Release();
+            Interlocked.Decrement(ref _running);
+        }
+        Changed?.Invoke();
+    }
+
+    /// <summary>Development only: puts a preset party on the world map with the prologue behind it.</summary>
+    public Task StartCampaignAsync(string preset, int highestCleared = 5, double loot = 0) => Run(async () =>
+    {
+        var reply = await _client.RequestAsync(q => new StartSandboxCampaign(q, preset, highestCleared, loot));
+        Notice = reply is Refused r ? $"The server refused the campaign: {r.Reason}." : null;
+        await _client.FlushAsync();
+    });
+
+    public void EnterLevelClicked()
+    {
+        if (Snapshot is not { Finished: false } w || _running > 0) return;
+        Notice = null;
+        _ = Run(async () =>
+        {
+            var result = await _client.CommandAsync(q => new EnterLevelCmd(q, w.NextLevel));
+            await _client.FlushAsync();
+            if (!result.Ok) Notice = result.Refusal == "LevelNotAvailable" ? "That level is not open." : $"Not allowed: {result.Refusal}.";
+        });
+    }
+
+    public void TownClicked() { }   // the town comes with M4.3
+
+    public TopBarModel BuildTopBar() => Snapshot is { } w
+        ? new TopBarModel("World", "Loot", (int)Math.Round(w.Loot), "Essence", (int)Math.Round(w.Essence))
+        : new TopBarModel("World");
+
+    public WorldScreenModel BuildScreen()
+    {
+        if (Snapshot is not { } w) return MockWorld.Model;
+
+        static string Voice(WorldDungeonDto d) =>
+            $"levels {d.FirstLevel} to {d.LastLevel}, " + (d.State switch { "done" => "cleared", "locked" => "locked", _ => $"{d.Cleared} cleared" });
+        var nodes = new List<WorldNodeModel> { new("Town", "temple, forge, party hall", WorldNodeState.Normal) };
+        nodes.AddRange(w.Dungeons.Select(d => new WorldNodeModel(d.Name, Voice(d), d.State == "current" ? WorldNodeState.Current : d.State == "locked" ? WorldNodeState.Locked : WorldNodeState.Normal)));
+
+        int index = Math.Max(0, w.Dungeons.ToList().FindIndex(d => d.State == "current"));
+        if (w.Finished) index = w.Dungeons.Count - 1;
+        var d0 = w.Dungeons[index];
+        int wounds = w.Heroes.Sum(h => h.Wounds);
+        var warning = Notice;
+        if (warning is null && wounds > 0)
+            warning = $"{wounds} Wound{(wounds == 1 ? "" : "s")} in the party. Each lowers a hero's maximum HP." + (w.NextIsFinalBoss ? " Full HP for the final boss is worth a trip to the temple." : "");
+
+        string progress = w.Finished ? "Every dungeon is cleared." : $"Level {w.NextLevel} is next" + (w.NextIsFinalBoss ? ", and it ends in the final boss." : ".");
+        string town = $"A visit costs {Math.Round(w.VisitFee)} loot" + (wounds > 0 ? $", plus {Math.Round(w.CureCost / wounds)} for each Wound cured. " : ". ")
+                      + "The fee is paid when you arrive. Wounds you do not cure keep your maximum HP lower. The town is not open yet.";
+        var panel = new WorldPanelModel($"Dungeon {index + 1} of {w.Dungeons.Count} · levels {d0.FirstLevel} to {d0.LastLevel}", d0.Name, d0.LastLevel - d0.FirstLevel + 1, d0.Cleared, progress,
+            w.Rooms.ToString(), $"{w.BossDoorNeeded} rooms", w.PoolOnEntry.ToString(), warning, w.Finished ? "Campaign cleared" : $"Enter level {w.NextLevel}", !w.Finished, false, town);
+        return new WorldScreenModel(nodes, panel);
+    }
+}

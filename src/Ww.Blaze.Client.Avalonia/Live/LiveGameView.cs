@@ -18,6 +18,7 @@ public sealed class LiveGameView : ContentControl
     private readonly LiveCombatView _combatView;
     private readonly LiveDungeonView _dungeonView;
     private readonly LiveResultView _resultView;
+    private readonly LiveWorldView _worldView;
     private readonly AppShell _shell;
 
     public LiveGameView(GameClient client, AppShell shell, CombatPresenter combat, DungeonPresenter dungeon)
@@ -30,21 +31,30 @@ public sealed class LiveGameView : ContentControl
         _combatView = new LiveCombatView(combat, shell);
         _dungeonView = new LiveDungeonView(dungeon, shell);
         _resultView = new LiveResultView(dungeon, shell);
+        World = new WorldPresenter(client);
+        _worldView = new LiveWorldView(World, shell);
         Content = _dungeonView;
         client.ScreenChanged += s => Dispatcher.UIThread.Post(() => Show(s));
         client.DungeonChanged += _ => Dispatcher.UIThread.Post(dungeon.Refresh);
+        client.WorldChanged += _ => Dispatcher.UIThread.Post(World.Refresh);
     }
 
     public ClientScreen Current { get; private set; } = ClientScreen.None;
     public LiveCombatView CombatView => _combatView;
     public LiveDungeonView DungeonView => _dungeonView;
     public LiveResultView ResultView => _resultView;
+    public LiveWorldView WorldView => _worldView;
+    public WorldPresenter World { get; }
 
     /// <summary>Connects, and starts a sandbox level when the server has none for this player (a level in progress is picked up where its last checkpoint left it).</summary>
-    public async Task StartAsync(int level, string preset, int rooms = 10, bool finalBoss = false)
+    public async Task StartAsync(int level, string preset, int rooms = 10, bool finalBoss = false, bool campaign = false)
     {
         await _combat.StartAsync(level, preset, sandbox: false);       // connects, loads the catalog
-        if (_client.Welcome?.Mode == "menu") await _dungeon.StartLevelAsync(level, preset, rooms, finalBoss);
+        if (_client.Welcome?.Mode == "menu")
+        {
+            if (campaign) await World.StartCampaignAsync(preset, Math.Max(5, level - 1));   // --level is the level to enter first
+            else await _dungeon.StartLevelAsync(level, preset, rooms, finalBoss);
+        }
         await _client.FlushAsync();
         Show(_client.Screen);
     }
@@ -53,7 +63,9 @@ public sealed class LiveGameView : ContentControl
     {
         if (screen == Current && screen != ClientScreen.Combat) { Rebuild(screen); return; }
         Current = screen;
-        _shell.SetRailVisible(screen != ClientScreen.Result);
+        _dungeon.Campaign = _dungeon.Campaign || screen == ClientScreen.World;
+        _worldView.Current = screen == ClientScreen.World;
+        _shell.SetRailVisible(screen is not (ClientScreen.Result or ClientScreen.World));
         switch (screen)
         {
             case ClientScreen.Combat:
@@ -63,6 +75,10 @@ public sealed class LiveGameView : ContentControl
             case ClientScreen.Dungeon:
                 Content = _dungeonView;
                 _dungeonView.Rebuild();
+                break;
+            case ClientScreen.World:
+                Content = _worldView;
+                _worldView.Rebuild();
                 break;
             case ClientScreen.Result:
                 Content = _resultView;
@@ -75,6 +91,7 @@ public sealed class LiveGameView : ContentControl
     {
         if (screen == ClientScreen.Dungeon) _dungeonView.Rebuild();
         else if (screen == ClientScreen.Result) _resultView.Rebuild();
+        else if (screen == ClientScreen.World) _worldView.Rebuild();
     }
 
     /// <summary>Forwards a key to the screen that is showing: 1-6, M, E, A, Enter, Esc in a fight; W, A, S, D on the map.</summary>
