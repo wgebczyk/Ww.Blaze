@@ -31,6 +31,7 @@ New questions found during a step are added at the end with the next free id. Id
 | D17 | Doors in 16 × 16 combat rooms | M1.8, M2.6, M3.1 | integrated: wall ring with doors (M1.8, M2.6, M3.1) |
 | D18 | Classes of the heroes who join in the prologue | M5.4 | open |
 | D19 | Campaign rules M4.1 had to assume | M4.1, M4.2, M4.3 | open (defaults built, see below) |
+| D20 | Gear and rune rules M4.4 had to assume | M4.4 to M4.7 | open (defaults built, see below) |
 
 ## D1. Where M1 data comes from
 
@@ -212,3 +213,13 @@ The docs do not say these; M4.1 took the first option of each so the mode machin
 - **Replaying levels.** A. Only the next level can be entered; a failed level is tried again, a cleared one is gone (built). B. Any cleared level in an open dungeon can be replayed for loot (needs a rule against farming).
 - **Visit fee when the party is broke.** A. The fee is capped at the loot the party has, so going home is never blocked (built). B. A party that cannot pay cannot enter town, which can strand it after a bad level.
 - **Menu from the town.** A. Opens the main menu and Continue returns to the world map (built). B. Returns to the town.
+
+## D20. Gear and rune rules assumed in M4.4
+
+The docs leave these open; M4.4 took the first option of each (details in problems.md P43).
+
+- **Shield requirement.** A. The class's own armor pair at the tier's requirement (built). B. The pair of the body armor actually worn.
+- **Sockets of a power.** A. Tier of the level band it was gained at plus upgrades, at most 6 (built). B. A flat count by level (level-progression.md 3 lists base sockets 2, 1, 2, 5, 6).
+- **Race powers and the aura.** A. No sockets until decided (built). B. One socket from level 14 for the aura (level-progression.md).
+- **Rune tiers.** A. Every rune kind has tiers I to III and the price of its tier (built). B. Only Ongoing, Heal, Push and Resist have tiers; the rest are one price.
+- **Two-handed and shield.** A. A two-handed weapon bars the shield (built, the 2026-11-20 type table). B. Any hero may carry a shield (the 2026-11-18 note).
