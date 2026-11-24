@@ -57,5 +57,14 @@ public class StoryScreenTests
         Assert.Single(w.GetVisualDescendants().OfType<BzButton>(), b => b.Kind == ButtonKind.Primary);
     }
 
+    [AvaloniaFact]
+    public void Temple_has_one_primary_and_cure_all_dialog_adds_another_level3_frame()
+    {
+        var w = Show("Cinder Vault / Town / Temple", new BzTemple(), "screen-temple.png");
+        Assert.Single(w.GetVisualDescendants().OfType<BzButton>(), b => b.Kind == ButtonKind.Primary);
+        var d = Show("Cinder Vault / Town / Temple", new BzTemple(withDialog: true), "screen-cure-all.png");
+        Assert.Single(d.GetVisualDescendants().OfType<BzFrame>(), f => f.Level == 3);
+    }
+
     [AvaloniaFact] public void Epilogue_renders() => Show("After the last boss", new BzEpilogue(), "screen-epilogue.png");
 }
