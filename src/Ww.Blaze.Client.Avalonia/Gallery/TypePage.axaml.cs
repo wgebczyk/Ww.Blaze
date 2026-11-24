@@ -23,7 +23,7 @@ public partial class TypePage : UserControl
                 Margin = new Thickness(0, 0, 12, 12),
                 Children =
                 {
-                    new Border { Height = 44, Background = brush, BorderBrush = (IBrush)Application.Current.FindResource("BzInkFaintBrush")!, BorderThickness = new Thickness(1) },
+                    new Border { Height = 44, Background = brush, BorderBrush = (IBrush)Application.Current!.FindResource("BzInkFaintBrush")!, BorderThickness = new Thickness(1) },
                     new TextBlock { Text = name, FontWeight = FontWeight.Bold, FontSize = 14 },
                 },
             });

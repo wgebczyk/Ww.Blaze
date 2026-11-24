@@ -72,14 +72,14 @@ public static class PinnedTrayPage
         var panel = new Border
         {
             Width = 470, Padding = new Thickness(16), CornerRadius = new CornerRadius(10),
-            Background = (IBrush)Application.Current!.FindResource("BzPanelBrush")!, BorderBrush = (IBrush)Application.Current.FindResource("BzLineBrush")!, BorderThickness = new Thickness(1),
+            Background = (IBrush)Application.Current!.FindResource("BzPanelBrush")!, BorderBrush = (IBrush)Application.Current!.FindResource("BzLineBrush")!, BorderThickness = new Thickness(1),
             Child = new StackPanel
             {
                 Spacing = 12,
                 Children =
                 {
                     new TextBlock { Text = "PINNED CARDS", Classes = { "caption" } },
-                    new TextBlock { Text = "Older pins fold to a strip. Click a strip to open it.", FontSize = 14, LineHeight = 18, Foreground = (IBrush)Application.Current.FindResource("BzTextSoftBrush")! },
+                    new TextBlock { Text = "Older pins fold to a strip. Click a strip to open it.", FontSize = 14, LineHeight = 18, Foreground = (IBrush)Application.Current!.FindResource("BzTextSoftBrush")! },
                     tray,
                 },
             },

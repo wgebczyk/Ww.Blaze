@@ -118,6 +118,6 @@ public class KitTests
         Assert.NotNull(frame);
         var dir = Path.Combine(AppContext.BaseDirectory, "renders");
         Directory.CreateDirectory(dir);
-        frame!.Save(Path.Combine(dir, "kit-page.png"));
+        frame!.Save(Path.Combine(dir, "kit-page.png"), PngBitmapEncoderOptions.Default);
     }
 }

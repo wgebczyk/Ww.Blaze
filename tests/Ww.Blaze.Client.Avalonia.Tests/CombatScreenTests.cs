@@ -1,3 +1,4 @@
+using Avalonia.Media.Imaging;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -19,7 +20,7 @@ public class CombatScreenTests
         Assert.NotNull(frame);
         var dir = Path.Combine(AppContext.BaseDirectory, "renders");
         Directory.CreateDirectory(dir);
-        frame!.Save(Path.Combine(dir, name));
+        frame!.Save(Path.Combine(dir, name), PngBitmapEncoderOptions.Default);
     }
 
     [AvaloniaFact]

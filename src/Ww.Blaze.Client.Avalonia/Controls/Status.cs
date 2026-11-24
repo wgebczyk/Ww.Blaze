@@ -91,6 +91,8 @@ public sealed class BzStatusChip : Control
 
     public override void Render(DrawingContext ctx)
     {
+        // A control is hit only where it draws: fill the whole box transparently so the tip shows anywhere on the chip, not just on the glyph or letters.
+        ctx.DrawRectangle(Brushes.Transparent, null, new Rect(Bounds.Size));
         var colour = new SolidColorBrush(StatusCatalog.Colour(Kind));
         var k = IconSize / 24;
         using (ctx.PushTransform(Matrix.CreateScale(k, k) * Matrix.CreateTranslation(Pad, (Bounds.Height - IconSize) / 2)))

@@ -224,10 +224,10 @@ public sealed class TipBox : Border
         _waitTrack.Child = _waitFill;
         Child = new StackPanel { Children = { _tip, _waitTrack, _detail } };
         _tip.Foreground = Application.Current!.FindResource("BzTextBrush") as IBrush;
-        Background = Application.Current.FindResource("BzRaisedBrush") as IBrush;
-        BorderBrush = Application.Current.FindResource("BzFaintBrush") as IBrush;
-        _waitTrack.Background = Application.Current.FindResource("BzHairlineBrush") as IBrush;
-        _waitFill.Background = Application.Current.FindResource("BzEmberBrush") as IBrush;
+        Background = Application.Current!.FindResource("BzRaisedBrush") as IBrush;
+        BorderBrush = Application.Current!.FindResource("BzFaintBrush") as IBrush;
+        _waitTrack.Background = Application.Current!.FindResource("BzHairlineBrush") as IBrush;
+        _waitFill.Background = Application.Current!.FindResource("BzEmberBrush") as IBrush;
     }
 
     public string TipText => _tip.Text ?? "";

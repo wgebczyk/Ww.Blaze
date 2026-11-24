@@ -1,3 +1,4 @@
+using Avalonia.Media.Imaging;
 using Polygon = Avalonia.Controls.Shapes.Polygon;
 using Avalonia;
 using Avalonia.Controls;
@@ -21,7 +22,7 @@ public class CardTests
         Assert.NotNull(frame);
         var dir = Path.Combine(AppContext.BaseDirectory, "renders");
         Directory.CreateDirectory(dir);
-        frame!.Save(Path.Combine(dir, name));
+        frame!.Save(Path.Combine(dir, name), PngBitmapEncoderOptions.Default);
     }
 
     private static Window Show(Control c, double w, double h)

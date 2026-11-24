@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Ww.Blaze.Client.Avalonia.Controls;
@@ -59,7 +60,49 @@ public class FrameTests
     public void Corners_carry_fleurons_outside_the_frame()
     {
         var (_, bmp) = Render(new BzFrame { Level = 2 });
-        Assert.False(Close(Pixel(bmp, 15, 20), Color.Parse("#000000"), 2), "a fleuron hangs outside the corner");
+        // The frame sits 20 px (host padding) + its reserved outset from the window corner; the fleuron centre is 6 px outside its corner.
+        var corner = (X: 20 + BzFrame.Outset.Left, Y: 20 + BzFrame.Outset.Top);
+        Assert.False(Close(Pixel(bmp, (int)corner.X - 3, (int)corner.Y - 3), Color.Parse("#000000"), 2), "a fleuron hangs outside the corner");
+    }
+
+    [AvaloniaFact]
+    public void Frames_of_every_level_share_their_main_border_side_by_side_and_stacked()
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        var column = new StackPanel();
+        var frames = new List<BzFrame>();
+        for (var level = 1; level <= 3; level++)
+        {
+            frames.Add(new BzFrame { Level = level, Width = 120, Height = 60 });
+            row.Children.Add(frames[^1]);
+            var stacked = new BzFrame { Level = level, Width = 120, Height = 60 };
+            frames.Add(stacked);
+            column.Children.Add(stacked);
+        }
+        var window = new Window { Width = 800, Height = 600, Content = new StackPanel { Children = { row, column } } };
+        window.Show();
+        var inRow = frames.Where((_, i) => i % 2 == 0).ToList();
+        var inColumn = frames.Where((_, i) => i % 2 == 1).ToList();
+        Assert.Single(inRow.Select(f => f.Bounds.Top).Distinct());
+        Assert.Single(inRow.Select(f => f.Bounds.Height).Distinct());
+        Assert.Single(inColumn.Select(f => f.Bounds.Left).Distinct());
+        // The gap between neighbours is the same whichever levels meet.
+        Assert.Single(inRow.Zip(inRow.Skip(1), (a, b) => b.Bounds.Left - a.Bounds.Right).Distinct());
+        Assert.Single(inColumn.Zip(inColumn.Skip(1), (a, b) => b.Bounds.Top - a.Bounds.Bottom).Distinct());
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void A_parent_sized_to_its_frame_does_not_clip_the_ornaments()
+    {
+        foreach (var level in new[] { 1, 2, 3 })
+        {
+            var frame = new BzFrame { Level = level, Width = 120, Height = 60 };
+            var parent = new Border { Child = frame, ClipToBounds = true };
+            parent.Measure(Size.Infinity);
+            Assert.True(parent.DesiredSize.Width >= 120 + BzFrame.Outset.Left + BzFrame.Outset.Right);
+            Assert.True(parent.DesiredSize.Height >= 60 + BzFrame.Outset.Top + BzFrame.Outset.Bottom);
+        }
     }
 
     [AvaloniaFact]
@@ -82,6 +125,6 @@ public class FrameTests
         Assert.NotNull(frame);
         var dir = Path.Combine(AppContext.BaseDirectory, "renders");
         Directory.CreateDirectory(dir);
-        frame!.Save(Path.Combine(dir, "frames-page.png"));
+        frame!.Save(Path.Combine(dir, "frames-page.png"), PngBitmapEncoderOptions.Default);
     }
 }

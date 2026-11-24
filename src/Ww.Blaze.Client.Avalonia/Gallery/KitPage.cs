@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Ww.Blaze.Client.Avalonia.Controls;
+using Ww.Blaze.Client.Avalonia.Models;
 
 namespace Ww.Blaze.Client.Avalonia.Gallery;
 
@@ -35,10 +36,11 @@ public sealed class KitPage : UserControl
     public KitPage()
     {
         var chips = new WrapPanel();
-        foreach (var (text, cls) in new[] { ("✦ Encounter", "encounter"), ("Close blast 4", ""), ("Ally aura", "ally"), ("Enemy aura", "enemy") })
+        // The real chip (CardUi.Chip): the rule is a border under the whole run, so a glyph from a fallback font (the ✦) cannot shift the underline.
+        foreach (var (text, kind) in new[] { ("✦ Encounter", TagKind.Encounter), ("Close blast 4", TagKind.Plain), ("Ally aura", TagKind.AllyAura), ("Enemy aura", TagKind.EnemyAura) })
         {
-            var t = new TextBlock { Text = text, Classes = { "chip" }, Margin = new Thickness(0, 0, 10, 4) };
-            if (cls != "") t.Classes.Add(cls);
+            var t = CardUi.Chip(text, kind);
+            t.Margin = new Thickness(0, 0, 10, 4);
             chips.Children.Add(t);
         }
 

@@ -1,3 +1,4 @@
+using Avalonia.Media.Imaging;
 using global::Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -63,7 +64,7 @@ public class LiveCombatTests
         Assert.NotNull(frame);
         var dir = Path.Combine(AppContext.BaseDirectory, "renders");
         Directory.CreateDirectory(dir);
-        frame!.Save(Path.Combine(dir, name));
+        frame!.Save(Path.Combine(dir, name), PngBitmapEncoderOptions.Default);
     }
 
     /// <summary>Plays one hero decision with the clicks of a person: attack with a power that has a target, otherwise walk towards the nearest monster, otherwise end the turn.</summary>

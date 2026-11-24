@@ -34,7 +34,7 @@ public sealed class BzTargetsPanel : UserControl
             var right = new TextBlock { Text = t.Text, FontSize = 14, FontWeight = FontWeight.Bold, Foreground = ShellRes.Brush(t.HasLineOfSight ? "Green" : "Dim"), VerticalAlignment = VerticalAlignment.Center };
             Grid.SetColumn(right, 1);
             g.Children.Add(right);
-            rows.Children.Add(new BzFrame { Level = 1, State = t.HasLineOfSight ? FrameState.Normal : FrameState.Locked, Width = 430, Padding = new Thickness(12, 5), Content = g, HorizontalAlignment = HorizontalAlignment.Left });
+            rows.Children.Add(new BzFrame { Level = 1, State = t.HasLineOfSight ? FrameState.Normal : FrameState.Locked, Padding = new Thickness(12, 5), Content = g }); // fills the panel: a fixed width would overflow now that every frame reserves its outset
         }
 
         var cancel = new BzButton { Content = "Cancel", Kind = ButtonKind.Ghost };
@@ -90,7 +90,7 @@ public sealed class BzCombatLog : UserControl
             };
             Grid.SetColumn(res, 1);
             g.Children.Add(res);
-            var row = new Border { Width = 430, Padding = new Thickness(6, 3), BorderBrush = ShellRes.Brush("RuleSoft"), BorderThickness = new Thickness(0, 0, 0, 1), Child = g, HorizontalAlignment = HorizontalAlignment.Left };
+            var row = new Border { Padding = new Thickness(6, 3), BorderBrush = ShellRes.Brush("RuleSoft"), BorderThickness = new Thickness(0, 0, 0, 1), Child = g }; // fills the panel, whatever the frame's reserved outset leaves
             Hover.SetTip(row, r.HoverId);
             rows.Children.Add(row);
         }
@@ -183,7 +183,8 @@ public sealed class BzMapKey : UserControl
             Hover.SetTip(item, id);
             g.Children.Add(item);
         }
-        Content = new BzFrame { Level = 1, Padding = new Thickness(14 - 1, 6 - 1), Content = g };
+        // 4 px in on each side: the Level 2 panels above have their paper inside the inner rule, and the key's single rule lines up with it.
+        Content = new BzFrame { Level = 1, Margin = new Thickness(BzFrame.InsetOf(2) - 1, 0), Padding = new Thickness(14 - 1, 6 - 1), Content = g };
     }
 }
 

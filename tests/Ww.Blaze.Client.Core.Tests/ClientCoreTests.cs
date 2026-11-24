@@ -42,10 +42,10 @@ public sealed class ClientCoreTests
         foreach (var (seed, preset, level) in new[] { (1L, "default", 5), (2L, "default", 8), (3L, "duo", 3), (4L, "solo", 2), (5L, "default", 12), (6L, "default", 5) })
         {
             await using var c = new GameClient(s.Http, new MemoryTokenStore());
-            await c.ConnectAsync();
+            await c.ConnectAsync(ct: TestContext.Current.CancellationToken);
             await StartFight(c, level, preset, seed);
 
-            var result = await new HeadlessPlayer(c, new Random((int)seed)).PlayToEndAsync();
+            var result = await new HeadlessPlayer(c, new Random((int)seed)).PlayToEndAsync(ct: TestContext.Current.CancellationToken);
             Assert.NotNull(result.Outcome);
             Assert.Equal(0, result.Refusals);
             Assert.True(result.Commands > 0);
@@ -63,28 +63,28 @@ public sealed class ClientCoreTests
         await using var s = await Start();
         var store = new MemoryTokenStore();
         await using var c = new GameClient(s.Http, store);
-        await c.ConnectAsync();
+        await c.ConnectAsync(ct: TestContext.Current.CancellationToken);
         await StartFight(c, 8, "default", 21);
         var rng = new Random(9);
 
         for (int round = 0; round < 12; round++)
         {
-            var played = await new HeadlessPlayer(c, rng).PlayToEndAsync(maxCommands: 4 + round);   // a few more commands each time (each call counts its own)
+            var played = await new HeadlessPlayer(c, rng).PlayToEndAsync(maxCommands: 4 + round, ct: TestContext.Current.CancellationToken);   // a few more commands each time (each call counts its own)
             if (played.Outcome is not null) break;
-            await c.RequestAsync(q => new LegalActionsQuery(q));
+            await c.RequestAsync(q => new LegalActionsQuery(q), ct: TestContext.Current.CancellationToken);
             c.Player.Pump();
             var mirror = c.Player.State!;
 
             // a second connection of the same player takes over and gets the server's own view
             await using var other = new GameClient(s.Http, store);
-            await other.ConnectAsync();
-            await other.RequestAsync(q => new AuraZonesQuery(q));     // its reply comes after the snapshot
+            await other.ConnectAsync(ct: TestContext.Current.CancellationToken);
+            await other.RequestAsync(q => new AuraZonesQuery(q), ct: TestContext.Current.CancellationToken);     // its reply comes after the snapshot
             other.Player.Pump();
             Same(mirror, other.Player.State!);
 
             // the takeover closed the first socket: the first client comes back the same way (the fight is still there)
-            await c.ReconnectAsync();
-            await c.RequestAsync(q => new AuraZonesQuery(q));
+            await c.ReconnectAsync(ct: TestContext.Current.CancellationToken);
+            await c.RequestAsync(q => new AuraZonesQuery(q), ct: TestContext.Current.CancellationToken);
             c.Player.Pump();
             Same(other.Player.State!, c.Player.State!);
         }
@@ -115,7 +115,7 @@ public sealed class ClientCoreTests
         var store = new MemoryTokenStore();
         await using var c = new GameClient(s.Http, store);
 
-        var first = await c.ConnectAsync();
+        var first = await c.ConnectAsync(ct: TestContext.Current.CancellationToken);
         Assert.Equal("menu", first.Mode);
         Assert.NotNull(store.Load());
         string token = c.Token!;
@@ -123,10 +123,10 @@ public sealed class ClientCoreTests
         int resets = 0;
         c.Player.Reset += _ => resets++;
 
-        var again = await c.ReconnectAsync();
+        var again = await c.ReconnectAsync(ct: TestContext.Current.CancellationToken);
         Assert.Equal("combat", again.Mode);
         Assert.Equal(token, c.Token);                       // the same player: no new registration
-        await c.RequestAsync(q => new AuraZonesQuery(q));    // after this reply the snapshot is queued
+        await c.RequestAsync(q => new AuraZonesQuery(q), ct: TestContext.Current.CancellationToken);    // after this reply the snapshot is queued
         Assert.Equal(1, c.Player.Waiting);
         c.Player.Pump();
         Assert.Equal(1, resets);
@@ -140,7 +140,7 @@ public sealed class ClientCoreTests
         await using var s = await Start();
         var store = new MemoryTokenStore("no-such-token");
         await using var c = new GameClient(s.Http, store);
-        var welcome = await c.ConnectAsync();
+        var welcome = await c.ConnectAsync(ct: TestContext.Current.CancellationToken);
         Assert.Equal("menu", welcome.Mode);
         Assert.NotEqual("no-such-token", store.Load());
     }
@@ -150,7 +150,7 @@ public sealed class ClientCoreTests
     {
         await using var s = await Start();
         await using var c = new GameClient(s.Http, new MemoryTokenStore("no-such-token")) { ReregisterOnBadToken = false };
-        var e = await Assert.ThrowsAsync<ServerRefusedException>(() => c.ConnectAsync());
+        var e = await Assert.ThrowsAsync<ServerRefusedException>(() => c.ConnectAsync(ct: TestContext.Current.CancellationToken));
         Assert.Equal("BadToken", e.Refusal.Reason);
     }
 
@@ -162,12 +162,12 @@ public sealed class ClientCoreTests
         await using var first = new GameClient(s.Http, store);
         var gone = new TaskCompletionSource<string>();
         first.Disconnected += why => gone.TrySetResult(why);
-        await first.ConnectAsync();
+        await first.ConnectAsync(ct: TestContext.Current.CancellationToken);
 
         await using var second = new GameClient(s.Http, store);
-        await second.ConnectAsync();
+        await second.ConnectAsync(ct: TestContext.Current.CancellationToken);
 
-        Assert.Contains("took over", await gone.Task.WaitAsync(TimeSpan.FromSeconds(10)));
+        Assert.Contains("took over", await gone.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
         Assert.False(first.Connected);
         Assert.True(second.Connected);
     }
@@ -177,10 +177,10 @@ public sealed class ClientCoreTests
     {
         await using var s = await Start();
         await using var c = new GameClient(s.Http, new MemoryTokenStore());
-        await c.ConnectAsync();
+        await c.ConnectAsync(ct: TestContext.Current.CancellationToken);
         await StartFight(c, 5, "default", 8);
-        await c.RequestAsync(q => new EndTurnCmd(q));
-        await c.RequestAsync(q => new LegalActionsQuery(q));
+        await c.RequestAsync(q => new EndTurnCmd(q), ct: TestContext.Current.CancellationToken);
+        await c.RequestAsync(q => new LegalActionsQuery(q), ct: TestContext.Current.CancellationToken);
 
         var player = c.Player;
         var log = new List<string>();
@@ -222,9 +222,9 @@ public sealed class ClientCoreTests
         for (int run = 0; run < 2; run++)
         {
             await using var c = new GameClient(s.Http, new MemoryTokenStore());
-            await c.ConnectAsync();
+            await c.ConnectAsync(ct: TestContext.Current.CancellationToken);
             await StartFight(c, 6, "default", 77);
-            var result = await new HeadlessPlayer(c, new Random(5)).PlayToEndAsync();
+            var result = await new HeadlessPlayer(c, new Random(5)).PlayToEndAsync(ct: TestContext.Current.CancellationToken);
             var st = c.Player.State!;
             results.Add((result, string.Join(";", st.Units.OrderBy(u => u.Id).Select(u => $"{u.Id}:{u.Hp}:{u.Pos.X},{u.Pos.Y}")) + "|" + st.Round + "|" + st.Outcome));
         }
@@ -237,19 +237,19 @@ public sealed class ClientCoreTests
     {
         await using var s = await Start();
         await using var c = new GameClient(s.Http, new MemoryTokenStore());
-        await c.ConnectAsync();
+        await c.ConnectAsync(ct: TestContext.Current.CancellationToken);
         await StartFight(c, 6, "default", 31);
         var rng = new Random(2);
-        var first = await new HeadlessPlayer(c, rng).PlayToEndAsync(maxCommands: 12);
+        var first = await new HeadlessPlayer(c, rng).PlayToEndAsync(maxCommands: 12, ct: TestContext.Current.CancellationToken);
         Assert.Null(first.Outcome);
 
-        await c.ReconnectAsync();                                         // the fight is the player's, not the socket's
-        await c.RequestAsync(q => new AuraZonesQuery(q));
+        await c.ReconnectAsync(ct: TestContext.Current.CancellationToken);                                         // the fight is the player's, not the socket's
+        await c.RequestAsync(q => new AuraZonesQuery(q), ct: TestContext.Current.CancellationToken);
         c.Player.Pump();
         Assert.NotNull(c.Player.State);
         Assert.False(c.Player.State!.IsOver);
 
-        var rest = await new HeadlessPlayer(c, rng).PlayToEndAsync();
+        var rest = await new HeadlessPlayer(c, rng).PlayToEndAsync(ct: TestContext.Current.CancellationToken);
         Assert.NotNull(rest.Outcome);
         Assert.Equal(0, first.Refusals + rest.Refusals);
         Assert.False(c.Desynced);
@@ -260,20 +260,20 @@ public sealed class ClientCoreTests
     {
         await using var s = await Start();
         await using var c = new GameClient(s.Http, new MemoryTokenStore());
-        var welcome = await c.ConnectAsync();
+        var welcome = await c.ConnectAsync(ct: TestContext.Current.CancellationToken);
         Assert.Equal(ProtocolInfo.Version, welcome.ProtocolVersion);
-        var catalog = await c.GetCatalogAsync();
+        var catalog = await c.GetCatalogAsync(ct: TestContext.Current.CancellationToken);
         Assert.Equal(catalog.Version, welcome.ContentVersion);
         await StartFight(c, 5, "default", 12);
 
         var seen = new HashSet<string>();
         foreach (var m in new Func<long, ClientMessage>[] { q => new LegalActionsQuery(q), q => new PreviewMoveQuery(q), q => new AuraZonesQuery(q) })
-            seen.Add((await c.RequestAsync(m)).GetType().Name);
-        var legal = (LegalActionsReply)await c.RequestAsync(q => new LegalActionsQuery(q));
+            seen.Add((await c.RequestAsync(m, ct: TestContext.Current.CancellationToken)).GetType().Name);
+        var legal = (LegalActionsReply)await c.RequestAsync(q => new LegalActionsQuery(q), ct: TestContext.Current.CancellationToken);
         var usable = legal.Powers.First(p => p.Usable);
-        seen.Add((await c.RequestAsync(q => new PreviewPowerQuery(q, usable.AttackId))).GetType().Name);
-        seen.Add((await c.CommandAsync(q => new MoveCmd(q, []))).Ok ? "MoveOk" : "MoveRefused");           // an empty walk is refused, not a crash
-        seen.Add((await c.CommandAsync(q => new EndTurnCmd(q))).Ok ? "EndTurnOk" : "EndTurnRefused");
+        seen.Add((await c.RequestAsync(q => new PreviewPowerQuery(q, usable.AttackId), ct: TestContext.Current.CancellationToken)).GetType().Name);
+        seen.Add((await c.CommandAsync(q => new MoveCmd(q, []), ct: TestContext.Current.CancellationToken)).Ok ? "MoveOk" : "MoveRefused");           // an empty walk is refused, not a crash
+        seen.Add((await c.CommandAsync(q => new EndTurnCmd(q), ct: TestContext.Current.CancellationToken)).Ok ? "EndTurnOk" : "EndTurnRefused");
         c.Player.Pump();
 
         Assert.Contains(nameof(LegalActionsReply), seen);
@@ -293,9 +293,9 @@ public sealed class ClientCoreTests
         for (int i = 0; i < 90; i++)
         {
             await using var c = new GameClient(s.Http, new MemoryTokenStore());
-            await c.ConnectAsync();
+            await c.ConnectAsync(ct: TestContext.Current.CancellationToken);
             await StartFight(c, 1 + (i * 7) % 30, presets[i % 3], 1000 + i);
-            var r = await new HeadlessPlayer(c, new Random(i)).PlayToEndAsync();
+            var r = await new HeadlessPlayer(c, new Random(i)).PlayToEndAsync(ct: TestContext.Current.CancellationToken);
             Assert.NotNull(r.Outcome);
             Assert.True(r.Refusals == 0, $"fight {i}: {r.Refusals} refused commands");
             Assert.False(c.Desynced, $"fight {i} lost a message");

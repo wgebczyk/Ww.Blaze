@@ -1,3 +1,4 @@
+using Avalonia.Media.Imaging;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -22,7 +23,7 @@ public class StoryScreenTests
         Assert.NotNull(frame);
         var dir = Path.Combine(AppContext.BaseDirectory, "renders");
         Directory.CreateDirectory(dir);
-        frame!.Save(Path.Combine(dir, png));
+        frame!.Save(Path.Combine(dir, png), PngBitmapEncoderOptions.Default);
         return window;
     }
 

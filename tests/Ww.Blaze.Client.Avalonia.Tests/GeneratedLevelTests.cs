@@ -1,3 +1,4 @@
+using Avalonia.Media.Imaging;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -46,7 +47,7 @@ public class GeneratedLevelTests
             Assert.NotNull(frame);
             var dir = Path.Combine(AppContext.BaseDirectory, "renders");
             Directory.CreateDirectory(dir);
-            frame!.Save(Path.Combine(dir, $"generated-level-{seed}.png"));
+            frame!.Save(Path.Combine(dir, $"generated-level-{seed}.png"), PngBitmapEncoderOptions.Default);
         }
     }
 }

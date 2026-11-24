@@ -106,12 +106,12 @@ public sealed class ServerTests
     public async Task Health_and_register_work_and_every_token_is_new()
     {
         await using var s = await Start();
-        var health = await s.Client.GetFromJsonAsync<JsonElement>(new Uri(s.Http, "/health"));
+        var health = await s.Client.GetFromJsonAsync<JsonElement>(new Uri(s.Http, "/health"), TestContext.Current.CancellationToken);
         Assert.Equal("ok", health.GetProperty("status").GetString());
         string a = await s.RegisterAsync(), b = await s.RegisterAsync();
         Assert.NotEqual(a, b);
         Assert.True(a.Length >= 40);
-        var catalog = ProtocolJson.ReadCatalog(await s.Client.GetStringAsync(new Uri(s.Http, "/catalog")));
+        var catalog = ProtocolJson.ReadCatalog(await s.Client.GetStringAsync(new Uri(s.Http, "/catalog"), TestContext.Current.CancellationToken));
         Assert.Equal(CatalogBuilder.Build().Version, catalog.Version);
     }
 

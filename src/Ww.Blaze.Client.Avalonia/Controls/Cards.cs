@@ -129,6 +129,7 @@ public sealed class BzCreatureCard : UserControl
     public BzCreatureCard(CreatureCardModel m)
     {
         Model = m;
+        ClipToBounds = false; // the frame's corner fleurons hang 6 px outside its edge
         var t = Tiers[m.Tier];
         var expanded = m.View == CardView.Expanded;
         Width = expanded ? 380 : 300;
@@ -278,6 +279,7 @@ public sealed class BzPowerCard : UserControl
 {
     public BzPowerCard(PowerCardModel m)
     {
+        ClipToBounds = false; // the frame's corner fleurons hang 6 px outside its edge
         Model = m;
         var expanded = m.View == CardView.Expanded;
         Width = expanded ? 360 : 300;

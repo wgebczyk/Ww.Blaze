@@ -18,19 +18,19 @@ public sealed class FramesPage : UserControl
 
     public FramesPage()
     {
-        var root = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 40, Margin = new Thickness(48, 36) };
+        var root = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 24, Margin = new Thickness(48, 36) };
         foreach (var (level, title, note, width, padding) in Levels)
         {
-            var col = new StackPanel { Spacing = 22 };
-            var head = new StackPanel { Margin = new Thickness(76, 0, 0, 0), Width = width, Height = 100 };
-            head.Children.Add(new TextBlock { Text = title, FontFamily = (FontFamily)Application.Current!.FindResource("BzTitleFont")!, FontWeight = FontWeight.Bold, FontSize = 24, LineHeight = 28, Foreground = (IBrush)Application.Current.FindResource("BzTableTitleBrush")! });
-            head.Children.Add(new TextBlock { Text = note, Classes = { "voice" }, TextWrapping = TextWrapping.Wrap, FontStyle = FontStyle.Normal, Foreground = (IBrush)Application.Current.FindResource("BzTableMutedBrush")! });
+            var col = new StackPanel { Spacing = 3 }; // each frame brings its own reserved outset (BzFrame.Outset) as space between rows
+            var head = new StackPanel { Margin = new Thickness(76 + BzFrame.Outset.Left, 0, 0, 0), Width = width, Height = 100 };
+            head.Children.Add(new TextBlock { Text = title, FontFamily = (FontFamily)Application.Current!.FindResource("BzTitleFont")!, FontWeight = FontWeight.Bold, FontSize = 24, LineHeight = 28, Foreground = (IBrush)Application.Current!.FindResource("BzTableTitleBrush")! });
+            head.Children.Add(new TextBlock { Text = note, Classes = { "voice" }, TextWrapping = TextWrapping.Wrap, FontStyle = FontStyle.Normal, Foreground = (IBrush)Application.Current!.FindResource("BzTableMutedBrush")! });
             col.Children.Add(head);
 
             foreach (var state in Enum.GetValues<FrameState>())
             {
                 var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14 };
-                row.Children.Add(new TextBlock { Text = state.ToString().ToUpperInvariant(), Classes = { "caption" }, Width = 62, VerticalAlignment = VerticalAlignment.Center, Foreground = (IBrush)Application.Current.FindResource("BzTableMutedBrush")! });
+                row.Children.Add(new TextBlock { Text = state.ToString().ToUpperInvariant(), Classes = { "caption" }, Width = 62, VerticalAlignment = VerticalAlignment.Center, Foreground = (IBrush)Application.Current!.FindResource("BzTableMutedBrush")! });
                 row.Children.Add(new BzFrame { Level = level, State = state, Width = width, Padding = padding, Content = Sample(level, state) });
                 col.Children.Add(row);
             }

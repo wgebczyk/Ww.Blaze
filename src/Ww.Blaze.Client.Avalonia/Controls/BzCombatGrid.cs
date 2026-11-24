@@ -140,12 +140,18 @@ public class BzCombatGrid : Control
     {
         var t = s.Terrain[c, r];
         var ov = s.Overlays[c, r];
-        var box = new Rect(c * T, r * T, T, T);
         if (t == Terrain.Door) return; // doors are drawn on top of the ring
+        // The grid line of a tile is its own 1 px strip on the left and top edge. Floor content (overlays, rubble, pillars, labels)
+        // lives in the rest of the tile and never touches the line; walls and the ring span the whole tile, strip included, so
+        // neighbouring walls merge into one hatched mass.
+        var wallLike = t == Terrain.Wall || (t == Terrain.Pillar && !s.IsPlayable(c, r));
+        var box = wallLike ? new Rect(c * T, r * T, T, T) : ContentBox(c, r, T);
 
         if (t == Terrain.Pillar && s.IsPlayable(c, r))
         {
-            var pillar = new Rect(box.X + 3.5 * k, box.Y + 3.5 * k, T - 7 * k, T - 7 * k);
+            // Centred in the tile's content box; a whole-pixel inset keeps both sides equal.
+            var inset = Math.Max(2, Math.Round(3.5 * k));
+            var pillar = new Rect(box.X + inset, box.Y + inset, box.Width - 2 * inset, box.Height - 2 * inset);
             ctx.DrawRectangle(new SolidColorBrush(WallBg), null, pillar, 5 * k, 5 * k);
             using (ctx.PushGeometryClip(RoundedRectGeometry(pillar, 5 * k)))
                 HatchInk(ctx, pillar);
@@ -166,7 +172,7 @@ public class BzCombatGrid : Control
         if (t == Terrain.Rubble)
         {
             var flip = (c + r) % 2 != 0;
-            var m = Matrix.CreateScale(T / 36.0, T / 36.0);
+            var m = Matrix.CreateScale(box.Width / 36.0, box.Height / 36.0);
             if (flip) m = Matrix.CreateScale(-1, 1) * Matrix.CreateTranslation(36, 0) * m;
             using (ctx.PushTransform(m * Matrix.CreateTranslation(box.X, box.Y)))
                 foreach (var (points, fill) in RubblePolys)
@@ -213,30 +219,36 @@ public class BzCombatGrid : Control
 
     private static Geometry RoundedRectGeometry(Rect r, double radius) => new RectangleGeometry(r, radius, radius);
 
-    /// <summary>Wall hatching of the kit: ink lines every 5 px at 45°, 1.6 px wide, clipped to the square.</summary>
+    /// <summary>Wall hatching: ink lines every 5 px at 45°, 1.6 px wide, clipped to the square. The lines are on one grid-wide
+    /// lattice (x + y = n · 5√2 in board coordinates), not restarted per square, so neighbouring wall tiles continue each other's lines.</summary>
     private static void HatchInk(DrawingContext ctx, Rect box)
     {
         var pen = new Pen(new SolidColorBrush(Text), 1.6);
         var step = 5 * Math.Sqrt(2);
+        var first = (int)Math.Ceiling((box.X + box.Y) / step);
+        var last = (int)Math.Floor((box.Right + box.Bottom) / step);
         using (ctx.PushClip(box))
-            for (var x = -box.Height; x < box.Width + step; x += step)
-                ctx.DrawLine(pen, new Point(box.X + x, box.Bottom), new Point(box.X + x + box.Height, box.Y));
+            for (var n = first; n <= last; n++)
+            {
+                var sum = n * step;
+                ctx.DrawLine(pen, new Point(sum - box.Y, box.Y), new Point(sum - box.Bottom, box.Bottom));
+            }
     }
 
-    /// <summary>The board's repeating 45° gradient: 3 px stripes every 8 px, restarting in each square.</summary>
+    /// <summary>Overlay hatching: 45° stripes every 6 px on one grid-wide lattice (y - x = n · 6√2 in board coordinates), so
+    /// neighbouring overlay squares continue each other's stripes.</summary>
     private static void Hatch(DrawingContext ctx, Rect box, Color colour)
     {
         var pen = new Pen(new SolidColorBrush(colour), 1.4);
+        var step = 6 * Math.Sqrt(2);
+        var first = (int)Math.Ceiling((box.Y - box.Right) / step);
+        var last = (int)Math.Floor((box.Bottom - box.X) / step);
         using (ctx.PushClip(box))
-        {
-            var step = 6 * Math.Sqrt(2);
-            for (var n = -6; n < 12; n++)
+            for (var n = first; n <= last; n++)
             {
-                var offset = step * n + 1.5 * Math.Sqrt(2); // y = x + T - offset
-                var y0 = box.Height - offset;
-                ctx.DrawLine(pen, new Point(box.X - 2, box.Y + y0 - 2), new Point(box.Right + 2, box.Y + y0 + box.Width + 2));
+                var d = n * step;
+                ctx.DrawLine(pen, new Point(box.X, box.X + d), new Point(box.Right, box.Right + d));
             }
-        }
     }
 
     // -- doors -------------------------------------------------------------------------------------------------------
@@ -293,7 +305,10 @@ public class BzCombatGrid : Control
         if (!string.IsNullOrEmpty(a.NoLosText)) DrawChip(ctx, a.NoLosText, new Point(a.NoLosCol * T - 4 * k, a.NoLosRow * T + 4 * k), Red, Dark, 56, k);
     }
 
-    private static Point Center(int c, int r, double T) => new(c * T + T / 2, r * T + T / 2);
+    /// <summary>The tile without its grid line strip (left and top, 1 px): where floor content is drawn.</summary>
+    private static Rect ContentBox(int c, int r, double T) => new(c * T + 1, r * T + 1, T - 1, T - 1);
+
+    private static Point Center(int c, int r, double T) => new(c * T + (T + 1) / 2, r * T + (T + 1) / 2);
 
     private void DrawPath(DrawingContext ctx, GridPath p, double T, double k)
     {
@@ -315,14 +330,14 @@ public class BzCombatGrid : Control
 
     private void DrawUnit(DrawingContext ctx, GridUnit u, double T, double k)
     {
-        var x = u.Col * T + 5 * k;
-        var y = u.Row * T + 8 * k;
+        var x = u.Col * T + 0.5 + 5 * k; // +0.5: centred in the content box, beside the line strip
+        var y = u.Row * T + 0.5 + 8 * k;
         var w = 38 * k;
         // HP bar above the token.
         var barH = Math.Max(3, 4 * k);
-        ctx.DrawRectangle(new SolidColorBrush(Color.FromArgb(150, 255, 250, 235)), new Pen(new SolidColorBrush(Text), 1), new Rect(x, u.Row * T + 2 * k, w, barH));
+        ctx.DrawRectangle(new SolidColorBrush(Color.FromArgb(150, 255, 250, 235)), new Pen(new SolidColorBrush(Text), 1), new Rect(x, u.Row * T + 0.5 + 2 * k, w, barH));
         var hp = u.Side == UnitSide.Hero ? (u.HpFraction > 0.5 ? "#3f6b4e" : u.HpFraction > 0.25 ? "#7a5c12" : "#9e2a1f") : "#9e2a1f";
-        ctx.DrawRectangle(new SolidColorBrush(Color.Parse(hp)), null, new Rect(x, u.Row * T + 2 * k, w * Math.Clamp(u.HpFraction, 0, 1), barH));
+        ctx.DrawRectangle(new SolidColorBrush(Color.Parse(hp)), null, new Rect(x, u.Row * T + 0.5 + 2 * k, w * Math.Clamp(u.HpFraction, 0, 1), barH));
 
         var border = Math.Max(2, 3 * k);
         var token = new Rect(x + border / 2, y + border / 2, w - border, w - border);

@@ -1,3 +1,4 @@
+using Avalonia.Media.Imaging;
 using global::Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -81,7 +82,7 @@ public class LiveDungeonTests
         Assert.NotNull(frame);
         var dir = Path.Combine(AppContext.BaseDirectory, "renders");
         Directory.CreateDirectory(dir);
-        frame!.Save(Path.Combine(dir, name));
+        frame!.Save(Path.Combine(dir, name), PngBitmapEncoderOptions.Default);
     }
 
     [AvaloniaFact]
@@ -190,7 +191,7 @@ public class LiveDungeonTests
                     }
                     // the boss when its door is open, otherwise the nearest room to fight
                     var enter = g.Dungeon.BuildScreen().Map.Map.Rooms.Where(r => r.CanEnter).OrderBy(r => r.Cleared ? 1 : 0).ThenBy(r => r.Id).ToList();
-                    var go = snap.BossDoorOpen && snap.RoomsCleared >= 7 ? enter.FirstOrDefault() : enter.FirstOrDefault(r => !r.Cleared) ?? enter.First();
+                    var go = (snap.BossDoorOpen && snap.RoomsCleared >= 7 ? enter.FirstOrDefault() : enter.FirstOrDefault(r => !r.Cleared) ?? enter.First())!;
                     g.Dungeon.RoomClicked(go.Id);
                     break;
             }

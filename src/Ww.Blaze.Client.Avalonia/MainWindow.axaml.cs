@@ -17,7 +17,7 @@ public partial class MainWindow : Window
     /// <summary>
     /// Arguments: <c>--server=http://localhost:5080</c> plays a live sandbox fight on that server (started with <c>--dev</c>); also <c>--level=5</c>, <c>--preset=default|duo|solo</c> and
     /// <c>--playback=ms</c> (time between events, 150 by default). By default the server runs a whole sandbox level (the Dungeon screen, then its fights); <c>--mode=fight</c> plays single
-    /// sandbox fights instead, and <c>--rooms=10</c> sets the fight rooms of a level, <c>--final=true</c> gives it a final boss (and the gate warning). <c>--screen=dungeon</c> shows the Dungeon mock. Without <c>--server</c> the M1 mock screens show.
+    /// sandbox fights instead, and <c>--rooms=10</c> sets the fight rooms of a level, <c>--final=true</c> gives it a final boss (and the gate warning). <c>--screen=dungeon</c> shows the Dungeon mock, <c>--screen=gallery</c> a page picker over the gallery pages and story screens. Without <c>--server</c> the M1 mock screens show.
     /// </summary>
     public MainWindow(string[] args)
     {
@@ -46,6 +46,13 @@ public partial class MainWindow : Window
             KeyDown += (_, e) => e.Handled = _live.HandleKey(e.Key);
             Opened += (_, _) => _ = presenter.StartAsync(int.TryParse(Arg("level"), out var lv) ? lv : 5, Arg("preset") ?? "default", sandbox: true);
             Closing += (_, _) => _ = client.DisposeAsync();
+        }
+        else if (args.Contains("--screen=gallery"))
+        {
+            // Review mode: pick any gallery page or story screen from a list.
+            Shell = new AppShell(MockCombatScreen.TopBar, MockCombatScreen.Rail());
+            Content = new Gallery.GalleryView();
+            return;
         }
         else
         {

@@ -1,3 +1,4 @@
+using Avalonia.Media.Imaging;
 using Avalonia.Headless;
 using Avalonia;
 using Avalonia.Controls;
@@ -39,6 +40,6 @@ public class ThemeTests
         Assert.NotNull(frame);
         var dir = Path.Combine(AppContext.BaseDirectory, "renders");
         Directory.CreateDirectory(dir);
-        frame!.Save(Path.Combine(dir, "type-page.png"));
+        frame!.Save(Path.Combine(dir, "type-page.png"), PngBitmapEncoderOptions.Default);
     }
 }

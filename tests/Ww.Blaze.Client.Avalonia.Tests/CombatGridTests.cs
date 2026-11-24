@@ -32,7 +32,7 @@ public class CombatGridTests
         var frame = window.CaptureRenderedFrame()!;
         var dir = Path.Combine(AppContext.BaseDirectory, "renders");
         Directory.CreateDirectory(dir);
-        frame.Save(Path.Combine(dir, name));
+        frame.Save(Path.Combine(dir, name), PngBitmapEncoderOptions.Default);
         return frame;
     }
 
@@ -141,6 +141,6 @@ public class CombatGridTests
         Assert.NotNull(frame);
         var dir = Path.Combine(AppContext.BaseDirectory, "renders");
         Directory.CreateDirectory(dir);
-        frame!.Save(Path.Combine(dir, "grid-page.png"));
+        frame!.Save(Path.Combine(dir, "grid-page.png"), PngBitmapEncoderOptions.Default);
     }
 }

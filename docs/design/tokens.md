@@ -18,7 +18,7 @@ Rules: text on paper is Ink or a pigment, never Gilt (use GiltInk). Colour never
 
 **Type:** Alegreya SC 700 for titles (30/34), headings (23/27), frame titles (21/24) and kit headings (15, +.08 em, rubric); Alegreya for
 body (16/22), voice (italic 15/20, ink soft), tip (15/20), detail (14/19), status (italic 13/18), caption (700, 11, caps, +.11 em), numbers
-(700, lining tabular). Embedded as `Alegreya-Variable.ttf` and `Alegreya-Italic-Variable.ttf` (OFL).
+(700, lining tabular). Embedded as the static files `Alegreya-Regular`, `-Bold`, `-Italic` and `-BoldItalic` (OFL). The variable font is not used: Skia drew some glyphs (m, i, n, fi) too light at bold weights.
 
 **Frames:** Level 1 is a 1 px rule at 55 % ink, square, padding 8 × 12 (Current 1.5 px gilt and glow, Locked dashed). Level 2 is a 1 px rule,
 a 3 px gap where the table shows through, an inner rule, 14 px fleurons on the corners, padding 16 × 18. Level 3 is three rules, 18 px fleurons,

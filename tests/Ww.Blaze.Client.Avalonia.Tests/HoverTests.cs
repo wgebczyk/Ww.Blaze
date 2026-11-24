@@ -1,3 +1,4 @@
+using Avalonia.Media.Imaging;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -135,6 +136,20 @@ public class StatusTests
     }
 
     [AvaloniaFact]
+    public void Status_chip_is_hit_anywhere_in_its_box_not_only_on_the_drawing()
+    {
+        var chip = new BzStatusChip { Kind = StatusKind.Stunned, HorizontalAlignment = global::Avalonia.Layout.HorizontalAlignment.Left, VerticalAlignment = global::Avalonia.Layout.VerticalAlignment.Top };
+        var host = new Border { Padding = new Thickness(40), Child = chip };
+        var window = new Window { Width = 400, Height = 300, Content = host };
+        window.Show();
+        window.CaptureRenderedFrame(); // lets the compositor build the hit-test tree
+        // Top-left corner of the chip: padding only, no glyph and no letters there.
+        var corner = chip.TranslatePoint(new Point(1, 1), window)!.Value;
+        Assert.Same(chip, global::Avalonia.VisualTree.VisualExtensions.GetVisualAt(window, corner));
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void Focus_shows_the_tip_box_with_the_status_text()
     {
         var chip = new BzStatusChip { Kind = StatusKind.Stunned, Focusable = true };
@@ -156,6 +171,6 @@ public class StatusTests
         Assert.NotNull(frame);
         var dir = Path.Combine(AppContext.BaseDirectory, "renders");
         Directory.CreateDirectory(dir);
-        frame!.Save(Path.Combine(dir, "status-page.png"));
+        frame!.Save(Path.Combine(dir, "status-page.png"), PngBitmapEncoderOptions.Default);
     }
 }

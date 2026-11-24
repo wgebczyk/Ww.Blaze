@@ -10,7 +10,7 @@ public enum FrameState { Normal, Current, Locked, Danger }
 /// The Parchment frame (kit "Frames"): ruled manuscript lines on vellum, drawn as geometry. Level 1 is one rule, level 2 a
 /// double rule with fleurons on the corners, level 3 three rules with a fleuron, a top ornament and a bottom diamond. The state
 /// changes only the colour of the rules and fleurons, plus the gilt glow for Current; Locked is dashed on faded paper. <see cref="TemplatedControl.Padding"/> is the content's own padding; the control adds the inset
-/// of its lines. Fleurons hang 6 px (level 3: 8 px) outside the corners, the level 3 ornament 11 px above and its diamond 7 px below, so leave that room.
+/// of its lines. Fleurons hang 6 px (level 3: 8 px) outside the corners, the level 3 ornament 11 px above and its diamond 7 px below: the frame reserves that room itself (<see cref="Outset"/>), the same for every level.
 /// </summary>
 public class BzFrame : ContentControl
 {
@@ -25,8 +25,17 @@ public class BzFrame : ContentControl
 
     private Thickness _innerPadding;
 
+    /// <summary>Room every frame reserves around its main border, whatever its level: the level 3 ornament hangs 11 px above, the fleurons
+    /// 8 px to the sides and the diamond 7 px below. It is added to <see cref="Layoutable.Margin"/>, so the frame's own size (Width, Height) is
+    /// still the main border, a parent sized to its frames never clips an ornament, and frames of different levels placed side by side
+    /// (or stacked) have their main borders on the same lines.</summary>
+    public static readonly Thickness Outset = new(8, 11, 8, 8);
+
+    private static Thickness WithOutset(Thickness m) => new(m.Left + Outset.Left, m.Top + Outset.Top, m.Right + Outset.Right, m.Bottom + Outset.Bottom);
+
     static BzFrame()
     {
+        MarginProperty.OverrideMetadata<BzFrame>(new StyledPropertyMetadata<Thickness>(default, coerce: (_, m) => WithOutset(m)));
         AffectsRender<BzFrame>(LevelProperty, StateProperty);
         LevelProperty.Changed.AddClassHandler<BzFrame>((f, _) => f.UpdateInner());
         PaddingProperty.Changed.AddClassHandler<BzFrame>((f, _) => f.UpdateInner());
@@ -34,6 +43,7 @@ public class BzFrame : ContentControl
 
     public BzFrame()
     {
+        Margin = default; // runs the coercion, so the reserved room is there when no margin is set
         ClipToBounds = false; // the Current glow and the level 3 ornament draw outside the bounds
         UpdateInner();
     }
@@ -143,7 +153,6 @@ public class BzFrame : ContentControl
         var pen = new Pen(line, 1.2);
         using (ctx.PushTransform(Matrix.CreateTranslation(box.Center.X - 60, box.Top - 11)))
         {
-            ctx.DrawRectangle(paper, null, new Rect(10, 3, 100, 16));
             ctx.DrawGeometry(null, pen, OrnamentLines);
             ctx.DrawGeometry(paper, pen, OrnamentCentre);
             ctx.DrawEllipse(this.Brush("Rubric"), null, new Point(60, 11), 2.6, 2.6);

@@ -63,7 +63,7 @@ public sealed class BzInitiativeToken : Control
 
     public InitiativeTokenModel Model { get; }
 
-    private FormattedText Name()
+    private FormattedText NameText()
     {
         var family = Application.Current!.FindResource("BzBodyFont") as FontFamily ?? FontFamily.Default;
         var acting = Model.State == InitiativeState.Acting;
@@ -72,7 +72,7 @@ public sealed class BzInitiativeToken : Control
             new SolidColorBrush(Model.State == InitiativeState.Done ? this.ColorOf("InkFaint") : this.ColorOf("Ink")));
     }
 
-    protected override Size MeasureOverride(Size available) => new(34 + 8 + Name().Width, 34);
+    protected override Size MeasureOverride(Size available) => new(34 + 8 + NameText().Width, 34);
 
     public override void Render(DrawingContext ctx)
     {
@@ -82,7 +82,7 @@ public sealed class BzInitiativeToken : Control
         {
             InitiativeBadge.Draw(ctx, m.IsHero, default, 34, this.ColorOf("Paper"), this.ColorOf("Ink"), this.ColorOf("Rubric"),
                 Color.Parse(m.IsHero ? m.Tint : "#9e2a1f"), m.Letter, acting, done);
-            var name = Name();
+            var name = NameText();
             ctx.DrawText(name, new Point(34 + 8, (34 - name.Height) / 2));
         }
     }

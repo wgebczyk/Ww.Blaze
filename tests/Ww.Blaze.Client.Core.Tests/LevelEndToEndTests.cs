@@ -35,7 +35,7 @@ public sealed class LevelEndToEndTests
         {
             await using var c = new GameClient(s.Http, new MemoryTokenStore());
             var bot = new HeadlessLevelPlayer(c, new Random((int)seed));
-            var res = await bot.PlayLevelAsync(level: 5, preset: "default", rooms: 8, seed: seed);
+            var res = await bot.PlayLevelAsync(level: 5, preset: "default", rooms: 8, seed: seed, ct: TestContext.Current.CancellationToken);
             levels++;
 
             Assert.Equal(0, res.Refusals);
@@ -70,7 +70,7 @@ public sealed class LevelEndToEndTests
         foreach (long seed in new long[] { 11, 12, 13, 14, 15, 16 })
         {
             await using var c = new GameClient(s.Http, new MemoryTokenStore());
-            var res = await new HeadlessLevelPlayer(c, new Random((int)seed)).PlayLevelAsync(level: 10, preset: "default", rooms: 8, seed: seed);
+            var res = await new HeadlessLevelPlayer(c, new Random((int)seed)).PlayLevelAsync(level: 10, preset: "default", rooms: 8, seed: seed, ct: TestContext.Current.CancellationToken);
             Assert.Equal(0, res.Refusals);
             if (res.SawGateWarning)
             {
@@ -98,7 +98,7 @@ public sealed class LevelEndToEndTests
                 await using var c = new GameClient(first.Http, tokens);
                 var bot = new HeadlessLevelPlayer(c, new Random(3));
                 // play until three rooms are cleared and the party is on the map, then "kill the server"
-                var early = await bot.PlayLevelAsync(5, "default", 8, 21, beforeStep: g => Task.FromResult(g.Screen == ClientScreen.Dungeon && g.Dungeon!.RoomsCleared >= 3));
+                var early = await bot.PlayLevelAsync(5, "default", 8, 21, beforeStep: g => Task.FromResult(g.Screen == ClientScreen.Dungeon && g.Dungeon!.RoomsCleared >= 3), ct: TestContext.Current.CancellationToken);
                 Assert.Equal("Unfinished", early.End);
                 clearedBefore = c.Dungeon!.RoomsCleared;
                 token = c.Token!;
@@ -107,7 +107,7 @@ public sealed class LevelEndToEndTests
 
             await using var second = await Start(saveFile: file);
             await using var again = new GameClient(second.Http, new MemoryTokenStore(token));
-            var res = await new HeadlessLevelPlayer(again, new Random(4)).PlayLevelAsync(5, "default", 8, 21);
+            var res = await new HeadlessLevelPlayer(again, new Random(4)).PlayLevelAsync(5, "default", 8, 21, ct: TestContext.Current.CancellationToken);
 
             Assert.Equal(0, res.Refusals);
             Assert.True(res.RoomsCleared >= clearedBefore || res.End != "Completed", $"cleared {res.RoomsCleared}, had {clearedBefore} before the restart");
