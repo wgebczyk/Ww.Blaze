@@ -92,6 +92,7 @@ public sealed partial class Encounter
             return new Affected(foe.Index, los, los ? chance : 0, los ? damage : 0, los ? damage : 0, los ? ongoing : 0, statuses);
         }
 
+        var screen = Screen(c);
         string name;
         int? radius = null;
         switch (shape.Kind)
@@ -103,7 +104,7 @@ public sealed partial class Encounter
                 int range = shape.Kind == AttackKind.Melee ? c.Def.Reach : shape.Range!.Value;
                 foreach (var f in foes.Where(f => from.DistanceTo(f.Pos) <= range))
                 {
-                    bool los = _map.HasLos(from, f.Pos);
+                    bool los = _map.HasLos(from, f.Pos, screen);
                     options.Add(new PowerOption(f.Index, null, los, [Describe(f, los)]));
                 }
                 break;
@@ -117,7 +118,7 @@ public sealed partial class Encounter
                 for (int cy = Math.Max(0, from.Y - within); cy <= Math.Min(_map.Size - 1, from.Y + within); cy++)
                 {
                     var center = new Pos(cx, cy);
-                    if (!_map.Walkable(center) || !_map.HasLos(from, center)) continue;
+                    if (!_map.Walkable(center) || !_map.HasLos(from, center, screen)) continue;
                     var hit = foes.Where(f => center.DistanceTo(f.Pos) <= radius)
                         .Select(f => Describe(f, _map.HasLos(center, f.Pos))).ToArray();
                     options.Add(new PowerOption(null, center, hit.Any(a => a.LineOfSight), hit));

@@ -46,6 +46,8 @@ simulator, not a settled rule. Levels run **1–30**.
 - **No penalty and no opportunity attacks.** Ranged and Area attacks made while engaged roll as normal (tested at −2: no measurable effect), and leaving an enemy does not provoke an attack.
 - **Rooms map only** for the Stop rule (the empty test field has no paths); the 1-square limit applies everywhere.
 
+**Line of fire (decided 2026-11-22, class-balance-review.md 8.12).** A single-target attack (Melee with reach, Ranged) needs a clear line from the attacker to the target, and an Area attack a clear line from the attacker to its centre square. Walls block the line, as before. **An enemy of the attacker standing on the line blocks it too; allies never do** (the same way allies can be passed when moving but enemies cannot). The attacker's square and the target's (or the centre's) square do not count. Close attacks (burst, blast) spread from the attacker and are not affected, and neither is the spread of an Area attack from its centre.
+
 Statuses: Dazed allows a move or a standard action but still a minor action; Stunned takes the whole turn: no move, standard or minor action and no reaction (2.1).
 
 ### 2.1 Statuses

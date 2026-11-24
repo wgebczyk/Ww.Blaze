@@ -86,6 +86,10 @@ public sealed class RulesConfig
     /// <summary>Attack roll penalty for a Ranged or Area attack made next to an enemy that holds (<c>--engagepenalty</c>); 0 = none. With <c>Engage</c> none every adjacent enemy counts.</summary>
     public int EngagePenalty { get; set; }
 
+    // ---- targeting
+    /// <summary>True: an enemy of the attacker standing on the line to a single target (or to the centre of an Area attack) blocks it; allies never do. False: only walls block (<c>--noscreen</c>).</summary>
+    public bool EnemiesScreen { get; set; } = true;
+
     // ---- the fight
     /// <summary>A creature has one reaction per round in all (decided 2026-11-20).</summary>
     public bool OneReactionPerRound { get; set; } = true;

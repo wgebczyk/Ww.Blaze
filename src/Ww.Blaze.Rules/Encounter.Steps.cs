@@ -348,7 +348,7 @@ public sealed partial class Encounter
                 if (f < 0) return Refusal.BadTarget;
                 int range = atk.Kind == AttackKind.Melee ? self.Def.Reach : atk.Range!.Value;
                 if (from.DistanceTo(foes[f].Pos) > range) return Refusal.TooFar;
-                if (!_map.HasLos(from, foes[f].Pos)) return Refusal.NoLineOfSight;
+                if (!_map.HasLos(from, foes[f].Pos, Screen(self))) return Refusal.NoLineOfSight;
                 mask = 1 << f;
                 return Refusal.None;
             }
@@ -358,7 +358,7 @@ public sealed partial class Encounter
                 int within = atk.Range!.Value, radius = atk.AreaRadius!.Value;
                 if (!_map.InBounds(center.X, center.Y) || !_map.Walkable(center)) return Refusal.BadTarget;
                 if (Math.Abs(center.X - from.X) > within || Math.Abs(center.Y - from.Y) > within) return Refusal.TooFar;
-                if (!_map.HasLos(from, center)) return Refusal.NoLineOfSight;
+                if (!_map.HasLos(from, center, Screen(self))) return Refusal.NoLineOfSight;
                 for (int f = 0; f < foes.Length; f++)
                     if (center.DistanceTo(foes[f].Pos) <= radius && _map.HasLos(center, foes[f].Pos)) mask |= 1 << f;
                 return mask == 0 ? Refusal.NoTargets : Refusal.None;

@@ -332,6 +332,7 @@ public sealed class DungeonState
     public CommandResult ApplyFight(Command command)
     {
         if (Phase != DungeonPhase.Fight || Fight is null) return new CommandResult(Refusal.FightOver, []);
+        if (Fight.IsOver) { Settle(); return new CommandResult(Refusal.None, []); }   // decided by the monsters' opening turns, before any hero command: settle it now, the command has nothing to do
         var result = Fight.Apply(command);
         if (result.Ok && Fight.IsOver) Settle();
         return result;

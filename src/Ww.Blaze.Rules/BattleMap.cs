@@ -34,7 +34,7 @@ public sealed record Door(DoorSide Side, int Offset)
 /// <item><b>Rooms</b> (default): generated layouts with pillars, wall segments and rubble. Walls block movement and line of sight,
 /// rubble costs 2, a diagonal step may not cut a wall corner, and living enemies block movement (allies may be passed, not stopped on).</item>
 /// </list>
-/// Line of sight is a ray from square centre to square centre, sampled four times per square; it is blocked by walls only (never by creatures)
+/// Line of sight is a ray from square centre to square centre, sampled four times per square; it is blocked by walls only (creatures block only through the creature-aware overload, see EnemiesScreen)
 /// and the two end squares do not count. It is symmetric. The rules mirror the combat-grid mock in the high-level UI design.
 /// </summary>
 public sealed class BattleMap
@@ -110,6 +110,24 @@ public sealed class BattleMap
     private int EnterCost(int index) => _tiles[index] == Tile.Rubble ? 2 : 1;
 
     public bool HasLos(Pos a, Pos b) => _los is null || a == b || _los[Index(a) * Size * Size + Index(b)];
+
+    /// <summary>Line of sight that is also stopped by a creature on the way: <paramref name="screen"/> marks the squares of creatures that block (the attacker's enemies);
+    /// the two end squares do not count. Same ray as <see cref="HasLos(Pos, Pos)"/>. Null screen: walls only.</summary>
+    public bool HasLos(Pos a, Pos b, bool[]? screen)
+    {
+        if (!HasLos(a, b)) return false;
+        if (screen is null || a == b) return true;
+        int steps = Math.Max(Math.Abs(a.X - b.X), Math.Abs(a.Y - b.Y)) * 4;
+        for (int i = 1; i < steps; i++)
+        {
+            double t = i / (double)steps;
+            int cx = (int)Math.Floor(a.X + 0.5 + (b.X - a.X) * t);
+            int cy = (int)Math.Floor(a.Y + 0.5 + (b.Y - a.Y) * t);
+            if ((cx == a.X && cy == a.Y) || (cx == b.X && cy == b.Y)) continue;
+            if (screen[cy * Size + cx]) return false;
+        }
+        return true;
+    }
 
     private bool Trace(int ia, int ib)
     {

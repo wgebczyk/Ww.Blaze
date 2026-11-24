@@ -40,6 +40,7 @@ const string Usage = """
       --prologue        levels 1 to 5 as authored: the party grows from 1 hero to 4 (heroes join in --party order), minions, lighter boss, no Wounds, retry after a wipe;
                         prints first-try completion and expected attempts per level (dungeon-runs.md 10; --runs default 1000)
       --noengage        switch engagement off (the rule before 2026-11-22: a creature next to an enemy walks its whole speed)
+      --noscreen        an enemy on the line no longer blocks a single-target or Area attack (the rule before 2026-11-22: walls only); --screen is the default
       --engage <m>      engagement (decided 2026-11-22: all, both sides, stop on entry; flags below change it): a creature next to an enemy that holds it can only shift 1 square, not walk: none | all (the rule) | melee (basic attack is melee) | class list, e.g. duelist,marshal; monsters are held by heroes only unless --engageheroes
       --engageheroes    monsters hold heroes too (the default); --heroesfree: only heroes hold monsters
       --engagepenalty <n> experiment: a Ranged or Area attack made next to an enemy that holds rolls n lower (with --engage none: any adjacent enemy)
@@ -241,6 +242,8 @@ try
             case "--noengage": rules.Engage = "none"; break;
             case "--engage": rules.Engage = Next().ToLowerInvariant(); break;
             case "--engageheroes": rules.EngageHeroes = true; break;
+            case "--noscreen": rules.EnemiesScreen = false; break;
+            case "--screen": rules.EnemiesScreen = true; break;
             case "--engagestop": rules.EngageStop = true; break;
             case "--nostop": rules.EngageStop = false; break;
             case "--heroesfree": rules.EngageHeroes = false; break;

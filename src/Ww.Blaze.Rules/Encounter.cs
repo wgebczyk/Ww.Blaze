@@ -140,6 +140,7 @@ public sealed partial class Encounter
         Pos? bestOrigin = null;
         bool bestMastery = false;
         bool dazed = self.HasStatus(Status.Dazed);
+        var screen = Screen(self);
 
         // a shift before the attack (Skirmish Shot) lets the hero stand up to that many squares further away for that attack
         int shiftMax = 0;
@@ -187,11 +188,11 @@ public sealed partial class Encounter
                 bool allowed = dazed ? cost == 0 || (shift > 0 && cost <= shift) : cost <= speed + shift;
                 if (!allowed) continue;
 
-                var (s, m, o) = BestTargets(_map, attacks[a], self.Def.Reach, dest, foes, value, a);
+                var (s, m, o) = BestTargets(_map, attacks[a], self.Def.Reach, dest, foes, value, a, screen);
                 bool useMastery = false;
                 if (masteryReady && attacks[a].Kind is AttackKind.Close or AttackKind.Area)
                 {
-                    var (s2, m2, o2) = BestTargets(_map, Enlarged(attacks[a]), self.Def.Reach, dest, foes, value, a);
+                    var (s2, m2, o2) = BestTargets(_map, Enlarged(attacks[a]), self.Def.Reach, dest, foes, value, a, screen);
                     if (m2 != 0 && s2 > s + 1) { s = s2; m = m2; o = o2; useMastery = true; }
                 }
                 if (m == 0) continue;
@@ -238,7 +239,7 @@ public sealed partial class Encounter
                 double best = 0;
                 for (int a = 0; a < attacks.Length && !plan.Dazed; a++)
                 {
-                    var (s, m, o) = BestTargets(_map, attacks[a], self.Def.Reach, plan.Dest, foes, value, a);
+                    var (s, m, o) = BestTargets(_map, attacks[a], self.Def.Reach, plan.Dest, foes, value, a, Screen(self));
                     if (m != 0 && (bestAttack < 0 || s > best)) { best = s; bestAttack = a; bestMask = m; bestOrigin = o; }
                 }
             }
@@ -326,6 +327,16 @@ public sealed partial class Encounter
                 if (_map.InBounds(f.Pos.X + dx, f.Pos.Y + dy)) mask[_map.Index(new Pos(f.Pos.X + dx, f.Pos.Y + dy))] = true;
         }
         return mask;
+    }
+
+    /// <summary>Targeting: the squares of the enemies of <paramref name="c"/>, which block a single-target or Area line (null when the rule is off). Allies never block.</summary>
+    private bool[]? Screen(Combatant c)
+    {
+        if (!_config.EnemiesScreen) return null;
+        var screen = new bool[_map.Size * _map.Size];
+        foreach (var f in _all)
+            if (f.Alive && f.IsHero != c.IsHero) screen[_map.Index(f.Pos)] = true;
+        return screen;
     }
 
     /// <summary>Squares that hold an enemy of <paramref name="c"/> (they cannot be walked through).</summary>
@@ -431,7 +442,7 @@ public sealed partial class Encounter
     private bool InReach(Combatant a, AttackDefinition basic, Combatant target)
     {
         int range = basic.Kind == AttackKind.Melee ? a.Def.Reach : basic.Range ?? 0;
-        return a.Pos.DistanceTo(target.Pos) <= range && _map.HasLos(a.Pos, target.Pos);
+        return a.Pos.DistanceTo(target.Pos) <= range && _map.HasLos(a.Pos, target.Pos, Screen(a));
     }
 
     // ---------------------------------------------------------------- ally effects (buffs, heals, ally attacks)
@@ -528,7 +539,7 @@ public sealed partial class Encounter
     }
 
     /// <summary>Best target set (bitmask over foes) and its summed value for an attack used from <paramref name="from"/>.</summary>
-    private static (double Score, int Mask, Pos? Origin) BestTargets(BattleMap map, AttackDefinition atk, int reach, Pos from, Combatant[] foes, double[,] value, int a)
+    private static (double Score, int Mask, Pos? Origin) BestTargets(BattleMap map, AttackDefinition atk, int reach, Pos from, Combatant[] foes, double[,] value, int a, bool[]? screen = null)
     {
         switch (atk.Kind)
         {
@@ -539,11 +550,11 @@ public sealed partial class Encounter
                 int range = atk.Kind == AttackKind.Melee ? reach : atk.Range!.Value;
                 double best = double.NegativeInfinity; int mask = 0;
                 for (int f = 0; f < foes.Length; f++)
-                    if (from.DistanceTo(foes[f].Pos) <= range && value[a, f] > best && map.HasLos(from, foes[f].Pos)) { best = value[a, f]; mask = 1 << f; }
+                    if (from.DistanceTo(foes[f].Pos) <= range && value[a, f] > best && map.HasLos(from, foes[f].Pos, screen)) { best = value[a, f]; mask = 1 << f; }
                 return mask == 0 ? (0, 0, null) : (best, mask, null);
             }
             case AttackKind.Area:
-                return BestArea(map, atk, from, foes, value, a);
+                return BestArea(map, atk, from, foes, value, a, screen);
             default:
                 return atk.CloseAttackKind == CloseShape.Burst ? BestBurst(map, atk, from, foes, value, a) : BestBlast(map, atk, from, foes, value, a);
         }
@@ -551,7 +562,7 @@ public sealed partial class Encounter
 
     /// <summary>Area: a burst of radius <c>AreaRadius</c> centred on any open square within <c>Range</c> that the attacker can see;
     /// it hits the enemies in the radius that the centre can see.</summary>
-    private static (double, int, Pos?) BestArea(BattleMap map, AttackDefinition atk, Pos from, Combatant[] foes, double[,] value, int a)
+    private static (double, int, Pos?) BestArea(BattleMap map, AttackDefinition atk, Pos from, Combatant[] foes, double[,] value, int a, bool[]? screen)
     {
         int within = atk.Range!.Value, radius = atk.AreaRadius!.Value;
         double bestSum = 0; int bestMask = 0; Pos? bestCenter = null;
@@ -559,7 +570,7 @@ public sealed partial class Encounter
         for (int cy = Math.Max(0, from.Y - within); cy <= Math.Min(map.Size - 1, from.Y + within); cy++)
         {
             var center = new Pos(cx, cy);
-            if (!map.Walkable(center) || !map.HasLos(from, center)) continue;
+            if (!map.Walkable(center) || !map.HasLos(from, center, screen)) continue;
             double sum = 0; int mask = 0;
             for (int f = 0; f < foes.Length; f++)
                 if (center.DistanceTo(foes[f].Pos) <= radius && map.HasLos(center, foes[f].Pos)) { sum += value[a, f]; mask |= 1 << f; }

@@ -18,11 +18,13 @@ public class PreviewTests
     private static CreatureDefinition Def(string id, int ac, int speed, params AttackDefinition[] attacks) =>
         new(id, id, 5, 10, 60, new Defenses(ac, 12, 12, 12), new Movement(speed), attacks);
 
-    private static Encounter Fight(string[] rows, CreatureDefinition hero, Pos heroAt, params (int Ac, Pos At)[] foes)
+    private static Encounter Fight(string[] rows, CreatureDefinition hero, Pos heroAt, params (int Ac, Pos At)[] foes) => FightWith(new RulesConfig(), rows, hero, heroAt, foes);
+
+    private static Encounter FightWith(RulesConfig rules, string[] rows, CreatureDefinition hero, Pos heroAt, params (int Ac, Pos At)[] foes)
     {
         var enemies = foes.Select((f, i) => Def("foe" + i, f.Ac, 6)).ToArray();     // no attacks: they stand still
         var layout = new FightLayout(BattleMap.FromRows(rows), [heroAt], foes.Select(f => f.At).ToArray());
-        var e = Encounter.Create(1, new FightSetup([hero], enemies, new RulesConfig(), Layout: layout));
+        var e = Encounter.Create(1, new FightSetup([hero], enemies, rules, Layout: layout));
         e.RecordEvents = true;
         Assert.Same(e.Combatants[0], e.CurrentActor);                // the hero is first: the only one who can act
         return e;
@@ -154,6 +156,32 @@ public class PreviewTests
     }
 
     [Fact]
+    public void An_enemy_on_the_line_blocks_a_ranged_attack_but_an_ally_does_not()
+    {
+        var bow = Atk("bow", AttackKind.Ranged, 10, 12, range: 8, basic: true);
+        var hero = Def("hero", 15, 6, bow);
+        var ally = Def("ally", 15, 6, bow);
+        // the hero at (0,3) shoots along row 3: the far foe stands at (6,3); (3,3) holds an enemy in the first case and an ally in the second
+        var enemies = new[] { Def("near", 15, 6), Def("far", 15, 6) };
+        var withEnemy = Encounter.Create(1, new FightSetup([hero], enemies, new RulesConfig(),
+            Layout: new FightLayout(BattleMap.FromRows(Open8), [new Pos(0, 3)], [new Pos(3, 3), new Pos(6, 3)])));
+        var p = withEnemy.PreviewPower("bow")!;
+        Assert.True(p.Options.Single(o => o.Target == 1).Valid);          // the near foe is in the clear
+        var behind = p.Options.Single(o => o.Target == 2);                 // the far foe is behind it
+        Assert.False(behind.Valid);
+        Assert.Equal(Refusal.NoLineOfSight, withEnemy.Apply(new UsePowerCommand("bow", 2)).Refusal);
+
+        var withAlly = Encounter.Create(1, new FightSetup([hero, ally], [enemies[1]], new RulesConfig(),
+            Layout: new FightLayout(BattleMap.FromRows(Open8), [new Pos(0, 3), new Pos(3, 3)], [new Pos(6, 3)])));
+        while (withAlly.CurrentActor!.Index != 0) withAlly.Apply(new EndTurnCommand());
+        Assert.True(withAlly.PreviewPower("bow")!.Options.Single().Valid);   // the ally at (3,3) does not block
+
+        var off = Encounter.Create(1, new FightSetup([hero], enemies, new RulesConfig { EnemiesScreen = false },
+            Layout: new FightLayout(BattleMap.FromRows(Open8), [new Pos(0, 3)], [new Pos(3, 3), new Pos(6, 3)])));
+        Assert.True(off.PreviewPower("bow")!.Options.Single(o => o.Target == 2).Valid);   // switched off: walls only
+    }
+
+    [Fact]
     public void A_melee_attack_lists_only_what_is_within_reach()
     {
         var hero = Def("hero", 15, 6, Atk("sword", AttackKind.Melee, 4, 9, basic: true));
@@ -198,7 +226,7 @@ public class PreviewTests
     public void An_area_can_be_centred_on_every_visible_square_in_range()
     {
         var hero = Def("hero", 15, 6, Atk("fireball", AttackKind.Area, 10, 8, range: 6, radius: 1, usage: AttackUsage.Encounter));
-        var e = Fight(Open8, hero, new Pos(0, 0), (15, new Pos(4, 4)), (15, new Pos(5, 4)), (15, new Pos(7, 4)));
+        var e = FightWith(new RulesConfig { EnemiesScreen = false }, Open8, hero, new Pos(0, 0), (15, new Pos(4, 4)), (15, new Pos(5, 4)), (15, new Pos(7, 4)));   // walls only: the enemies on the lines are not the point here
         var p = e.PreviewPower("fireball")!;
         Assert.Equal("area", p.Shape);
         Assert.Equal(1, p.Radius);
