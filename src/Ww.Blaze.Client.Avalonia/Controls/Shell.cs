@@ -184,61 +184,68 @@ public sealed class BzTopBar : UserControl
 }
 
 /// <summary>
-/// The shell: a fixed 1600 × 900 layout scaled uniformly to the window and letterboxed (decision D3). Top bar over a party rail
+/// The shell: fills the window (min 1280 × 720); the screen area is laid out at its design size and scaled uniformly to the space beside the rail. Top bar over a party rail
 /// and the screen host. Screens go into <see cref="ScreenHost"/>.
 /// </summary>
 public sealed class AppShell : UserControl
 {
-    public const double LogicalWidth = 1600;
-    public const double LogicalHeight = 900;
+    /// <summary>The design size of the screen area beside the rail (1600 − 288 wide, 900 − 64 high); the screens are laid out at this size and scaled to the real area.</summary>
+    public const double HostWidth = 1600 - BzPartyRail.RailWidth;
+    public const double HostHeight = 900 - BzTopBar.BarHeight;
+    public const double FullHostWidth = 1600;
 
     private readonly Grid _grid;
+    private readonly Viewbox _hostBox;
     private BzTopBar _topBar;
     private BzPartyRail _rail;
 
     public AppShell(TopBarModel topBar, PartyRailModel rail)
     {
-        ScreenHost = new ContentControl();
+        ScreenHost = new ContentControl { Width = HostWidth, Height = HostHeight };
+        // The shell fills the window: top bar across the top, rail down the left at their real size, and the screen area takes the rest.
+        // Only the screen area scales (uniformly, centred), so no frame edge is ever left empty.
         var grid = new Grid
         {
-            Width = LogicalWidth, Height = LogicalHeight,
             RowDefinitions = new RowDefinitions($"{BzTopBar.BarHeight},*"),
             ColumnDefinitions = new ColumnDefinitions($"{BzPartyRail.RailWidth},*"),
         };
         _grid = grid;
-        grid.Children.Add(new LinenTable());
         _topBar = new BzTopBar(topBar);
         Grid.SetColumnSpan(_topBar, 2);
         grid.Children.Add(_topBar);
         _rail = new BzPartyRail(rail);
         Grid.SetRow(_rail, 1);
         grid.Children.Add(_rail);
-        Grid.SetRow(ScreenHost, 1);
-        Grid.SetColumn(ScreenHost, 1);
-        grid.Children.Add(ScreenHost);
+        _hostBox = new Viewbox { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.Both, Child = ScreenHost };
+        Grid.SetRow(_hostBox, 1);
+        Grid.SetColumn(_hostBox, 1);
+        grid.Children.Add(_hostBox);
 
         Content = new Border
         {
             Background = ShellRes.Brush("Table"),
             [TextElement.ForegroundProperty] = ShellRes.Brush("TableText"),
-            Child = new Viewbox { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.Both, Child = grid },
+            Child = new Panel { Children = { new LinenTable(), grid } },
         };
     }
 
     public ContentControl ScreenHost { get; }
 
     private Control? _overlay;
+    private Viewbox? _overlayBox;
 
     /// <summary>The layer over the whole screen, party rail and top bar included (the hero sheet, M4.5). Null takes it away.</summary>
     public void SetOverlay(Control? overlay)
     {
-        if (_overlay is not null) _grid.Children.Remove(_overlay);
+        if (_overlayBox is not null) _grid.Children.Remove(_overlayBox);
         _overlay = overlay;
+        _overlayBox = null;
         if (overlay is null) return;
-        Grid.SetRow(overlay, 1);
-        Grid.SetColumnSpan(overlay, 2);
-        Grid.SetRowSpan(overlay, 1);
-        _grid.Children.Add(overlay);
+        // Laid out at 1600 x 836 (the whole area under the top bar) and scaled to fit, like the screens.
+        _overlayBox = new Viewbox { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.Both, Child = new Border { Width = FullHostWidth, Height = HostHeight, Child = overlay } };
+        Grid.SetRow(_overlayBox, 1);
+        Grid.SetColumnSpan(_overlayBox, 2);
+        _grid.Children.Add(_overlayBox);
     }
 
     public bool OverlayShown => _overlay is not null;
@@ -249,8 +256,9 @@ public sealed class AppShell : UserControl
     public void SetRailVisible(bool visible)
     {
         _rail.IsVisible = visible;
-        Grid.SetColumn(ScreenHost, visible ? 1 : 0);
-        Grid.SetColumnSpan(ScreenHost, visible ? 1 : 2);
+        Grid.SetColumn(_hostBox, visible ? 1 : 0);
+        Grid.SetColumnSpan(_hostBox, visible ? 1 : 2);
+        ScreenHost.Width = visible ? HostWidth : FullHostWidth;
     }
 
     /// <summary>Replaces the party rail (the live screens change it as the fight goes on).</summary>
