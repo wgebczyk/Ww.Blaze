@@ -49,8 +49,11 @@ public static class HeroSheets
         var bonusParts = new List<Part> { new(basicAttr.ToString(), l.Attributes.Get(basicAttr)), new("Weapon accuracy", accuracy) };
         if (basicBonusRune != 0) bonusParts.Add(new($"{weaponRune!.Definition.Name} rune", basicBonusRune));
         var hitParts = new List<Part> { new("Weapon damage", damage) };
-        int basicHit = Runes.HitDamage(damage, basicEffects);
-        if (basicHit != damage) hitParts.Add(new($"{weaponRune!.Definition.Name} rune", basicHit - damage));
+        int kindAdjust = Baseline.KindDamageAdjustment(ctx.Archetype.BasicKind) + Baseline.UsageDamageAdjustment(AttackUsage.AtWill);   // the same adjustments the powers get (3.3): a ranged basic attack hits for less
+        if (kindAdjust != 0) hitParts.Add(new($"{ctx.Archetype.BasicKind} attack", kindAdjust));
+        int plainBasic = damage + kindAdjust;
+        int basicHit = Runes.HitDamage(plainBasic, basicEffects);
+        if (basicHit != plainBasic) hitParts.Add(new($"{weaponRune!.Definition.Name} rune", basicHit - plainBasic));
 
         var powers = new List<SheetPower>();
         foreach (var p in ctx.Powers)

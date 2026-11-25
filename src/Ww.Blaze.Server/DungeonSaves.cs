@@ -14,16 +14,26 @@ public static class DungeonSaves
     public const string WorldMode = "world";
 
     /// <summary>The party and configuration that the specs stand for (derived every time; the numbers change when the balance does).</summary>
-    public static (CreatureDefinition[] Party, DungeonConfig Config) Build(PartySpec party, LevelSpec level)
+    public static (CreatureDefinition[] Party, DungeonConfig Config) Build(PartySpec party, LevelSpec level, IReadOnlyList<Loadout>? loadouts = null)
     {
         var rules = new RulesConfig();
         var heroes = DungeonFactory.Party(rules, level.Level, party.Classes, Enum.Parse<Distribution>(party.Distribution, ignoreCase: true)).Select(b => b.Definition).ToArray();
+        // a campaign's heroes fight with what they wear and carry (a loadout of another level, or none, leaves the generic hero)
+        if (loadouts is not null && loadouts.Count == heroes.Length)
+            for (int i = 0; i < heroes.Length; i++)
+            {
+                if (loadouts[i].Level != level.Level) continue;
+                var parts = party.Classes[i].Split(':', StringSplitOptions.TrimEntries);
+                var race = parts.Length > 1 ? Race.Parse(parts[1]) : null;
+                var side = parts.Length > 2 ? Enum.Parse<AuraSide>(parts[2], ignoreCase: true) : AuraSide.Ally;
+                heroes[i] = LoadoutHero.Build(loadouts[i], heroes[i], race, side, rules);
+            }
         return (heroes, new DungeonConfig(level.Level, level.Rooms, FinalBoss: level.FinalBoss) { Rules = rules });
     }
 
-    public static DungeonState Start(PartySpec party, LevelSpec level, long seed, int[]? startWounds = null)
+    public static DungeonState Start(PartySpec party, LevelSpec level, long seed, int[]? startWounds = null, IReadOnlyList<Loadout>? loadouts = null)
     {
-        var (heroes, cfg) = Build(party, level);
+        var (heroes, cfg) = Build(party, level, loadouts);
         return DungeonState.Start(heroes, cfg, seed, startWounds);
     }
 
@@ -49,7 +59,7 @@ public static class DungeonSaves
     {
         var save = store.LoadWorld(playerId);
         if (save is not { Mode: DungeonMode, Dungeon: { } snapshot }) return null;
-        var (heroes, cfg) = Build(save.Party, save.Level);
+        var (heroes, cfg) = Build(save.Party, save.Level, save.Campaign?.Loadouts);
         return (DungeonState.Restore(heroes, cfg, snapshot), save.Party, save.Level);
     }
 

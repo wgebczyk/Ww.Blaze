@@ -65,6 +65,17 @@ public sealed class GenericHero
     public GenericHero Named(string name) { _name = name; return this; }
     public GenericHero NoShield() { _shield = false; return this; }
 
+    private (int Damage, int Accuracy)? _weaponOverride;
+    /// <summary>The worn weapon's damage and accuracy, instead of the best tier the attributes allow (a hero built from a loadout wears what the loadout says).</summary>
+    public GenericHero WeaponOverride(int damage, int accuracy) { _weaponOverride = (damage, accuracy); return this; }
+
+    /// <summary>Changes a power the archetype gave (by its id), for example to add the effect of a rune.</summary>
+    public GenericHero Tune(string powerId, Action<AttackSpec> configure)
+    {
+        configure(_powers.FirstOrDefault(p => p.PowerId == powerId) ?? throw new ArgumentException($"The hero has no power '{powerId}'.", nameof(powerId)));
+        return this;
+    }
+
     private Action<AttackSpec>? _basicConfigure;
     /// <summary>Rune measurement only: configures the basic attack (the rules give it no sockets).</summary>
     public GenericHero Basic(Action<AttackSpec> configure) { _basicConfigure = configure; return this; }
@@ -138,6 +149,8 @@ public sealed class GenericHero
             accuracy += profile.Accuracy;
             if (!profile.Shield) { _shield = false; ac = 10 + armor; }
         }
+
+        if (_weaponOverride is { } worn) { weaponDamage = worn.Damage; accuracy = worn.Accuracy; }
 
         // attacks: the basic one first, then the powers
         var basicSpec = new AttackSpec(_archetype.BasicKind, isBasic: true, _config);

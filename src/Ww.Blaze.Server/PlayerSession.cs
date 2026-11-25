@@ -423,7 +423,8 @@ public sealed class PlayerSession
         }
         _campaign = step.State;
         _level = new LevelSpec(e.Level, 10, Ww.Blaze.Content.ContentIds.HasFinalBoss(e.Level));
-        _dungeon = DungeonSaves.Start(_party!, _level, Random.Shared.NextInt64(), _campaign.Wounds);
+        _campaign = Armory.Ensure(_campaign, _party!);   // the loadouts of the level being entered
+        _dungeon = DungeonSaves.Start(_party!, _level, Random.Shared.NextInt64(), _campaign.Wounds, _campaign.Loadouts);
         Prepare(_dungeon);
         _savedVersion = 0;
         Checkpoint();
