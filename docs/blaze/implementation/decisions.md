@@ -32,6 +32,7 @@ New questions found during a step are added at the end with the next free id. Id
 | D18 | Classes of the heroes who join in the prologue | M5.4 | open |
 | D19 | Campaign rules M4.1 had to assume | M4.1, M4.2, M4.3 | open (defaults built, see below) |
 | D20 | Gear and rune rules M4.4 had to assume | M4.4 to M4.7 | open (defaults built, see below) |
+| D21 | Respec rules M4.6 had to assume | M4.6, M5.3 | open (defaults built, see below) |
 
 ## D1. Where M1 data comes from
 
@@ -223,3 +224,13 @@ The docs leave these open; M4.4 took the first option of each (details in proble
 - **Race powers and the aura.** A. No sockets until decided (built). B. One socket from level 14 for the aura (level-progression.md).
 - **Rune tiers.** A. Every rune kind has tiers I to III and the price of its tier (built). B. Only Ongoing, Heal, Push and Resist have tiers; the rest are one price.
 - **Two-handed and shield.** A. A two-handed weapon bars the shield (built, the 2026-11-20 type table). B. Any hero may carry a shield (the 2026-11-18 note).
+
+## D21. Respec rules assumed in M4.6
+
+rules.md 5.2 fixes the price, the town-only rule and the free undo; M4.6 took the first option of each of these (details in problems.md P45).
+
+- **Gear that no longer fits.** A. It stays on the hero, is listed as not worn and does not count on the sheet, and the preview says it "would go to the stash" (built; the gear is generated, D20, so there is no stash of armor to move it into). B. A real stash of armor pieces once gear is an inventory (M4.7 or later).
+- **Race and class points.** A. The whole pool is free to move, within the floor; the race's and class's picked points are not tracked (built; the party has no stored race or class pick). B. Track the picks and keep them fixed, as the board's text says.
+- **The free undo.** A. A count of points per hero in the campaign (`FreeUndo`), set by the level-up (M5.3), used up by any respec of that hero and cleared on entering a level; a change that moves no more points than the count is free (built). B. Remember the exact distribution before the level-up and offer to go back to it.
+- **Price rounding.** A. Whole loot, midpoints away from zero, like the cure price (built). B. Unrounded, like the visit fee.
+- **Upgrade picks.** A. Not movable yet; the screen shows the line and a disabled button (built). B. Build the move with the upgrade rules (M5.3).

@@ -36,7 +36,8 @@ public sealed class LiveGameView : ContentControl
         World = new WorldPresenter(client);
         _worldView = new LiveWorldView(World, shell);
         Town = new TownPresenter(client);
-        _townView = new LiveTownView(Town, shell);
+        Hall = new PartyHallPresenter(client, Town);
+        _townView = new LiveTownView(Town, Hall, shell);
         Sheet = new HeroSheetPresenter(client);
         _sheetView = new LiveHeroSheetView(Sheet, shell);
         World.OpenSheet = Town.OpenSheet = () => Sheet.Open(0);
@@ -55,6 +56,7 @@ public sealed class LiveGameView : ContentControl
     public WorldPresenter World { get; }
     public LiveTownView TownView => _townView;
     public TownPresenter Town { get; }
+    public PartyHallPresenter Hall { get; }
     public HeroSheetPresenter Sheet { get; }
     public LiveHeroSheetView SheetView => _sheetView;
 

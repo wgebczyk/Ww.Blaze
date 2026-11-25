@@ -21,8 +21,9 @@ public sealed record LevelOutcome(int Level, bool Completed, double KeptLoot, in
 /// <param name="VisitFeePaid">The fee of the current town visit is paid (town and its screens).</param>
 /// <param name="Loadouts">One per hero (M4.5): gear, runes, upgrade picks. Null until the session first needs them.</param>
 /// <param name="Stash">The runes the player owns and has not socketed (M4.5). Null until needed.</param>
+/// <param name="FreeUndo">Per hero, the points of the last level-up that can be re-spent free in the party hall until the next level is entered (rules.md 5.2). Null or 0 when there are none; the level-up screen (M5.3) sets it.</param>
 public sealed record CampaignState(GameMode Mode, int HighestCleared, double Loot, double Essence, int[] Wounds, int Level = 0, bool VisitFeePaid = false,
-    System.Collections.Immutable.ImmutableList<Loadout>? Loadouts = null, Stash? Stash = null)
+    System.Collections.Immutable.ImmutableList<Loadout>? Loadouts = null, Stash? Stash = null, int[]? FreeUndo = null)
 {
     public const int LastLevel = 30;
     public const int MaxWounds = 3;
@@ -53,7 +54,7 @@ public sealed record CampaignStep(CampaignState State, CampaignRefusal Refusal =
     public bool Ok => Refusal == CampaignRefusal.None;
 }
 
-public enum CampaignRefusal { None, WrongMode, LevelNotAvailable, BadOutcome, UnknownScreen, UnknownHero, NothingToCure, CannotAfford }
+public enum CampaignRefusal { None, WrongMode, LevelNotAvailable, BadOutcome, UnknownScreen, UnknownHero, NothingToCure, CannotAfford, NothingToChange, BadAttributes }
 
 /// <summary>
 /// Every legal move between modes, and nothing else (architecture 6.2: the client cannot skip a mode). A refused command returns the state unchanged.
@@ -101,7 +102,7 @@ public static class CampaignMachine
     {
         if (s.Mode != GameMode.World) return Refuse(s, CampaignRefusal.WrongMode);
         if (!s.CanEnter(level)) return Refuse(s, CampaignRefusal.LevelNotAvailable);
-        return Go(s, GameMode.Dungeon, s with { Level = level });
+        return Go(s, GameMode.Dungeon, s with { Level = level, FreeUndo = null });   // entering a level ends the free undo
     }
 
     /// <summary>Dungeon map to a fight (a room, or the boss).</summary>
@@ -164,6 +165,26 @@ public static class CampaignMachine
         double cost = pricePerWound * s.TotalWounds;
         if (cost > s.Loot) return Refuse(s, CampaignRefusal.CannotAfford);
         return new(s with { Loot = s.Loot - cost, Wounds = new int[s.Wounds.Length] }, CampaignRefusal.None, Checkpoint: true);
+    }
+
+    /// <summary>The respec price per hero (rules.md 5.2): 1.5 times the level-typical creature cost, whole loot.</summary>
+    public static double RespecFee(int level, double factor = 1.5) => Respec.Price(level, factor);
+
+    /// <summary>
+    /// In the party hall: gives one hero new attributes. <paramref name="next"/> is his loadout with the new attributes, <paramref name="moved"/> the points that changed place. It is free when the hero's free undo
+    /// covers every moved point, otherwise it costs <paramref name="price"/>; the free undo of the hero is spent either way. Refused for a bad distribution, no change, or a party that cannot pay (nothing changes).
+    /// </summary>
+    public static CampaignStep ApplyRespec(CampaignState s, int hero, Loadout next, int moved, double price)
+    {
+        if (s.Mode != GameMode.PartyHall) return Refuse(s, CampaignRefusal.WrongMode);
+        if (s.Loadouts is null || hero < 0 || hero >= s.Wounds.Length || hero >= s.Loadouts.Count) return Refuse(s, CampaignRefusal.UnknownHero);
+        if (moved <= 0) return Refuse(s, CampaignRefusal.NothingToChange);
+        bool free = s.FreeUndo is { } f && hero < f.Length && f[hero] >= moved;
+        double cost = free ? 0 : price;
+        if (cost > s.Loot) return Refuse(s, CampaignRefusal.CannotAfford);
+        int[]? undo = s.FreeUndo is null ? null : [.. s.FreeUndo];
+        if (undo is not null && hero < undo.Length) undo[hero] = 0;
+        return new(s with { Loot = s.Loot - cost, Loadouts = s.Loadouts.SetItem(hero, next), FreeUndo = undo }, CampaignRefusal.None, Checkpoint: true);
     }
 
     /// <summary>Town to one of its screens (temple, party hall, forge, stash), or back to the town from it.</summary>

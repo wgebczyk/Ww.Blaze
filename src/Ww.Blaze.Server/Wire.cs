@@ -151,9 +151,9 @@ public static class Wire
         var (heroes, cfg) = DungeonSaves.Build(party, new LevelSpec(next, FinalBoss: ContentIds.HasFinalBoss(next)));
         double price = R.CampaignMachine.CureFee(next, cfg.WoundCureFactor);
         var rows = heroes.Select((h, i) => new P.TownHeroDto(i, h.Id, h.Name, c.Wounds[i], R.DungeonRun.MaxHp(cfg, h.HitPoints, c.Wounds[i]), h.HitPoints, price * c.Wounds[i])).ToArray();
-        string screen = c.Mode == R.GameMode.Temple ? "temple" : "town";
+        string screen = c.Mode switch { R.GameMode.Temple => "temple", R.GameMode.PartyHall => "partyHall", _ => "town" };
         return new P.TownSnapshot(seq, replyTo, screen, c.Loot, c.Essence, R.CampaignMachine.VisitFee(next, cfg.VisitFeeFactor), feePaid, price, next, rows, c.TotalWounds, price * c.TotalWounds,
-            cfg.WoundCap, (int)Math.Round(cfg.WoundPenalty * 100));
+            cfg.WoundCap, (int)Math.Round(cfg.WoundPenalty * 100), R.CampaignMachine.RespecFee(next));
     }
 
     /// <summary>The gate warning's facts (M3.6), from the boss the party is about to meet. Names come from the content's name table.</summary>

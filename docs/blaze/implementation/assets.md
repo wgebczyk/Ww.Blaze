@@ -74,7 +74,7 @@ SVG into a resource dictionary as `StreamGeometry`); **raster** (PNG or WebP in 
 | I34 | World places: town, dungeon, locked dungeon | WorldIlluminated | M4.2 | needed |
 | I35–I39 | Town tiles: Temple, Forge, Party hall, Stash, Leave town | TempleIlluminated | M4.3 | needed |
 | I40 | Equipment slots: body, helmet, third armor piece, weapon, shield | HeroIlluminated | M4.5 | needed |
-| I41 | Stepper plus and minus | PartyHallIlluminated, LevelUpIlluminated, CreateHeroIlluminated | M4.6 | needed |
+| I41 | Stepper plus and minus | PartyHallIlluminated, LevelUpIlluminated, CreateHeroIlluminated | M4.6 | placeholder (the stepper draws a text minus and plus; used by the party hall in M4.6) |
 | I42 | Class path medallion icons | LevelUpIlluminated | M5.3 | needed |
 | I43 | Creation step medallions (numbered) | CreateHeroIlluminated | M5.2 | needed |
 | I44 | Danger mark (gate boss, failed level) | GateBossIlluminated, LevelFailedIlluminated | M3.6 | needed |

@@ -13,6 +13,9 @@ public interface ITownActions
     /// <summary>The Temple tile (opens it from the square, or goes back to the square from the temple).</summary>
     void TempleClicked();
 
+    /// <summary>The Party hall tile (opens it from the square or the temple, or goes back to the square from the party hall).</summary>
+    void PartyHallClicked();
+
     /// <summary>Leave town: back to the world map.</summary>
     void LeaveTownClicked();
 
@@ -64,7 +67,8 @@ public sealed class BzTownNav : UserControl
                 if (built.Contains(i))
                 {
                     tile.Cursor = new Cursor(StandardCursorType.Hand);
-                    tile.PointerPressed += (_, _) => actions.TempleClicked();
+                    int place = i;
+                    tile.PointerPressed += (_, _) => { if (place == 2) actions.PartyHallClicked(); else actions.TempleClicked(); };
                 }
                 else tile.Opacity = 0.55;
             }
@@ -100,7 +104,7 @@ public sealed class BzTown : UserControl
             Content = new StackPanel { Spacing = 14, Children = { Parts.Title("Town", 30), CardUi.Text(m.Voice, 15, 20, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true), facts, Patterns.Detail(m.Text) } },
         };
         var main = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 24, Margin = new Thickness(20, 16) };
-        Nav = new BzTownNav(-1, actions, 0);
+        Nav = new BzTownNav(-1, actions, 0, 2);
         main.Children.Add(Nav);
         main.Children.Add(CardUi.Place(panel, 1));
         Content = main;
@@ -210,7 +214,7 @@ public sealed class BzTemple : UserControl
         };
 
         var main = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 24, Margin = new Thickness(20, 16) };
-        Nav = new BzTownNav(0, actions, 0);
+        Nav = new BzTownNav(0, actions, 0, 2);
         main.Children.Add(Nav);
         main.Children.Add(CardUi.Place(panel, 1));
 

@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Ww.Blaze.Client.Avalonia.Models;
@@ -33,90 +34,139 @@ internal static class HeroParts
         return new BzFrame { Level = 1, Margin = new Thickness(4, 0), Padding = new Thickness(11, 7), Content = g };
     }
 
-    public static Control Note(string bold, string text, bool good)
+    /// <summary>An attribute row for the live respec: the stepper is limited to the floor and to what the free points allow, and reports its new value.</summary>
+    public static Control AttributeRow(RespecAttributeModel a, Action<int>? changed, out BzStepper stepper)
+    {
+        var step = new BzStepper { Value = a.Value, Minimum = a.Min, Maximum = a.Max, VerticalAlignment = VerticalAlignment.Center };
+        if (changed is not null) step.ValueChanged += (_, _) => changed(step.Value);
+        stepper = step;
+        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto"), ColumnSpacing = 12 };
+        g.Children.Add(new StackPanel { Children = { CardUi.Text(a.Name, 16, 20, null, FontWeight.Bold, title: true), CardUi.Text(a.Voice, 13, 17, CardUi.Res("InkSoft"), style: FontStyle.Italic) } });
+        if (a.Was is not null) g.Children.Add(CardUi.Place(CardUi.Text(a.Was, 13, 17, CardUi.Res("InkSoft")).With(t => t.VerticalAlignment = VerticalAlignment.Center), 1));
+        g.Children.Add(CardUi.Place(step, 2));
+        g.Children.Add(CardUi.Place(CardUi.Text(a.Delta ?? "", 15, 19, CardUi.Res("Verdigris"), FontWeight.Bold).With(t => { t.VerticalAlignment = VerticalAlignment.Center; t.MinWidth = 26; }), 3));
+        return new BzFrame { Level = 1, Margin = new Thickness(4, 0), Padding = new Thickness(11, 7), Content = g };
+    }
+
+    public static Control Note(string bold, string text, bool? good)
     {
         var t = new TextBlock { FontSize = 14, LineHeight = 19, TextWrapping = TextWrapping.Wrap };
         t.Inlines!.Add(new Run(bold + " ") { FontWeight = FontWeight.Bold });
         t.Inlines.Add(new Run(text));
-        return new Border { Background = new SolidColorBrush(Color.Parse(good ? "#3f6b4e" : "#9e2a1f"), good ? 0.11 : 0.09), Padding = new Thickness(12, 8), Child = t };
+        return new Border { Background = new SolidColorBrush(Color.Parse(good is null ? "#3a2a14" : good.Value ? "#3f6b4e" : "#9e2a1f"), good is null ? 0.07 : good.Value ? 0.11 : 0.09), Padding = new Thickness(12, 8), Child = t };
     }
 }
 
+/// <summary>What the party hall's buttons do (plan M4.6). The town navigation on the left is the town's own (<see cref="ITownActions"/>).</summary>
+public interface IPartyHallActions : ITownActions
+{
+    /// <summary>A hero's tab.</summary>
+    void HeroPicked(int hero);
+
+    /// <summary>A stepper moved: the attribute (0 Might, 1 Agility, 2 Mind) and its new value.</summary>
+    void AttributeChanged(int attribute, int value);
+
+    /// <summary>Cancel: the hero's attributes go back to what they are now.</summary>
+    void CancelClicked();
+
+    /// <summary>The primary button: opens the preview dialog.</summary>
+    void ConfirmClicked();
+
+    /// <summary>The dialog's Go back.</summary>
+    void DialogBack();
+
+    /// <summary>The dialog's Confirm respec.</summary>
+    void DialogConfirmed();
+}
+
 /// <summary>The Party hall respec (kit screen "Party hall · Respec"): attribute steppers and the upgrade pick on the left, the change and cost on
-/// the right. <paramref name="withDialog"/> adds the preview dialog (kit "Respec preview"). Mock content.</summary>
+/// the right. The dialog is the kit's "Respec preview". The parameterless form shows the mock content.</summary>
 public sealed class BzRespec : UserControl
 {
-    public BzRespec(bool withDialog = false)
-    {
-        var left = new StackPanel
-        {
-            Spacing = 8,
-            Children =
-            {
-                new Grid
-                {
-                    ColumnDefinitions = new ColumnDefinitions("*,Auto"),
-                    Children = { TownParts.Title("Respec", "Move attribute points and the upgrade pick. Only in town."), CardUi.Place(Patterns.Tabs([("Brann", null), ("Isolde", null), ("Kess", null), ("Orm", null)], 1), 1) },
-                },
-                TownParts.Heading("Attributes", "free points 0 of 12"),
-                Patterns.Detail("All 12 free points are placed. Race and class points are fixed: +1 Mind from the Elf, +2 Mind or Might from the Wizard. You can move the 12 free points and the class points."),
-                HeroParts.Attribute("Mind", "Wizard pair · attack and Will", 14, "was 13", "+1"),
-                Patterns.Detail("Mind sets Will and the attack of every power you use. The floor is 7 at level 10."),
-                HeroParts.Attribute("Might", "Wizard pair · Fortitude", 11, "was 12"),
-                HeroParts.Note("Might below 11 takes the robe off.", "The cloth robe (tier 4) would go to the stash and Armor Class fall from 16 to 10 until you wear gear that fits.", good: false),
-                HeroParts.Attribute("Agility", "Off pair · Reflex, your weak save", 11),
-                TownParts.Heading("Upgrade pick"),
-                new BzFrame
-                {
-                    Level = 1, Margin = new Thickness(4, 0), Padding = new Thickness(11, 8),
-                    Content = new Grid
-                    {
-                        ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12,
-                        Children = { CardUi.Text("Level 8 upgrade: Gravity Well, +1 socket", 15, 20, wrap: true), CardUi.Place(new BzButton { Content = "Move to another power", Size = ButtonSize.Small }, 1) },
-                    },
-                },
-            },
-        };
+    public BzRespec(bool withDialog = false) : this(MockRespec.Model(withDialog), null) { }
 
+    public BzRespec(PartyHallModel m, IPartyHallActions? actions)
+    {
+        Control Tabs()
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
+            for (var i = 0; i < m.Tabs.Count; i++)
+            {
+                var on = i == m.Selected;
+                var hero = i;
+                var tab = new Border
+                {
+                    Height = 36, Padding = new Thickness(14, 0), BorderBrush = on ? CardUi.Res("Rubric") : Brushes.Transparent, BorderThickness = new Thickness(0, 0, 0, 2), Background = Brushes.Transparent,
+                    Child = CardUi.Text(m.Tabs[i], 15, 20, CardUi.Res(on ? "Ink" : "InkSoft"), FontWeight.Bold, title: true).With(t => t.VerticalAlignment = VerticalAlignment.Center),
+                };
+                if (actions is not null) { tab.Cursor = new Cursor(StandardCursorType.Hand); tab.PointerPressed += (_, _) => actions.HeroPicked(hero); }
+                row.Children.Add(tab);
+                HeroTabs.Add(tab);
+            }
+            return new Border { BorderBrush = CardUi.Res("Rule"), BorderThickness = new Thickness(0, 0, 0, 1), Child = row };
+        }
+
+        var left = new StackPanel { Spacing = 8 };
+        left.Children.Add(new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { TownParts.Title(m.Title, m.Voice), CardUi.Place(Tabs(), 1) } });
+        left.Children.Add(TownParts.Heading("Attributes", m.PointsNote));
+        left.Children.Add(Patterns.Detail(m.Intro));
+        for (var i = 0; i < m.Attributes.Count; i++)
+        {
+            var attribute = i;
+            var row = HeroParts.AttributeRow(m.Attributes[i], v => actions?.AttributeChanged(attribute, v), out var stepper);
+            Steppers.Add(stepper);
+            left.Children.Add(row);
+        }
+        if (m.UpgradeText is { } up)
+        {
+            left.Children.Add(TownParts.Heading("Upgrade pick"));
+            Move = new BzButton { Content = "Move to another power", Size = ButtonSize.Small, IsEnabled = false };
+            ToolTip.SetTip(Move, "Moving an upgrade pick is not built yet.");
+            left.Children.Add(new BzFrame
+            {
+                Level = 1, Margin = new Thickness(4, 0), Padding = new Thickness(11, 8),
+                Content = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12, Children = { CardUi.Text(up, 15, 20, wrap: true), CardUi.Place(Move, 1) } },
+            });
+        }
+
+        var changes = new StackPanel();
+        foreach (var n in m.Numbers) changes.Children.Add(HeroParts.Change(n.Label, n.Was, n.Now, n.Dir));
+        Cancel = new BzButton { Content = "Cancel" };
+        Confirm = new BzButton { Content = m.ConfirmText, Kind = ButtonKind.Primary, IsEnabled = m.CanConfirm };
+        if (!m.CanConfirm && m.WhyNot is { } why) ToolTip.SetTip(Confirm, why);
+        if (actions is not null) { Cancel.Click += (_, _) => actions.CancelClicked(); Confirm.Click += (_, _) => actions.ConfirmClicked(); }
         var right = new StackPanel
         {
             Spacing = 8,
             Children =
             {
-                TownParts.Heading("After the change"),
-                new StackPanel
-                {
-                    Children =
-                    {
-                        HeroParts.Change("Fortitude", "22", "21", -1), HeroParts.Change("Reflex", "21", "21"), HeroParts.Change("Will", "23", "24", 1),
-                        HeroParts.Change("Armor Class", "16", "16"), HeroParts.Change("Attack", "+14", "+15", 1), HeroParts.Change("Damage", "13", "13"),
-                    },
-                },
-                CardUi.Text("Gear check: the cloth robe still fits (Might 11).", 14, 19, CardUi.Res("Verdigris")),
+                TownParts.Heading("After the change"), changes, HeroParts.Note(m.Gear.Bold, m.Gear.Text, m.Gear.Good),
                 TownParts.Heading("Cost"),
-                Parts.Kv("Respec Isolde", "54", total: true),
-                Patterns.Detail("Whole party: 216 loot. Respec costs 1.5 times the creature cost for each hero; a party of four costs 6 times."),
-                HeroParts.Note("Free undo for the last level-up.", "The 3 points of your last level-up can be moved again until you enter the next room. After that any change costs loot. Class, race, powers and passives never change.", good: true),
-                new StackPanel
-                {
-                    Orientation = Orientation.Horizontal, Spacing = 12, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0),
-                    Children = { new BzButton { Content = "Cancel" }, new BzButton { Content = "Respec Isolde, 54 loot", Kind = ButtonKind.Primary } },
-                },
+                Parts.Kv(m.CostLabel, m.CostValue, total: true),
+                Patterns.Detail(m.CostDetail),
+                HeroParts.Note(m.Undo.Bold, m.Undo.Text, m.Undo.Good),
+                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0), Children = { Cancel, Confirm } },
             },
         };
+        if (m.GearAlready is { } already) right.Children.Insert(3, Patterns.Detail(already));
+        if (m.Notice is { } notice) right.Children.Add(CardUi.Text(notice, 13, 17, CardUi.Res("Rubric"), wrap: true));
 
         var main = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,520"), ColumnSpacing = 16, Margin = new Thickness(20, 16) };
-        main.Children.Add(new BzTownNav(2));
+        Nav = new BzTownNav(2, actions, 0, 2);
+        main.Children.Add(Nav);
         main.Children.Add(CardUi.Place(Patterns.Panel(left, double.NaN), 1));
         main.Children.Add(CardUi.Place(Patterns.Panel(right, double.NaN), 2));
-        if (!withDialog) { Content = main; return; }
+        if (m.Dialog is not { } d) { Content = main; return; }
 
-        Control Two(string a, params Control[] rows)
+        Control Two(string a, IEnumerable<RespecNumberModel> rows)
         {
             var s = new StackPanel { Children = { TownParts.Heading(a) } };
-            foreach (var r in rows) s.Children.Add(r);
+            foreach (var r in rows) s.Children.Add(HeroParts.Change(r.Label, r.Was, r.Now, r.Dir));
             return s;
         }
+        DialogBack = new BzButton { Content = d.BackText };
+        DialogConfirm = new BzButton { Content = d.ConfirmText, Kind = ButtonKind.Primary };
+        if (actions is not null) { DialogBack.Click += (_, _) => actions.DialogBack(); DialogConfirm.Click += (_, _) => actions.DialogConfirmed(); }
         var dialog = new BzFrame
         {
             Level = 3, State = FrameState.Current, Width = 760, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(33, 30, 33, 24),
@@ -126,25 +176,13 @@ public sealed class BzRespec : UserControl
                 Children =
                 {
                     CardUi.Caps("Party hall", 11, "Rubric"),
-                    Parts.Title("Respec Isolde?", 30),
+                    Parts.Title(d.Title, 30),
                     CardUi.Text("Review the changes. Nothing is spent until you confirm.", 15, 20, CardUi.Res("InkSoft"), style: FontStyle.Italic),
-                    new Grid
-                    {
-                        ColumnDefinitions = new ColumnDefinitions("*,*"), ColumnSpacing = 28,
-                        Children =
-                        {
-                            Two("Attributes", HeroParts.Change("Mind", "13", "14", 1), HeroParts.Change("Might", "12", "11", -1), HeroParts.Change("Agility", "12", "12")),
-                            CardUi.Place(Two("After the change", HeroParts.Change("Fortitude", "22", "21", -1), HeroParts.Change("Will", "23", "24", 1), HeroParts.Change("Attack", "+14", "+15", 1), HeroParts.Change("Armor Class", "16", "16")), 1),
-                        },
-                    },
-                    HeroParts.Note("Gear check.", "The cloth robe (tier 4) still fits at Might 11. Nothing goes to the stash.", good: true),
-                    Parts.Kv("Cost, 1.5 times the creature cost", "54", total: true),
-                    CardUi.Text("You have 1,186. After: 1,132.", 13, 17, CardUi.Res("InkSoft")),
-                    new StackPanel
-                    {
-                        Orientation = Orientation.Horizontal, Spacing = 12, HorizontalAlignment = HorizontalAlignment.Right,
-                        Children = { new BzButton { Content = "Go back" }, new BzButton { Content = "Confirm respec, 54 loot", Kind = ButtonKind.Primary } },
-                    },
+                    new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), ColumnSpacing = 28, Children = { Two("Attributes", d.Attributes), CardUi.Place(Two("After the change", d.Numbers), 1) } },
+                    HeroParts.Note(d.Gear.Bold, d.Gear.Text, d.Gear.Good),
+                    Parts.Kv(d.CostLabel, d.CostValue, total: true),
+                    CardUi.Text(d.LootLine, 13, 17, CardUi.Res("InkSoft")),
+                    new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, HorizontalAlignment = HorizontalAlignment.Right, Children = { DialogBack, DialogConfirm } },
                 },
             },
         };
@@ -153,6 +191,15 @@ public sealed class BzRespec : UserControl
         root.Children.Add(new Border { Background = new SolidColorBrush(Color.Parse("#0a0705"), 0.55), Child = dialog });
         Content = root;
     }
+
+    public BzTownNav? Nav { get; }
+    public List<Border> HeroTabs { get; } = [];
+    public List<BzStepper> Steppers { get; } = [];
+    public BzButton Cancel { get; }
+    public BzButton Confirm { get; }
+    public BzButton? Move { get; }
+    public BzButton? DialogBack { get; }
+    public BzButton? DialogConfirm { get; }
 }
 
 /// <summary>Level up (kit screen "Level up"): the class path with the current level marked, the upgrade pick, attribute points and what changes,

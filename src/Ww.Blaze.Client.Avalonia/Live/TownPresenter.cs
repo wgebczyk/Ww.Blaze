@@ -27,6 +27,7 @@ public sealed class TownPresenter : ITownActions
 
     public TownSnapshot? Snapshot => _client.Town;
     public bool InTemple => Snapshot is { Screen: "temple" };
+    public bool InPartyHall => Snapshot is { Screen: "partyHall" };
     public bool Confirming => _confirming;
 
     public void Refresh() => Changed?.Invoke();
@@ -82,6 +83,7 @@ public sealed class TownPresenter : ITownActions
     // ------------------------------------------------------------------------------------------------ clicks
 
     public void TempleClicked() => Do(q => new OpenTownScreenCmd(q, InTemple ? "town" : "temple"));
+    public void PartyHallClicked() => Do(q => new OpenTownScreenCmd(q, InPartyHall ? "town" : "partyHall"));
     public void LeaveTownClicked() => Do(q => new LeaveTownCmd(q));
     public void CureClicked(int hero) => Do(q => new CureCmd(q, hero));
 
@@ -113,7 +115,7 @@ public sealed class TownPresenter : ITownActions
     private static string ClassOf(string name) { var w = CombatPresenter.DisplayName(name).Split(' '); return w.Length > 1 ? string.Join(' ', w[..^1]) : "Hero"; }
 
     public TopBarModel BuildTopBar() => Snapshot is { } t
-        ? new TopBarModel(t.Screen == "temple" ? "Town / Temple" : "Town", "Loot", (int)Math.Round(t.Loot), "Essence", (int)Math.Round(t.Essence))
+        ? new TopBarModel(t.Screen switch { "temple" => "Town / Temple", "partyHall" => "Town / Party hall", _ => "Town" }, "Loot", (int)Math.Round(t.Loot), "Essence", (int)Math.Round(t.Essence))
         : new TopBarModel("Town");
 
     public TownHubModel BuildHub()
@@ -121,7 +123,7 @@ public sealed class TownPresenter : ITownActions
         if (Snapshot is not { } t) return new TownHubModel("", [], "");
         return new TownHubModel("Walls, a bell and a place to rest.",
             [("Visit fee paid", Money(t.FeePaid)), ("Loot in hand", Money(t.Loot)), ("Wounds in the party", t.PartyWounds.ToString()), ("Cure price per Wound", Money(t.CurePrice))],
-            "The temple cures Wounds for loot. The forge, the party hall and the stash open in later steps. Leave town to go back to the world map; the visit fee is not paid again until the next visit.");
+            "The temple cures Wounds for loot and the party hall moves attribute points. The forge and the stash open in later steps. Leave town to go back to the world map; the visit fee is not paid again until the next visit.");
     }
 
     public TempleModel BuildTemple()

@@ -27,6 +27,8 @@ public readonly record struct Square(int X, int Y);
 [JsonDerivedType(typeof(LeaveTownCmd), "leaveTown")]
 [JsonDerivedType(typeof(OpenTownScreenCmd), "openTownScreen")]
 [JsonDerivedType(typeof(CureCmd), "cure")]
+[JsonDerivedType(typeof(RespecCmd), "respec")]
+[JsonDerivedType(typeof(RespecPreviewQuery), "respecPreview")]
 [JsonDerivedType(typeof(SocketRuneCmd), "socketRune")]
 [JsonDerivedType(typeof(UnsocketRuneCmd), "unsocketRune")]
 [JsonDerivedType(typeof(MoveRuneCmd), "moveRune")]
@@ -63,7 +65,7 @@ public sealed record StartSandboxLevel(long Seq, int Level, string PartyPreset, 
 
 /// <summary>Development only (decision D12): starts a campaign for testing (M4.2): the preset party standing on the world map with <paramref name="HighestCleared"/> levels behind it (the
 /// dungeons before it are open) and <paramref name="Loot"/> in hand. The server answers with a <see cref="WorldSnapshot"/>.</summary>
-public sealed record StartSandboxCampaign(long Seq, string PartyPreset, int HighestCleared = 5, double Loot = 0, IReadOnlyList<int>? Wounds = null, double Essence = 0, IReadOnlyList<string>? Runes = null) : ClientMessage(Seq);
+public sealed record StartSandboxCampaign(long Seq, string PartyPreset, int HighestCleared = 5, double Loot = 0, IReadOnlyList<int>? Wounds = null, double Essence = 0, IReadOnlyList<string>? Runes = null, int FreeUndo = 0) : ClientMessage(Seq);
 
 // ---- world commands: on the world map. Answered by CommandResult, then a DungeonSnapshot.
 
@@ -78,11 +80,20 @@ public sealed record GoToTownCmd(long Seq) : ClientMessage(Seq);
 /// <summary>Town to the world map.</summary>
 public sealed record LeaveTownCmd(long Seq) : ClientMessage(Seq);
 
-/// <summary>From the town to one of its screens ("temple"; "forge", "partyHall" and "stash" are refused until they are built), or back to the town ("town").</summary>
+/// <summary>From the town to one of its screens ("temple" and "partyHall"; "forge" and "stash" are refused until they are built), or back to the town ("town").</summary>
 public sealed record OpenTownScreenCmd(long Seq, string Screen) : ClientMessage(Seq);
 
 /// <summary>In the temple: cure all Wounds of one hero, or of the whole party when <paramref name="Hero"/> is null. Refused with <c>NothingToCure</c> or <c>CannotAfford</c>.</summary>
 public sealed record CureCmd(long Seq, int? Hero = null) : ClientMessage(Seq);
+
+// ---- party hall (M4.6): respec. In the party hall only; the preview changes nothing.
+
+/// <summary>What a new distribution of one hero's attribute points would do (an attribute left out stays as it is, so a query with none asks about the hero as he is): the numbers, the gear that would stop fitting, the price. Answered with a <see cref="RespecPreviewReply"/> (refused with <c>WrongMode</c> outside the party hall).</summary>
+public sealed record RespecPreviewQuery(long Seq, int Hero, int? Might = null, int? Agility = null, int? Mind = null) : ClientMessage(Seq);
+
+/// <summary>Gives one hero the attributes. Free when his free undo covers every moved point, otherwise the respec price. Refused: <c>WrongMode</c>, <c>UnknownHero</c>, <c>BadAttributes</c>, <c>NothingToChange</c>, <c>CannotAfford</c>.
+/// Answered by CommandResult, then a TownSnapshot.</summary>
+public sealed record RespecCmd(long Seq, int Hero, int Might, int Agility, int Mind) : ClientMessage(Seq);
 
 // ---- rune commands (M4.5): in the town only. Answered by CommandResult; ask for the sheet again to see the result. Targets are socket ids as in <see cref="HeroSheetQuery"/>.
 
@@ -167,6 +178,7 @@ public sealed record BossWarningQuery(long Seq) : ClientMessage(Seq);
 [JsonDerivedType(typeof(AuraZonesReply), "auraZonesReply")]
 [JsonDerivedType(typeof(BossWarningReply), "bossWarningReply")]
 [JsonDerivedType(typeof(HeroSheetReply), "heroSheetReply")]
+[JsonDerivedType(typeof(RespecPreviewReply), "respecPreviewReply")]
 [JsonDerivedType(typeof(FightStartedEvent), "fightStarted")]
 [JsonDerivedType(typeof(RoundStartedEvent), "roundStarted")]
 [JsonDerivedType(typeof(TurnStartedEvent), "turnStarted")]
@@ -213,6 +225,8 @@ public sealed record AuraZonesReply(long Seq, long ReplyTo, IReadOnlyList<AuraZo
 /// <summary>The sheet of one hero: see <see cref="HeroSheetDto"/>.</summary>
 public sealed record HeroSheetReply(long Seq, long ReplyTo, HeroSheetDto Sheet) : ServerMessage(Seq);
 
+public sealed record RespecPreviewReply(long Seq, long ReplyTo, RespecPreviewDto Preview) : ServerMessage(Seq);
+
 public sealed record BossWarningReply(long Seq, long ReplyTo, string Dungeon, string Boss, int Actions, bool ImmuneStunned, bool ImmuneDominated, bool SecondAreaAttack, double RewardFactor) : ServerMessage(Seq);
 
 // ---- the snapshot (combat mode): the full state, sent on connect, reconnect and mode change
@@ -244,11 +258,11 @@ public sealed record WorldSnapshot(long Seq, long ReplyTo, int HighestCleared, i
 // ---- the snapshot (town mode, M4.3)
 
 /// <summary>
-/// The town and its screens. <paramref name="Screen"/>: "town" or "temple". <paramref name="CurePrice"/> is the price of one Wound; a hero's <see cref="TownHeroDto.CureCost"/> is that times his Wounds.
+/// The town and its screens. <paramref name="Screen"/>: "town", "temple" or "partyHall". <paramref name="RespecPrice"/> is what one hero's respec costs. <paramref name="CurePrice"/> is the price of one Wound; a hero's <see cref="TownHeroDto.CureCost"/> is that times his Wounds.
 /// <paramref name="CuredMaxHp"/> is the max HP he would have without Wounds. <paramref name="FeePaid"/> is what the arrival cost (the visit fee, as far as the loot reached).
 /// </summary>
 public sealed record TownSnapshot(long Seq, long ReplyTo, string Screen, double Loot, double Essence, double VisitFee, double FeePaid, double CurePrice, int PartyLevel,
-    IReadOnlyList<TownHeroDto> Heroes, int PartyWounds, double CureAllCost, int WoundCap, int WoundPercent) : ServerMessage(Seq);
+    IReadOnlyList<TownHeroDto> Heroes, int PartyWounds, double CureAllCost, int WoundCap, int WoundPercent, double RespecPrice = 0) : ServerMessage(Seq);
 
 // ---- events: ordered facts for the animation and the combat log (architecture 7.4). Creatures are unit ids.
 

@@ -114,6 +114,18 @@ public sealed record HeroSheetDto(int Hero, string Name, string ClassId, string?
     IReadOnlyList<ArmorPieceDto> Armor, ShieldDto? Shield, WeaponDto? Weapon, IReadOnlyList<StashRuneDto> Stash, IReadOnlyList<PowerSheetDto> Powers,
     string Target, int UpgradesEarned, int UpgradesUsed, int? NextUpgradeLevel, IReadOnlyList<string> Passives, IReadOnlyList<GearProblemDto> Problems, bool CanChangeRunes, double Essence);
 
+/// <summary>One number of the sheet before and after a respec.</summary>
+public sealed record RespecChangeDto(string Name, int Was, int Now);
+
+/// <summary>
+/// A respec before it is confirmed (M4.6). <c>Might</c>, <c>Agility</c> and <c>Mind</c> are the hero's now, <c>New*</c> the ones asked about; <paramref name="Roles"/> says what each does for this class (Might, Agility, Mind order).
+/// <paramref name="Changes"/> are the sheet's numbers (Fortitude, Reflex, Will, Armor Class, Attack, Damage); <paramref name="Problems"/> is what would not fit afterwards, <paramref name="NewProblems"/> only what fits now and would stop.
+/// <paramref name="Price"/> is what confirming costs (0 when <paramref name="Free"/>, or when nothing moves); <paramref name="FreeUndo"/> is the points of the last level-up still free to move.
+/// </summary>
+public sealed record RespecPreviewDto(int Hero, string Name, string ClassId, int Level, int Pool, int Floor, int Might, int Agility, int Mind, int NewMight, int NewAgility, int NewMind,
+    IReadOnlyList<string> Roles, bool Valid, string? WhyNot, int Moved, int FreeUndo, bool Free, double Price, double Loot, bool CanPay,
+    IReadOnlyList<RespecChangeDto> Changes, IReadOnlyList<GearProblemDto> Problems, IReadOnlyList<GearProblemDto> NewProblems);
+
 // ---- the world map (M4.2)
 
 /// <summary><paramref name="State"/>: "done" (every level cleared), "current" (holds the next level), "open" (reachable, but the next level is elsewhere: not produced while only the next level can be entered) or "locked"

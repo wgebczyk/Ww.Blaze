@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using Ww.Blaze.Content;
 using P = Ww.Blaze.Protocol;
 using R = Ww.Blaze.Rules;
+using Attribute = Ww.Blaze.Content.Attribute;
 
 namespace Ww.Blaze.Server;
 
@@ -127,6 +128,66 @@ public static class Armory
             armor, shield, weapon, stash, powers, TargetId(target), ctx.UpgradesEarned, l.Upgrades.Count, nextUpgrade,
             (ctx.Archetype.Passives ?? []).Where(p => p.Level <= level).Select(p => p.Id).ToArray(),
             sheet.Problems.Select(p => new P.GearProblemDto(p.Item, p.Code, p.Detail)).ToArray(), canChange, c.Essence);
+    }
+
+    // ------------------------------------------------------------------ respec (M4.6)
+
+    private static string Title(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
+
+    private static string SaveOf(Attribute a) => a switch { Attribute.Might => "Fortitude", Attribute.Agility => "Reflex", _ => "Will" };
+
+    /// <summary>What an attribute does for this class: its save, whether it sets an attack, and whether it belongs to the class's armor pair.</summary>
+    private static string Role(R.HeroContext ctx, Attribute a)
+    {
+        var pair = HeroArchetype.ArmorPair(ctx.Archetype.Armor);
+        string family = pair.Item1 == a || pair.Item2 == a ? $"{Title(ctx.Archetype.Armor.ToString())} pair" : "Off pair";
+        bool attack = ctx.Archetype.AttackAttribute.Values.Contains(a);
+        return $"{family} · {(attack ? "attack and " : "")}{SaveOf(a)}";
+    }
+
+    /// <summary>The respec of one hero asked about, nothing changed: the numbers before and after, what stops fitting, and what it costs (free when his free undo covers the moved points).</summary>
+    public static P.RespecPreviewDto RespecPreview(R.CampaignState c, PartySpec party, int hero, HeroAttributes proposed)
+    {
+        int level = PartyLevel(c);
+        var l = c.Loadouts![hero];
+        var ctx = R.HeroContext.For(ClassOf(party, hero), level);
+        var (heroes, _) = DungeonSaves.Build(party, new LevelSpec(level));
+        var after = l with { Attributes = proposed };
+        var was = R.HeroSheets.Compute(l, ctx);
+        var now = R.HeroSheets.Compute(after, ctx);
+
+        string? why = R.Respec.WhyNot(level, proposed);
+        int moved = R.Respec.Moved(l.Attributes, proposed);
+        int undo = c.FreeUndo is { } f && hero < f.Length ? f[hero] : 0;
+        bool free = moved > 0 && undo >= moved;
+        double price = moved == 0 || free ? 0 : R.CampaignMachine.RespecFee(level);
+
+        P.RespecChangeDto Change(string name, int a, int b) => new(name, a, b);
+        var changes = new[]
+        {
+            Change("Fortitude", was.Fortitude.Total, now.Fortitude.Total), Change("Reflex", was.Reflex.Total, now.Reflex.Total), Change("Will", was.Will.Total, now.Will.Total),
+            Change("Armor Class", was.ArmorClass.Total, now.ArmorClass.Total), Change("Attack", was.BasicBonus.Total, now.BasicBonus.Total), Change("Damage", was.BasicHit.Total, now.BasicHit.Total),
+        };
+        // the pool and the floor are the respec's own check (shown as WhyNot); the sheet's list is about gear
+        var problems = now.Problems.Where(p => p.Item != "attributes").Select(p => new P.GearProblemDto(p.Item, p.Code, p.Detail)).ToArray();
+        var before = was.Problems.Select(p => p.Item).ToHashSet();
+        var fresh = problems.Where(p => !before.Contains(p.Item)).ToArray();
+
+        return new P.RespecPreviewDto(hero, heroes[hero].Name, ClassOf(party, hero), level, Baseline.AttributePool(level), Baseline.AttributeFloor(level),
+            l.Attributes.Might, l.Attributes.Agility, l.Attributes.Mind, proposed.Might, proposed.Agility, proposed.Mind,
+            [Role(ctx, Attribute.Might), Role(ctx, Attribute.Agility), Role(ctx, Attribute.Mind)], why is null, why, moved, undo, free, price, c.Loot, price <= c.Loot,
+            changes, problems, fresh);
+    }
+
+    /// <summary>Confirms a respec: the machine checks the screen, the price and the free undo; the rules check the pool and the floor.</summary>
+    public static Change Respec(R.CampaignState c, PartySpec party, int hero, HeroAttributes proposed)
+    {
+        if (hero < 0 || hero >= party.Classes.Length || c.Loadouts is null) return No(c, "UnknownHero");
+        int level = PartyLevel(c);
+        if (R.Respec.WhyNot(level, proposed) is not null) return No(c, "BadAttributes");
+        var l = c.Loadouts[hero];
+        var step = R.CampaignMachine.ApplyRespec(c, hero, l with { Attributes = proposed }, R.Respec.Moved(l.Attributes, proposed), R.CampaignMachine.RespecFee(level));
+        return step.Ok ? new(step.State) : No(c, step.Refusal.ToString());
     }
 
     private static string Baseline_Pair(ArmorFamily family)

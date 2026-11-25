@@ -49,6 +49,7 @@ public class LiveWorldTests
                 await dungeon.WhenIdleAsync();
                 await view.World.WhenIdleAsync();
                 await view.Town.WhenIdleAsync();
+                await view.Hall.WhenIdleAsync();
                 await view.Sheet.WhenIdleAsync();
                 Dispatcher.UIThread.RunJobs();
             }
@@ -138,6 +139,73 @@ public class LiveWorldTests
     }
 
     [AvaloniaFact]
+    public async Task The_party_hall_moves_points_shows_the_gear_check_and_a_confirmed_respec_costs_loot()
+    {
+        await using var server = await Start();
+        await using var g = await Open(server, loot: 1000);
+        g.View.World.TownClicked();
+        await g.SettleAsync();
+        double loot = g.View.Town.Snapshot!.Loot;
+
+        g.View.Town.PartyHallClicked();
+        await g.SettleAsync();
+        var hall = g.View.TownView.PartyHall;
+        Assert.NotNull(hall);
+        Assert.Equal("Town / Party hall", g.View.Town.BuildTopBar().Breadcrumb);
+        Assert.Equal(4, g.View.Hall.BuildModel()!.Tabs.Count);
+        Assert.Equal(3, hall!.Steppers.Count);
+        Assert.False(hall.Confirm.IsEnabled);                          // nothing has moved
+        Assert.All(hall.Steppers, s => Assert.False(s.CanIncrease));   // every point is placed
+        Assert.All(hall.Steppers, s => Assert.True(s.CanDecrease));
+
+        // take two points from the weakest attribute and give them to the strongest
+        var m0 = g.View.Hall.BuildModel()!;
+        int weak = Enumerable.Range(0, 3).OrderBy(i => m0.Attributes[i].Value).First(), strong = Enumerable.Range(0, 3).OrderByDescending(i => m0.Attributes[i].Value).First();
+        hall.Steppers[weak].Step(-1);
+        await g.SettleAsync();
+        hall = g.View.TownView.PartyHall!;
+        Assert.False(hall.Confirm.IsEnabled);                          // a point is still to place
+        Assert.Contains("1 point still to place", g.View.Hall.BuildModel()!.Intro);
+        hall.Steppers[strong].Step(1);
+        await g.SettleAsync();
+        hall = g.View.TownView.PartyHall!;
+        Assert.True(hall.Confirm.IsEnabled);
+        var m = g.View.Hall.BuildModel()!;
+        Assert.Equal(g.View.Town.Snapshot!.RespecPrice.ToString("N0", System.Globalization.CultureInfo.InvariantCulture), m.CostValue);
+        Assert.Contains("loot", m.ConfirmText);
+        Assert.Equal(6, m.Numbers.Count);
+        Assert.Contains(m.Numbers, n => n.Dir != 0);
+        Save(g.Window, "live-party-hall.png");
+
+        g.View.Hall.ConfirmClicked();
+        await g.SettleAsync();
+        Assert.NotNull(g.View.Hall.BuildModel()!.Dialog);
+        Assert.NotNull(g.View.TownView.PartyHall!.DialogConfirm);
+        Save(g.Window, "live-party-hall-dialog.png");
+        g.View.Hall.DialogBack();
+        await g.SettleAsync();
+        Assert.Null(g.View.Hall.BuildModel()!.Dialog);
+        Assert.Equal(loot, g.View.Town.Snapshot!.Loot);                // nothing spent yet
+
+        g.View.Hall.ConfirmClicked();
+        g.View.Hall.DialogConfirmed();
+        await g.SettleAsync();
+        Assert.Equal(loot - g.View.Town.Snapshot!.RespecPrice, g.View.Town.Snapshot.Loot);
+        var after = g.View.Hall.BuildModel()!;
+        Assert.False(g.View.TownView.PartyHall!.Confirm.IsEnabled);    // loaded again, nothing moved
+        Assert.Equal(m.Attributes.Select(a => a.Value), after.Attributes.Select(a => a.Value));
+
+        // another hero's tab, then back to the square: the drafts are forgotten
+        g.View.Hall.HeroPicked(1);
+        await g.SettleAsync();
+        Assert.Equal(1, g.View.Hall.BuildModel()!.Selected);
+        g.View.Town.PartyHallClicked();
+        await g.SettleAsync();
+        Assert.NotNull(g.View.TownView.Hub);
+        Assert.Null(g.View.Hall.Preview);
+    }
+
+    [AvaloniaFact]
     public async Task The_party_goes_to_town_pays_the_fee_and_cures_in_the_temple()
     {
         await using var server = await Start();
@@ -150,7 +218,7 @@ public class LiveWorldTests
         Assert.Equal(ClientScreen.Town, g.View.Current);
         var hub = g.View.TownView.Hub;
         Assert.NotNull(hub);
-        Assert.Equal(1, hub!.Nav.Tiles.Count(t => t.Opacity == 1));       // only the temple is built
+        Assert.Equal(2, hub!.Nav.Tiles.Count(t => t.Opacity == 1));       // the temple and the party hall are built
         Assert.Equal("Town", g.View.Town.BuildTopBar().Breadcrumb);
         Assert.True(g.View.Town.Snapshot!.FeePaid > 0);
         Assert.Equal(1000 - g.View.Town.Snapshot!.FeePaid, g.View.Town.Snapshot.Loot);

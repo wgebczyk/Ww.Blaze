@@ -6,7 +6,7 @@ namespace Ww.Blaze.Rules;
 
 /// <summary>
 /// Where a hero's gear comes from until the game has a shop or loot for it (plan M4.5): every hero wears the best tier his level allows, of his class's armor family and weapon type, with a shield when the weapon
-/// allows one. Runes and upgrade picks are the player's own and survive a level change; tiers and attributes follow the level (attributes go back to the balanced build; the level-up screen, M5.3, will let the player spend them).
+/// allows one. Runes and upgrade picks are the player's own and survive a level change; tiers and attributes follow the level (a balanced build stays balanced and a respecced one keeps its shape, each attribute rising as the balanced build does; the level-up screen, M5.3, will let the player spend them).
 /// </summary>
 public static class HeroKits
 {
@@ -40,7 +40,9 @@ public static class HeroKits
     public static Loadout ForLevel(Loadout l, int level, RulesConfig? config = null)
     {
         var ctx = HeroContext.For(l.ClassId, level, config);
-        var moved = l with { Level = level, Attributes = Balanced(ctx.Archetype, level), Upgrades = l.Upgrades.Take(ctx.UpgradesEarned).ToImmutableList() };
+        var oldBalanced = Balanced(ctx.Archetype, l.Level);
+        var attributes = l.Attributes == oldBalanced ? Balanced(ctx.Archetype, level) : Respec.Carry(l.Attributes, oldBalanced, Balanced(ctx.Archetype, level), level);
+        var moved = l with { Level = level, Attributes = attributes, Upgrades = l.Upgrades.Take(ctx.UpgradesEarned).ToImmutableList() };
         return Refit(moved, ctx);
     }
 
