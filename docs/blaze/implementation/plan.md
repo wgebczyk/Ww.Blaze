@@ -317,7 +317,7 @@ accepts M3.
 | M4.5 | Hero sheet overlay | built 2026-11-24 (compared by look with the kit mock; user play pending, see P44) |
 | M4.6 | Party hall and respec | built 2026-11-25 (compared by look with the kit mock; user play pending, see P45 and D21) |
 | M4.7 | Forge and stash | built 2026-11-25 (compared by look with the kit mock; user play pending, see P46; essence income still missing) |
-| M4.8 | Full loop and milestone review | todo |
+| M4.8 | Full loop and milestone review | built 2026-11-25 (loop test and review written; acceptance waits for the user's play-through, see P47) |
 
 **M4.1 Campaign state.** Five dungeons after the prologue (levels 6–10, 11–14, 15–19, 20–24, 25–30), a dungeon opens when the
 final boss before it falls, current level, loot and essence totals, the party's Wounds. Server modes World ⇄ Town, Town ⇄
@@ -430,3 +430,4 @@ it is, then design and build it, or drop it), full combat-log popup (architectur
 | 2026-11-24 | M4.5 built: `HeroKits` (default gear per class and level), `CampaignState.Loadouts` and `Stash` saved with the campaign, `HeroSheetQuery` / `HeroSheetReply` and the rune commands (`SocketRuneCmd`, `UnsocketRuneCmd`, `MoveRuneCmd`, `BreakRuneCmd`), `Armory` on the server; the hero sheet overlay (`BzHeroSheet` from a model, `HeroSheetPresenter`, `LiveHeroSheetView`, `AppShell.SetOverlay`, H key). Runes change in town only (problems.md P44). |
 | 2026-11-25 | M4.6 built: `Respec` and `CampaignMachine.ApplyRespec` in Rules (price 1.5 times the creature cost in whole loot, pool and floor, free undo), `RespecPreviewQuery` / `RespecPreviewReply` / `RespecCmd`, the party hall screen in the town (`BzRespec` from a model, `PartyHallPresenter`, preview dialog); a respecced build keeps its shape at the next level (problems.md P45, decisions.md D21). |
 | 2026-11-25 | M4.7 built: forge and stash screens (`ForgeQuery` / `ForgeReply`, `ForgeRuneCmd`, `BzForge` from a model, `ForgePresenter`), the town tiles and the hero sheet's Open forge open them; the primary button label made visible again (problems.md P46). Essence is still not earned in a dungeon. |
+| 2026-11-25 | M4.8 built: `CampaignEndToEndTests` (a screenless client plays world, level, result, town with temple, party hall, forge and stash, world and the next level through a server restart in the town); protocol round-trip lists completed for the M4.6 and M4.7 messages; M4 review written (problems.md P47). Acceptance of M4 waits for the user. |
