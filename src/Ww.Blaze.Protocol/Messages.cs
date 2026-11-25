@@ -258,7 +258,7 @@ public sealed record CombatSnapshot(long Seq, long ReplyTo, MapDto Map, string E
 /// <see cref="CombatSnapshot"/> instead. <paramref name="Here"/> is the room the party is in.
 /// </summary>
 public sealed record DungeonSnapshot(long Seq, long ReplyTo, string Phase, int Level, bool FinalBoss, DungeonMapDto Map, string Here, int Pool, int PoolMax, int FreeSurges,
-    double Loot, double LootAtStake, int RoomsCleared, int BossDoorNeeded, bool BossDoorOpen, IReadOnlyList<HeroStateDto> Heroes, LevelResultDto? Result) : ServerMessage(Seq);
+    double Loot, double LootAtStake, int RoomsCleared, int BossDoorNeeded, bool BossDoorOpen, IReadOnlyList<HeroStateDto> Heroes, LevelResultDto? Result, double Essence = 0) : ServerMessage(Seq);
 
 // ---- the snapshot (world mode, M4.2)
 

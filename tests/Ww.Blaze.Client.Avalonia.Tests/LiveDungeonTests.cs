@@ -230,7 +230,7 @@ public class LiveDungeonTests
         var over = g.Dungeon.BuildResult();
         Assert.Equal("You left the level", over.Title);
         Assert.Equal(ResultTone.Left, over.Tone);
-        Assert.Equal("0", over.Rewards.Single(r => r.Big).Value);
+        Assert.Equal("0", over.Rewards.Single(r => r.Big && !r.Label.StartsWith("Essence")).Value);
 
         g.Dungeon.ContinueClicked();
         await g.SettleAsync();
@@ -444,7 +444,7 @@ public class LiveDungeonTests
         Assert.Equal(ResultTone.Failed, m.Tone);
         Assert.Equal("The party fell", m.Title);
         Assert.Matches(@"^(Guard post|Barracks|Elite lair), The Undercroft level 3 of 5\.$", m.Subtitle);
-        Assert.Equal(["Kept"], m.Rewards.Where(r => r.Big).Select(r => r.Label));
+        Assert.Equal(["Kept"], m.Rewards.Where(r => r.Big && !r.Label.StartsWith("Essence")).Select(r => r.Label));
         Assert.StartsWith("Loot from", m.Rewards[0].Label);
         Assert.Equal(4, m.Heroes.Count);
         Assert.Contains(m.Heroes, h => h.NewWounds > 0);
@@ -503,10 +503,10 @@ public class LiveDungeonTests
         Assert.Equal(ResultTone.Cleared, m.Tone);
         Assert.Equal("Level 10 cleared", m.Title);
         Assert.Equal("Boss defeated. Level 5 of 5.", m.Subtitle);      // the sandbox level 10 sits in the fifth dungeon's... see below
-        Assert.Equal(["Loot gained"], m.Rewards.Where(r => r.Big).Select(r => r.Label));
+        Assert.Equal(["Loot gained"], m.Rewards.Where(r => r.Big && !r.Label.StartsWith("Essence")).Select(r => r.Label));
         Assert.Contains(m.Rewards, r => r.Label == "Boss reward" && r.TipId == "result.boss");
         var snap = g.Dungeon.Snapshot!;
-        Assert.Equal(Math.Round(snap.Result!.Loot).ToString(), m.Rewards.Single(r => r.Big).Value);
+        Assert.Equal(Math.Round(snap.Result!.Loot).ToString(), m.Rewards.Single(r => r.Big && !r.Label.StartsWith("Essence")).Value);
         Assert.Equal(Math.Round(snap.Result.RoomLoot) + Math.Round(snap.Result.BossReward), Math.Round(snap.Result.Loot), 0);
         Assert.Equal("Back to the sandbox", m.SecondaryButton);
         Assert.Equal("Next level", m.PrimaryButton);

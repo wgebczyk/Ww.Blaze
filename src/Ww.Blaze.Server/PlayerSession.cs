@@ -581,7 +581,7 @@ public sealed class PlayerSession
         if (_fight is null && _dungeon is { Phase: R.DungeonPhase.Over } over && _campaign is not null)
         {
             SyncCampaign();
-            var outcome = new R.LevelOutcome(over.Config.Level, over.Result.End == R.EndState.Completed, over.KeptLoot, Enumerable.Range(0, over.PartySize).Select(over.Wounds).ToArray());
+            var outcome = new R.LevelOutcome(over.Config.Level, over.Result.End == R.EndState.Completed, over.KeptLoot, Enumerable.Range(0, over.PartySize).Select(over.Wounds).ToArray(), over.KeptEssence);
             var step = R.CampaignMachine.Continue(_campaign, outcome);
             if (!step.Ok) { Send(new Refused(Next(), seq, "CampaignRefused", step.Refusal.ToString())); return; }
             _campaign = step.State;

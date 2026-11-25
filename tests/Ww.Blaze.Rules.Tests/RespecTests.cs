@@ -114,4 +114,15 @@ public class RespecTests
         }
         Assert.True(HeroKits.ForLevel(stacked, 11).Attributes.Mind > HeroKits.ForLevel(stacked, 11).Attributes.Might);   // still the same shape
     }
+
+    [Fact]
+    public void A_level_outcome_adds_its_essence_to_the_campaign()
+    {
+        var s = new CampaignState(GameMode.LevelResult, 5, 100, 20, new int[2], 6);
+        var done = CampaignMachine.Continue(s, new LevelOutcome(6, true, 40, new int[2], 33));
+        Assert.True(done.Ok);
+        Assert.Equal(53, done.State.Essence);
+        Assert.Equal(140, done.State.Loot);
+        Assert.Equal(CampaignRefusal.BadOutcome, CampaignMachine.Continue(s, new LevelOutcome(6, true, 40, new int[2], -1)).Refusal);
+    }
 }

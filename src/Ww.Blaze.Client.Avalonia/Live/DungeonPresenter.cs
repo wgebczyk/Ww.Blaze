@@ -268,7 +268,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
     };
 
     public TopBarModel BuildTopBar() => Snapshot is { } s
-        ? new TopBarModel($"Sandbox / Level {s.Level} / Dungeon", "Loot", (int)Math.Round(s.Loot))
+        ? new TopBarModel($"Sandbox / Level {s.Level} / Dungeon", "Loot", (int)Math.Round(s.Loot), "Essence", (int)Math.Round(s.Essence))
         : new TopBarModel("Sandbox / Dungeon");
 
     public PartyRailModel BuildRail()
@@ -344,7 +344,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
     private static string Rooms(int n) => n == 1 ? "1 room" : $"{n} rooms";
 
     public TopBarModel BuildResultTopBar() => Snapshot is { Result: { } r }
-        ? new TopBarModel($"{r.Dungeon} / Level result", "Loot", (int)Math.Round(r.KeptLoot))
+        ? new TopBarModel($"{r.Dungeon} / Level result", "Loot", (int)Math.Round(r.KeptLoot), "Essence", (int)Math.Round(r.KeptEssence))
         : new TopBarModel("Level result");
 
     /// <summary>The result of the level as the boards show it (LevelResultIlluminated when the boss fell, LevelFailedIlluminated when the party did, the same layout in gold for a level the party left).</summary>
@@ -381,6 +381,9 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
             rewards.Add(new($"Loot from {room}", Math.Round(r.RoomLoot).ToString()));
             rewards.Add(new($"{(r.FinalBoss ? "Final boss" : "Boss")} reward", Math.Round(r.BossReward).ToString(), TipId: "result.boss"));
             rewards.Add(new("Loot gained", Math.Round(r.KeptLoot).ToString(), Big: true, DividerBefore: true));
+            rewards.Add(new("Essence from rooms", Math.Round(r.Essence - r.BossEssence).ToString()));
+            rewards.Add(new($"{(r.FinalBoss ? "Final boss" : "Boss")} essence", Math.Round(r.BossEssence).ToString()));
+            rewards.Add(new("Essence gained", Math.Round(r.KeptEssence).ToString(), Big: true, DividerBefore: true));
         }
         else
         {
@@ -388,6 +391,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
             UiStrings.Set("result.half.detail", "The other half is lost. The boss was not defeated, so there is no boss reward.");
             rewards.Add(new($"Loot from {room}", Math.Round(r.Loot).ToString(), TipId: "result.half"));
             rewards.Add(new("Kept", Math.Round(r.KeptLoot).ToString(), Big: true));
+            rewards.Add(new("Essence kept", $"{Math.Round(r.KeptEssence)} of {Math.Round(r.Essence)}", Big: true, DividerBefore: true));
         }
 
         var heroes = s.Heroes.Select(h => new ResultHeroModel(ShortName(h.Name), Tints[h.Id % Tints.Length], h.NewWounds, h.Wounds >= r.WoundCap)).ToList();

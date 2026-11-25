@@ -175,6 +175,8 @@ public class DungeonStateTests
             Assert.Equal(DungeonPhase.Over, s.Phase);
             Assert.Equal(EndState.Left, s.Result.End);
             Assert.Equal(loot / 2, s.KeptLoot);
+            Assert.Equal(loot / 4, s.Essence, 6);                                       // a creature gives its cost divided by 4 (powers-and-runes.md 5.1)
+            Assert.Equal(Math.Round(loot / 8, MidpointRounding.AwayFromZero), s.KeptEssence);   // and the loot's keep rule applies
             Assert.Equal(DungeonRefusal.WrongPhase, s.Apply(new MoveToRoom(s.Map.Start.Id)).Refusal);
             return;
         }
@@ -220,8 +222,18 @@ public class DungeonStateTests
                 Assert.True(res.RoomsCleared >= 6);
                 Assert.True(res.BossReached);
                 Assert.Equal(res.Reward, s.KeptLoot);
+                double factor = s.Config.FinalBoss ? s.Config.FinalBossRewardFactor : s.Config.BossRewardFactor;
+                Assert.True(s.BossEssence > 0);
+                Assert.Equal(s.BossLoot / factor * 5 / 4, s.BossEssence, 6);              // the boss gives five times a creature's share
+                Assert.Equal((res.Reward - s.BossLoot) / 4 + s.BossEssence, s.Essence, 6);
+                Assert.Equal(Math.Round(s.Essence, MidpointRounding.AwayFromZero), s.KeptEssence);
             }
-            else Assert.Equal(res.Reward / 2, s.KeptLoot);
+            else
+            {
+                Assert.Equal(res.Reward / 2, s.KeptLoot);
+                Assert.Equal(0, s.BossEssence);
+                Assert.Equal(Math.Round(s.Essence / 2, MidpointRounding.AwayFromZero), s.KeptEssence);
+            }
         }
         Assert.True(completed > 20, $"only {completed} of 40 completed");
     }
@@ -270,6 +282,8 @@ public class DungeonStateTests
             var back = DungeonState.Restore(party, cfg, s.Checkpoint);
             Assert.Equal(Enumerable.Range(0, s.PartySize).Select(s.NewWounds), Enumerable.Range(0, s.PartySize).Select(back.NewWounds));
             Assert.Equal(s.BossLoot, back.BossLoot);
+            Assert.Equal(s.Essence, back.Essence, 6);                      // essence survives a checkpoint
+            Assert.Equal(s.BossEssence, back.BossEssence, 6);
             Assert.Equal(s.LastFightRoom!.Id, back.LastFightRoom!.Id);
             Assert.Equal(s.VisitFee, back.VisitFee);
         }

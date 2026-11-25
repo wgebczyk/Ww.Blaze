@@ -9,7 +9,8 @@ public enum GameMode { Menu, World, Dungeon, Combat, LevelResult, Town, Temple, 
 /// <param name="Completed">The boss fell. A level the party left or fell in is not completed.</param>
 /// <param name="KeptLoot">What the party keeps: all of it when completed, half otherwise (dungeon-runs.md 11.3).</param>
 /// <param name="Wounds">Each hero's Wounds after the level (the starting Wounds plus the new ones).</param>
-public sealed record LevelOutcome(int Level, bool Completed, double KeptLoot, int[] Wounds);
+/// <param name="KeptEssence">The essence the party keeps, by the same rule as the loot (M4 follow-up: essence income).</param>
+public sealed record LevelOutcome(int Level, bool Completed, double KeptLoot, int[] Wounds, double KeptEssence = 0);
 
 /// <summary>
 /// What the campaign remembers between levels (plan M4.1): how far the party has come, the money, the Wounds and the screen it is on.
@@ -118,12 +119,13 @@ public static class CampaignMachine
     public static CampaignStep Continue(CampaignState s, LevelOutcome outcome)
     {
         if (s.Mode != GameMode.LevelResult) return Refuse(s, CampaignRefusal.WrongMode);
-        if (outcome.Level != s.Level || outcome.Wounds.Length != s.Wounds.Length || outcome.KeptLoot < 0
+        if (outcome.Level != s.Level || outcome.Wounds.Length != s.Wounds.Length || outcome.KeptLoot < 0 || outcome.KeptEssence < 0
             || outcome.Wounds.Any(w => w is < 0 or > CampaignState.MaxWounds)) return Refuse(s, CampaignRefusal.BadOutcome);
         var next = s with
         {
             Level = 0,
             Loot = s.Loot + outcome.KeptLoot,
+            Essence = s.Essence + outcome.KeptEssence,
             Wounds = [.. outcome.Wounds],
             HighestCleared = outcome.Completed ? Math.Max(s.HighestCleared, outcome.Level) : s.HighestCleared,
         };

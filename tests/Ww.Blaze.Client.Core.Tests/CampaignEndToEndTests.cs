@@ -108,9 +108,12 @@ public sealed class CampaignEndToEndTests
 
                 // the forge: one rune from the essence, and it waits in the stash
                 await Ok(c, q => new OpenTownScreenCmd(q, "forge"), "open the forge");
+                double essenceBefore = c.Town!.Essence;
+                Assert.True(essenceBefore >= 100, "the level's essence is added to what the party had");
+                if (first1.End == "Completed") Assert.True(essenceBefore > 100);
                 await Ok(c, q => new ForgeRuneCmd(q, "slowed", 1), "forge");
                 essenceAfterForge = c.Town!.Essence;
-                Assert.Equal(100 - 4, essenceAfterForge);
+                Assert.Equal(essenceBefore - 4, essenceAfterForge);
                 await Ok(c, q => new OpenTownScreenCmd(q, "stash"), "open the stash");
                 lootInTown = c.Town!.Loot;
                 Assert.Equal("stash", c.Town.Screen);

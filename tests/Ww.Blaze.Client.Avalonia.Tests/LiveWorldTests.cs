@@ -131,6 +131,8 @@ public class LiveWorldTests
         var result = g.Dungeon.BuildResult();
         Assert.Equal("Back to the world map", result.PrimaryButton);
         Assert.Null(result.SecondaryButton);
+        Assert.Contains(result.Rewards, r => r.Label == "Essence kept");      // essence is part of what a level pays
+        Assert.Equal("Essence", g.Dungeon.BuildResultTopBar().EssenceLabel);
 
         g.Dungeon.PrimaryClicked();
         await g.SettleAsync();

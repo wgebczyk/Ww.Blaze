@@ -84,7 +84,8 @@ public sealed record HeroStateDto(int Id, string DefinitionId, string Name, int 
 /// Each hero's own new Wounds are in <see cref="HeroStateDto.NewWounds"/>.</summary>
 public sealed record LevelResultDto(string End, double Loot, double KeptLoot, int RoomsCleared, int WoundsGained, int Downs, double CureCost,
     double RoomLoot = 0, double BossReward = 0, double BossRewardFactor = 3, double VisitFee = 0, int WoundCap = 3, string Dungeon = "", int LevelInDungeon = 1, int LevelsInDungeon = 1,
-    string? FellIn = null, bool FinalBoss = false, bool NextLevelExists = true, int PartyWounds = 0);
+    string? FellIn = null, bool FinalBoss = false, bool NextLevelExists = true, int PartyWounds = 0,
+    double Essence = 0, double KeptEssence = 0, double BossEssence = 0);
 
 // ---- the hero sheet (M4.5)
 

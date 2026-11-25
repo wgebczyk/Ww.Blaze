@@ -120,7 +120,7 @@ public static class Wire
             ? ResultOf(d)
             : null;
         return new P.DungeonSnapshot(seq, replyTo, result is null ? "map" : "result", d.Config.Level, d.Config.FinalBoss, new P.DungeonMapDto(R.LevelMap.Columns, R.LevelMap.Rows, rooms, links), d.Here,
-            d.Pool, d.PoolMax, d.FreeSurges, d.Loot, d.LootAtStake, d.RoomsCleared, d.Config.BossDoorAfter, d.BossDoorOpen, heroes, result);
+            d.Pool, d.PoolMax, d.FreeSurges, d.Loot, d.LootAtStake, d.RoomsCleared, d.Config.BossDoorAfter, d.BossDoorOpen, heroes, result, d.Essence);
     }
 
     // ------------------------------------------------------------------ the world map (M4.2)
@@ -175,7 +175,7 @@ public static class Wire
         return new P.LevelResultDto(res.End.ToString(), d.Loot, d.KeptLoot, res.RoomsCleared, res.WoundsGained, res.Downs, d.CureCost,
             d.Loot - d.BossLoot, d.BossLoot, d.Config.FinalBoss ? d.Config.FinalBossRewardFactor : d.Config.BossRewardFactor, d.VisitFee, d.Config.WoundCap,
             ContentNames.Dungeons[dungeon.Id].Name, level - dungeon.FirstLevel + 1, dungeon.LastLevel - dungeon.FirstLevel + 1,
-            d.LastFightRoom is { } room ? Lower(room.Kind.ToString()) : null, d.Config.FinalBoss, level < 30, Enumerable.Range(0, d.PartySize).Sum(d.Wounds));
+            d.LastFightRoom is { } room ? Lower(room.Kind.ToString()) : null, d.Config.FinalBoss, level < 30, Enumerable.Range(0, d.PartySize).Sum(d.Wounds), d.Essence, d.KeptEssence, d.BossEssence);
     }
 
     public static P.AuraZoneDto Zone(R.AuraZone z) => new(z.Unit, z.Aura, z.Side.ToString(), z.Radius, z.Tiles.Select(Sq).ToArray(), z.Covered);
