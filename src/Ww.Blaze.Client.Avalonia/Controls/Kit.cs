@@ -78,7 +78,7 @@ public class BzButton : Button
 
     private string TextColour() => !IsEnabled ? "Disabled" : Kind switch
     {
-        ButtonKind.Primary => OnTable ? "Ink" : "TableTitle",
+        ButtonKind.Primary => OnTable ? "Ink" : "Paper",   // light on the ink slab (TableTitle turned dark with the Linen recolour)
         ButtonKind.Danger => "PaperHighlight",
         ButtonKind.Ghost => OnDark ? "TopBarText" : OnTable ? "TableText" : "Ink",
         _ => OnDark ? "TopBarText" : OnTable ? "TableText" : "Ink",

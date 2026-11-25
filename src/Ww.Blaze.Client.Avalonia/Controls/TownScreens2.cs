@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Ww.Blaze.Client.Avalonia.Models;
@@ -180,77 +181,152 @@ public sealed class BzWorldMap : UserControl
     public BzButton Sheets { get; }
 }
 
-/// <summary>The Forge (kit screen "Town · Forge"): stash, the list of runes to forge by category, and the selected rune with its price
-/// and Forge as the one primary. Mock content.</summary>
+/// <summary>What the forge's buttons do (plan M4.7). The town navigation on the left is the town's own (<see cref="ITownActions"/>).</summary>
+public interface IForgeActions : ITownActions
+{
+    /// <summary>Shape runes (0) or defense runes (1).</summary>
+    void TabPicked(int tab);
+
+    /// <summary>Tier I, II or III (1 to 3): the price and text of the list follow it.</summary>
+    void TierPicked(int tier);
+
+    /// <summary>A rune on the list.</summary>
+    void ItemPicked(string def);
+
+    /// <summary>The primary button: forges the selected rune at the chosen tier.</summary>
+    void ForgeConfirmed();
+
+    /// <summary>Break on a stash row.</summary>
+    void BreakClicked(int serial);
+}
+
+/// <summary>The Forge and the stash (kit screen "Town · Forge"): stash, the list of runes to forge by category, and the selected rune with its price
+/// and Forge as the one primary. Built from a <see cref="ForgeModel"/>; the parameterless form shows the mock content.</summary>
 public sealed class BzForge : UserControl
 {
-    public BzForge()
-    {
-        var stash = new StackPanel
-        {
-            Spacing = 8,
-            Children =
-            {
-                TownParts.Title("Stash", "4 runes, not in a power"),
-                TownParts.StashRow("Push II", "Movement, push 2 squares", "Break"), TownParts.StashRow("Heal I", "Healing, heals 5", "Break"),
-                TownParts.StashRow("Guard", "Defense, +1 Armor Class", "Break"), TownParts.StashRow("Slowed", "Status, halves speed", "Break"),
-                Patterns.Detail("Breaking a rune returns half of what it cost to forge (6 essence each here). A rune is frozen when forged: it never grows stronger."),
-                CardUi.Text("Move a rune to a power on the hero sheet. Moving is free.", 15, 20, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true),
-            },
-        };
+    public BzForge() : this(MockForge.Model(), null, 1) { }
 
-        Control Item(string name, string sub, string cost, bool selected = false)
+    public BzForge(ForgeModel m, IForgeActions? actions, int current = 1)
+    {
+        Control Clickable(Control c, Action? click)
+        {
+            if (actions is not null && click is not null) { c.Cursor = new Cursor(StandardCursorType.Hand); c.PointerPressed += (_, _) => click(); }
+            return c;
+        }
+
+        var stash = new StackPanel { Spacing = 8 };
+        stash.Children.Add(TownParts.Title("Stash", m.StashVoice));
+        foreach (var r in m.Stash)
+        {
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 12 };
+            row.Children.Add(TownParts.Rune(true));
+            row.Children.Add(CardUi.Place(new StackPanel { Children = { CardUi.Text(r.Name, 16, 20, null, FontWeight.Bold, title: true), CardUi.Text(r.Detail, 13, 17, CardUi.Res("InkSoft"), wrap: true) } }, 1));
+            var b = new BzButton { Content = "Break", Kind = ButtonKind.Ghost, Size = ButtonSize.Small };
+            if (actions is not null) { int serial = r.Serial; b.Click += (_, _) => actions.BreakClicked(serial); }
+            BreakButtons.Add(b);
+            row.Children.Add(CardUi.Place(b, 2));
+            stash.Children.Add(new BzFrame { Level = 1, Margin = new Thickness(4, 0), Padding = new Thickness(11, 7), Content = row });
+        }
+        if (m.Stash.Count == 0) stash.Children.Add(CardUi.Text("The stash is empty. Runes you forge, or take out of a socket, wait here.", 14, 19, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true));
+        stash.Children.Add(Patterns.Detail(m.StashNote));
+        stash.Children.Add(CardUi.Text("Move a rune to a power on the hero sheet. Moving is free.", 15, 20, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true));
+
+        Control Item(ForgeItemModel it)
         {
             var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 10 };
             g.Children.Add(TownParts.Rune(false));
-            g.Children.Add(CardUi.Place(new StackPanel { Children = { CardUi.Text(name, 16, 20, null, FontWeight.Bold, title: true), CardUi.Text(sub, 13, 17, CardUi.Res("InkSoft")) } }, 1));
-            g.Children.Add(CardUi.Place(TownParts.Cost(cost), 2));
-            return new BzFrame { Level = 1, State = selected ? FrameState.Current : FrameState.Normal, Margin = new Thickness(4, 0), Padding = new Thickness(11, 7), Content = g };
+            g.Children.Add(CardUi.Place(new StackPanel { Children = { CardUi.Text(it.Name, 16, 20, null, FontWeight.Bold, title: true), CardUi.Text(it.Sub, 13, 17, CardUi.Res("InkSoft")) } }, 1));
+            g.Children.Add(CardUi.Place(TownParts.Cost(it.Cost), 2));
+            var frame = new BzFrame { Level = 1, State = it.Selected ? FrameState.Current : FrameState.Normal, Margin = new Thickness(4, 0), Padding = new Thickness(11, 7), Content = g };
+            string def = it.Def;
+            Items.Add(frame);
+            return Clickable(frame, () => actions!.ItemPicked(def));
         }
-        Control Group(string cap, params Control[] items)
+
+        Control Tabs()
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
+            var names = new[] { "Shape runes", "Defense runes" };
+            for (var i = 0; i < names.Length; i++)
+            {
+                var on = i == m.Tab;
+                int tab = i;
+                var t = new Border
+                {
+                    Height = 36, Padding = new Thickness(14, 0), BorderBrush = on ? CardUi.Res("Rubric") : Brushes.Transparent, BorderThickness = new Thickness(0, 0, 0, 2), Background = Brushes.Transparent,
+                    Child = CardUi.Text(names[i], 15, 20, CardUi.Res(on ? "Ink" : "InkSoft"), FontWeight.Bold, title: true).With(x => x.VerticalAlignment = VerticalAlignment.Center),
+                };
+                Clickable(t, () => actions!.TabPicked(tab));
+                row.Children.Add(t);
+            }
+            return new Border { BorderBrush = CardUi.Res("Rule"), BorderThickness = new Thickness(0, 0, 0, 1), Child = row };
+        }
+
+        Control Tiers()
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            var names = new[] { "Tier I", "Tier II", "Tier III" };
+            for (var i = 0; i < names.Length; i++)
+            {
+                var on = i + 1 == m.Tier;
+                int tier = i + 1;
+                var seg = new Border
+                {
+                    Height = 30, Padding = new Thickness(12, 0), Background = on ? CardUi.Res("Ink") : Brushes.Transparent, BorderBrush = CardUi.Res("Ink"), BorderThickness = new Thickness(1, 1, i == names.Length - 1 ? 1 : 0, 1),
+                    Child = CardUi.Text(names[i], 14, 18, on ? CardUi.Res("Paper") : CardUi.Res("Ink"), FontWeight.Bold).With(x => x.VerticalAlignment = VerticalAlignment.Center),
+                };
+                Clickable(seg, () => actions!.TierPicked(tier));
+                row.Children.Add(seg);
+            }
+            return new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { CardUi.Caps("Tier").With(x => x.VerticalAlignment = VerticalAlignment.Center), row } };
+        }
+
+        var list = new StackPanel { Spacing = 10 };
+        list.Children.Add(CardUi.Text("Forge a rune", 23, 27, null, FontWeight.Bold, title: true));
+        list.Children.Add(Tabs());
+        list.Children.Add(Tiers());
+        foreach (var g in m.Groups)
         {
             var s = new StackPanel { Spacing = 6 };
-            s.Children.Add(CardUi.Caps(cap));
-            foreach (var i in items) s.Children.Add(i);
-            return s;
+            s.Children.Add(CardUi.Caps(g.Caption));
+            foreach (var i in g.Items) s.Children.Add(Item(i));
+            list.Children.Add(s);
         }
-        var list = new StackPanel
-        {
-            Spacing = 10,
-            Children =
-            {
-                CardUi.Text("Forge a rune", 23, 27, null, FontWeight.Bold, title: true),
-                Patterns.Tabs([("Shape runes", null), ("Defense runes", null)], 0),
-                Group("Damage", Item("Ongoing II", "Ongoing 10, save ends", "36", selected: true)),
-                Group("Status", Item("Slowed", "Speed halved", "12"), Item("Immobilized", "Cannot move", "12"), Item("Dazed", "Move or attack, not both", "24"), Item("Weakened", "Half damage", "24"), Item("Blinded", "−5 to attack", "36")),
-                Group("Movement", Item("Push II", "Push 2 squares", "12"), Item("Pull", "Pull a square", "24")),
-                Group("Healing", Item("Heal II", "Heals 10, encounter powers", "24")),
-            },
-        };
 
-        var selectedPanel = new StackPanel
+        Forge = new BzButton { Content = m.ForgeText, Kind = ButtonKind.Primary, HorizontalAlignment = HorizontalAlignment.Stretch, IsEnabled = m.CanForge };
+        if (!m.CanForge && m.WhyNot is { } why) ToolTip.SetTip(Forge, why);
+        if (actions is not null) Forge.Click += (_, _) => actions.ForgeConfirmed();
+        var selected = new StackPanel
         {
             Spacing = 10,
             Children =
             {
                 CardUi.Caps("Selected"),
-                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { TownParts.Rune(true), CardUi.Text("Ongoing II", 23, 27, null, FontWeight.Bold, title: true) } },
-                CardUi.Text("Ongoing damage 10 every turn until the target saves.", 16, 22, wrap: true),
-                CardUi.Text("The power hits 6 less and attacks at +2.", 15, 20, CardUi.Res("InkSoft"), style: FontStyle.Italic),
+                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { TownParts.Rune(true), CardUi.Text(m.SelectedName, 23, 27, null, FontWeight.Bold, title: true) } },
+                CardUi.Text(m.SelectedText, 16, 22, wrap: true),
+                CardUi.Text(m.SelectedNote, 15, 20, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true),
                 Parts.Rule(),
-                new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { CardUi.Text("Price", 18, 22, null, FontWeight.Bold, title: true), CardUi.Place(CardUi.Text("36 essence", 22, 26, null, FontWeight.Bold), 1) } },
-                Patterns.Detail("Price is a weight times the essence of a fair fight. Ongoing has weight 3. A tier II rune costs weight times 12; tier I weight times 4, tier III weight times 41. Slowed and Push have weight 1."),
-                new StackPanel { Children = { Parts.Kv("You have", "86"), Parts.Kv("After forging", "50", total: true) } },
-                Patterns.Detail("One rune per category in each power. Fits Withering Wave and Gravity Well."),
-                new BzButton { Content = "Forge Ongoing II, 36 essence", Kind = ButtonKind.Primary, HorizontalAlignment = HorizontalAlignment.Stretch },
+                new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { CardUi.Text("Price", 18, 22, null, FontWeight.Bold, title: true), CardUi.Place(CardUi.Text(m.PriceValue, 22, 26, null, FontWeight.Bold), 1) } },
+                Patterns.Detail(m.PriceText),
+                new StackPanel { Children = { Parts.Kv("You have", m.Have), Parts.Kv("After forging", m.After, total: true) } },
+                Patterns.Detail(m.FitNote),
+                Forge,
             },
         };
+        if (m.Notice is { } notice) selected.Children.Add(CardUi.Text(notice, 13, 17, CardUi.Res("Rubric"), wrap: true));
+        else if (!m.CanForge && m.WhyNot is { } reason) selected.Children.Add(CardUi.Text(reason, 13, 17, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true));
 
-        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,340,*,376"), ColumnSpacing = 16, Margin = new Thickness(20, 16) };
-        row.Children.Add(new BzTownNav(1));
-        row.Children.Add(CardUi.Place(Patterns.Panel(stash, double.NaN), 1));
-        row.Children.Add(CardUi.Place(Patterns.Panel(list, double.NaN), 2));
-        row.Children.Add(CardUi.Place(Patterns.Panel(selectedPanel, double.NaN, FrameState.Current), 3));
-        Content = row;
+        var row2 = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,340,*,376"), ColumnSpacing = 16, Margin = new Thickness(20, 16) };
+        Nav = new BzTownNav(current, actions, 0, 1, 2, 3);
+        row2.Children.Add(Nav);
+        row2.Children.Add(CardUi.Place(Patterns.Panel(stash, double.NaN), 1));
+        row2.Children.Add(CardUi.Place(Patterns.Panel(list, double.NaN), 2));
+        row2.Children.Add(CardUi.Place(Patterns.Panel(selected, double.NaN, FrameState.Current), 3));
+        Content = row2;
     }
+
+    public BzTownNav? Nav { get; }
+    public BzButton Forge { get; }
+    public List<BzButton> BreakButtons { get; } = [];
+    public List<BzFrame> Items { get; } = [];
 }

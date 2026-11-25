@@ -50,6 +50,7 @@ public class LiveWorldTests
                 await view.World.WhenIdleAsync();
                 await view.Town.WhenIdleAsync();
                 await view.Hall.WhenIdleAsync();
+                await view.Forge.WhenIdleAsync();
                 await view.Sheet.WhenIdleAsync();
                 Dispatcher.UIThread.RunJobs();
             }
@@ -139,6 +140,87 @@ public class LiveWorldTests
     }
 
     [AvaloniaFact]
+    public async Task The_forge_lists_runes_forges_with_essence_and_breaks_stash_runes()
+    {
+        await using var server = await Start();
+        await using var g = await Open(server, loot: 500, essence: 20, runes: ["slowed:1"]);
+        g.View.World.TownClicked();
+        await g.SettleAsync();
+
+        g.View.Town.ForgeTileClicked();
+        await g.SettleAsync();
+        var forge = g.View.TownView.Forge;
+        Assert.NotNull(forge);
+        Assert.Equal("Town / Forge", g.View.Town.BuildTopBar().Breadcrumb);
+        var m = g.View.Forge.BuildModel()!;
+        Assert.Equal(["Damage", "Status", "Movement", "Healing"], m.Groups.Select(x => x.Caption).Take(4));
+        Assert.Equal(2, m.Tier);
+        Assert.Single(m.Stash);
+        Assert.Equal(1, forge!.BreakButtons.Count);
+        Assert.Equal("20", m.Have);
+
+        // Ongoing II costs 36: not enough, and the tip says how much is missing
+        g.View.Forge.ItemPicked("ongoing");
+        await g.SettleAsync();
+        m = g.View.Forge.BuildModel()!;
+        Assert.Equal("Ongoing II", m.SelectedName);
+        Assert.False(m.CanForge);
+        Assert.Contains("16 more essence", m.WhyNot);
+        Assert.False(g.View.TownView.Forge!.Forge.IsEnabled);
+        Save(g.Window, "live-forge.png");
+
+        // tier I is 12: affordable
+        g.View.Forge.TierPicked(1);
+        await g.SettleAsync();
+        m = g.View.Forge.BuildModel()!;
+        Assert.True(m.CanForge);
+        Assert.Equal("12 essence", m.PriceValue);
+        Assert.Equal("8", m.After);
+        Assert.True(g.View.TownView.Forge!.Forge.IsEnabled);
+        g.View.Forge.ForgeConfirmed();
+        await g.SettleAsync();
+        Assert.Equal(8, g.View.Town.Snapshot!.Essence);
+        Assert.Equal(2, g.View.Forge.BuildModel()!.Stash.Count);
+
+        // the defense tab lists the defense runes
+        g.View.Forge.TabPicked(1);
+        await g.SettleAsync();
+        Assert.Equal(["Guard", "Ward", "Resist"], g.View.Forge.BuildModel()!.Groups.Select(x => x.Caption));
+
+        // breaking gives half back
+        g.View.Forge.BreakClicked(g.View.Forge.Forge!.Stash[0].Serial);
+        await g.SettleAsync();
+        Assert.Single(g.View.Forge.BuildModel()!.Stash);
+        Assert.True(g.View.Town.Snapshot!.Essence > 8);
+
+        // the stash tile shows the same screen, and the choices are forgotten on leaving
+        g.View.Town.StashTileClicked();
+        await g.SettleAsync();
+        Assert.Equal("Town / Stash", g.View.Town.BuildTopBar().Breadcrumb);
+        Assert.NotNull(g.View.TownView.Forge);
+        g.View.Town.StashTileClicked();
+        await g.SettleAsync();
+        Assert.NotNull(g.View.TownView.Hub);
+        Assert.Null(g.View.Forge.Forge);
+    }
+
+    [AvaloniaFact]
+    public async Task The_hero_sheet_opens_the_forge_in_town()
+    {
+        await using var server = await Start();
+        await using var g = await Open(server, loot: 500, essence: 20);
+        g.View.World.TownClicked();
+        await g.SettleAsync();
+        g.View.Sheet.Open(0);
+        await g.SettleAsync();
+        Assert.True(g.View.SheetView.Sheet!.OpenForge.IsEnabled);
+        g.View.Sheet.OpenForgeClicked();
+        await g.SettleAsync();
+        Assert.False(g.View.Sheet.IsOpen);
+        Assert.NotNull(g.View.TownView.Forge);
+    }
+
+    [AvaloniaFact]
     public async Task The_party_hall_moves_points_shows_the_gear_check_and_a_confirmed_respec_costs_loot()
     {
         await using var server = await Start();
@@ -218,7 +300,7 @@ public class LiveWorldTests
         Assert.Equal(ClientScreen.Town, g.View.Current);
         var hub = g.View.TownView.Hub;
         Assert.NotNull(hub);
-        Assert.Equal(2, hub!.Nav.Tiles.Count(t => t.Opacity == 1));       // the temple and the party hall are built
+        Assert.Equal(4, hub!.Nav.Tiles.Count(t => t.Opacity == 1));       // every place is built
         Assert.Equal("Town", g.View.Town.BuildTopBar().Breadcrumb);
         Assert.True(g.View.Town.Snapshot!.FeePaid > 0);
         Assert.Equal(1000 - g.View.Town.Snapshot!.FeePaid, g.View.Town.Snapshot.Loot);

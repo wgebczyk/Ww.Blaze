@@ -147,7 +147,7 @@ public sealed class PlayerSession
                 OnEnterLevel(e);
                 return;
 
-            case GoToTownCmd or LeaveTownCmd or OpenTownScreenCmd or CureCmd or RespecCmd:
+            case GoToTownCmd or LeaveTownCmd or OpenTownScreenCmd or CureCmd or RespecCmd or ForgeRuneCmd:
                 OnTownCommand(msg);
                 return;
 
@@ -161,6 +161,12 @@ public sealed class PlayerSession
 
             case RespecPreviewQuery q:
                 OnRespecPreview(q);
+                return;
+
+            case ForgeQuery q:
+                if (_campaign is not { Mode: R.GameMode.Forge or R.GameMode.Stash } || _party is null) { Send(new Refused(Next(), q.Seq, "WrongMode", Mode())); return; }
+                _campaign = Armory.Ensure(_campaign, _party);
+                Send(new ForgeReply(Next(), q.Seq, Armory.Forge(_campaign)));
                 return;
 
             case MoveToRoomCmd or EnterBossCmd or SpendSurgesCmd or LeaveLevelCmd:
@@ -246,6 +252,8 @@ public sealed class PlayerSession
         R.GameMode.Town => "town",
         R.GameMode.Temple => "temple",
         R.GameMode.PartyHall => "partyHall",
+        R.GameMode.Forge => "forge",
+        R.GameMode.Stash => "stash",
         _ => "menu",
     };
 
@@ -296,6 +304,7 @@ public sealed class PlayerSession
         _campaign = change.State;
         SaveWorldMap();
         Send(new CommandResult(Next(), msg.Seq, true));
+        if (_campaign.Mode is R.GameMode.Forge or R.GameMode.Stash) SendCurrent(0);   // the essence on the top bar
     }
 
     /// <summary>The world map and the town: moving between them and curing. The machine decides; every change is saved.</summary>
@@ -319,11 +328,11 @@ public sealed class PlayerSession
             }
             case LeaveTownCmd:
                 // from a town screen the party walks out through the square: two legal moves
-                if (c.Mode is R.GameMode.Temple or R.GameMode.PartyHall) c = R.CampaignMachine.CloseTownScreen(c).State;
+                if (c.Mode is R.GameMode.Temple or R.GameMode.PartyHall or R.GameMode.Forge or R.GameMode.Stash) c = R.CampaignMachine.CloseTownScreen(c).State;
                 step = R.CampaignMachine.LeaveTown(c);
                 break;
             case OpenTownScreenCmd o:
-                if (c.Mode is R.GameMode.Temple or R.GameMode.PartyHall && o.Screen is "temple" or "partyHall") c = R.CampaignMachine.CloseTownScreen(c).State;   // from one screen to another through the square
+                if (c.Mode is R.GameMode.Temple or R.GameMode.PartyHall or R.GameMode.Forge or R.GameMode.Stash && o.Screen is "temple" or "partyHall" or "forge" or "stash") c = R.CampaignMachine.CloseTownScreen(c).State;   // from one screen to another through the square
                 switch (o.Screen)
                 {
                     case "temple": step = R.CampaignMachine.OpenTownScreen(c, R.GameMode.Temple); break;
@@ -332,9 +341,8 @@ public sealed class PlayerSession
                         step = R.CampaignMachine.OpenTownScreen(c, R.GameMode.PartyHall);
                         if (step.Ok) step = step with { State = Armory.Ensure(step.State, _party!) };   // the loadouts exist before the party hall asks for them
                         break;
-                    case "forge" or "stash":
-                        Send(new CommandResult(Next(), msg.Seq, false, "NotAvailable", o.Screen));
-                        return;
+                    case "forge": step = R.CampaignMachine.OpenTownScreen(c, R.GameMode.Forge); break;
+                    case "stash": step = R.CampaignMachine.OpenTownScreen(c, R.GameMode.Stash); break;
                     default:
                         Send(new CommandResult(Next(), msg.Seq, false, "UnknownScreen", o.Screen));
                         return;
@@ -344,6 +352,14 @@ public sealed class PlayerSession
             {
                 var change = Armory.Respec(Armory.Ensure(c, _party!), _party!, r.Hero, new Ww.Blaze.Content.HeroAttributes(r.Might, r.Agility, r.Mind));
                 step = new R.CampaignStep(change.State, change.Ok ? R.CampaignRefusal.None : Enum.TryParse<R.CampaignRefusal>(change.Refusal, out var why) ? why : R.CampaignRefusal.BadAttributes, true);
+                break;
+            }
+            case ForgeRuneCmd f:
+            {
+                if (c.Mode is not (R.GameMode.Forge or R.GameMode.Stash)) { step = new R.CampaignStep(c, R.CampaignRefusal.WrongMode); break; }
+                var made = Armory.Make(Armory.Ensure(c, _party!), f.Def, f.Tier);
+                if (!made.Ok) { Send(new CommandResult(Next(), msg.Seq, false, made.Refusal)); return; }
+                step = new R.CampaignStep(made.State, R.CampaignRefusal.None, true);
                 break;
             }
             case CureCmd cure:
@@ -484,7 +500,7 @@ public sealed class PlayerSession
         if (_fight is not null) SendSnapshot(replyTo);
         else if (_dungeon is not null) Send(Wire.Dungeon(_dungeon, Next(), replyTo));
         else if (_campaign is { Mode: R.GameMode.World } c) Send(Wire.World(c, _party!, Next(), replyTo));
-        else if (_campaign is { Mode: R.GameMode.Town or R.GameMode.Temple or R.GameMode.PartyHall } t) Send(Wire.Town(t, _party!, _feePaid, Next(), replyTo));
+        else if (_campaign is { Mode: R.GameMode.Town or R.GameMode.Temple or R.GameMode.PartyHall or R.GameMode.Forge or R.GameMode.Stash } t) Send(Wire.Town(t, _party!, _feePaid, Next(), replyTo));
     }
 
     private void OnDungeonCommand(ClientMessage msg)

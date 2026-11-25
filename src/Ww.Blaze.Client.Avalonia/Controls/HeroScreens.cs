@@ -152,7 +152,7 @@ public sealed class BzRespec : UserControl
         if (m.Notice is { } notice) right.Children.Add(CardUi.Text(notice, 13, 17, CardUi.Res("Rubric"), wrap: true));
 
         var main = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,520"), ColumnSpacing = 16, Margin = new Thickness(20, 16) };
-        Nav = new BzTownNav(2, actions, 0, 2);
+        Nav = new BzTownNav(2, actions, 0, 1, 2, 3);
         main.Children.Add(Nav);
         main.Children.Add(CardUi.Place(Patterns.Panel(left, double.NaN), 1));
         main.Children.Add(CardUi.Place(Patterns.Panel(right, double.NaN), 2));

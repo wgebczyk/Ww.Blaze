@@ -229,6 +229,7 @@ public sealed class GameClient : IAsyncDisposable
             case BossWarningReply x: Complete(x.ReplyTo, x); break;
             case HeroSheetReply x: Complete(x.ReplyTo, x); break;
             case RespecPreviewReply x: Complete(x.ReplyTo, x); break;
+            case ForgeReply x: Complete(x.ReplyTo, x); break;
         }
     }
 

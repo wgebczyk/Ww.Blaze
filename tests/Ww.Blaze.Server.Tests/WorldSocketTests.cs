@@ -212,8 +212,8 @@ public sealed class TownSocketTests
         await c.Send(q => new CureCmd(q));
         Assert.Equal("WrongMode", (await c.Expect<CommandResult>()).Refusal);   // cures are done in the temple only
 
-        await c.Send(q => new OpenTownScreenCmd(q, "forge"));
-        Assert.Equal("NotAvailable", (await c.Expect<CommandResult>()).Refusal);
+        await c.Send(q => new OpenTownScreenCmd(q, "market"));
+        Assert.Equal("UnknownScreen", (await c.Expect<CommandResult>()).Refusal);
 
         await c.Send(q => new OpenTownScreenCmd(q, "temple"));
         await c.Expect<CommandResult>();

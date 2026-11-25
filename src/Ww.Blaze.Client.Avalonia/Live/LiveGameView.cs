@@ -37,10 +37,12 @@ public sealed class LiveGameView : ContentControl
         _worldView = new LiveWorldView(World, shell);
         Town = new TownPresenter(client);
         Hall = new PartyHallPresenter(client, Town);
-        _townView = new LiveTownView(Town, Hall, shell);
+        Forge = new ForgePresenter(client, Town);
+        _townView = new LiveTownView(Town, Hall, Forge, shell);
         Sheet = new HeroSheetPresenter(client);
         _sheetView = new LiveHeroSheetView(Sheet, shell);
         World.OpenSheet = Town.OpenSheet = () => Sheet.Open(0);
+        Sheet.OpenForge = Town.OpenForgeFromSheet;
         Content = _dungeonView;
         client.ScreenChanged += s => Dispatcher.UIThread.Post(() => Show(s));
         client.DungeonChanged += _ => Dispatcher.UIThread.Post(dungeon.Refresh);
@@ -57,6 +59,7 @@ public sealed class LiveGameView : ContentControl
     public LiveTownView TownView => _townView;
     public TownPresenter Town { get; }
     public PartyHallPresenter Hall { get; }
+    public ForgePresenter Forge { get; }
     public HeroSheetPresenter Sheet { get; }
     public LiveHeroSheetView SheetView => _sheetView;
 

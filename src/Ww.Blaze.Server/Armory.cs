@@ -130,6 +130,27 @@ public static class Armory
             sheet.Problems.Select(p => new P.GearProblemDto(p.Item, p.Code, p.Detail)).ToArray(), canChange, c.Essence);
     }
 
+    // ------------------------------------------------------------------ forge (M4.7)
+
+    /// <summary>The forge's list: every rune kind with the price, refund and text of its three tiers, and what the player holds.</summary>
+    public static P.ForgeDto Forge(R.CampaignState c)
+    {
+        var catalog = R.Runes.Catalog.Select(def => new P.ForgeItemDto(def.Id, def.Name, def.Category.ToString().ToLowerInvariant(), def.IsDefense, def.Weight, def.EncounterOnly, def.NotOnArea, def.NeedsMovement,
+            Enumerable.Range(1, 3).Select(t =>
+            {
+                var rune = new R.Rune(0, def.Id, t);
+                return new P.ForgeTierDto(t, R.Runes.ForgePrice(rune), R.Runes.BreakRefund(rune), R.Runes.Describe(rune));
+            }).ToArray())).ToArray();
+        return new P.ForgeDto(c.Essence, (c.Stash ?? R.Stash.Empty).Runes.Select(Rune).ToArray(), catalog);
+    }
+
+    /// <summary>Forges a rune: the price comes out of the essence, the rune goes to the stash.</summary>
+    public static Change Make(R.CampaignState c, string def, int tier)
+    {
+        var made = R.Forge.Make(c.Stash ?? R.Stash.Empty, c.Essence, def, tier);
+        return made.Ok ? new(c with { Stash = made.Stash, Essence = made.Essence }) : No(c, made.Refusal.ToString());
+    }
+
     // ------------------------------------------------------------------ respec (M4.6)
 
     private static string Title(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];

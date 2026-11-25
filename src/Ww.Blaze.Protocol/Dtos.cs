@@ -126,6 +126,14 @@ public sealed record RespecPreviewDto(int Hero, string Name, string ClassId, int
     IReadOnlyList<string> Roles, bool Valid, string? WhyNot, int Moved, int FreeUndo, bool Free, double Price, double Loot, bool CanPay,
     IReadOnlyList<RespecChangeDto> Changes, IReadOnlyList<GearProblemDto> Problems, IReadOnlyList<GearProblemDto> NewProblems);
 
+/// <summary>One tier of a rune on the forge's list: its price, what the refund of breaking it is, and what it does.</summary>
+public sealed record ForgeTierDto(int Tier, int Price, int Refund, string Text);
+
+/// <summary>A rune kind on the forge's list. <paramref name="Category"/> is lower case ("damage", "status", "guard" ...); <paramref name="Defense"/> runes fit armor, the others powers and weapons.</summary>
+public sealed record ForgeItemDto(string Def, string Name, string Category, bool Defense, int Weight, bool EncounterOnly, bool NotOnArea, bool NeedsMovement, IReadOnlyList<ForgeTierDto> Tiers);
+
+public sealed record ForgeDto(double Essence, IReadOnlyList<RuneDto> Stash, IReadOnlyList<ForgeItemDto> Catalog);
+
 // ---- the world map (M4.2)
 
 /// <summary><paramref name="State"/>: "done" (every level cleared), "current" (holds the next level), "open" (reachable, but the next level is elsewhere: not produced while only the next level can be entered) or "locked"

@@ -25,6 +25,9 @@ public interface IHeroSheetActions
     /// <summary>Break on a rune (socketed or in the stash).</summary>
     void BreakClicked(int serial);
 
+    /// <summary>Open forge: closes the sheet and opens the forge (town only).</summary>
+    void OpenForgeClicked();
+
     /// <summary>Close the sheet.</summary>
     void CloseClicked();
 }
@@ -35,6 +38,8 @@ public interface IHeroSheetActions
 /// </summary>
 public sealed class BzHeroSheet : UserControl
 {
+    public BzButton OpenForge { get; private set; } = null!;
+
     public BzHeroSheet() : this(MockHeroSheet.Model, null) { }
 
     public List<BzButton> Buttons { get; } = [];
@@ -119,6 +124,8 @@ public sealed class BzHeroSheet : UserControl
         var wears = new StackPanel { Spacing = 6, Children = { TownParts.Heading("Equipment", m.EquipmentNote) } };
         foreach (var it in m.Items) wears.Children.Add(Tile(it.Name, it.Note, it.Rune, it.Empty, it.Selected, it.SocketId, it.Problem));
         wears.Children.Add(Patterns.Detail(m.EquipmentText));
+        OpenForge = new BzButton { Content = "Open forge", Kind = ButtonKind.Ghost, Size = ButtonSize.Small, IsEnabled = actions is not null && m.CanChange };
+        if (actions is not null) OpenForge.Click += (_, _) => actions.OpenForgeClicked();
         wears.Children.Add(TownParts.Heading("Stash", m.StashNote));
         foreach (var st in m.Stash)
         {
@@ -133,7 +140,7 @@ public sealed class BzHeroSheet : UserControl
         wears.Children.Add(new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("*,Auto"),
-            Children = { Patterns.Detail(m.MoveHint ?? m.StashText), CardUi.Place(new BzButton { Content = "Open forge", Kind = ButtonKind.Ghost, Size = ButtonSize.Small, IsEnabled = false }, 1) },
+            Children = { Patterns.Detail(m.MoveHint ?? m.StashText), CardUi.Place(OpenForge, 1) },
         });
 
         Control PowerRow(SheetPowerRowModel p)

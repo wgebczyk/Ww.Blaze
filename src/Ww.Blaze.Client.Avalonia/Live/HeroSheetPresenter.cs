@@ -70,6 +70,15 @@ public sealed class HeroSheetPresenter : IHeroSheetActions
 
     public void HeroPicked(int hero) => Open(hero);
 
+    /// <summary>Opens the forge (set by the game view): the sheet closes first.</summary>
+    public Action? OpenForge { get; set; }
+
+    public void OpenForgeClicked()
+    {
+        CloseClicked();
+        OpenForge?.Invoke();
+    }
+
     public void CloseClicked()
     {
         IsOpen = false; _moving = null;

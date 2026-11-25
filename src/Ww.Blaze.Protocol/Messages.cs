@@ -28,6 +28,8 @@ public readonly record struct Square(int X, int Y);
 [JsonDerivedType(typeof(OpenTownScreenCmd), "openTownScreen")]
 [JsonDerivedType(typeof(CureCmd), "cure")]
 [JsonDerivedType(typeof(RespecCmd), "respec")]
+[JsonDerivedType(typeof(ForgeRuneCmd), "forgeRune")]
+[JsonDerivedType(typeof(ForgeQuery), "forge")]
 [JsonDerivedType(typeof(RespecPreviewQuery), "respecPreview")]
 [JsonDerivedType(typeof(SocketRuneCmd), "socketRune")]
 [JsonDerivedType(typeof(UnsocketRuneCmd), "unsocketRune")]
@@ -80,7 +82,7 @@ public sealed record GoToTownCmd(long Seq) : ClientMessage(Seq);
 /// <summary>Town to the world map.</summary>
 public sealed record LeaveTownCmd(long Seq) : ClientMessage(Seq);
 
-/// <summary>From the town to one of its screens ("temple" and "partyHall"; "forge" and "stash" are refused until they are built), or back to the town ("town").</summary>
+/// <summary>From the town to one of its screens ("temple", "partyHall", "forge" and "stash" until they are built), or back to the town ("town").</summary>
 public sealed record OpenTownScreenCmd(long Seq, string Screen) : ClientMessage(Seq);
 
 /// <summary>In the temple: cure all Wounds of one hero, or of the whole party when <paramref name="Hero"/> is null. Refused with <c>NothingToCure</c> or <c>CannotAfford</c>.</summary>
@@ -94,6 +96,15 @@ public sealed record RespecPreviewQuery(long Seq, int Hero, int? Might = null, i
 /// <summary>Gives one hero the attributes. Free when his free undo covers every moved point, otherwise the respec price. Refused: <c>WrongMode</c>, <c>UnknownHero</c>, <c>BadAttributes</c>, <c>NothingToChange</c>, <c>CannotAfford</c>.
 /// Answered by CommandResult, then a TownSnapshot.</summary>
 public sealed record RespecCmd(long Seq, int Hero, int Might, int Agility, int Mind) : ClientMessage(Seq);
+
+// ---- forge and stash (M4.7): in the forge or the stash screen only. Breaking a rune is the M4.5 <see cref="BreakRuneCmd"/>.
+
+/// <summary>The forge's list: every rune with the price of each tier, the stash and the essence. Answered with a <see cref="ForgeReply"/> (refused with <c>WrongMode</c> outside the forge and the stash).</summary>
+public sealed record ForgeQuery(long Seq) : ClientMessage(Seq);
+
+/// <summary>Forges a rune of a kind and tier for its price in essence; it lands in the stash. Refused: <c>WrongMode</c>, <c>UnknownRune</c>, <c>BadTier</c>, <c>NotEnoughEssence</c>.
+/// Answered by CommandResult, then a TownSnapshot.</summary>
+public sealed record ForgeRuneCmd(long Seq, string Def, int Tier) : ClientMessage(Seq);
 
 // ---- rune commands (M4.5): in the town only. Answered by CommandResult; ask for the sheet again to see the result. Targets are socket ids as in <see cref="HeroSheetQuery"/>.
 
@@ -179,6 +190,7 @@ public sealed record BossWarningQuery(long Seq) : ClientMessage(Seq);
 [JsonDerivedType(typeof(BossWarningReply), "bossWarningReply")]
 [JsonDerivedType(typeof(HeroSheetReply), "heroSheetReply")]
 [JsonDerivedType(typeof(RespecPreviewReply), "respecPreviewReply")]
+[JsonDerivedType(typeof(ForgeReply), "forgeReply")]
 [JsonDerivedType(typeof(FightStartedEvent), "fightStarted")]
 [JsonDerivedType(typeof(RoundStartedEvent), "roundStarted")]
 [JsonDerivedType(typeof(TurnStartedEvent), "turnStarted")]
@@ -225,6 +237,8 @@ public sealed record AuraZonesReply(long Seq, long ReplyTo, IReadOnlyList<AuraZo
 /// <summary>The sheet of one hero: see <see cref="HeroSheetDto"/>.</summary>
 public sealed record HeroSheetReply(long Seq, long ReplyTo, HeroSheetDto Sheet) : ServerMessage(Seq);
 
+public sealed record ForgeReply(long Seq, long ReplyTo, ForgeDto Forge) : ServerMessage(Seq);
+
 public sealed record RespecPreviewReply(long Seq, long ReplyTo, RespecPreviewDto Preview) : ServerMessage(Seq);
 
 public sealed record BossWarningReply(long Seq, long ReplyTo, string Dungeon, string Boss, int Actions, bool ImmuneStunned, bool ImmuneDominated, bool SecondAreaAttack, double RewardFactor) : ServerMessage(Seq);
@@ -258,7 +272,7 @@ public sealed record WorldSnapshot(long Seq, long ReplyTo, int HighestCleared, i
 // ---- the snapshot (town mode, M4.3)
 
 /// <summary>
-/// The town and its screens. <paramref name="Screen"/>: "town", "temple" or "partyHall". <paramref name="RespecPrice"/> is what one hero's respec costs. <paramref name="CurePrice"/> is the price of one Wound; a hero's <see cref="TownHeroDto.CureCost"/> is that times his Wounds.
+/// The town and its screens. <paramref name="Screen"/>: "town", "temple", "partyHall", "forge" or "stash". <paramref name="RespecPrice"/> is what one hero's respec costs. <paramref name="CurePrice"/> is the price of one Wound; a hero's <see cref="TownHeroDto.CureCost"/> is that times his Wounds.
 /// <paramref name="CuredMaxHp"/> is the max HP he would have without Wounds. <paramref name="FeePaid"/> is what the arrival cost (the visit fee, as far as the loot reached).
 /// </summary>
 public sealed record TownSnapshot(long Seq, long ReplyTo, string Screen, double Loot, double Essence, double VisitFee, double FeePaid, double CurePrice, int PartyLevel,

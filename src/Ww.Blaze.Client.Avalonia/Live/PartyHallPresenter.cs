@@ -173,6 +173,8 @@ public sealed class PartyHallPresenter : IPartyHallActions
     // the town navigation
     public void TempleClicked() => _town.TempleClicked();
     public void PartyHallClicked() => _town.PartyHallClicked();
+    public void ForgeTileClicked() => _town.ForgeTileClicked();
+    public void StashTileClicked() => _town.StashTileClicked();
     public void LeaveTownClicked() => _town.LeaveTownClicked();
     public void HeroSheetsClicked() => _town.HeroSheetsClicked();
     public void CureClicked(int hero) => _town.CureClicked(hero);
