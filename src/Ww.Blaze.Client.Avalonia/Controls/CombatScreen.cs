@@ -68,17 +68,21 @@ public sealed class BzCombatLog : UserControl
 
         var divider = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,*"), ColumnSpacing = 10, Margin = new Thickness(0, 0, 0, 6) };
         divider.Children.Add(new Border { Height = 1, Background = ShellRes.Brush("Rule"), VerticalAlignment = VerticalAlignment.Center });
-        var round = PanelText.Caps($"Round {m.Round}");
+        var round = PanelText.Caps($"Round {m.Round - m.Rows.Count(r => r.RoundDivider)}");   // the round of the first row shown; dividers inside the list open the later ones
         Grid.SetColumn(round, 1);
         divider.Children.Add(round);
         var line2 = new Border { Height = 1, Background = ShellRes.Brush("Rule"), VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(line2, 2);
         divider.Children.Add(line2);
+        var startsWithDivider = m.Rows.Count > 0 && m.Rows[0].RoundDivider;   // the rows already open with their own round divider
+
 
         // Kit .log-row: no frame, one rule underneath; who in ink, outcome bold in its colour.
         var rows = new StackPanel();
+        if (!startsWithDivider) rows.Children.Add(divider);
         foreach (var r in m.Rows)
         {
+            if (r.RoundDivider) { rows.Children.Add(RoundDividerRow(r.Text)); continue; }
             var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 10 };
             var who = new TextBlock { FontSize = 14, LineHeight = 19, TextTrimming = TextTrimming.CharacterEllipsis };
             who.Inlines!.Add(new Run(r.Text));
@@ -98,8 +102,22 @@ public sealed class BzCombatLog : UserControl
         Content = new BzFrame
         {
             Level = 2, Padding = new Thickness(16, 12),
-            Content = new StackPanel { Children = { title, divider, rows } },
+            Content = new StackPanel { Children = { title, rows } },
         };
+    }
+
+    /// <summary>"Round N" between rules, where a round starts in the log; the rows of the rounds before stay above it.</summary>
+    private static Control RoundDividerRow(string text)
+    {
+        var d = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,*"), ColumnSpacing = 10, Margin = new Thickness(0, 6, 0, 6) };
+        d.Children.Add(new Border { Height = 1, Background = ShellRes.Brush("Rule"), VerticalAlignment = VerticalAlignment.Center });
+        var t = PanelText.Caps(text);
+        Grid.SetColumn(t, 1);
+        d.Children.Add(t);
+        var l2 = new Border { Height = 1, Background = ShellRes.Brush("Rule"), VerticalAlignment = VerticalAlignment.Center };
+        Grid.SetColumn(l2, 2);
+        d.Children.Add(l2);
+        return d;
     }
 
     private static string ToneColour(LogTone t) => t switch

@@ -25,7 +25,7 @@ public sealed class CombatPresenter : ICombatActions
     private const string IconArea = "M12 3 V8 M12 16 V21 M3 12 H8 M16 12 H21 M6 6 L9.5 9.5 M14.5 14.5 L18 18 M18 6 L14.5 9.5 M9.5 14.5 L6 18 M10 12 a2 2 0 1 0 4 0 a2 2 0 1 0 -4 0";
     private const string IconClose = "M12 3 V21 M4.2 7.5 L19.8 16.5 M4.2 16.5 L19.8 7.5";
     public const int MaxPowers = 6;
-    private const int MaxLogRows = 8;
+    private const int MaxLogRows = 14;
     private const int MaxLogKept = 200;
 
     private readonly GameClient _client;
@@ -298,6 +298,13 @@ public sealed class CombatPresenter : ICombatActions
 
     private string NameOf(CombatState st, int? id) => id is { } i && st.Units.Any(u => u.Id == i) ? DisplayName(st.Unit(i).Name) : "someone";
 
+    /// <summary>A new round does not clear the log: a divider row marks where it starts.</summary>
+    private void RoundDivider(int round)
+    {
+        _log.Add(new LogRowModel($"Round {round}", "", LogTone.Note, "live.log.round", null, true));
+        if (_log.Count > MaxLogKept) _log.RemoveAt(0);
+    }
+
     private void Row(string text, string result, LogTone tone, string tip, string? detail = null, string? power = null)
     {
         _cur = null;
@@ -345,7 +352,7 @@ public sealed class CombatPresenter : ICombatActions
     {
         switch (e)
         {
-            case RoundStartedEvent r: _logRound = r.Round; _cur = null; if (r.Round > 1) Row($"Round {r.Round}", "", LogTone.Note, $"Round {r.Round} begins."); break;
+            case RoundStartedEvent r: _logRound = r.Round; _cur = null; if (r.Round > 1) RoundDivider(r.Round); break;
             case PowerUsedEvent p:
                 _lastPower = AttackName(p.AttackId); _lastPowerUnit = p.Unit; _cur = null;
                 if (p.Targets.Count == 0)
