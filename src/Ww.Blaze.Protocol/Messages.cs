@@ -59,6 +59,7 @@ public readonly record struct Square(int X, int Y);
 [JsonDerivedType(typeof(CreateHeroCmd), "createHero")]
 [JsonDerivedType(typeof(PickUpgradeCmd), "pickUpgrade")]
 [JsonDerivedType(typeof(LeaveLevelUpCmd), "leaveLevelUp")]
+[JsonDerivedType(typeof(WelcomeHeroCmd), "welcomeHero")]
 public abstract record ClientMessage(long Seq);
 
 /// <summary>The first message of a connection: the device token (M2.8) and the content version the client knows (the hash of its catalog).</summary>
@@ -196,6 +197,9 @@ public sealed record PickUpgradeCmd(long Seq, int Hero, string PowerId) : Client
 /// <summary>Confirm or Decide later: back to the world map. Answered by CommandResult, then a WorldSnapshot.</summary>
 public sealed record LeaveLevelUpCmd(long Seq) : ClientMessage(Seq);
 
+/// <summary>The prologue's "a hero joins" screen is read: on to the world map. Answered by CommandResult, then a WorldSnapshot.</summary>
+public sealed record WelcomeHeroCmd(long Seq) : ClientMessage(Seq);
+
 /// <summary>The facts of the gate warning (M3.6): what the player is about to walk into. Answered only on the map, next to an open boss door, on a final-boss level.</summary>
 public sealed record BossWarningQuery(long Seq) : ClientMessage(Seq);
 
@@ -212,6 +216,7 @@ public sealed record BossWarningQuery(long Seq) : ClientMessage(Seq);
 [JsonDerivedType(typeof(WorldSnapshot), "worldSnapshot")]
 [JsonDerivedType(typeof(TownSnapshot), "townSnapshot")]
 [JsonDerivedType(typeof(LevelUpSnapshot), "levelUpSnapshot")]
+[JsonDerivedType(typeof(HeroJoinsSnapshot), "heroJoinsSnapshot")]
 [JsonDerivedType(typeof(CommandResult), "commandResult")]
 [JsonDerivedType(typeof(Refused), "refused")]
 [JsonDerivedType(typeof(MovePreviewReply), "movePreview")]
@@ -314,6 +319,12 @@ public sealed record WorldSnapshot(long Seq, long ReplyTo, int HighestCleared, i
 
 /// <summary>The party after a completed level: each hero at the level he has reached, his class path, the upgrade pick and the attribute points still free to move.</summary>
 public sealed record LevelUpSnapshot(long Seq, long ReplyTo, int Level, IReadOnlyList<LevelUpHeroDto> Heroes) : ServerMessage(Seq);
+
+// ---- the snapshot (hero-joins mode, M5.4)
+
+/// <summary>A hero joins the party in the prologue: who he is, what he brings and which level comes next. <paramref name="PartySize"/> counts him.</summary>
+public sealed record HeroJoinsSnapshot(long Seq, long ReplyTo, int NextLevel, int PartySize, string ClassId, string ClassName, string RaceName, string AuraName, HeroNumbersDto Hero,
+    IReadOnlyList<ClassPowerDto> Powers, IReadOnlyList<string> Party) : ServerMessage(Seq);
 
 // ---- the snapshot (town mode, M4.3)
 

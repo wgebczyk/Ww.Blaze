@@ -9,7 +9,7 @@ namespace Ww.Blaze.Client.Avalonia.Live;
 /// The live world map's logic (plan M4.2): the server's <see cref="WorldSnapshot"/> becomes the model the map draws, and the player's click on Enter becomes <see cref="EnterLevelCmd"/>.
 /// No rules here: which dungeon is open, which level is next and the costs all come from the snapshot; a refusal is shown in the panel.
 /// </summary>
-public sealed class WorldPresenter : IWorldActions
+public sealed class WorldPresenter : IWorldActions, IPrologueActions
 {
     private readonly GameClient _client;
     private readonly SemaphoreSlim _lock = new(1, 1);
@@ -86,7 +86,30 @@ public sealed class WorldPresenter : IWorldActions
         });
     }
 
-    public TopBarModel BuildTopBar() => Snapshot is { } w
+    /// <summary>The first five levels are the prologue (M5.4): the road to town replaces the world map until the party reaches it.</summary>
+    public bool IsPrologue => Snapshot is { Finished: false, NextLevel: >= 1 and <= 5 };
+
+    public void BeginClicked() => EnterLevelClicked();
+
+    public PrologueModel? BuildPrologue()
+    {
+        if (!IsPrologue || Snapshot is not { } w) return null;
+        int level = w.NextLevel;
+        string[] voices = ["Alone", "A second hero joins", "A third hero joins", "The party is complete", "Reach town"];
+        var stops = Enumerable.Range(1, 5).Select(l => new PrologueStop(l, $"Level {l}", voices[l - 1], l == level, l < level)).ToArray();
+        string rooms = (level <= 3 ? "Rooms hold single weak creatures. " : "Rooms hold full monsters, as in the rest of the game. ") + $"{w.Rooms} rooms, then a boss" + (level <= 2 ? " with one action only." : level <= 3 ? " with two actions." : " alone.");
+        var notes = new List<(string, string, string)>
+        {
+            ("No Wounds", "There is no town to cure them yet.", "Heroes can drop to 0 HP, but nothing is lost for it. Wounds start to matter from level 6."),
+        };
+        if (level == 1) notes.Add(("Surges heal fully", "At level 1, one surge is enough.", "Until level 2 a surge restores a hero completely. After that a surge heals a quarter of max HP, as in the rest of the game."));
+        notes.Add(("Defeat is a free retry", "No loot lost, nothing to pay.", "If the party falls, the level starts again. HP is restored between levels. This only holds until the party reaches town."));
+        string title = level == 1 ? "You wake in the dark" : $"Level {level}";
+        return new PrologueModel(level, stops, $"Level {level}", title, "[Story text. Where the party is, why, and what it is looking for. Not written yet.]", rooms, notes,
+            [.. w.Heroes.Select(h => CombatPresenter.DisplayName(h.Name).Split(' ').Last())], $"Begin level {level}", _running == 0, Notice);
+    }
+
+    public TopBarModel BuildTopBar() => IsPrologue ? new TopBarModel("Prologue") : Snapshot is { } w
         ? new TopBarModel("World", "Loot", (int)Math.Round(w.Loot), "Essence", (int)Math.Round(w.Essence))
         : new TopBarModel("World");
 

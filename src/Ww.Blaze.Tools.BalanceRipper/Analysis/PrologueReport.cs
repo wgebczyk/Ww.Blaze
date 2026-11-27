@@ -11,22 +11,11 @@ namespace Ww.Blaze.Tools.BalanceRipper.Analysis;
 /// </summary>
 public static class PrologueReport
 {
-    /// <summary>One authored prologue level. Heroes join in party order (<c>--party</c>); every hero is built at the level being played.</summary>
-    public sealed record Spec(int Level, int PartySize, int Rooms, double MonsterHp, double BossHp, int BossActions, int BossOffset, double BossBudget, double MonsterDamage = 1.0, double Surge = 0.25);
-
-    /// <summary>Starting values, tuned with this report (see dungeon-runs.md 10). The party is 1, 2, 3, 4, 4 heroes; rooms 4, 5, 5, 6, 6.</summary>
-    public static IReadOnlyList<Spec> Default { get; } =
-    [
-        new(1, 1, 3, 0.25, 0.40, 1, 0, 0.0, 0.2, 1.00),
-        new(2, 2, 5, 0.70, 0.90, 1, 1, 0.0, 0.9, 0.25),
-        new(3, 3, 5, 0.80, 1.00, 2, 1, 0.0, 0.9, 0.25),
-        new(4, 4, 6, 1.00, 1.00, 2, 3, 0.0, 1.0, 0.25),
-        new(5, 4, 6, 1.00, 1.00, 2, 3, 0.0, 1.0, 0.25),
-    ];
+    public static IReadOnlyList<PrologueSpec> Default => Prologue.Default;
 
     /// <summary>Overrides one level of <see cref="Default"/> from text: <c>level=rooms:minionHp:dmg:bossHp:actions:offset:budget:surge[:partySize]</c>
     /// (for tuning; for example <c>1=4:0.35:0.4:0.8:1:0:0:0.5</c>).</summary>
-    public static List<Spec> Override(IReadOnlyList<Spec> specs, IEnumerable<string> overrides)
+    public static List<PrologueSpec> Override(IReadOnlyList<PrologueSpec> specs, IEnumerable<string> overrides)
     {
         var list = specs.ToList();
         foreach (var o in overrides)
@@ -37,30 +26,16 @@ public static class PrologueReport
             double D(int i) => double.Parse(v[i], System.Globalization.CultureInfo.InvariantCulture);
             int idx = list.FindIndex(x => x.Level == level);
             if (idx < 0) throw new ArgumentException($"--plevel: no prologue level {level}.");
-            list[idx] = new Spec(level, v.Length > 8 ? int.Parse(v[8]) : list[idx].PartySize, int.Parse(v[0]), D(1), D(3), int.Parse(v[4]), int.Parse(v[5]), D(6), D(2), D(7));
+            list[idx] = new PrologueSpec(level, v.Length > 8 ? int.Parse(v[8]) : list[idx].PartySize, int.Parse(v[0]), D(1), D(3), int.Parse(v[4]), int.Parse(v[5]), D(6), D(2), D(7));
         }
         return list;
     }
 
     private static int Seed(int seed, int run, int stream) => unchecked((seed * 1_000_003 + run) * 7919 + stream);
 
-    public static DungeonConfig Config(DungeonConfig basis, Spec s) => basis with
-    {
-        Level = s.Level,
-        Rooms = s.Rooms,
-        BossDoorAfter = s.Rooms,
-        WoundsEnabled = false,
-        MonsterHpFactor = s.MonsterHp,
-        BossHpFactor = s.BossHp,
-        BossActions = s.BossActions,
-        BossLevelOffset = s.BossOffset,
-        BossBudgetFactor = s.BossBudget,
-        BossPartyDamage = true,
-        MonsterDamageFactor = s.MonsterDamage,
-        SurgeFraction = s.Surge,
-    };
+    public static DungeonConfig Config(DungeonConfig basis, PrologueSpec s) => Prologue.Config(basis, s);
 
-    public static void Run(DungeonConfig basis, string[] partyOrder, IReadOnlyList<Spec> specs, Distribution dist, int runs, int seed, int? threads, TextWriter w)
+    public static void Run(DungeonConfig basis, string[] partyOrder, IReadOnlyList<PrologueSpec> specs, Distribution dist, int runs, int seed, int? threads, TextWriter w)
     {
         var opts = new ParallelOptions { MaxDegreeOfParallelism = threads ?? Environment.ProcessorCount };
         w.WriteLine();

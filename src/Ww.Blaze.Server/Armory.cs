@@ -34,7 +34,9 @@ public static class Armory
         for (int i = 0; i < party.Classes.Length; i++)
         {
             string cls = ClassOf(party, i);
-            list.Add(fresh ? Fresh(party, i, cls, level) : loadouts![i].Level == level ? loadouts[i] : R.HeroKits.ForLevel(loadouts[i], level));
+            // a hero who joined later (M5.4) gets a fresh loadout; the others keep theirs
+            bool has = loadouts is not null && i < loadouts.Count;
+            list.Add(!has ? Fresh(party, i, cls, level) : loadouts![i].Level == level ? loadouts[i] : R.HeroKits.ForLevel(loadouts[i], level));
         }
         if (!fresh && list.Zip(loadouts!, (a, b) => ReferenceEquals(a, b)).All(x => x) && c.Stash is not null) return c;
         return c with { Loadouts = [.. list], Stash = c.Stash ?? R.Stash.Empty };
@@ -206,6 +208,31 @@ public static class Armory
             l.Attributes.Might, l.Attributes.Agility, l.Attributes.Mind, proposed.Might, proposed.Agility, proposed.Mind,
             [Role(ctx, Attribute.Might), Role(ctx, Attribute.Agility), Role(ctx, Attribute.Mind)], why is null, why, moved, undo, free, price, c.Loot, price <= c.Loot,
             changes, problems, fresh);
+    }
+
+    /// <summary>The hero who joins after a prologue level (M5.4): the next party entry, his Wounds and free undo, and the screen that shows him.</summary>
+    public static (PartySpec Party, R.CampaignState State) Join(PartySpec party, R.CampaignState c)
+    {
+        var (cls, race, name) = R.Prologue.Joiner(party.Classes, party.Classes.Length - 1);
+        var entry = $"{cls}:{race}:Ally::{name}";
+        var next = party with { Classes = [.. party.Classes, entry] };
+        return (next, Ensure(R.CampaignMachine.AddHero(c), next));
+    }
+
+    public static P.HeroJoinsSnapshot HeroJoins(R.CampaignState c, PartySpec party, long seq, long replyTo)
+    {
+        int level = PartyLevel(c);
+        int i = party.Classes.Length - 1;
+        var (defs, _) = DungeonSaves.Build(party, new LevelSpec(level));
+        var d = defs[i];
+        var l = c.Loadouts![i];
+        var (race, side) = RaceOf(party, i);
+        var basic = d.Attacks.FirstOrDefault(x => x.IsBasic) ?? d.Attacks[0];
+        var numbers = new P.HeroNumbersDto(d.Name, l.Attributes.Might, l.Attributes.Agility, l.Attributes.Mind, d.HitPoints, d.Defenses.ArmorClass, d.Defenses.Fortitude, d.Defenses.Reflex, d.Defenses.Will,
+            basic.AttackHit.AttackModifier, $"{basic.Kind} basic attack", d.Movement.Speed);
+        string cls = ClassOf(party, i);
+        var powers = d.Attacks.Select(CatalogBuilder.Attack).Select(x => new P.ClassPowerDto(x.Name, x.Description)).ToArray();
+        return new P.HeroJoinsSnapshot(seq, replyTo, level, party.Classes.Length, cls, CatalogBuilder.Title(cls), CatalogBuilder.Title(race?.Id ?? ""), race?.Aura(side).Name ?? "", numbers, powers, defs.Select(x => x.Name).ToArray());
     }
 
     /// <summary>The level-up screen (M5.3): every hero at the level he has reached, with the class path and the upgrade pick.</summary>

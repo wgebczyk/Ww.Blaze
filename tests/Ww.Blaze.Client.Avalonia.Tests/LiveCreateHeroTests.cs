@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Ww.Blaze.Client.Avalonia.Controls;
 using Ww.Blaze.Client.Avalonia.Live;
 using Ww.Blaze.Client.Core;
+using Ww.Blaze.Protocol;
 using Ww.Blaze.Server;
 using Xunit;
 
@@ -136,6 +137,15 @@ public class LiveCreateHeroTests
         Assert.Equal(ClientScreen.World, g.View.Current);
         Assert.Equal("Brum", g.Client.World!.Heroes.Single().Name);
 
+        // levels 1 to 5 are the prologue: the road to town replaces the world map (M5.4)
+        Assert.Null(g.View.WorldView.Screen);
+        var intro = g.View.WorldView.Prologue!;
+        Assert.NotNull(intro);
+        Assert.Equal("Begin level 1", intro.Begin.Content);
+        Assert.True(intro.Begin.IsEnabled);
+        Assert.Equal("Prologue", g.View.World.BuildTopBar().Breadcrumb);
+        Save(g.Window, "live-prologue.png");
+
         await g.View.ShowMenuAsync();
         await g.SettleAsync();
         Assert.True(g.View.Menu.Summary!.HasWorld);
@@ -157,5 +167,21 @@ public class LiveCreateHeroTests
         await g.SettleAsync();
         Assert.True(g.View.CreateOpen);
         Assert.Contains("letters", c.Notice ?? "(no notice)");
+    }
+
+    [AvaloniaFact]
+    public void The_hero_joins_screen_shows_the_new_hero_and_the_party_so_far()
+    {
+        var snap = new HeroJoinsSnapshot(1, 0, 3, 3, "scout", "Scout", "Gnome", "Befuddling Haze",
+            new HeroNumbersDto("Kess", 2, 5, 4, 25, 14, 12, 15, 14, 8, "Melee basic attack", 5), [new ClassPowerDto("a", "x"), new ClassPowerDto("b", "y")], ["Isolde", "Brann", "Kess"]);
+        var screen = new BzHeroJoinsScreen(new HeroJoinsModel(snap, null, false), null);
+        var window = new Window { Width = 1600, Height = 900, Content = new AppShell(new Models.TopBarModel("Prologue"), new Models.PartyRailModel(3, [], new Models.RailFooterModel("", ""))) };
+        ((AppShell)window.Content).ScreenHost.Content = screen;
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Continue to level 3", screen.Continue.Content);
+        Assert.True(screen.Continue.IsEnabled);
+        Save(window, "hero-joins-live.png");
+        window.Close();
     }
 }

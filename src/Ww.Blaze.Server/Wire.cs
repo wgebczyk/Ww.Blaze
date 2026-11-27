@@ -129,7 +129,7 @@ public static class Wire
     public static P.WorldSnapshot World(R.CampaignState c, PartySpec party, long seq, long replyTo)
     {
         int next = c.Finished ? R.CampaignState.LastLevel : c.NextLevel;
-        var spec = new LevelSpec(next, FinalBoss: ContentIds.HasFinalBoss(next));
+        var spec = new LevelSpec(next, FinalBoss: ContentIds.HasFinalBoss(next), Prologue: !c.Finished && next <= R.Prologue.LastLevel);
         var (heroes, cfg) = DungeonSaves.Build(party, spec);
         var dungeons = ContentIds.Dungeons.Where(d => d.Id != "undercroft").Select(d =>   // the prologue is played before the world map exists (M5.4)
         {

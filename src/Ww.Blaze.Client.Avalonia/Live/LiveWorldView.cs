@@ -21,8 +21,21 @@ public sealed class LiveWorldView : ContentControl
 
     public BzWorldMap? Screen { get; private set; }
 
+    /// <summary>The prologue intro (M5.4) while the party is on levels 1 to 5; then <see cref="Screen"/> is null.</summary>
+    public BzPrologueScreen? Prologue { get; private set; }
+
     public void Rebuild()
     {
+        if (_presenter.BuildPrologue() is { } prologue)
+        {
+            Screen = null;
+            Prologue = new BzPrologueScreen(prologue, _presenter);
+            Content = Prologue;
+            _shell.SetRailVisible(false);
+            _shell.SetTopBar(_presenter.BuildTopBar());
+            return;
+        }
+        Prologue = null;
         Screen = new BzWorldMap(_presenter.BuildScreen(), _presenter);
         Content = Screen;
         _shell.SetRailVisible(false);

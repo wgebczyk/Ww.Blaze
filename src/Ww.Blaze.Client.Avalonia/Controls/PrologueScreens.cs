@@ -1,0 +1,197 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Ww.Blaze.Protocol;
+
+namespace Ww.Blaze.Client.Avalonia.Controls;
+
+/// <summary>One stop of the road to town. <paramref name="Done"/> is a level already won.</summary>
+public sealed record PrologueStop(int Level, string Name, string Voice, bool Now, bool Done);
+
+/// <summary>What the prologue screen draws (plan M5.4). The story text is a placeholder until the story is written.</summary>
+public sealed record PrologueModel(int Level, IReadOnlyList<PrologueStop> Stops, string Caption, string Title, string Body, string Rooms, IReadOnlyList<(string Head, string Line, string Detail)> Notes,
+    IReadOnlyList<string> Party, string Begin, bool CanBegin, string? Notice);
+
+/// <summary>What the prologue screen's button does.</summary>
+public interface IPrologueActions
+{
+    void BeginClicked();
+}
+
+/// <summary>
+/// The prologue level intro (<c>PrologueIlluminated</c>, plan M5.4): the road to town as five numbered levels with the current one marked, the story card, the rules notes of the prologue and the party so far, with
+/// Begin as the one primary.
+/// </summary>
+public sealed class BzPrologueScreen : UserControl
+{
+    public BzPrologueScreen(PrologueModel m, IPrologueActions? actions)
+    {
+        Control Stop(PrologueStop s)
+        {
+            var medal = new Grid
+            {
+                Width = 44, Height = 44, HorizontalAlignment = HorizontalAlignment.Center, Opacity = s.Now ? 1 : s.Done ? 0.85 : 0.7,
+                Children = { new BzMedallion { Diameter = 44, IconBrush = CardUi.Res(s.Now ? "GiltInk" : "Ink") }, CardUi.Text(s.Level.ToString(), 20, 24, CardUi.Res(s.Now ? "GiltInk" : "Ink"), FontWeight.Bold, title: true).WithCentered() },
+            };
+            return new StackPanel
+            {
+                Width = 170, Spacing = 4, Opacity = s.Now ? 1 : 0.7,
+                Children = { medal, CardUi.Text(s.Name, 13, 15, null, s.Now ? FontWeight.Bold : FontWeight.Normal).WithCentered(), CardUi.Text(s.Voice, 13, 16, CardUi.Res("InkSoft"), style: FontStyle.Italic).WithCentered() },
+            };
+        }
+        var track = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+        for (var i = 0; i < m.Stops.Count; i++)
+        {
+            if (i > 0) track.Children.Add(new Border { Width = 40, Height = 1.5, Background = CardUi.Res("InkFaint"), Margin = new Thickness(0, 22, 0, 0), VerticalAlignment = VerticalAlignment.Top });
+            track.Children.Add(Stop(m.Stops[i]));
+        }
+        var road = new BzFrame
+        {
+            Level = 2, Padding = new Thickness(15, 11),
+            Content = new StackPanel
+            {
+                Spacing = 10,
+                Children =
+                {
+                    new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { CardUi.Text("The road to town", 23, 27, null, FontWeight.Bold, title: true), CardUi.Place(CardUi.Text("The party grows from one hero to four", 15, 20, CardUi.Res("InkSoft"), style: FontStyle.Italic), 1) } },
+                    track,
+                },
+            },
+        };
+
+        var story = new BzFrame
+        {
+            Level = 2, Padding = new Thickness(25, 22),
+            Content = new StackPanel
+            {
+                Spacing = 12,
+                Children =
+                {
+                    new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { CardUi.Caps(m.Caption), CardUi.Place(Parts.Stamp("Placeholder"), 1) } },
+                    Parts.Title(m.Title),
+                    Parts.Body(m.Body),
+                    Parts.Rule(),
+                    CardUi.Text(m.Rooms, 15, 20, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true),
+                },
+            },
+        };
+
+        Control Note(string head, string line, string detail) => new BzFrame
+        {
+            Level = 1, Margin = new Thickness(4, 0), Padding = new Thickness(13, 9),
+            Content = new StackPanel { Spacing = 2, Children = { CardUi.Text(head, 17, 21, null, FontWeight.Bold, title: true), CardUi.Text(line, 15, 20, wrap: true), CardUi.Text(detail, 13, 17, CardUi.Res("InkSoft"), wrap: true) } },
+        };
+        var party = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        string[] tints = ["#a8801f", "#2f4a7a", "#3f6b4e", "#7a3a2f"];
+        for (var i = 0; i < m.Party.Count; i++) party.Children.Add(CardUi.HeroLetter(m.Party[i][..1].ToUpperInvariant(), tints[i % tints.Length], 30));
+        var heroes = new BzFrame
+        {
+            Level = 1, Margin = new Thickness(4, 0), Padding = new Thickness(13, 9),
+            Content = new StackPanel
+            {
+                Spacing = 6,
+                Children = { CardUi.Caps("Your party"), party, CardUi.Text(string.Join(", ", m.Party), 14, 18, CardUi.Res("InkSoft"), wrap: true) },
+            },
+        };
+        Begin = new BzButton { Content = m.Begin, Kind = ButtonKind.Primary, OnTable = true, HorizontalAlignment = HorizontalAlignment.Right, IsEnabled = m.CanBegin };
+        if (actions is not null) Begin.Click += (_, _) => actions.BeginClicked();
+        var right = new StackPanel { Width = 420, Spacing = 16 };
+        foreach (var (head, line, detail) in m.Notes) right.Children.Add(Note(head, line, detail));
+        right.Children.Add(heroes);
+        if (m.Notice is { } notice) right.Children.Add(CardUi.Text(notice, 14, 19, CardUi.Res("Rubric"), wrap: true));
+        right.Children.Add(Begin);
+
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 16 };
+        row.Children.Add(story);
+        row.Children.Add(CardUi.Place(right, 1));
+        Content = new StackPanel { Margin = new Thickness(20, 16), Spacing = 16, Children = { road, row } };
+    }
+
+    public BzButton Begin { get; }
+}
+
+/// <summary>What the "a hero joins" screen shows.</summary>
+public sealed record HeroJoinsModel(HeroJoinsSnapshot Snapshot, string? Notice, bool Busy);
+
+/// <summary>What the "a hero joins" screen's button does.</summary>
+public interface IHeroJoinsActions
+{
+    void ContinueClicked();
+}
+
+/// <summary>
+/// "A hero joins" (<c>HeroJoinsIlluminated</c>, plan M5.4): a Level 3 Current frame with the art placeholder, the scene text (a placeholder) and the new hero's card. The heroes join in a fixed order (decision D9); the board's
+/// open question about choosing is dropped.
+/// </summary>
+public sealed class BzHeroJoinsScreen : UserControl
+{
+    public BzHeroJoinsScreen(HeroJoinsModel m, IHeroJoinsActions? actions)
+    {
+        var s = m.Snapshot;
+        string[] tints = ["#a8801f", "#2f4a7a", "#3f6b4e", "#7a3a2f"];
+        string first = Live.CombatPresenter.DisplayName(s.Hero.Name).Split(' ').Last();
+        var party = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        for (var i = 0; i < 4; i++)
+        {
+            if (i >= s.Party.Count) { party.Children.Add(new Grid { Children = { new global::Avalonia.Controls.Shapes.Rectangle { Width = 30, Height = 30, RadiusX = 7, RadiusY = 7, Stroke = CardUi.Res("InkFaint"), StrokeThickness = 1.5, StrokeDashArray = [3, 2] } } }); continue; }
+            string letter = Live.CombatPresenter.DisplayName(s.Party[i]).Split(' ').Last()[..1].ToUpperInvariant();
+            bool on = i == s.Party.Count - 1;
+            party.Children.Add(on
+                ? new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(7), Background = CardUi.Hex(tints[i % tints.Length]), BorderBrush = CardUi.Res("Ink"), BorderThickness = new Thickness(1.2), Child = CardUi.Text(letter, 15, 18, CardUi.Res("PaperHighlight"), FontWeight.Bold, title: true).WithCentered() }
+                : CardUi.HeroLetter(letter, tints[i % tints.Length], 30));
+        }
+
+        var card = new BzFrame
+        {
+            Level = 1, Padding = new Thickness(11, 9),
+            Content = new Grid
+            {
+                ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 14,
+                Children =
+                {
+                    Parts.Portrait(58, tints[(s.Party.Count - 1) % tints.Length]),
+                    CardUi.Place(new StackPanel
+                    {
+                        Children =
+                        {
+                            CardUi.Text(first, 20, 24, null, FontWeight.Bold, title: true),
+                            CardUi.Text($"{s.RaceName} {s.ClassName}, level {s.NextLevel}", 14, 18, CardUi.Res("InkSoft"), style: FontStyle.Italic),
+                            CardUi.Text($"{s.Hero.Hp} HP · {s.Powers.Count} attacks · Aura {s.AuraName}", 13, 17, CardUi.Res("InkSoft")),
+                            CardUi.Text($"Armor Class {s.Hero.ArmorClass} · Fortitude {s.Hero.Fortitude} · Reflex {s.Hero.Reflex} · Will {s.Hero.Will}", 13, 17, CardUi.Res("InkSoft")),
+                        },
+                    }, 1),
+                },
+            },
+        };
+
+        Continue = new BzButton { Content = $"Continue to level {s.NextLevel}", Kind = ButtonKind.Primary, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 6, 0, 0), IsEnabled = !m.Busy };
+        if (actions is not null) Continue.Click += (_, _) => actions.ContinueClicked();
+        var text = new StackPanel
+        {
+            Spacing = 12,
+            Children =
+            {
+                CardUi.Caps($"Level {s.NextLevel} begins", 11, "Rubric"),
+                Parts.Title($"{first} joins the party", 40),
+                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { CardUi.Caps("Story"), Parts.Stamp("Placeholder") } },
+                Parts.Body($"[Short scene: how {first} meets the party and why they come along. Not written yet.]"),
+                Parts.Rule(),
+                card,
+                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { CardUi.Caps("Party"), party, CardUi.Text($"{s.Party.Count} of 4", 15, 20, null, FontWeight.Bold) } },
+            },
+        };
+        if (m.Notice is { } notice) text.Children.Add(CardUi.Text(notice, 14, 19, CardUi.Res("Rubric"), wrap: true));
+        text.Children.Add(Continue);
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 34 };
+        row.Children.Add(Parts.ArtPlaceholder(400, 480, tints[(s.Party.Count - 1) % tints.Length]));
+        row.Children.Add(CardUi.Place(text, 1));
+        Content = new BzFrame
+        {
+            Level = 3, State = FrameState.Current, Width = 1100, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            Padding = new Thickness(45, 43), Content = row,
+        };
+    }
+
+    public BzButton Continue { get; }
+}

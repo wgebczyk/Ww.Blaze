@@ -21,6 +21,7 @@ public class CampaignMachineTests
                 yield return CampaignMachine.Continue(s, outcome with { Completed = false });
                 yield return CampaignMachine.LeaveTown(s);
                 yield return CampaignMachine.FinishLevelUp(s);
+                yield return CampaignMachine.FinishHeroJoins(s);
                 break;
             case GameMode.Dungeon:
                 yield return CampaignMachine.EnterLevel(s, s.NextLevel);
@@ -29,6 +30,7 @@ public class CampaignMachineTests
             case GameMode.Combat: yield return CampaignMachine.StartFight(s); break;
             case GameMode.LevelResult: yield return CampaignMachine.EndLevel(s); break;
             case GameMode.LevelUp: yield return CampaignMachine.Continue(s, outcome); break;
+            case GameMode.HeroJoins: yield return CampaignMachine.FinishLevelUp(s, heroJoins: true); break;
             case GameMode.Town:
                 yield return CampaignMachine.EnterTown(s, 5);
                 yield return CampaignMachine.CloseTownScreen(s);

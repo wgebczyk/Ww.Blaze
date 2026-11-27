@@ -28,6 +28,7 @@ public static class DungeonSaves
                 var side = parts.Length > 2 ? Enum.Parse<AuraSide>(parts[2], ignoreCase: true) : AuraSide.Ally;
                 heroes[i] = LoadoutHero.Build(loadouts[i], heroes[i], race, side, rules);
             }
+        if (level.Prologue) return (heroes, Prologue.Config(new DungeonConfig(level.Level) { Rules = rules }, Prologue.Of(level.Level)));   // the authored levels 1 to 5 (M5.4)
         return (heroes, new DungeonConfig(level.Level, level.Rooms, FinalBoss: level.FinalBoss) { Rules = rules });
     }
 

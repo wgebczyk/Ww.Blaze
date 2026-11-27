@@ -3,7 +3,7 @@ using Ww.Blaze.Content;
 namespace Ww.Blaze.Rules;
 
 /// <summary>The screens of the game as a server-side state machine (architecture 6.2). The hero sheet is an overlay in every mode, not a mode. LevelUp follows a completed level (M5.3).</summary>
-public enum GameMode { Menu, World, Dungeon, Combat, LevelResult, Town, Temple, PartyHall, Forge, Stash, LevelUp }
+public enum GameMode { Menu, World, Dungeon, Combat, LevelResult, Town, Temple, PartyHall, Forge, Stash, LevelUp, HeroJoins }
 
 /// <summary>How a level ended, as the campaign needs it (from the dungeon state's figures).</summary>
 /// <param name="Completed">The boss fell. A level the party left or fell in is not completed.</param>
@@ -74,7 +74,8 @@ public static class CampaignMachine
         [GameMode.Dungeon] = [GameMode.Combat, GameMode.LevelResult],
         [GameMode.Combat] = [GameMode.Dungeon, GameMode.LevelResult],
         [GameMode.LevelResult] = [GameMode.World, GameMode.LevelUp],
-        [GameMode.LevelUp] = [GameMode.World],
+        [GameMode.LevelUp] = [GameMode.World, GameMode.HeroJoins],
+        [GameMode.HeroJoins] = [GameMode.World],
         [GameMode.Town] = [GameMode.World, GameMode.Menu, GameMode.Temple, GameMode.PartyHall, GameMode.Forge, GameMode.Stash],
         [GameMode.Temple] = [GameMode.Town],
         [GameMode.PartyHall] = [GameMode.Town],
@@ -137,7 +138,14 @@ public static class CampaignMachine
     }
 
     /// <summary>Confirm or Decide later on the level-up screen: back to the world map. The free undo stays until the next level is entered; an upgrade pick left open is offered again after the next completed level.</summary>
-    public static CampaignStep FinishLevelUp(CampaignState s) => s.Mode == GameMode.LevelUp ? Go(s, GameMode.World, s, checkpoint: true) : Refuse(s, CampaignRefusal.WrongMode);
+    public static CampaignStep FinishLevelUp(CampaignState s, bool heroJoins = false) =>
+        s.Mode == GameMode.LevelUp ? Go(s, heroJoins ? GameMode.HeroJoins : GameMode.World, s, checkpoint: true) : Refuse(s, CampaignRefusal.WrongMode);
+
+    /// <summary>The prologue's "a hero joins" screen is done (M5.4): on to the world map, where the next prologue level waits.</summary>
+    public static CampaignStep FinishHeroJoins(CampaignState s) => s.Mode == GameMode.HeroJoins ? Go(s, GameMode.World, s, checkpoint: true) : Refuse(s, CampaignRefusal.WrongMode);
+
+    /// <summary>A hero joins the party: his Wounds and free undo start at 0. The loadout is added by the caller (the party spec is not part of the campaign).</summary>
+    public static CampaignState AddHero(CampaignState s) => s with { Wounds = [.. s.Wounds, 0], FreeUndo = s.FreeUndo is null ? null : [.. s.FreeUndo, 0] };
 
     /// <summary>World map to the town. The visit fee is paid on arrival, as far as the party's loot reaches (a broke party must still be able to come home: the fee never blocks the way).</summary>
     public static CampaignStep EnterTown(CampaignState s, double fee)

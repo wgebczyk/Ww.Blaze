@@ -29,7 +29,7 @@ New questions found during a step are added at the end with the next free id. Id
 | D15 | Journal button | M1.7, M5.8 | integrated: hidden until defined (M1.7, M5.8) |
 | D16 | Text and localization | M1.6 | integrated: English with a string table (M1.6) |
 | D17 | Doors in 16 × 16 combat rooms | M1.8, M2.6, M3.1 | integrated: wall ring with doors (M1.8, M2.6, M3.1) |
-| D18 | Classes of the heroes who join in the prologue | M5.4 | open |
+| D18 | Classes of the heroes who join in the prologue | M5.4 | answered 2026-11-27 (assumed, option B), integrated in M5.4 |
 | D19 | Campaign rules M4.1 had to assume | M4.1, M4.2, M4.3 | open (defaults built, see below) |
 | D20 | Gear and rune rules M4.4 had to assume | M4.4 to M4.7 | open (defaults built, see below) |
 | D21 | Respec rules M4.6 had to assume | M4.6, M5.3 | open (defaults built, see below) |
@@ -234,3 +234,5 @@ rules.md 5.2 fixes the price, the town-only rule and the free undo; M4.6 took th
 - **The free undo.** A. A count of points per hero in the campaign (`FreeUndo`), set by the level-up (M5.3), used up by any respec of that hero and cleared on entering a level; a change that moves no more points than the count is free (built). B. Remember the exact distribution before the level-up and offer to go back to it.
 - **Price rounding.** A. Whole loot, midpoints away from zero, like the cure price (built). B. Unrounded, like the visit fee.
 - **Upgrade picks.** A. Not movable yet; the screen shows the line and a disabled button (built). B. Build the move with the upgrade rules (M5.3).
+
+**Answered 2026-11-27 (assumed while building M5.4, change cheaply in `Prologue.Joiner`): fixed archetypes that fill what the party lacks.** The next joiner is of the armor family the party has the fewest heroes of (order heavy, cloth, light), and inside the family the first class the party does not have: heavy Duelist, Marshal, Berserker; cloth Wizard, Cleric, Sorcerer; light Scout, Assassin, Bard. Races (dwarf, elf, human) and names (Brann, Kess, Orm) are fixed placeholders until the names pass (M5.7). The measured order in dungeon-runs.md 10 (fighter, mage, rogue, fighter) is the same rule for a Fighter start; the balance report has not been rerun for other starts. Integrated in M5.4.
