@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Shapes;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Ww.Blaze.Client.Avalonia.Models;
@@ -75,7 +76,7 @@ public sealed class BzPartyRail : UserControl
 {
     public const double RailWidth = 288;
 
-    public BzPartyRail(PartyRailModel m)
+    public BzPartyRail(PartyRailModel m, Action<int>? onPick = null)
     {
         Width = RailWidth;
         var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(4, 0) };
@@ -91,7 +92,18 @@ public sealed class BzPartyRail : UserControl
         header.Children.Add(level);
 
         var tiles = new StackPanel { Spacing = 12 };
-        foreach (var h in m.Heroes) tiles.Children.Add(new BzHeroTile(h));
+        for (int i = 0; i < m.Heroes.Count; i++)
+        {
+            var tile = new BzHeroTile(m.Heroes[i]);
+            if (onPick is not null)
+            {
+                int hero = i;
+                tile.Cursor = new Cursor(StandardCursorType.Hand);
+                tile.PointerPressed += (_, _) => onPick(hero);
+            }
+            Tiles.Add(tile);
+            tiles.Children.Add(tile);
+        }
 
         var footer = new BzFrame
         {
@@ -116,6 +128,8 @@ public sealed class BzPartyRail : UserControl
             Child = root,
         };
     }
+
+    public List<BzHeroTile> Tiles { get; } = [];
 
     private static Control FooterRow(RailFooterModel f)
     {
@@ -149,7 +163,7 @@ public sealed class BzTopBar : UserControl
         var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 28, VerticalAlignment = VerticalAlignment.Center };
         if (m.LootLabel is not null) right.Children.Add(Counter(m.LootLabel, Coin(), m.Loot));
         if (m.EssenceLabel is not null) right.Children.Add(Counter(m.EssenceLabel, EssenceGem(), m.Essence));
-        MenuButton = new BzButton { Content = "Menu", Kind = ButtonKind.Ghost, Size = ButtonSize.Small, OnTable = true, OnDark = true };
+        MenuButton = new BzButton { Content = m.ActionLabel ?? "Menu", Kind = ButtonKind.Ghost, Size = ButtonSize.Small, OnTable = true, OnDark = true };
         if (onMenu is not null) MenuButton.Click += (_, _) => onMenu();
         right.Children.Add(MenuButton);
 
@@ -210,6 +224,12 @@ public sealed class AppShell : UserControl
     private readonly Viewbox _hostBox;
     private BzTopBar _topBar;
     private BzPartyRail _rail;
+    private TopBarModel _topBarModel;
+    private PartyRailModel _railModel;
+    private int _railSelected = -1;
+    private Action<int>? _railPick;
+    private TopBarModel? _overlayBar;
+    private Action? _overlayAction;
 
     public AppShell(TopBarModel topBar, PartyRailModel rail)
     {
@@ -222,7 +242,9 @@ public sealed class AppShell : UserControl
             ColumnDefinitions = new ColumnDefinitions($"{BzPartyRail.RailWidth},*"),
         };
         _grid = grid;
-        _topBar = new BzTopBar(topBar, () => MenuRequested?.Invoke());
+        _topBarModel = topBar;
+        _railModel = rail;
+        _topBar = new BzTopBar(topBar, TopBarClicked);
         Grid.SetColumnSpan(_topBar, 2);
         grid.Children.Add(_topBar);
         _rail = new BzPartyRail(rail);
@@ -247,8 +269,12 @@ public sealed class AppShell : UserControl
     private Viewbox? _overlayBox;
 
     /// <summary>The layer over the whole screen, party rail and top bar included (the hero sheet, M4.5). Null takes it away.</summary>
-    public void SetOverlay(Control? overlay)
+    public void SetOverlay(Control? overlay, TopBarModel? topBar = null, Action? onTopBarAction = null)
     {
+        // an overlay may bring its own top bar (the hero sheet: its breadcrumb and a "Close sheet" button); screens that rebuild meanwhile only change what comes back afterwards
+        _overlayBar = overlay is null ? null : topBar;
+        _overlayAction = onTopBarAction;
+        DrawTopBar();
         if (_overlayBox is not null) _grid.Children.Remove(_overlayBox);
         _overlay = overlay;
         _overlayBox = null;
@@ -282,18 +308,51 @@ public sealed class AppShell : UserControl
     /// <summary>Replaces the party rail (the live screens change it as the fight goes on).</summary>
     public void SetRail(PartyRailModel rail)
     {
+        _railModel = rail;
+        DrawRail();
+    }
+
+    /// <summary>Makes the rail tiles pickable and marks one as the current hero (the hero sheet); <c>-1</c> and null put the rail back to plain.</summary>
+    public void SetRailPick(int selected, Action<int>? onPick)
+    {
+        _railSelected = selected;
+        _railPick = onPick;
+        DrawRail();
+    }
+
+    private void DrawRail()
+    {
         _grid.Children.Remove(_rail);
         bool visible = _rail.IsVisible;
-        _rail = new BzPartyRail(rail) { IsVisible = visible };
+        var model = _railSelected < 0 ? _railModel : _railModel with { Heroes = [.. _railModel.Heroes.Select((h, i) => h with { IsActive = i == _railSelected })] };
+        _rail = new BzPartyRail(model, _railPick) { IsVisible = visible };
         Grid.SetRow(_rail, 1);
         _grid.Children.Add(_rail);
     }
 
+    public TopBarModel TopBar => _topBarModel;
+
+    public BzPartyRail Rail => _rail;
+
+    public BzTopBar TopBarControl => _topBar;
+
     public void SetTopBar(TopBarModel topBar)
     {
+        _topBarModel = topBar;
+        DrawTopBar();
+    }
+
+    private void DrawTopBar()
+    {
         _grid.Children.Remove(_topBar);
-        _topBar = new BzTopBar(topBar, () => MenuRequested?.Invoke());
+        _topBar = new BzTopBar(_overlayBar ?? _topBarModel, TopBarClicked);
         Grid.SetColumnSpan(_topBar, 2);
         _grid.Children.Add(_topBar);
+    }
+
+    private void TopBarClicked()
+    {
+        if (_overlayBar is not null) _overlayAction?.Invoke();
+        else MenuRequested?.Invoke();
     }
 }

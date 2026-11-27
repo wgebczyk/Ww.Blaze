@@ -135,7 +135,7 @@ public sealed class BzHeroSheet : UserControl
             if (st.Fits) g.Children.Add(CardUi.Place(Button("Socket", ButtonKind.Secondary, () => actions!.SocketClicked(st.Rune.Serial)), 2));
             else g.Children.Add(CardUi.Place(CardUi.Text(st.WhyNot ?? "", 12, 15, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true).With(t => { t.MaxWidth = 140; t.VerticalAlignment = VerticalAlignment.Center; }), 2));
             g.Children.Add(CardUi.Place(Button("Break", ButtonKind.Ghost, () => actions!.BreakClicked(st.Rune.Serial)), 3));
-            wears.Children.Add(new BzFrame { Level = 1, Margin = new Thickness(4, 0), Padding = new Thickness(11, 7), Content = g });
+            wears.Children.Add(new Border { BorderBrush = CardUi.Res("RuleSoft"), BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(4, 5), Child = g });   // plain rows with a rule, as on the board
         }
         wears.Children.Add(new Grid
         {
@@ -213,11 +213,12 @@ public sealed class BzHeroSheet : UserControl
         }
         if (m.Notice is not null) powers.Children.Add(CardUi.Text(m.Notice, 14, 19, CardUi.Res("Rubric"), wrap: true));
 
-        var row3 = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*"), ColumnSpacing = 16, Margin = new Thickness(20, 16) };
+        var row3 = new Grid { ColumnDefinitions = new ColumnDefinitions("380,400,*"), ColumnSpacing = 16, Margin = new Thickness(20, 16) };
         static Control Scroll(Control c) => new ScrollViewer { VerticalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = new Border { Padding = new Thickness(0, 0, 8, 0), Child = c } };
-        row3.Children.Add(Patterns.Panel(Scroll(who), double.NaN));
-        row3.Children.Add(CardUi.Place(Patterns.Panel(Scroll(wears), double.NaN), 1));
-        row3.Children.Add(CardUi.Place(Patterns.Panel(Scroll(powers), double.NaN), 2));
+        static Control Book(Control c) => new BzFrame { Level = 2, Padding = new Thickness(18, 16), VerticalAlignment = VerticalAlignment.Stretch, Content = Scroll(c) };
+        row3.Children.Add(Book(who));
+        row3.Children.Add(CardUi.Place(Book(wears), 1));
+        row3.Children.Add(CardUi.Place(Book(powers), 2));
         Content = row3;
     }
 }

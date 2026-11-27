@@ -90,7 +90,10 @@ public class LiveHeroSheetTests
         Assert.True(g.Shell.OverlayShown);
         var sheet = g.View.SheetView.Sheet;
         Assert.NotNull(sheet);
-        Assert.Equal(4, g.View.SheetView.Tabs.Count);                           // one tab per hero
+        Assert.Equal(4, g.Shell.Rail.Tiles.Count);                              // the rail picks the hero
+        Assert.True(g.Shell.Rail.Tiles[0].Model.IsActive);
+        Assert.Equal("Close sheet", g.Shell.TopBarControl.MenuButton.Content);
+        Assert.Contains("Hero sheet", g.Shell.TopBarControl.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).First(t => t?.Contains("Hero sheet") == true));
         var dto = g.View.Sheet.Sheet!;
         Assert.Equal(10, dto.Level);
         Assert.False(dto.CanChangeRunes);

@@ -29,4 +29,5 @@ public sealed record TopBarModel(
     string? LootLabel = null,
     int Loot = 0,
     string? EssenceLabel = null,
-    int Essence = 0);
+    int Essence = 0,
+    string? ActionLabel = null);   // the right-hand button reads this instead of "Menu" (the hero sheet: "Close sheet")
