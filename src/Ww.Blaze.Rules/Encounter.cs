@@ -296,10 +296,7 @@ public sealed partial class Encounter
     {
         if (from == to) return [];
         if (_map.HasObstacles) return _map.PathTo(from, to, 99, FoeBlocked(mover), StopMask(mover), flat: from == mover.Pos && IsHeld(mover)) ?? [to];
-        var path = new List<Pos>();
-        var cur = from;
-        while (cur != to) { cur = new Pos(cur.X + Math.Sign(to.X - cur.X), cur.Y + Math.Sign(to.Y - cur.Y)); path.Add(cur); }
-        return path;
+        return BattleMap.OpenPath(from, to);
     }
 
     // ---------------------------------------------------------------- positioning: shifts and Spell Mastery

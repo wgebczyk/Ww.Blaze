@@ -35,7 +35,7 @@ public sealed partial class Encounter
                 var q = new Pos(c.Pos.X + dx, c.Pos.Y + dy);
                 if (!_map.InBounds(q.X, q.Y)) continue;
                 int cost = Math.Max(Math.Abs(dx), Math.Abs(dy));
-                Pos? via = cost == 0 ? null : new Pos(q.X - Math.Sign(dx), q.Y - Math.Sign(dy));
+                Pos? via = cost == 0 ? null : BattleMap.OpenPath(c.Pos, q) is { Count: > 1 } way ? way[^2] : c.Pos;      // the way nearest the straight line
                 tiles.Add(new MoveTile(q, cost, via, cost == 0 || !Taken(q)));
             }
         }

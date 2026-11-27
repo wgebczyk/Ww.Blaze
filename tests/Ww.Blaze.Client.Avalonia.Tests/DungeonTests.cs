@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
+using Avalonia.Input;
 using Ww.Blaze.Client.Avalonia.Controls;
 using Ww.Blaze.Client.Avalonia.Mock;
 using Ww.Blaze.Client.Avalonia.Models;
@@ -20,6 +21,30 @@ public class DungeonTests
         var dir = Path.Combine(AppContext.BaseDirectory, "renders");
         Directory.CreateDirectory(dir);
         frame!.Save(Path.Combine(dir, name), PngBitmapEncoderOptions.Default);
+    }
+
+    [AvaloniaFact]
+    public void A_corridor_can_be_clicked_anywhere_on_its_tile_not_only_on_its_lines()
+    {
+        var state = new DungeonMapState
+        {
+            Rooms = [new("start", 0, 3, RoomKind.Start, RoomVisibility.Visited, true), new("c1", 1, 3, RoomKind.Hall, RoomVisibility.Visited, CanEnter: true), new("r1", 2, 3, RoomKind.Normal, RoomVisibility.Seen)],
+            Links = [new("start", "c1"), new("c1", "r1")],
+        };
+        var map = new BzDungeonMap { State = state, Width = 800, Height = 700 };
+        var window = new Window { Width = 800, Height = 700, Content = map };
+        window.Show();
+        window.UpdateLayout();
+        window.CaptureRenderedFrame();                              // hit testing needs a rendered frame
+        int hits = 0, misses = 0;
+        for (double x = 0; x < 800; x += 5)
+            for (double y = 0; y < 700; y += 5)
+            {
+                if (map.RoomAt(new Point(x, y)) is not { Kind: RoomKind.Hall }) continue;
+                if (window.GetInputElementsAt(new Point(x, y)).Any(e => ReferenceEquals(e, map))) hits++; else misses++;
+            }
+        Assert.True(hits > 50, $"hits {hits}, misses {misses}");
+        Assert.Equal(0, misses);                                  // every point of the corridor's tile reaches the map
     }
 
     [Fact]

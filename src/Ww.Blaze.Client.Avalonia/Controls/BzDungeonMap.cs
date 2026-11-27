@@ -121,6 +121,8 @@ public class BzDungeonMap : Control
         int firstCol = s.Rooms.Count == 0 ? 0 : s.Rooms.Min(rm => rm.Col), lastCol = s.Rooms.Count == 0 ? 0 : s.Rooms.Max(rm => rm.Col) + 1;
         for (var c = firstCol; c <= lastCol; c++) ctx.DrawLine(guide, new Point(_ox + c * _pitch + 0.5, OriginY + 6), new Point(_ox + c * _pitch + 0.5, OriginY + 600));
 
+        // Pointer hits land only on what is drawn (a corridor is a knot and some lines): a clear rectangle over each tile makes the whole tile, the one RoomAt answers for, clickable.
+        foreach (var room in s.Rooms) ctx.DrawRectangle(Brushes.Transparent, null, new Rect(_ox + room.Col * _pitch, _oy + room.Row * _pitch, _pitch, _pitch));
         DrawLinks(ctx, s);
         foreach (var room in s.Rooms) DrawRoom(ctx, s, room);
         foreach (var room in s.Rooms.Where(r => r.CanEnter)) DrawEnterable(ctx, room);

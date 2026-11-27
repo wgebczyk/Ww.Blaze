@@ -218,7 +218,57 @@ public sealed class BattleMap
                 if (nd <= budget && nd < dist[next]) { dist[next] = nd; prev[next] = cur; queue.Enqueue(next); }
             }
         }
+        // Many cheapest ways usually exist (a step across or a step along costs the same): where the walk came from is the neighbour closest to the straight line from the start,
+        // so paths run straight and do not hug a wall or bend for no reason.
+        for (int i = 0; i < prev.Length; i++)
+        {
+            if (i == start || dist[i] == int.MaxValue) continue;
+            int ix = i % Size, iy = i / Size, sx = start % Size, sy = start / Size;
+            long lx = ix - sx, ly = iy - sy;
+            long bestCross = long.MaxValue; int bestStep = 0, best = -1;
+            for (int dx = -1; dx <= 1; dx++)
+            for (int dy = -1; dy <= 1; dy++)
+            {
+                if (dx == 0 && dy == 0) continue;
+                int px = ix - dx, py = iy - dy;
+                if (!InBounds(px, py)) continue;
+                int p = py * Size + px;
+                if (dist[p] == int.MaxValue || blocked[p] || (p != start && stop is not null && stop[p])) continue;
+                if (!CanStep(px, py, dx, dy, out int n) || n != i || dist[p] + (flat ? 1 : EnterCost(i)) != dist[i]) continue;
+                long cross = Math.Abs(lx * (py - sy) - ly * (px - sx));
+                int step = Math.Abs(dx) + Math.Abs(dy);
+                if (best < 0 || cross < bestCross || (cross == bestCross && step < bestStep)) { best = p; bestCross = cross; bestStep = step; }
+            }
+            if (best >= 0) prev[i] = best;
+        }
         return (dist, prev);
+    }
+
+    /// <summary>The way across open ground (every step costs 1, a diagonal as much as a straight step): of the steps that get closer, the one nearest the straight line from
+    /// <paramref name="from"/> to <paramref name="to"/>, so it runs straight and not as a diagonal followed by a straight stretch. The squares after the start, in order.</summary>
+    public static List<Pos> OpenPath(Pos from, Pos to)
+    {
+        var path = new List<Pos>();
+        long lx = to.X - from.X, ly = to.Y - from.Y;
+        var cur = from;
+        while (cur != to)
+        {
+            int need = Math.Max(Math.Abs(to.X - cur.X), Math.Abs(to.Y - cur.Y));
+            Pos best = cur; long bestCross = long.MaxValue; int bestStep = 0;
+            for (int dx = -1; dx <= 1; dx++)
+            for (int dy = -1; dy <= 1; dy++)
+            {
+                if (dx == 0 && dy == 0) continue;
+                var n = new Pos(cur.X + dx, cur.Y + dy);
+                if (Math.Max(Math.Abs(to.X - n.X), Math.Abs(to.Y - n.Y)) != need - 1 || Math.Max(Math.Abs(n.X - from.X), Math.Abs(n.Y - from.Y)) != path.Count + 1) continue;   // one square nearer the target and one further from the start
+                long cross = Math.Abs(lx * (n.Y - from.Y) - ly * (n.X - from.X));
+                int step = Math.Abs(dx) + Math.Abs(dy);
+                if (best == cur || cross < bestCross || (cross == bestCross && step < bestStep)) { best = n; bestCross = cross; bestStep = step; }
+            }
+            path.Add(best);
+            cur = best;
+        }
+        return path;
     }
 
     /// <summary>A cheapest path from <paramref name="from"/> to <paramref name="to"/> within <paramref name="budget"/> (the squares after the start, in order), or null when
