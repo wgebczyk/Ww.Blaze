@@ -103,5 +103,49 @@ to the Duelist page, races.md and rules.md.
    Multi-attack cost of (W − 2) ÷ 2 land within about ±35 % at-will and up to +60 % on encounter powers (corrected estimator, same day).
    *Status and movement runes measured 2026-11-19* (8.3): Stunned and Dominated are 4 to 20 times underpriced, other statuses grow with
    level, forced movement has no simulated value. Still to do: the cross-category check, and the decisions listed under item 20.
+8. **Tiered status runes: Immobilized, Slowed, Dazed** (item 20: statuses are worth more at higher levels while their price is flat).
+   Tier I is a short version (the effect lasts until the end of your next turn, no save), tier II is today's rune (save ends),
+   tier III adds a strengthening (Immobilized: no shift or teleport; Slowed: -2 AC; Dazed: -2 to the save). Draft hit costs I / II / III
+   and bonus adjust: Immobilized 1 / 3 / 6 (0 / -0.5 / -1), Slowed 1 / 1 / 3 (0), Dazed 1 / 3 / 6 (0 / 0 / -1); tier III of Immobilized
+   and Dazed encounter-only until an at-will surcharge exists. To do, in order:
+   a. `Runes.cs`: tier-dependent `Describe` and `Effect` for the three runes; keep the forge price (weight x tier unit) unchanged.
+   b. `Statuses.cs` and `Encounter.cs`: the "until the end of your next turn" duration (as Stunned has for the target), and the tier III
+      side effects (no shift or teleport, -2 AC, -2 to the save).
+   c. Catalog, card and forge text (`CatalogBuilder.cs`, `UiStrings.cs`, `Cards.cs`, `ForgeModels.cs`) show the tier's effect.
+   d. Tests in `GearAndRuneTests.cs`; then `--runes --only status` in BalanceRipper to check each tier against its price (about +-35 %)
+      and record the result in powers-and-runes.md 8.3 and update the Notes of its 3.x rune table.
+   Not started.
+9. **Engaged penalty for Ranged and Area attacks: -4 to hit** (rules.md 2.0 now says no penalty; a -2 test showed no measurable effect,
+   so -4 needs its own measurement). The experiment switch exists (`Config.EngagePenalty`, `Combatant.EngagedPenalty`, applied in
+   `Combatant.cs` attack roll and in the bot's position score `Encounter.cs`). To do, in order:
+   a. Measure: run `--classes` and `--parties` at levels 5, 10, 15 and 20 with `EngagePenalty` 0, 2 and 4 (Engage on); check the Ranged
+      and Area classes (Scout, Sorcerer, Wizard and others) against the melee classes, and whether the bot steps out of melee (1 square) or
+      shoots anyway.
+   b. Decide the final number and who gets it (every Ranged and Area attack, or basic attacks only; heroes only or monsters too). Note
+      that the bot's position score assumes about -5 % of hits per -1 (`Encounter.cs`), so recheck that 0.083 factor at -4.
+   c. Make it the rule: set the default, show it in the attack card and combat log (so the player sees why the roll is lower), update
+      `rules.md` 2.0 (replace "No penalty") and the rune and class notes that assumed none (Push and Slide runes, Skirmish Shot, shifts).
+   d. Tests for the penalty (engaged, not engaged, Stunned enemy does not engage, Melee unaffected).
+   Not started. Depends on nothing; best run after step 8 so the status rune measurements are not mixed with this change.
+10. **Scale down movement and range of attacks.** Today a hero moves 6 squares (race -1 to +2, Elf 7) with diagonals costing 1 (Chebyshev), on a
+    16 x 16 field, and a Ranged attack reaches 10 squares (default; Cleric and Mocking Verse 6, Area within 6 to 10), so most squares and most
+    targets are always in reach. Decided 2026-11-27: **Dash stays a whole second move (double move)**; the rest below is the proposal to
+    measure and tune:
+    - Base speed 6 to 4 or 5 (race adjustment -1 to +2 kept, so the Elf is 5 or 6); `Baseline.DefaultSpeed`.
+    - Default Ranged and Area range 10 to about 6 to 8 (`GenericCreature.cs` default; explicit ranges on class powers scaled the same way:
+      Scout, Wizard, Bard, Cleric, Sorcerer); Close and Melee reach unchanged.
+    - Diagonal steps cost 1.5 (or 2 for every second diagonal) instead of 1, so the reachable area is a diamond-ish shape, not a square.
+    To do, in order:
+    a. Make speed, default range and diagonal cost `RulesConfig` switches (`--speed`, `--rangescale`, `--diagonal`), defaults unchanged, and
+       check every place that uses distance (`DistanceTo` for range, burst placement, aura size, the bot's threat and position scores).
+    b. Measure with `--classes`, `--parties` and the dungeon run at levels 5, 10, 15 and 20: speed 6 / 5 / 4 against range 10 / 8 / 6.
+       Look for melee classes gaining on ranged classes, fights lasting more rounds, monsters that cannot reach heroes, and the bot dashing
+       less often (the bots never dash, so a larger share of fights turns on one move). Recheck the engagement results (class-balance-review.md
+       8.11) and step 9, since a shorter move makes Stop and Disengage matter less or more.
+    c. Decide the numbers; update `rules.md` (speed 3.x, aura and race tables, attack ranges) and `races.md` (speed column), and the class
+       docs that quote a range. Rescale the field size or room sizes if the shorter ranges leave rooms too large.
+    d. Client: check that the move highlight, range overlay and the "out of range" text still read well at the new numbers; tests for the
+       diagonal cost and the new defaults.
+    Not started. Do it before step 9 is finalised (the -4 penalty depends on how often heroes end up engaged) and keep it separate from step 8.
 
 Critical path: steps 2 and 3.
