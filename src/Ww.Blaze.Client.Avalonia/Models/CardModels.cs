@@ -32,7 +32,9 @@ public sealed record CreatureCardModel(
     IReadOnlyList<int> Threat,
     CardView View = CardView.Expanded,
     bool Pinned = false,
-    double Wait = 0.6);
+    double Wait = 0.6,
+    string Effects = "none",
+    IReadOnlyList<string>? ThreatLetters = null);
 
 public sealed record CardStat(string Label, string Value);
 

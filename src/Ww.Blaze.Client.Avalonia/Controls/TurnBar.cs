@@ -263,6 +263,14 @@ public sealed class BzTurnBar : UserControl
         {
             var b = new BzIconButton(p.IconPath, p.HoverId, p.State, p.Number, p.Sockets, p.SocketsFilled);
             if (actions is not null) { int n = p.Number; b.Clicked += () => actions.PowerClicked(n); }
+            if (p.UseCard)
+            {
+                // the power card replaces the one-line tip (live fights): the screen shows it near the slot while the pointer rests there
+                Hover.SetTip(b, null);
+                int slot = p.Number;
+                b.PointerEntered += (_, _) => PowerHovered?.Invoke(slot, b);
+                b.PointerExited += (_, _) => PowerHovered?.Invoke(null, b);
+            }
             row.Children.Add(b);
         }
 
@@ -304,6 +312,9 @@ public sealed class BzTurnBar : UserControl
     }
 
     public TurnBarModel Model { get; }
+
+    /// <summary>The pointer entered (slot number) or left (null) a power slot that shows a card.</summary>
+    public event Action<int?, Control>? PowerHovered;
 
     private static Control Divider() => new Border { Width = 1, Height = 44, Background = ShellRes.Brush("Rule"), Margin = new Thickness(4, 0), VerticalAlignment = VerticalAlignment.Center };
 }

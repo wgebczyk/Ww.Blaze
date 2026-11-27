@@ -407,7 +407,14 @@ public sealed class CombatPresenter : ICombatActions
 
     /// <summary>A hero's short name (the last word: "Duelist") and the words before it ("Dwarf"), for the rail's name and class lines.</summary>
     private static string ShortName(UnitState u) => DisplayName(u.Name).Split(' ').Last();
-    private static string ClassOf(UnitState u) { var w = DisplayName(u.Name).Split(' '); return w.Length > 1 ? string.Join(' ', w[..^1]) : "Hero"; }
+    private static string ClassOf(UnitState u)
+    {
+        // a created hero has his own name; the class is in the definition id ("elf-wizard-L1-custom", "duelist-L10-balanced")
+        var m = System.Text.RegularExpressions.Regex.Match(u.DefinitionId, @"(?:^|-)([a-z]+)-L\d+");
+        if (m.Success && m.Groups[1].Value is { Length: > 0 } cls) return char.ToUpperInvariant(cls[0]) + cls[1..];
+        var w = DisplayName(u.Name).Split(' ');
+        return w.Length > 1 ? string.Join(' ', w[..^1]) : "Hero";
+    }
 
     private string Tint(CombatState st, UnitState u) => Tints[Math.Max(0, st.Units.Where(x => x.IsHero).OrderBy(x => x.Id).ToList().FindIndex(x => x.Id == u.Id)) % Tints.Length];
 
@@ -463,7 +470,7 @@ public sealed class CombatPresenter : ICombatActions
                 UiStrings.Set($"live.power.{n}.tip", $"{p.Name}: {cat?.Description ?? p.Kind}");
                 if (!p.Usable) UiStrings.Set($"live.power.{n}.detail", $"Cannot be used now: {Words(p.WhyNot)}.");
                 else UiStrings.Remove($"live.power.{n}.detail");          // the slot id is reused by every hero and turn: no stale reason
-                powers.Add(new PowerSlotModel(n, p.Kind switch { "Melee" => IconMelee, "Ranged" => IconRanged, "Area" => IconArea, _ => IconClose }, state, 0, 0, $"live.power.{n}"));
+                powers.Add(new PowerSlotModel(n, p.Kind switch { "Melee" => IconMelee, "Ranged" => IconRanged, "Area" => IconArea, _ => IconClose }, state, 0, 0, $"live.power.{n}", UseCard: true));
             }
         }
         return new TurnBarModel(hero is null ? "?" : Letter(hero), hero is null || st is null ? "#6a5d4b" : Tint(st, hero), move, standard, minor, reaction, powers,
@@ -531,6 +538,90 @@ public sealed class CombatPresenter : ICombatActions
     // ------------------------------------------------------------------------------------------------ the grid
 
     private static (int Col, int Row) Drawn(Square s) => (s.X + 1, s.Y + 1);
+
+    // ---- cards (the creature on the map, the power in the turn bar)
+
+    /// <summary>The unit standing on a drawn grid square (the ring counts as one square), or null.</summary>
+    public int? UnitIdAtDrawn(int col, int row) => State is { } st ? st.Units.FirstOrDefault(u => u.Alive && Drawn(u.Pos) == (col, row))?.Id : null;
+
+    private static string Humanize(string id)
+    {
+        var last = id.Split('.').Last().Replace('-', ' ');
+        last = System.Text.RegularExpressions.Regex.Replace(last, @"\s*\d+$", "");   // "basic-melee-1" is the basic melee attack
+        return last.Length == 0 ? id : char.ToUpperInvariant(last[0]) + last[1..];
+    }
+
+    private static string IconFor(string kind) => kind switch { "Melee" => IconMelee, "Ranged" => IconRanged, "Area" => IconArea, _ => IconClose };
+
+    private static string Shape(UnitAttackDto a) => a.Kind switch
+    {
+        "Melee" => "Melee",
+        "Ranged" => $"Ranged {a.Range}",
+        "Area" => $"Area burst {a.Radius} within {a.Range}",
+        _ => $"Close {a.Range}",
+    };
+
+    private static string Usage(UnitAttackDto a) => a.Usage == "AtWill" ? "At-will" : "Encounter";
+
+    /// <summary>A creature's or a hero's card: the numbers the server sent for the unit (HP now, defenses, speed, passives, its attacks), the chance its basic attack has against each hero on base defenses.</summary>
+    public CreatureCardModel? CreatureCard(int unitId, CardView view, double wait)
+    {
+        if (State is not { } st || st.Units.FirstOrDefault(u => u.Id == unitId) is not { } u) return null;
+        string id = u.DefinitionId;
+        var tier = id.EndsWith(".final", StringComparison.Ordinal) ? CreatureTier.FinalBoss : id.Contains(".boss", StringComparison.Ordinal) ? CreatureTier.LevelBoss : CreatureTier.Regular;
+        string role = u.IsHero ? ClassOf(u) : Humanize(id.Contains('.') ? id[(id.IndexOf('.') + 1)..] : id);
+        string subtitle = u.IsHero ? $"{role}, level {u.Level}" : $"Level {u.Level}, {role}";
+        var traits = u.Passives.Select(p => new CreatureTrait(Humanize(p), "")).ToList();
+        var attacks = u.Attacks.Select(a =>
+        {
+            var tags = new List<CardTag> { new(Usage(a), a.Usage == "AtWill" ? TagKind.Plain : TagKind.Encounter), new(Shape(a)) };
+            if (a.Minor) tags.Add(new CardTag("Minor"));
+            string text = $"{(a.AttackBonus >= 0 ? "+" : "−")}{Math.Abs(a.AttackBonus)} vs {Defence(a.Defense)}" + (a.Damage > 0 ? $", {a.Damage} damage" : "");
+            return new CreatureAbility(Humanize(a.Name), tags, text, IconFor(a.Kind), a.Usage != "AtWill");
+        }).ToList();
+
+        // what its basic attack would roll against each hero's base defense (d20, a 20 always hits and a 1 always misses)
+        var threat = new List<int>();
+        var letters = new List<string>();
+        if (!u.IsHero && (u.Attacks.FirstOrDefault(a => a.Basic) ?? u.Attacks.FirstOrDefault()) is { } basic)
+            foreach (var h in st.Units.Where(x => x.IsHero).OrderBy(x => x.Id))
+            {
+                int def = basic.Defense switch { "Fortitude" => h.Defenses.Fortitude, "Reflex" => h.Defenses.Reflex, "Will" => h.Defenses.Will, _ => h.Defenses.ArmorClass };
+                threat.Add((int)Math.Round(Math.Clamp((21 - (def - basic.AttackBonus)) / 20.0, 0.05, 0.95) * 100));
+                letters.Add(Letter(h));
+            }
+        var effects = u.Statuses.Select(x => x.ToLowerInvariant()).Concat(u.Ongoing.Select(o => $"ongoing {o.Value}")).ToList();
+        return new CreatureCardModel(tier, DisplayName(u.Name), subtitle, u.Hp, u.MaxHp, u.Defenses.ArmorClass, u.Defenses.Fortitude, u.Defenses.Reflex, u.Defenses.Will, u.Speed, traits, attacks, [], threat,
+            view, false, wait, effects.Count == 0 ? "none" : string.Join(", ", effects), letters);
+    }
+
+    private static string Defence(string d) => d switch { "ArmorClass" => "AC", "Fortitude" => "Fortitude", "Reflex" => "Reflex", "Will" => "Will", var o => o };
+
+    /// <summary>The card of the power in a turn bar slot (1 to 6) of the hero acting: what it is, the numbers the server gave for it and its text, or null when there is no such power.</summary>
+    public PowerCardModel? PowerCard(int slot, CardView view, double wait)
+    {
+        if (State is not { Actor: { } actor } st || _legal is not { } l || slot < 1 || slot > l.Powers.Count) return null;
+        var p = l.Powers[slot - 1];
+        var hero = st.Unit(actor);
+        var a = hero.Attacks.FirstOrDefault(x => x.Id == p.AttackId);
+        string name = Humanize(p.Name);
+        string subtitle = $"{ClassOf(hero)} {(p.Usage == "AtWill" ? "at-will" : "encounter")} power, level {hero.Level}";
+        var chips = new List<CardTag> { new(a is null ? p.Usage : Usage(a), p.Usage == "AtWill" ? TagKind.Plain : TagKind.Encounter) };
+        var stats = new List<CardStat>();
+        string effect = p.Usable ? "" : $"Cannot be used now: {Words(p.WhyNot)}. ";
+        if (a is not null)
+        {
+            chips.Add(new CardTag(Shape(a)));
+            chips.Add(new CardTag("vs " + Defence(a.Defense)));
+            if (a.Minor) chips.Add(new CardTag("Minor action"));
+            stats.Add(new CardStat("Attack", (a.AttackBonus >= 0 ? "+" : "−") + Math.Abs(a.AttackBonus)));
+            if (a.Damage > 0) stats.Add(new CardStat("Damage", a.Damage.ToString()));
+            stats.Add(new CardStat(a.Kind == "Area" ? "Area" : "Range", a.Kind == "Area" ? $"Burst {a.Radius}" : a.Range is { } rng ? rng.ToString() : "Melee"));
+            effect += a.Text;
+        }
+        else effect += _catalog?.Classes.SelectMany(c => c.Powers).FirstOrDefault(c => c.Id == p.AttackId)?.Description ?? p.Kind;
+        return new PowerCardModel(name, subtitle, Tint(st, hero), IconFor(p.Kind), chips, stats, effect, [], "", "", "", view, false, wait);
+    }
 
     public CombatGridState BuildGrid()
     {

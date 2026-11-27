@@ -23,6 +23,8 @@ public sealed class UnitState
     public int Actions { get; init; } = 1;
     public DefensesDto Defenses { get; init; } = new(0, 0, 0, 0);
     public IReadOnlyList<string> Passives { get; init; } = [];
+    /// <summary>The creature's attacks and powers as the server describes them (for its card); empty from an older server.</summary>
+    public IReadOnlyList<UnitAttackDto> Attacks { get; init; } = [];
     public List<string> Statuses { get; } = [];
     public List<(string Kind, int Value)> Ongoing { get; } = [];
     public List<UnitBuffDto> Buffs { get; } = [];
@@ -32,7 +34,7 @@ public sealed class UnitState
         var s = new UnitState
         {
             Id = u.Id, IsHero = u.IsHero, DefinitionId = u.DefinitionId, Name = u.Name, Level = u.Level, Pos = u.Pos, Hp = u.Hp, MaxHp = u.MaxHp, Alive = u.Alive,
-            Speed = u.Speed, Actions = u.Actions, Defenses = u.Defenses, Passives = u.Passives, ReactionSpent = u.ReactionSpent
+            Speed = u.Speed, Actions = u.Actions, Defenses = u.Defenses, Passives = u.Passives, ReactionSpent = u.ReactionSpent, Attacks = u.Attacks ?? []
         };
         s.Statuses.AddRange(u.Statuses.Select(x => x.Status));
         s.Ongoing.AddRange(u.Ongoing.Select(o => (o.Kind, o.Value)));

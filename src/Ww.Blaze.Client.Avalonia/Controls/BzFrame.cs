@@ -137,17 +137,9 @@ public class BzFrame : ContentControl
         if (level == 3) DrawOrnament(ctx, box, outer, fill);
     }
 
-    /// <summary>The kit's paper edge (an inset warm shadow, `inset 0 0 40px rgba(120,82,30,.25)`): the paper darkens toward its rim. Four soft strips along the edges, 34 px deep.</summary>
-    private static void DrawVignette(DrawingContext ctx, Rect r, Color edge, double depth)
-    {
-        double d = Math.Min(depth, Math.Min(r.Width, r.Height) / 2);
-        var none = Color.FromArgb(0, edge.R, edge.G, edge.B);
-        IBrush G(RelativePoint from, RelativePoint to) => new LinearGradientBrush { StartPoint = from, EndPoint = to, GradientStops = { new GradientStop(edge, 0), new GradientStop(none, 1) } };
-        ctx.DrawRectangle(G(new RelativePoint(0, 0, RelativeUnit.Relative), new RelativePoint(0, 1, RelativeUnit.Relative)), null, new Rect(r.X, r.Y, r.Width, d));
-        ctx.DrawRectangle(G(new RelativePoint(0, 1, RelativeUnit.Relative), new RelativePoint(0, 0, RelativeUnit.Relative)), null, new Rect(r.X, r.Bottom - d, r.Width, d));
-        ctx.DrawRectangle(G(new RelativePoint(0, 0, RelativeUnit.Relative), new RelativePoint(1, 0, RelativeUnit.Relative)), null, new Rect(r.X, r.Y + d, d, Math.Max(0, r.Height - 2 * d)));
-        ctx.DrawRectangle(G(new RelativePoint(1, 0, RelativeUnit.Relative), new RelativePoint(0, 0, RelativeUnit.Relative)), null, new Rect(r.Right - d, r.Y + d, d, Math.Max(0, r.Height - 2 * d)));
-    }
+    /// <summary>The kit's paper edge (an inset warm shadow, `inset 0 0 40px rgba(120,82,30,.25)`): the paper darkens toward its rim. A real inset shadow, so the edges and the corners are one smooth falloff with no seams.</summary>
+    private static void DrawVignette(DrawingContext ctx, Rect r, Color edge, double depth) =>
+        ctx.DrawRectangle(Brushes.Transparent, null, r, 0, 0, new BoxShadows(new BoxShadow { IsInset = true, Blur = depth, Color = edge }));
 
     private void DrawFleurons(DrawingContext ctx, Rect box, int level, IBrush line, IBrush fill)
     {

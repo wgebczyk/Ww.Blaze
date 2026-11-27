@@ -8,7 +8,7 @@ public enum ActionKind { Move, Standard, Minor, Reaction }
 public enum PowerSlotState { Available, Selected, Used }
 
 /// <summary>A power slot 1-4 of the turn bar: the icon path (24 px grid), state and rune sockets (filled = socketed).</summary>
-public sealed record PowerSlotModel(int Number, string IconPath, PowerSlotState State, int Sockets, int SocketsFilled, string HoverId);
+public sealed record PowerSlotModel(int Number, string IconPath, PowerSlotState State, int Sockets, int SocketsFilled, string HoverId, bool UseCard = false);
 
 /// <summary>Everything the turn bar shows (TurnBar and TurnBarStates boards). A plain object; the live one comes from the server's legal actions (M2.10).</summary>
 public sealed record TurnBarModel(

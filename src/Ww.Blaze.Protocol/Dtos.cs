@@ -18,7 +18,11 @@ public sealed record UnitBuffDto(string Kind, int Value, int Turns, int Source);
 /// <summary>A creature in the fight. <paramref name="Id"/> is its number in the fight (heroes first), used by every command and event;
 /// <paramref name="DefinitionId"/> names it in the catalog.</summary>
 public sealed record UnitDto(int Id, bool IsHero, string DefinitionId, string Name, int Level, Square Pos, int Hp, int MaxHp, bool Alive, bool Bloodied, int Speed, DefensesDto Defenses,
-    IReadOnlyList<string> Passives, IReadOnlyList<UnitStatusDto> Statuses, IReadOnlyList<UnitOngoingDto> Ongoing, IReadOnlyList<UnitBuffDto> Buffs, bool CounterArmed, bool ReactionSpent, int Actions = 1);
+    IReadOnlyList<string> Passives, IReadOnlyList<UnitStatusDto> Statuses, IReadOnlyList<UnitOngoingDto> Ongoing, IReadOnlyList<UnitBuffDto> Buffs, bool CounterArmed, bool ReactionSpent, int Actions = 1,
+    IReadOnlyList<UnitAttackDto>? Attacks = null);
+
+/// <summary>An attack or power of a creature as its card shows it (M5.6 follow-up): what it is, the defense it hits, its numbers and a line of text. <paramref name="Damage"/> is the hit damage (0 when it has none).</summary>
+public sealed record UnitAttackDto(string Id, string? PowerId, string Name, string Kind, string Usage, bool Basic, bool Minor, string Defense, int AttackBonus, int Damage, int? Range, int? Radius, string Text);
 
 /// <summary>A creature as the fight started (the event's copy of <see cref="UnitDto"/>).</summary>
 public sealed record UnitStartDto(int Id, bool IsHero, string DefinitionId, string Name, Square Pos, int Hp, int MaxHp);

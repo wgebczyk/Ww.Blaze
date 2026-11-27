@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
@@ -23,6 +24,8 @@ public sealed class LiveCombatView : ContentControl
         Focusable = true;
         presenter.Changed += Rebuild;
         presenter.GridChanged += () => { if (_screen is not null) _screen.GridControl.State = presenter.BuildGrid(); };
+        _unitCards = new Interaction.CardHover((id, view, wait) => presenter.CreatureCard(id, view, wait) is { } m ? new BzCreatureCard(m) : null);
+        _powerCards = new Interaction.CardHover((slot, view, wait) => presenter.PowerCard(slot, view, wait) is { } m ? new BzPowerCard(m) : null);
         _poll.Tick += (_, _) => _ = presenter.PollAsync();
         AttachedToVisualTree += (_, _) => _poll.Start();
         DetachedFromVisualTree += (_, _) => _poll.Stop();
@@ -31,9 +34,26 @@ public sealed class LiveCombatView : ContentControl
 
     public BzCombatScreen? Screen => _screen;
 
+    private readonly Interaction.CardHover _unitCards;
+    private readonly Interaction.CardHover _powerCards;
+
     private void Rebuild()
     {
+        _unitCards.Clear();
+        _powerCards.Clear();
         _screen = new BzCombatScreen(_presenter.BuildScreen(), _presenter);
+        // the creature or hero under the pointer shows its card; the power slot under it shows the power
+        var grid = _screen.GridControl;
+        grid.SquareHovered += sq =>
+        {
+            if (sq is { } s && _presenter.UnitIdAtDrawn(s.Col, s.Row) is { } id) _unitCards.Set(id, grid, new Rect(s.Col * grid.TileSize, s.Row * grid.TileSize, grid.TileSize, grid.TileSize));
+            else _unitCards.Clear();
+        };
+        _screen.TurnBar.PowerHovered += (slot, button) =>
+        {
+            if (slot is { } n) _powerCards.Set(n, button, new Rect(button.Bounds.Size));
+            else _powerCards.Clear();
+        };
         Content = _screen;
         _shell.SetRail(_presenter.BuildRail());
         _shell.SetTopBar(_presenter.BuildTopBar());

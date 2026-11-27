@@ -24,7 +24,8 @@ public class ProtocolTests
     ];
 
     private static readonly UnitDto Unit = new(0, true, "duelist", "Duelist", 5, A, 20, 40, true, true, 6, new DefensesDto(17, 15, 14, 13), ["riposte"],
-        [new UnitStatusDto("Marked", 3, false)], [new UnitOngoingDto("Fire", 5, 3)], [new UnitBuffDto("AttackBonus", 2, 1, 1)], true, false, 2);
+        [new UnitStatusDto("Marked", 3, false)], [new UnitOngoingDto("Fire", 5, 3)], [new UnitBuffDto("AttackBonus", 2, 1, 1)], true, false, 2,
+        [new UnitAttackDto("strike", "duelist.strike", "Strike", "Melee", "AtWill", true, false, "AC", 15, 12, null, null, "Melee, at-will")]);
 
     private static readonly ServerMessage[] ServerSamples =
     [

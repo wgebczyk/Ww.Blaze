@@ -174,13 +174,16 @@ public sealed class BzCreatureCard : UserControl
             foreach (var a in m.Attacks) attacks.Children.Add(AbilityRow(a));
             body.Children.Add(attacks);
 
-            var powers = new StackPanel { Spacing = 8 };
-            powers.Children.Add(CardUi.KitHeading(t.PowersTitle, t.CaptionColour == "InkSoft" ? "Rubric" : t.CaptionColour));
-            foreach (var p in m.Powers) powers.Children.Add(AbilityRow(p));
-            body.Children.Add(powers);
+            if (m.Powers.Count > 0)
+            {
+                var powers = new StackPanel { Spacing = 8 };
+                powers.Children.Add(CardUi.KitHeading(t.PowersTitle, t.CaptionColour == "InkSoft" ? "Rubric" : t.CaptionColour));
+                foreach (var p in m.Powers) powers.Children.Add(AbilityRow(p));
+                body.Children.Add(powers);
+            }
 
-            body.Children.Add(Threat(m));
-            body.Children.Add(CardUi.Text("Effects: none", 14, 18, CardUi.Res("InkSoft"), style: FontStyle.Italic));
+            if (m.Threat.Count > 0) body.Children.Add(Threat(m));
+            body.Children.Add(CardUi.Text("Effects: " + m.Effects, 14, 18, CardUi.Res("InkSoft"), style: FontStyle.Italic));
         }
 
         Content = new BzFrame
@@ -239,11 +242,12 @@ public sealed class BzCreatureCard : UserControl
 
     private static Control Threat(CreatureCardModel m)
     {
-        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*,*"), ColumnSpacing = 8 };
-        var heroes = new[] { ("B", "#a8801f"), ("I", "#2f4a7a"), ("K", "#3f6b4e"), ("O", "#8a4a12") };
-        for (var i = 0; i < 4; i++)
+        var g = new Grid { ColumnDefinitions = new ColumnDefinitions(string.Join(",", m.Threat.Select(_ => "*"))), ColumnSpacing = 8 };
+        var heroes = (m.ThreatLetters ?? ["B", "I", "K", "O"]).Select((l, i) => (l, new[] { "#a8801f", "#2f4a7a", "#3f6b4e", "#8a4a12", "#7a3a6f", "#5b3f7a" }[i % 6])).ToArray();
+        int hottest = m.Threat.Count == 0 ? -1 : Array.IndexOf(m.Threat.ToArray(), m.Threat.Max());
+        for (var i = 0; i < m.Threat.Count; i++)
         {
-            var hot = i == 1;
+            var hot = i == hottest;
             g.Children.Add(CardUi.Place(new StackPanel
             {
                 Spacing = 4, HorizontalAlignment = HorizontalAlignment.Center,
@@ -322,7 +326,7 @@ public sealed class BzPowerCard : UserControl
         body.Children.Add(new Border { BorderBrush = CardUi.Res("RuleSoft"), BorderThickness = new Thickness(0, 1, 0, 1), Padding = new Thickness(0, 4), Child = stats });
         body.Children.Add(CardUi.Text(m.Effect, 16, 22, null, wrap: true));
 
-        if (expanded)
+        if (expanded && (m.Sockets.Count > 0 || m.SocketNote.Length > 0 || m.Pricing.Length > 0))
         {
             var sockets = new StackPanel { Spacing = 6 };
             var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
@@ -349,7 +353,7 @@ public sealed class BzPowerCard : UserControl
         else
         {
             var filled = m.Sockets.Count(s => s.Filled);
-            body.Children.Add(CardUi.HoldHint(m.Wait, CardUi.Text(m.Sockets.Count > 0 ? $"{filled} of {m.Sockets.Count} sockets" : "no sockets", 13, 16, CardUi.Res("InkSoft"))));
+            body.Children.Add(CardUi.HoldHint(m.Wait, CardUi.Text(m.Sockets.Count > 0 ? $"{filled} of {m.Sockets.Count} sockets" : m.SocketNote.Length > 0 ? "no sockets" : "", 13, 16, CardUi.Res("InkSoft"))));
         }
 
         // the archetype band: 4 px of the class colour along the top edge inside the frame (Parchment kit "Cards")

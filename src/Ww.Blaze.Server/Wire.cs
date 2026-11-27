@@ -90,7 +90,13 @@ public static class Wire
         c.StatusList().Select(s => new P.UnitStatusDto(s.Status.ToString(), s.Source, s.Brief)).ToArray(),
         c.OngoingList().Select(o => new P.UnitOngoingDto(o.Kind, o.Value, o.Source)).ToArray(),
         c.BuffList().Select(b => new P.UnitBuffDto(b.Kind.ToString(), b.Value, b.Turns, b.Source)).ToArray(),
-        c.CounterArmed, c.ReactionSpent, c.Def.Actions);
+        c.CounterArmed, c.ReactionSpent, c.Def.Actions,
+        c.Def.Attacks.Select(a =>
+        {
+            var info = CatalogBuilder.Attack(a);
+            return new P.UnitAttackDto(a.Id, a.PowerId, a.Name, a.Kind.ToString(), a.Usage.ToString(), a.IsBasic, a.MinorAction, a.AttackHit.Defense.ToString(), a.AttackHit.AttackModifier,
+                a.Results.Where(r => r.Kind == Ww.Blaze.Content.ResultKind.Damage).Select(r => r.Value).FirstOrDefault(), a.Range, a.AreaRadius, info.Description);
+        }).ToArray());
 
     // ------------------------------------------------------------------ the dungeon
 
