@@ -213,10 +213,11 @@ public sealed class BzHeroSheet : UserControl
         }
         if (m.Notice is not null) powers.Children.Add(CardUi.Text(m.Notice, 14, 19, CardUi.Res("Rubric"), wrap: true));
 
-        var row3 = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*"), ColumnSpacing = 16, Margin = new Thickness(20, 16), Height = 836 - 32 };
-        row3.Children.Add(Patterns.Panel(who, double.NaN));
-        row3.Children.Add(CardUi.Place(Patterns.Panel(wears, double.NaN), 1));
-        row3.Children.Add(CardUi.Place(Patterns.Panel(powers, double.NaN), 2));
+        var row3 = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*"), ColumnSpacing = 16, Margin = new Thickness(20, 16) };
+        static Control Scroll(Control c) => new ScrollViewer { VerticalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = new Border { Padding = new Thickness(0, 0, 8, 0), Child = c } };
+        row3.Children.Add(Patterns.Panel(Scroll(who), double.NaN));
+        row3.Children.Add(CardUi.Place(Patterns.Panel(Scroll(wears), double.NaN), 1));
+        row3.Children.Add(CardUi.Place(Patterns.Panel(Scroll(powers), double.NaN), 2));
         Content = row3;
     }
 }

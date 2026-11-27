@@ -254,9 +254,12 @@ public sealed class AppShell : UserControl
         _overlayBox = null;
         if (overlay is null) return;
         // Laid out at 1600 x 836 (the whole area under the top bar) and scaled to fit, like the screens.
-        _overlayBox = new Viewbox { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.Both, Child = new Border { Width = FullHostWidth, Height = HostHeight, Child = overlay } };
+        // With the rail on screen the overlay sits beside it, like the boards' hero sheet; without it, it takes the whole width.
+        bool beside = _rail.IsVisible;
+        _overlayBox = new Viewbox { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.Both, Child = new Border { Width = beside ? HostWidth : FullHostWidth, Height = HostHeight, Child = overlay } };
         Grid.SetRow(_overlayBox, 1);
-        Grid.SetColumnSpan(_overlayBox, 2);
+        Grid.SetColumn(_overlayBox, beside ? 1 : 0);
+        Grid.SetColumnSpan(_overlayBox, beside ? 1 : 2);
         _grid.Children.Add(_overlayBox);
     }
 

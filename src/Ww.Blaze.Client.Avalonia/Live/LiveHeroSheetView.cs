@@ -55,7 +55,9 @@ public sealed class LiveHeroSheetView
 
         var body = new Grid { RowDefinitions = new RowDefinitions("44,*") };
         body.Children.Add(bar);
-        body.Children.Add(CardUi.Place(new Viewbox { Stretch = Stretch.Uniform, Child = Sheet }, 0).With(v => Grid.SetRow(v, 1)));
-        _shell.SetOverlay(new Border { Background = new SolidColorBrush(Color.Parse("#0a0705"), 0.985), Child = body });
+        body.Children.Add(Sheet);
+        Grid.SetRow(Sheet, 1);
+        // the table under the sheet is opaque, so the screen behind it does not show through
+        _shell.SetOverlay(new Border { Background = ShellRes.Brush("Table"), Child = new Panel { Children = { new LinenTable(), body } } });
     }
 }
