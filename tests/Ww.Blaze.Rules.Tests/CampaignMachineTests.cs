@@ -22,6 +22,7 @@ public class CampaignMachineTests
                 yield return CampaignMachine.LeaveTown(s);
                 yield return CampaignMachine.FinishLevelUp(s);
                 yield return CampaignMachine.FinishHeroJoins(s);
+                yield return CampaignMachine.FinishEpilogue(s);
                 break;
             case GameMode.Dungeon:
                 yield return CampaignMachine.EnterLevel(s, s.NextLevel);
@@ -30,6 +31,7 @@ public class CampaignMachineTests
             case GameMode.Combat: yield return CampaignMachine.StartFight(s); break;
             case GameMode.LevelResult: yield return CampaignMachine.EndLevel(s); break;
             case GameMode.LevelUp: yield return CampaignMachine.Continue(s, outcome); break;
+            case GameMode.Epilogue: yield return CampaignMachine.Continue(s.Mode == GameMode.LevelResult ? s with { HighestCleared = 29, Level = 30 } : s, new LevelOutcome(30, true, 0, new int[4])); break;   // the last boss
             case GameMode.HeroJoins: yield return CampaignMachine.FinishLevelUp(s, heroJoins: true); break;
             case GameMode.Town:
                 yield return CampaignMachine.EnterTown(s, 5);
@@ -116,13 +118,30 @@ public class CampaignMachineTests
             s = CampaignMachine.EndLevel(s).State;
             s = CampaignMachine.Continue(s, new LevelOutcome(level, true, 1, new int[4])).State;
             Assert.Equal(level, s.HighestCleared);
-            Assert.Equal(level < 30 ? GameMode.LevelUp : GameMode.World, s.Mode);   // a completed level levels the party up, except the last one
+            Assert.Equal(level < 30 ? GameMode.LevelUp : GameMode.Epilogue, s.Mode);   // a completed level levels the party up; the last one ends the game (M5.5)
             Assert.Equal(level < 30, s.FreeUndo is { Length: 4 } u && u.All(x => x == 3));
-            if (s.Mode == GameMode.LevelUp) s = CampaignMachine.FinishLevelUp(s).State;
+            s = (s.Mode == GameMode.LevelUp ? CampaignMachine.FinishLevelUp(s) : CampaignMachine.FinishEpilogue(s)).State;
             Assert.Equal(GameMode.World, s.Mode);
         }
         Assert.True(s.Finished);
         Assert.Equal(30, s.Loot);
+    }
+
+    [Fact]
+    public void The_journey_counts_rooms_cleared_and_Wounds_gained_and_the_last_boss_leads_to_the_epilogue()
+    {
+        var s = In(GameMode.LevelResult, highest: 6, level: 7) with { Wounds = [1, 0, 0, 0] };
+        var next = CampaignMachine.Continue(s, new LevelOutcome(7, true, 0, [1, 2, 0, 3], Rooms: 7)).State;   // 0 + 2 + 0 + 3 new Wounds
+        Assert.Equal(7, next.RoomsCleared);
+        Assert.Equal(5, next.WoundsTaken);
+
+        var last = In(GameMode.LevelResult, highest: 29, level: 30);
+        var end = CampaignMachine.Continue(last, new LevelOutcome(30, true, 0, new int[4], Rooms: 9));
+        Assert.Equal(GameMode.Epilogue, end.State.Mode);
+        Assert.Equal(GameMode.World, CampaignMachine.FinishEpilogue(end.State).State.Mode);
+        Assert.Equal(CampaignRefusal.WrongMode, CampaignMachine.FinishEpilogue(In(GameMode.World)).Refusal);
+        // a replayed last level (the game is already won) does not play the ending again
+        Assert.Equal(GameMode.World, CampaignMachine.Continue(In(GameMode.LevelResult, highest: 30, level: 30), new LevelOutcome(30, true, 0, new int[4])).State.Mode);
     }
 
     [Fact]

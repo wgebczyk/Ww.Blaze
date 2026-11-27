@@ -725,3 +725,13 @@ under the log (as on `CombatIlluminated`, which also frees the height the taller
 - **Party growth:** `Armory.Join` adds the party entry (`class:race:Ally::name`), his Wounds and free undo, and a fresh loadout at the party's level; the loadouts of the others are kept (`Armory.Ensure` no longer rebuilds all of them when one is added).
 - **Placeholders and gaps:** the story texts, scene text, level names and the joiners' names and races are placeholders (stamped on screen); the board's surge note says surges heal fully at level 1 only (from the table), not "until level 4". The balance report was not rerun. Reaching town after the boss of level 5 is not a scene yet (the world map shows). The hero card on the prologue intro shows the party's names only (no numbers).
 - **Tests:** Client.Core `PrologueEndToEndTests` (one hero to four over levels 1 to 4, wipes retried, joiners' classes), Rules (the mode table with HeroJoins), protocol round trips, client (`LiveCreateHeroTests`: the intro after recruiting, the joins screen render).
+
+## P54. M5.5 epilogue (placeholder)
+
+**Built (2026-11-27), Rules, protocol, server and client.** Board `EpilogueIlluminated` (canvas 1795781729-923f). Decision D14 (what the ending is and what comes after) stays open, so the screen is a placeholder, stamped as such.
+
+- **Flow:** completing level 30 (the first time) goes result, then the epilogue, then the world map with every dungeon cleared. There is no level-up after the last level. Replaying level 30 later does not play the ending again.
+- **Content:** the title is the last boss's name ("... falls"), the closing text is a placeholder, "Keep exploring" and "A new run" are shown as undecided (D14), and one real button leaves for the world map. A new run starts from the main menu (New game).
+- **Journey numbers from the save:** dungeons cleared, party level, rooms cleared and Wounds taken. The last two are new counters in `CampaignState` (`RoomsCleared`, `WoundsTaken`, saved with the campaign; older saves read as 0): rooms are added when a level ends, Wounds when a level adds them (a temple cure does not take them back). Saves made before M5.5 therefore show smaller numbers.
+- **Not done:** the closing text and art, the choice after the ending (D14), a credits or stats page.
+- **Tests:** Rules (counters and the mode), Client.Core `EpilogueEndToEndTests` (level 30 to the epilogue and the finished map), protocol round trips, client render test.

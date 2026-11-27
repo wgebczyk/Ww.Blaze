@@ -210,6 +210,18 @@ public static class Armory
             changes, problems, fresh);
     }
 
+    /// <summary>The ending (M5.5): the final boss, the party and the numbers of the journey kept in the campaign.</summary>
+    public static P.EpilogueSnapshot Epilogue(R.CampaignState c, PartySpec party, long seq, long replyTo)
+    {
+        var (defs, _) = DungeonSaves.Build(party, new LevelSpec(R.CampaignState.LastLevel));
+        var last = ContentIds.Dungeons[^1];
+        string boss = ContentNames.Bosses.TryGetValue(last.Id + ".final", out var b) ? b.Name : "The last boss";
+        var heroes = party.Classes.Select((_, i) => new P.EpilogueHeroDto(defs[i].Name, CatalogBuilder.Title(ClassOf(party, i)), CatalogBuilder.Title(RaceOf(party, i).Race?.Id ?? ""))).ToArray();
+        int dungeons = ContentIds.Dungeons.Count(d => d.Id != "undercroft");
+        int cleared = ContentIds.Dungeons.Count(d => d.Id != "undercroft" && c.HighestCleared >= d.LastLevel);
+        return new P.EpilogueSnapshot(seq, replyTo, boss, cleared, dungeons, PartyLevel(c), c.WoundsTaken, c.RoomsCleared, c.Loot, c.Essence, heroes);
+    }
+
     /// <summary>The hero who joins after a prologue level (M5.4): the next party entry, his Wounds and free undo, and the screen that shows him.</summary>
     public static (PartySpec Party, R.CampaignState State) Join(PartySpec party, R.CampaignState c)
     {

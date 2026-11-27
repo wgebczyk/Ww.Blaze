@@ -3,14 +3,14 @@ using Ww.Blaze.Content;
 namespace Ww.Blaze.Rules;
 
 /// <summary>The screens of the game as a server-side state machine (architecture 6.2). The hero sheet is an overlay in every mode, not a mode. LevelUp follows a completed level (M5.3).</summary>
-public enum GameMode { Menu, World, Dungeon, Combat, LevelResult, Town, Temple, PartyHall, Forge, Stash, LevelUp, HeroJoins }
+public enum GameMode { Menu, World, Dungeon, Combat, LevelResult, Town, Temple, PartyHall, Forge, Stash, LevelUp, HeroJoins, Epilogue }
 
 /// <summary>How a level ended, as the campaign needs it (from the dungeon state's figures).</summary>
 /// <param name="Completed">The boss fell. A level the party left or fell in is not completed.</param>
 /// <param name="KeptLoot">What the party keeps: all of it when completed, half otherwise (dungeon-runs.md 11.3).</param>
 /// <param name="Wounds">Each hero's Wounds after the level (the starting Wounds plus the new ones).</param>
 /// <param name="KeptEssence">The essence the party keeps, by the same rule as the loot (M4 follow-up: essence income).</param>
-public sealed record LevelOutcome(int Level, bool Completed, double KeptLoot, int[] Wounds, double KeptEssence = 0);
+public sealed record LevelOutcome(int Level, bool Completed, double KeptLoot, int[] Wounds, double KeptEssence = 0, int Rooms = 0);
 
 /// <summary>
 /// What the campaign remembers between levels (plan M4.1): how far the party has come, the money, the Wounds and the screen it is on.
@@ -24,7 +24,7 @@ public sealed record LevelOutcome(int Level, bool Completed, double KeptLoot, in
 /// <param name="Stash">The runes the player owns and has not socketed (M4.5). Null until needed.</param>
 /// <param name="FreeUndo">Per hero, the points of the last level-up that can be re-spent free in the party hall until the next level is entered (rules.md 5.2). Null or 0 when there are none; the level-up screen (M5.3) sets it.</param>
 public sealed record CampaignState(GameMode Mode, int HighestCleared, double Loot, double Essence, int[] Wounds, int Level = 0, bool VisitFeePaid = false,
-    System.Collections.Immutable.ImmutableList<Loadout>? Loadouts = null, Stash? Stash = null, int[]? FreeUndo = null)
+    System.Collections.Immutable.ImmutableList<Loadout>? Loadouts = null, Stash? Stash = null, int[]? FreeUndo = null, int RoomsCleared = 0, int WoundsTaken = 0)
 {
     public const int LastLevel = 30;
     public const int MaxWounds = 3;
@@ -73,7 +73,8 @@ public static class CampaignMachine
         [GameMode.World] = [GameMode.Menu, GameMode.Dungeon, GameMode.Town],
         [GameMode.Dungeon] = [GameMode.Combat, GameMode.LevelResult],
         [GameMode.Combat] = [GameMode.Dungeon, GameMode.LevelResult],
-        [GameMode.LevelResult] = [GameMode.World, GameMode.LevelUp],
+        [GameMode.LevelResult] = [GameMode.World, GameMode.LevelUp, GameMode.Epilogue],
+        [GameMode.Epilogue] = [GameMode.World],
         [GameMode.LevelUp] = [GameMode.World, GameMode.HeroJoins],
         [GameMode.HeroJoins] = [GameMode.World],
         [GameMode.Town] = [GameMode.World, GameMode.Menu, GameMode.Temple, GameMode.PartyHall, GameMode.Forge, GameMode.Stash],
@@ -130,7 +131,11 @@ public static class CampaignMachine
             Essence = s.Essence + outcome.KeptEssence,
             Wounds = [.. outcome.Wounds],
             HighestCleared = outcome.Completed ? Math.Max(s.HighestCleared, outcome.Level) : s.HighestCleared,
+            RoomsCleared = s.RoomsCleared + Math.Max(0, outcome.Rooms),
+            WoundsTaken = s.WoundsTaken + outcome.Wounds.Zip(s.Wounds, (now, was) => Math.Max(0, now - was)).Sum(),   // Wounds gained in the level, whatever the temple cures later
         };
+        // the last boss of the last dungeon ends the game: the epilogue, then the world map with every dungeon open
+        if (outcome.Completed && next.Finished && !s.Finished) return Go(s, GameMode.Epilogue, next, checkpoint: true);
         // a completed level levels the party up (M5.3): its 3 points are placed as the build's shape carries them and can be moved free until the next level is entered
         if (outcome.Completed && !next.Finished)
             return Go(s, GameMode.LevelUp, next with { FreeUndo = [.. next.Wounds.Select(_ => 3)] }, checkpoint: true);
@@ -140,6 +145,9 @@ public static class CampaignMachine
     /// <summary>Confirm or Decide later on the level-up screen: back to the world map. The free undo stays until the next level is entered; an upgrade pick left open is offered again after the next completed level.</summary>
     public static CampaignStep FinishLevelUp(CampaignState s, bool heroJoins = false) =>
         s.Mode == GameMode.LevelUp ? Go(s, heroJoins ? GameMode.HeroJoins : GameMode.World, s, checkpoint: true) : Refuse(s, CampaignRefusal.WrongMode);
+
+    /// <summary>Leaving the epilogue (M5.5): the world map, where every dungeon is cleared. What comes after the ending is decision D14.</summary>
+    public static CampaignStep FinishEpilogue(CampaignState s) => s.Mode == GameMode.Epilogue ? Go(s, GameMode.World, s, checkpoint: true) : Refuse(s, CampaignRefusal.WrongMode);
 
     /// <summary>The prologue's "a hero joins" screen is done (M5.4): on to the world map, where the next prologue level waits.</summary>
     public static CampaignStep FinishHeroJoins(CampaignState s) => s.Mode == GameMode.HeroJoins ? Go(s, GameMode.World, s, checkpoint: true) : Refuse(s, CampaignRefusal.WrongMode);

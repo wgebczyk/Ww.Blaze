@@ -60,6 +60,7 @@ public readonly record struct Square(int X, int Y);
 [JsonDerivedType(typeof(PickUpgradeCmd), "pickUpgrade")]
 [JsonDerivedType(typeof(LeaveLevelUpCmd), "leaveLevelUp")]
 [JsonDerivedType(typeof(WelcomeHeroCmd), "welcomeHero")]
+[JsonDerivedType(typeof(LeaveEpilogueCmd), "leaveEpilogue")]
 public abstract record ClientMessage(long Seq);
 
 /// <summary>The first message of a connection: the device token (M2.8) and the content version the client knows (the hash of its catalog).</summary>
@@ -200,6 +201,9 @@ public sealed record LeaveLevelUpCmd(long Seq) : ClientMessage(Seq);
 /// <summary>The prologue's "a hero joins" screen is read: on to the world map. Answered by CommandResult, then a WorldSnapshot.</summary>
 public sealed record WelcomeHeroCmd(long Seq) : ClientMessage(Seq);
 
+/// <summary>Leaves the epilogue for the world map (M5.5). Answered by CommandResult, then a WorldSnapshot.</summary>
+public sealed record LeaveEpilogueCmd(long Seq) : ClientMessage(Seq);
+
 /// <summary>The facts of the gate warning (M3.6): what the player is about to walk into. Answered only on the map, next to an open boss door, on a final-boss level.</summary>
 public sealed record BossWarningQuery(long Seq) : ClientMessage(Seq);
 
@@ -217,6 +221,7 @@ public sealed record BossWarningQuery(long Seq) : ClientMessage(Seq);
 [JsonDerivedType(typeof(TownSnapshot), "townSnapshot")]
 [JsonDerivedType(typeof(LevelUpSnapshot), "levelUpSnapshot")]
 [JsonDerivedType(typeof(HeroJoinsSnapshot), "heroJoinsSnapshot")]
+[JsonDerivedType(typeof(EpilogueSnapshot), "epilogueSnapshot")]
 [JsonDerivedType(typeof(CommandResult), "commandResult")]
 [JsonDerivedType(typeof(Refused), "refused")]
 [JsonDerivedType(typeof(MovePreviewReply), "movePreview")]
@@ -325,6 +330,12 @@ public sealed record LevelUpSnapshot(long Seq, long ReplyTo, int Level, IReadOnl
 /// <summary>A hero joins the party in the prologue: who he is, what he brings and which level comes next. <paramref name="PartySize"/> counts him.</summary>
 public sealed record HeroJoinsSnapshot(long Seq, long ReplyTo, int NextLevel, int PartySize, string ClassId, string ClassName, string RaceName, string AuraName, HeroNumbersDto Hero,
     IReadOnlyList<ClassPowerDto> Powers, IReadOnlyList<string> Party) : ServerMessage(Seq);
+
+// ---- the snapshot (epilogue mode, M5.5)
+
+/// <summary>The ending: the last boss, the party and the numbers of the journey. The text is a placeholder (decision D14).</summary>
+public sealed record EpilogueSnapshot(long Seq, long ReplyTo, string Boss, int DungeonsCleared, int DungeonCount, int PartyLevel, int WoundsTaken, int RoomsCleared, double Loot, double Essence,
+    IReadOnlyList<EpilogueHeroDto> Party) : ServerMessage(Seq);
 
 // ---- the snapshot (town mode, M4.3)
 

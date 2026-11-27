@@ -172,3 +172,7 @@ public sealed record LevelUpPowerDto(string Id, string Name, string Line, int So
 /// <summary><paramref name="UpgradeOpen"/>: an upgrade is earned and not yet picked. <paramref name="Gains"/> is what this level brings, in words.</summary>
 public sealed record LevelUpHeroDto(int Id, string Name, string ClassId, string ClassName, int Level, string Gains, IReadOnlyList<LevelUpStepDto> Path, int UpgradesEarned, int UpgradesPicked,
     bool UpgradeOpen, IReadOnlyList<LevelUpPowerDto> Powers, int FreeUndo);
+
+// ---- the epilogue (M5.5)
+
+public sealed record EpilogueHeroDto(string Name, string ClassName, string RaceName);

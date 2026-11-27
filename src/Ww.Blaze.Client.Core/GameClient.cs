@@ -19,7 +19,7 @@ public sealed class ServerRefusedException(Refused refusal) : Exception($"{refus
 /// complete the <see cref="RequestAsync"/> that asked. Because the server numbers every message and the socket keeps order, when a reply arrives every event
 /// sent before it is already queued: pump the player after a reply and the state is up to date.
 /// </summary>
-public enum ClientScreen { None, Dungeon, Combat, Result, World, Town, LevelUp, HeroJoins }
+public enum ClientScreen { None, Dungeon, Combat, Result, World, Town, LevelUp, HeroJoins, Epilogue }
 
 public sealed class GameClient : IAsyncDisposable
 {
@@ -58,6 +58,9 @@ public sealed class GameClient : IAsyncDisposable
 
     /// <summary>The latest hero-joins snapshot (M5.4): the prologue's new party member; null outside that screen.</summary>
     public HeroJoinsSnapshot? HeroJoins { get; private set; }
+
+    /// <summary>The latest epilogue snapshot (M5.5); null outside the epilogue.</summary>
+    public EpilogueSnapshot? Epilogue { get; private set; }
 
     /// <summary>A hero-joins snapshot arrived.</summary>
     public event Action<HeroJoinsSnapshot>? HeroJoinsChanged;
@@ -237,6 +240,11 @@ public sealed class GameClient : IAsyncDisposable
                 HeroJoinsChanged?.Invoke(hj);
                 Complete(hj.ReplyTo, hj);
                 break;
+            case EpilogueSnapshot ep:
+                Epilogue = ep;
+                SetScreen(ClientScreen.Epilogue);
+                Complete(ep.ReplyTo, ep);
+                break;
             case TownSnapshot t:
                 Town = t;
                 SetScreen(ClientScreen.Town);
@@ -246,7 +254,7 @@ public sealed class GameClient : IAsyncDisposable
             case Welcome w:
                 if (w.Mode == "menu")
                 {
-                    Dungeon = null; World = null; Town = null; LevelUp = null; HeroJoins = null;       // nothing of an earlier world is left (a new game, or a fresh player)
+                    Dungeon = null; World = null; Town = null; LevelUp = null; HeroJoins = null; Epilogue = null;       // nothing of an earlier world is left (a new game, or a fresh player)
                     SetScreen(ClientScreen.None);
                 }
                 Complete(w.ReplyTo, w);

@@ -156,6 +156,10 @@ public sealed class PlayerSession
                 OnRuneCommand(msg);
                 return;
 
+            case LeaveEpilogueCmd:
+                OnLeaveEpilogue(msg.Seq);
+                return;
+
             case PickUpgradeCmd or LeaveLevelUpCmd or WelcomeHeroCmd:
                 OnLevelUpCommand(msg);
                 return;
@@ -284,6 +288,7 @@ public sealed class PlayerSession
         R.GameMode.Stash => "stash",
         R.GameMode.LevelUp => "levelUp",
         R.GameMode.HeroJoins => "heroJoins",
+        R.GameMode.Epilogue => "epilogue",
         _ => "menu",
     };
 
@@ -306,6 +311,16 @@ public sealed class PlayerSession
         _campaign = Armory.Ensure(_campaign, _party);
         var cur = _campaign.Loadouts![q.Hero].Attributes;
         Send(new RespecPreviewReply(Next(), q.Seq, Armory.RespecPreview(_campaign, _party, q.Hero, new Ww.Blaze.Content.HeroAttributes(q.Might ?? cur.Might, q.Agility ?? cur.Agility, q.Mind ?? cur.Mind))));
+    }
+
+    private void OnLeaveEpilogue(long seq)
+    {
+        if (_campaign is not { Mode: R.GameMode.Epilogue } c) { Send(new CommandResult(Next(), seq, false, "WrongMode", Mode())); return; }
+        var step = R.CampaignMachine.FinishEpilogue(c);
+        _campaign = step.State;
+        SaveWorldMap();
+        Send(new CommandResult(Next(), seq, step.Ok, step.Ok ? null : step.Refusal.ToString()));
+        SendCurrent(seq);
     }
 
     /// <summary>The level-up screen's commands (M5.3): the upgrade pick, and leaving for the world map.</summary>
@@ -623,6 +638,7 @@ public sealed class PlayerSession
         if (_fight is not null) SendSnapshot(replyTo);
         else if (_dungeon is not null) Send(Wire.Dungeon(_dungeon, Next(), replyTo));
         else if (_campaign is { Mode: R.GameMode.World } c) Send(Wire.World(c, _party!, Next(), replyTo));
+        else if (_campaign is { Mode: R.GameMode.Epilogue } ep) Send(Armory.Epilogue(ep, _party!, Next(), replyTo));
         else if (_campaign is { Mode: R.GameMode.HeroJoins } hj) Send(Armory.HeroJoins(Armory.Ensure(hj, _party!), _party!, Next(), replyTo));
         else if (_campaign is { Mode: R.GameMode.LevelUp } lu) Send(Armory.LevelUp(Armory.Ensure(lu, _party!), _party!, Next(), replyTo));
         else if (_campaign is { Mode: R.GameMode.Town or R.GameMode.Temple or R.GameMode.PartyHall or R.GameMode.Forge or R.GameMode.Stash } t) Send(Wire.Town(t, _party!, _feePaid, Next(), replyTo));
@@ -706,7 +722,7 @@ public sealed class PlayerSession
         if (_fight is null && _dungeon is { Phase: R.DungeonPhase.Over } over && _campaign is not null)
         {
             SyncCampaign();
-            var outcome = new R.LevelOutcome(over.Config.Level, over.Result.End == R.EndState.Completed, _level?.Prologue == true ? 0 : over.KeptLoot, Enumerable.Range(0, over.PartySize).Select(over.Wounds).ToArray(), _level?.Prologue == true ? 0 : over.KeptEssence);   // the prologue has no town and no money: a wipe is a free retry
+            var outcome = new R.LevelOutcome(over.Config.Level, over.Result.End == R.EndState.Completed, _level?.Prologue == true ? 0 : over.KeptLoot, Enumerable.Range(0, over.PartySize).Select(over.Wounds).ToArray(), _level?.Prologue == true ? 0 : over.KeptEssence, over.RoomsCleared);   // the prologue has no town and no money: a wipe is a free retry
             var step = R.CampaignMachine.Continue(_campaign, outcome);
             if (!step.Ok) { Send(new Refused(Next(), seq, "CampaignRefused", step.Refusal.ToString())); return; }
             _campaign = step.State;

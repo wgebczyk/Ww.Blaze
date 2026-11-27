@@ -25,6 +25,7 @@ public sealed class LiveGameView : ContentControl
     private readonly LiveCreateHeroView _createView;
     private readonly LiveLevelUpView _levelUpView;
     private readonly LiveHeroJoinsView _joinsView;
+    private readonly LiveEpilogueView _epilogueView;
     private readonly AppShell _shell;
 
     public LiveGameView(GameClient client, AppShell shell, CombatPresenter combat, DungeonPresenter dungeon)
@@ -49,6 +50,8 @@ public sealed class LiveGameView : ContentControl
         Sheet.OpenForge = Town.OpenForgeFromSheet;
         Menu = new MenuPresenter(client) { OpenWorld = OpenWorldAsync };
         _menuView = new LiveMenuView(Menu, shell);
+        Epilogue = new EpiloguePresenter(client);
+        _epilogueView = new LiveEpilogueView(Epilogue, shell);
         Joins = new HeroJoinsPresenter(client);
         _joinsView = new LiveHeroJoinsView(Joins, shell);
         LevelUp = new LevelUpPresenter(client);
@@ -81,6 +84,8 @@ public sealed class LiveGameView : ContentControl
     public CreateHeroPresenter Create { get; }
     public LevelUpPresenter LevelUp { get; }
     public HeroJoinsPresenter Joins { get; }
+    public EpiloguePresenter Epilogue { get; }
+    public LiveEpilogueView EpilogueView => _epilogueView;
     public LiveHeroJoinsView JoinsView => _joinsView;
     public LiveLevelUpView LevelUpView => _levelUpView;
     public LiveCreateHeroView CreateView => _createView;
@@ -154,10 +159,11 @@ public sealed class LiveGameView : ContentControl
         Current = screen;
         _levelUpView.Current = enteringLevelUp;
         _joinsView.Current = screen == ClientScreen.HeroJoins;
-        _dungeon.Campaign = _dungeon.Campaign || screen is ClientScreen.World or ClientScreen.Town or ClientScreen.LevelUp or ClientScreen.HeroJoins;
+        _epilogueView.Current = screen == ClientScreen.Epilogue;
+        _dungeon.Campaign = _dungeon.Campaign || screen is ClientScreen.World or ClientScreen.Town or ClientScreen.LevelUp or ClientScreen.HeroJoins or ClientScreen.Epilogue;
         _townView.Current = screen == ClientScreen.Town;
         _worldView.Current = screen == ClientScreen.World;
-        _shell.SetRailVisible(screen is not (ClientScreen.Result or ClientScreen.World or ClientScreen.Town or ClientScreen.LevelUp or ClientScreen.HeroJoins));
+        _shell.SetRailVisible(screen is not (ClientScreen.Result or ClientScreen.World or ClientScreen.Town or ClientScreen.LevelUp or ClientScreen.HeroJoins or ClientScreen.Epilogue));
         switch (screen)
         {
             case ClientScreen.Combat:
@@ -180,6 +186,10 @@ public sealed class LiveGameView : ContentControl
                 Content = _resultView;
                 _resultView.Rebuild();
                 break;
+            case ClientScreen.Epilogue:
+                Content = _epilogueView;
+                _epilogueView.Rebuild();
+                break;
             case ClientScreen.HeroJoins:
                 Content = _joinsView;
                 _joinsView.Rebuild();
@@ -200,6 +210,7 @@ public sealed class LiveGameView : ContentControl
         else if (screen == ClientScreen.Town) _townView.Rebuild();
         else if (screen == ClientScreen.LevelUp) _levelUpView.Rebuild();
         else if (screen == ClientScreen.HeroJoins) _joinsView.Rebuild();
+        else if (screen == ClientScreen.Epilogue) _epilogueView.Rebuild();
     }
 
     /// <summary>Forwards a key to the screen that is showing: 1-6, M, E, A, Enter, Esc in a fight; W, A, S, D on the map.</summary>
