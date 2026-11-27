@@ -155,10 +155,13 @@ to the Duelist page, races.md and rules.md.
        diagonal cost and the new defaults.
     **Partly implemented 2026-11-27, no sim run (by decision):** `RulesConfig.SpeedShift` (added to every creature's speed, `--speedshift`) and
     `RangeScale` (Ranged range and Area placing distance, `--rangescale`, at least 1 square; Close and reach unchanged), both with unchanged
-    defaults (0 and 1), so play is the same until numbers are chosen; unit tests in EngagementTests. **Still to do after the other work:**
-    the diagonal cost (not built: path costs are whole numbers, so 1.5 needs doubled costs or "every second diagonal costs 2", and it touches
-    `BattleMap` move costs, `DistanceField`, the empty field's flat step and the bot's reach), the measurement 10b (speed 6 / 5 / 4 against
-    range 10 / 8 / 6), deciding the numbers and then setting the defaults (10c: also the hero sheet's speed, which still shows the race
-    speed without the shift, `rules.md` and `races.md`), and the client check 10d.
+    defaults (0 and 1), so play is the same until numbers are chosen; unit tests in EngagementTests. The diagonal cost is **built the same day**:
+    `RulesConfig.DiagonalExtra` (`--diagonalextra`, default 0) makes a diagonal step cost that much more than a straight one (whole numbers, so
+    1 means a diagonal costs 2; 1.5 is not possible). It applies to walking, power shifts and the bot's walking distances through `BattleMap`
+    (`MoveCosts`, `MoveField`, `StepCost`, `PathTo`, `DistanceField` take a `diagonal` argument); with it above 0 the empty field walks on the
+    same square graph as rooms (enemies then block it too). Ranges, reach and burst sizes stay Chebyshev; the engaged one-square step stays 1.
+    The hero sheet and the creation numbers show the speed with `SpeedShift`, and `races.md` says so. **Still to do after the other work:**
+    the measurement 10b (speed 6 / 5 / 4, range 10 / 8 / 6, diagonal 0 / 1), deciding the numbers and then setting the defaults (10c, with
+    `rules.md` and the race speeds), a possible "every second diagonal costs 2" rule if a whole extra point is too hard, and the client check 10d.
 
 Critical path: steps 2 and 3.

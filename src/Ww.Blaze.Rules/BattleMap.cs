@@ -160,7 +160,7 @@ public sealed class BattleMap
 
     /// <summary>Movement cost to every square within <paramref name="budget"/> from <paramref name="from"/> (<see cref="int.MaxValue"/> = out of reach).
     /// <paramref name="blocked"/> marks squares that cannot be entered (living enemies).</summary>
-    public int[] MoveCosts(Pos from, int budget, bool[] blocked, bool[]? stop = null, bool flat = false)
+    public int[] MoveCosts(Pos from, int budget, bool[] blocked, bool[]? stop = null, bool flat = false, int diagonal = 0)
     {
         var dist = new int[Size * Size];
         Array.Fill(dist, int.MaxValue);
@@ -177,25 +177,28 @@ public sealed class BattleMap
             for (int dy = -1; dy <= 1; dy++)
             {
                 if ((dx == 0 && dy == 0) || !CanStep(cx, cy, dx, dy, out int next) || blocked[next]) continue;
-                int nd = dist[cur] + (flat ? 1 : EnterCost(next));
+                int nd = dist[cur] + Enter(next, dx, dy, flat, diagonal);
                 if (nd <= budget && nd < dist[next]) { dist[next] = nd; queue.Enqueue(next); }
             }
         }
         return dist;
     }
 
-    /// <summary>The cost of one step from <paramref name="from"/> to the adjacent square <paramref name="to"/> (1, rubble 2), or null when the step is not allowed
+    /// <summary>The cost of entering a square by a step of (dx, dy): 1 (rubble 2), plus <paramref name="diagonal"/> for a diagonal step; a flat (engaged) step is 1.</summary>
+    private int Enter(int index, int dx, int dy, bool flat, int diagonal) => flat ? 1 : EnterCost(index) + (dx != 0 && dy != 0 ? diagonal : 0);
+
+    /// <summary>The cost of one step from <paramref name="from"/> to the adjacent square <paramref name="to"/> (1, rubble 2, a diagonal step <paramref name="diagonal"/> more), or null when the step is not allowed
     /// (not adjacent, out of the field, a wall, or cutting a wall corner on a diagonal).</summary>
-    public int? StepCost(Pos from, Pos to)
+    public int? StepCost(Pos from, Pos to, int diagonal = 0)
     {
         int dx = to.X - from.X, dy = to.Y - from.Y;
         if (Math.Abs(dx) > 1 || Math.Abs(dy) > 1 || (dx == 0 && dy == 0) || !InBounds(from.X, from.Y)) return null;
-        return CanStep(from.X, from.Y, dx, dy, out int next) ? EnterCost(next) : null;
+        return CanStep(from.X, from.Y, dx, dy, out int next) ? Enter(next, dx, dy, false, diagonal) : null;
     }
 
     /// <summary>The cost to every square within <paramref name="budget"/> of <paramref name="from"/> and, for each, the square the cheapest way came from
     /// (-1 for the start and for squares out of reach). <paramref name="blocked"/> marks squares that cannot be entered (living enemies). The same walk as <see cref="MoveCosts"/>.</summary>
-    public (int[] Cost, int[] From) MoveField(Pos from, int budget, bool[] blocked, bool[]? stop = null, bool flat = false)
+    public (int[] Cost, int[] From) MoveField(Pos from, int budget, bool[] blocked, bool[]? stop = null, bool flat = false, int diagonal = 0)
     {
         var dist = new int[Size * Size];
         var prev = new int[Size * Size];
@@ -214,7 +217,7 @@ public sealed class BattleMap
             for (int dy = -1; dy <= 1; dy++)
             {
                 if ((dx == 0 && dy == 0) || !CanStep(cx, cy, dx, dy, out int next) || blocked[next]) continue;
-                int nd = dist[cur] + (flat ? 1 : EnterCost(next));
+                int nd = dist[cur] + Enter(next, dx, dy, flat, diagonal);
                 if (nd <= budget && nd < dist[next]) { dist[next] = nd; prev[next] = cur; queue.Enqueue(next); }
             }
         }
@@ -234,7 +237,7 @@ public sealed class BattleMap
                 if (!InBounds(px, py)) continue;
                 int p = py * Size + px;
                 if (dist[p] == int.MaxValue || blocked[p] || (p != start && stop is not null && stop[p])) continue;
-                if (!CanStep(px, py, dx, dy, out int n) || n != i || dist[p] + (flat ? 1 : EnterCost(i)) != dist[i]) continue;
+                if (!CanStep(px, py, dx, dy, out int n) || n != i || dist[p] + Enter(i, dx, dy, flat, diagonal) != dist[i]) continue;
                 long cross = Math.Abs(lx * (py - sy) - ly * (px - sx));
                 int step = Math.Abs(dx) + Math.Abs(dy);
                 if (best < 0 || cross < bestCross || (cross == bestCross && step < bestStep)) { best = p; bestCross = cross; bestStep = step; }
@@ -273,9 +276,9 @@ public sealed class BattleMap
 
     /// <summary>A cheapest path from <paramref name="from"/> to <paramref name="to"/> within <paramref name="budget"/> (the squares after the start, in order), or null when
     /// there is none. <paramref name="blocked"/> marks squares that cannot be entered (living enemies).</summary>
-    public List<Pos>? PathTo(Pos from, Pos to, int budget, bool[] blocked, bool[]? stop = null, bool flat = false)
+    public List<Pos>? PathTo(Pos from, Pos to, int budget, bool[] blocked, bool[]? stop = null, bool flat = false, int diagonal = 0)
     {
-        var (cost, prev) = MoveField(from, budget, blocked, stop, flat);
+        var (cost, prev) = MoveField(from, budget, blocked, stop, flat, diagonal);
         int cur = Index(to), start = Index(from);
         if (cost[cur] == int.MaxValue) return null;
         var path = new List<Pos>();
@@ -290,7 +293,7 @@ public sealed class BattleMap
     }
 
     /// <summary>Walking cost from the nearest of <paramref name="sources"/> to every square, ignoring creatures (the bot's "how far to the enemy").</summary>
-    public int[] DistanceField(IEnumerable<Pos> sources)
+    public int[] DistanceField(IEnumerable<Pos> sources, int diagonal = 0)
     {
         var dist = new int[Size * Size];
         Array.Fill(dist, int.MaxValue);
@@ -304,7 +307,7 @@ public sealed class BattleMap
             for (int dy = -1; dy <= 1; dy++)
             {
                 if ((dx == 0 && dy == 0) || !CanStep(cx, cy, dx, dy, out int next)) continue;
-                int nd = dist[cur] + EnterCost(next);
+                int nd = dist[cur] + Enter(next, dx, dy, false, diagonal);
                 if (nd < dist[next]) { dist[next] = nd; queue.Enqueue(next); }
             }
         }

@@ -150,7 +150,7 @@ public static class Armory
         int req = Baseline.ArmorRequirement(ctx.Config, Math.Max(1, R.GearRules.ArmorTierCap(ctx)));
         int? nextUpgrade = R.HeroContext.UpgradeLevels.Where(x => x > level).Select(x => (int?)x).FirstOrDefault();
 
-        return new P.HeroSheetDto(hero, defs[hero].Name, cls, race?.Name, race?.Aura(side).Name, side == AuraSide.Ally, race?.Speed ?? Baseline.DefaultSpeed, level, hp, max, wounds,
+        return new P.HeroSheetDto(hero, defs[hero].Name, cls, race?.Name, race?.Aura(side).Name, side == AuraSide.Ally, Math.Max(0, (race?.Speed ?? Baseline.DefaultSpeed) + ctx.Config.SpeedShift), level, hp, max, wounds,
             l.Attributes.Might, l.Attributes.Agility, l.Attributes.Mind, Baseline.AttributePool(level), pair, req,
             Number(sheet.ArmorClass), Number(sheet.Fortitude), Number(sheet.Reflex), Number(sheet.Will), Number(sheet.Resist), Number(sheet.BasicBonus), Number(sheet.BasicHit),
             armor, shield, weapon, stash, powers, TargetId(target), ctx.UpgradesEarned, l.Upgrades.Count, nextUpgrade,
@@ -259,7 +259,7 @@ public static class Armory
         var (race, side) = RaceOf(party, i);
         var basic = d.Attacks.FirstOrDefault(x => x.IsBasic) ?? d.Attacks[0];
         var numbers = new P.HeroNumbersDto(d.Name, l.Attributes.Might, l.Attributes.Agility, l.Attributes.Mind, d.HitPoints, d.Defenses.ArmorClass, d.Defenses.Fortitude, d.Defenses.Reflex, d.Defenses.Will,
-            basic.AttackHit.AttackModifier, $"{basic.Kind} basic attack", d.Movement.Speed);
+            basic.AttackHit.AttackModifier, $"{basic.Kind} basic attack", Math.Max(0, d.Movement.Speed + new RulesConfig().SpeedShift));
         string cls = ClassOf(party, i);
         var powers = d.Attacks.Select(CatalogBuilder.Attack).Select(x => new P.ClassPowerDto(x.Name, x.Description)).ToArray();
         return new P.HeroJoinsSnapshot(seq, replyTo, level, party.Classes.Length, cls, CatalogBuilder.Title(cls), CatalogBuilder.Title(race?.Id ?? ""), race?.Aura(side).Name ?? "", numbers, powers, defs.Select(x => x.Name).ToArray());

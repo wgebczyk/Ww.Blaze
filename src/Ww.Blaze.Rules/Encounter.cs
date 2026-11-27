@@ -151,10 +151,10 @@ public sealed partial class Encounter
 
         // rooms: walking cost to every square within reach (walls, rubble, living enemies in the way) and the walking distance to the enemy
         int[]? costs = null, toFoe = null;
-        if (_map.HasObstacles)
+        if (GraphMoves)
         {
-            costs = _map.MoveCosts(self.Pos, reach, FoeBlocked(self), StopMask(self), flat: IsHeld(self));   // engaged: one step of any terrain
-            toFoe = _map.DistanceField(foes.Select(f => f.Pos));
+            costs = _map.MoveCosts(self.Pos, reach, FoeBlocked(self), StopMask(self), flat: IsHeld(self), diagonal: _config.DiagonalExtra);   // engaged: one step of any terrain
+            toFoe = _map.DistanceField(foes.Select(f => f.Pos), _config.DiagonalExtra);
         }
 
         for (int dx = -reach; dx <= reach; dx++)
@@ -295,9 +295,12 @@ public sealed partial class Encounter
     private IReadOnlyList<Pos> PathForEvent(Pos from, Pos to, Combatant mover)
     {
         if (from == to) return [];
-        if (_map.HasObstacles) return _map.PathTo(from, to, 99, FoeBlocked(mover), StopMask(mover), flat: from == mover.Pos && IsHeld(mover)) ?? [to];
+        if (GraphMoves) return _map.PathTo(from, to, 99, FoeBlocked(mover), StopMask(mover), flat: from == mover.Pos && IsHeld(mover), diagonal: _config.DiagonalExtra) ?? [to];
         return BattleMap.OpenPath(from, to);
     }
+
+    /// <summary>Movement is walked on the square graph (costs per step) on rooms maps, and on the empty field too when a diagonal step costs extra (roadmap step 10).</summary>
+    private bool GraphMoves => _map.HasObstacles || _config.DiagonalExtra > 0;
 
     // ---------------------------------------------------------------- positioning: shifts and Spell Mastery
 
@@ -349,7 +352,7 @@ public sealed partial class Encounter
     private List<Pos> ShiftSquares(Combatant c, int n)
     {
         var squares = new List<Pos>();
-        var costs = _map.HasObstacles ? _map.MoveCosts(c.Pos, n, FoeBlocked(c)) : null;
+        var costs = GraphMoves ? _map.MoveCosts(c.Pos, n, FoeBlocked(c), diagonal: _config.DiagonalExtra) : null;
         for (int dx = -n; dx <= n; dx++)
         for (int dy = -n; dy <= n; dy++)
         {
@@ -390,7 +393,7 @@ public sealed partial class Encounter
             return;
         }
         if (inContact) return;
-        var field = _map.HasObstacles ? _map.DistanceField(foes.Select(f => f.Pos)) : null;
+        var field = GraphMoves ? _map.DistanceField(foes.Select(f => f.Pos), _config.DiagonalExtra) : null;
         int Distance(Pos p) => field is null ? foes.Min(f => p.DistanceTo(f.Pos)) : field[_map.Index(p)];
         var best = ally.Pos;
         int bestDistance = Distance(best);
@@ -698,7 +701,7 @@ public sealed partial class Encounter
     private void ForceMove(Combatant by, Combatant target, ForcedMove fm)
     {
         var foes = target.Foes().ToArray();
-        var field = _map.HasObstacles ? _map.DistanceField(foes.Select(f => f.Pos)) : null;
+        var field = GraphMoves ? _map.DistanceField(foes.Select(f => f.Pos), _config.DiagonalExtra) : null;
         int Walk(Pos p) => field is null ? foes.Min(f => p.DistanceTo(f.Pos)) : field[_map.Index(p)];
         int Away(Pos p) => p.DistanceTo(by.Pos);
         int now = Away(target.Pos);

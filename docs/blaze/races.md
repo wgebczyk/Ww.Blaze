@@ -54,6 +54,10 @@ Names are folklore or coined; none comes from a specific game setting.
   Verdant Calm and Thornbark have level bands (the table), and Stout stays at 1 at every level. The +5 to +10 steps of rules.md 3.4 were too
   strong for these auras (Thornbark 10 won about 19 points more fights at level 10).
 - **Speed** *(tunable)*: Elf 7, Gnome 5, Dwarf 5, the rest 6. A race that is slower or faster gets no other compensation in v0.
+  The table's speeds are the race's own: the rules switch `SpeedShift` (roadmap step 10, default 0) is added to every creature's speed on top of them,
+  so with a shift of -1 an Elf walks 6 and a Dwarf 4; the hero sheet and the creation numbers show the speed with the shift. A Dwarf's Grind (speed −1) and
+  Slowed come after it. The race speeds are not changed until the numbers of step 10 are measured (more speed-5 and speed-7 heroes will matter
+  then: speed was the largest lever in 5.x).
 
 ### 3.2 Pair themes
 

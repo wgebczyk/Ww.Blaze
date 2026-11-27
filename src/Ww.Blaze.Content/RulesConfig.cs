@@ -91,6 +91,8 @@ public sealed class RulesConfig
     public int SpeedShift { get; set; }
     /// <summary>Multiplier on the range of Ranged attacks and the placing distance of Area attacks (<c>--rangescale</c>, for example 0.7 turns 10 into 7); at least 1 square. Close attacks and reach are unchanged.</summary>
     public double RangeScale { get; set; } = 1;
+    /// <summary>What a diagonal step costs more than a straight one (<c>--diagonalextra</c>; 0 = the same, 1 = a diagonal costs 2). Whole numbers only, so 1.5 is not possible. Applies to walking, shifts and the bot's walking distances; ranges and reach stay Chebyshev.</summary>
+    public int DiagonalExtra { get; set; }
 
     // ---- targeting
     /// <summary>True: an enemy of the attacker standing on the line to a single target (or to the centre of an Area attack) blocks it; allies never do. False: only walls block (<c>--noscreen</c>).</summary>

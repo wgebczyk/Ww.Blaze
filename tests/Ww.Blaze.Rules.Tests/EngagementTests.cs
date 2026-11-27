@@ -67,6 +67,34 @@ public class EngagementTests
         await Assert.That(slower.At(new Pos(6, 3))).IsNull();
     }
 
+    private static Encounter OpenFight(RulesConfig rules, int speed = 8)
+    {
+        var h = Def("hero", speed, new AttackDefinition("hit", "hit", AttackKind.Melee, AttackUsage.AtWill, new AttackHit(10, Defense.ArmorClass), [new AttackResult(ResultKind.Damage, 5)], true));
+        var layout = new FightLayout(BattleMap.FromRows(Enumerable.Repeat("........", 8).ToArray()), [new Pos(0, 0)], [new Pos(7, 7)]);
+        return Encounter.Create(1, new FightSetup([h], [Def("foe", 6)], rules, Layout: layout));
+    }
+
+    [Test]
+    public async Task A_diagonal_step_costs_extra_when_the_rule_says_so()
+    {
+        var plain = OpenFight(new RulesConfig { Engage = "none" }).PreviewMove()!;
+        var dear = OpenFight(new RulesConfig { Engage = "none", DiagonalExtra = 1 }).PreviewMove()!;
+        await Assert.That(plain.At(new Pos(4, 4))?.Cost).IsEqualTo(4);        // today: a diagonal costs 1
+        await Assert.That(dear.At(new Pos(4, 4))?.Cost).IsEqualTo(8);         // four diagonal steps of 2
+        await Assert.That(dear.At(new Pos(4, 0))?.Cost).IsEqualTo(4);         // straight steps are unchanged
+        await Assert.That(dear.At(new Pos(3, 1))?.Cost).IsEqualTo(4);         // one diagonal (2) and two straight (1 each)... cheaper than three diagonals
+        await Assert.That(dear.At(new Pos(5, 5))).IsNull();                   // 10 is more than the speed of 8
+    }
+
+    [Test]
+    public async Task A_move_is_refused_when_its_diagonal_steps_cost_more_than_the_speed()
+    {
+        var e = OpenFight(new RulesConfig { Engage = "none", DiagonalExtra = 1 });
+        await Assert.That(e.Apply(new MoveCommand([new Pos(1, 1), new Pos(2, 2), new Pos(3, 3), new Pos(4, 4), new Pos(5, 5)])).Refusal).IsEqualTo(Refusal.TooFar);
+        await Assert.That(e.Apply(new MoveCommand([new Pos(1, 1), new Pos(2, 2), new Pos(3, 3), new Pos(4, 4)])).Refusal).IsEqualTo(Refusal.None);
+        await Assert.That(e.Combatants[0].Pos).IsEqualTo(new Pos(4, 4));
+    }
+
     [Test]
     public async Task A_range_scale_shortens_ranged_and_area_attacks_only()
     {

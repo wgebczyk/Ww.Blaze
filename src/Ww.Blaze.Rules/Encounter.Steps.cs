@@ -256,16 +256,16 @@ public sealed partial class Encounter
 
         int cost = 0;
         var prev = c.Pos;
-        var foeBlocked = _map.HasObstacles ? FoeBlocked(c) : null;
+        var foeBlocked = GraphMoves ? FoeBlocked(c) : null;
         var stop = StopMask(c);
         foreach (var p in m.Path)
         {
             if (stop is not null && m.ShiftForPower is null && prev != c.Pos && stop[_map.Index(prev)]) { detail = "the move ends next to an enemy on " + prev; return Refusal.BadPath; } // engagement experiment
             if (!_map.InBounds(p.X, p.Y)) { detail = "square " + p + " is outside the field"; return Refusal.BadPath; }
             int step;
-            if (_map.HasObstacles)
+            if (GraphMoves)
             {
-                if (_map.StepCost(prev, p) is not { } sc) { detail = "no step from " + prev + " to " + p; return Refusal.BadPath; }
+                if (_map.StepCost(prev, p, _config.DiagonalExtra) is not { } sc) { detail = "no step from " + prev + " to " + p; return Refusal.BadPath; }
                 if (foeBlocked![_map.Index(p)]) { detail = "an enemy stands on " + p; return Refusal.BadPath; } // enemies cannot be passed
                 step = IsHeld(c) ? 1 : sc;      // engaged: one step of any terrain (rubble too)
             }

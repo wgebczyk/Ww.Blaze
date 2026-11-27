@@ -20,9 +20,9 @@ public sealed partial class Encounter
 
         var tiles = new List<MoveTile>();
         bool Taken(Pos q) => _all.Any(o => o != c && o.Alive && o.Pos == q);
-        if (_map.HasObstacles)
+        if (GraphMoves)
         {
-            var (cost, from) = _map.MoveField(c.Pos, budget, FoeBlocked(c), StopMask(c), flat: held);
+            var (cost, from) = _map.MoveField(c.Pos, budget, FoeBlocked(c), StopMask(c), flat: held, diagonal: _config.DiagonalExtra);
             for (int i = 0; i < cost.Length; i++)
                 if (cost[i] != int.MaxValue)
                     tiles.Add(new MoveTile(_map.At(i), cost[i], from[i] < 0 ? null : _map.At(from[i]), !Taken(_map.At(i))));
