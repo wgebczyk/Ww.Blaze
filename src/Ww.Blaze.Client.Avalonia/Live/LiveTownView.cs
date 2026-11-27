@@ -3,7 +3,7 @@ using Ww.Blaze.Client.Avalonia.Controls;
 
 namespace Ww.Blaze.Client.Avalonia.Live;
 
-/// <summary>Puts the live town square or temple on the screen (M4.3), whichever the server's snapshot names. No party rail (the boards have none).</summary>
+/// <summary>Puts the live town square or temple on the screen (M4.3), whichever the server's snapshot names. The party rail stays on the left, as on the boards.</summary>
 public sealed class LiveTownView : ContentControl
 {
     private readonly TownPresenter _presenter;
@@ -47,7 +47,8 @@ public sealed class LiveTownView : ContentControl
         }
         else if (_presenter.InTemple) { Temple = new BzTemple(_presenter.BuildTemple(), _presenter); Content = Temple; }
         else { Hub = new BzTown(_presenter.BuildHub(), _presenter); Content = Hub; }
-        _shell.SetRailVisible(false);
+        _shell.SetRail(_presenter.BuildRail());
+        _shell.SetRailVisible(true);
         _shell.SetTopBar(_presenter.BuildTopBar());
     }
 }

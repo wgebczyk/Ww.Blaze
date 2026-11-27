@@ -141,7 +141,8 @@ public sealed record ForgeDto(double Essence, IReadOnlyList<RuneDto> Stash, IRea
 /// (the final boss before it has not fallen). <paramref name="Cleared"/> counts the levels of this dungeon the party has cleared.</summary>
 public sealed record WorldDungeonDto(string Id, string Name, string Flavour, int FirstLevel, int LastLevel, string State, int Cleared);
 
-public sealed record HeroWoundsDto(int Id, string DefinitionId, string Name, int Wounds);
+/// <summary>A hero on the world map: his Wounds and his max HP with them (the party rail shows it).</summary>
+public sealed record HeroWoundsDto(int Id, string DefinitionId, string Name, int Wounds, int MaxHp = 0);
 
 /// <summary>A hero in the town: his Wounds, his max HP now and without them, and what curing him costs.</summary>
 public sealed record TownHeroDto(int Id, string DefinitionId, string Name, int Wounds, int MaxHp, int CuredMaxHp, double CureCost);

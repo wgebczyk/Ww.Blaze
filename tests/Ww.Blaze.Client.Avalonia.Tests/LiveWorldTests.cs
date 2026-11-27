@@ -108,6 +108,11 @@ public class LiveWorldTests
         var bar = g.View.World.BuildTopBar();
         Assert.Equal("World map", bar.Breadcrumb);
         Assert.Equal("Essence", bar.EssenceLabel);
+        Assert.True(g.Shell.RailVisible);                          // the party rail stays on the left (P56)
+        var rail = g.View.World.BuildRail();
+        Assert.Equal(4, rail.Heroes.Count);
+        Assert.All(rail.Heroes, h => { Assert.Equal(6, h.Level); Assert.True(h.MaxHp > 0); Assert.Equal(h.MaxHp, h.Hp); });
+        Assert.Equal("Wounds in party", rail.Footer.Label);
         Save(g.Window, "live-world.png");
     }
 

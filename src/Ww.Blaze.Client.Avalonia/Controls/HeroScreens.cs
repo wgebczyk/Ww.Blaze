@@ -151,11 +151,11 @@ public sealed class BzRespec : UserControl
         if (m.GearAlready is { } already) right.Children.Insert(3, Patterns.Detail(already));
         if (m.Notice is { } notice) right.Children.Add(CardUi.Text(notice, 13, 17, CardUi.Res("Rubric"), wrap: true));
 
-        var main = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,520"), ColumnSpacing = 16, Margin = new Thickness(20, 16) };
+        var cols = new Grid { ColumnDefinitions = new ColumnDefinitions("*,520"), ColumnSpacing = 16 };
         Nav = new BzTownNav(2, actions, 0, 1, 2, 3);
-        main.Children.Add(Nav);
-        main.Children.Add(CardUi.Place(Patterns.Panel(left, double.NaN), 1));
-        main.Children.Add(CardUi.Place(Patterns.Panel(right, double.NaN), 2));
+        cols.Children.Add(Patterns.Panel(left, double.NaN));
+        cols.Children.Add(CardUi.Place(Patterns.Panel(right, double.NaN), 1));
+        var main = BzTownNav.Frame(Nav, cols);
         if (m.Dialog is not { } d) { Content = main; return; }
 
         Control Two(string a, IEnumerable<RespecNumberModel> rows)

@@ -41,16 +41,15 @@ public interface ITownActions
     void CureAllDismissed();
 }
 
-/// <summary>The town navigation (kit pattern "town nav"): a Level 2 tile per place, the open one Current, and Leave town on the table. Only the places that are built react (<paramref name="built"/>); the
+/// <summary>The town navigation (kit pattern "town nav"): a row of Level 2 tiles across the top of the main area, one per place with the open one Current, then Hero sheets and Leave town on the table. Only the places that are built react (<paramref name="built"/>); the
 /// others stay dim until their step (M4.5 to M4.7).</summary>
 public sealed class BzTownNav : UserControl
 {
     public BzTownNav(int current, ITownActions? actions = null, params int[] built)
     {
-        Width = 276;
         var places = new[] { ("Temple", "Cure Wounds for loot", "M12 3 V21 M7 8 H17"), ("Forge", "Forge, move and break runes", "M4 8 H16 L20 4 V10 H4 Z M8 10 V16 H16 V10 M6 20 H18"),
             ("Party hall", "Hero sheets, gear, respec", "M12 4 a3 3 0 1 0 .01 0 M5 20 C5 14 19 14 19 20"), ("Stash", "Runes not in a power", "M4 9 H20 V20 H4 Z M4 9 L6 4 H18 L20 9 M10 13 H14") };
-        var list = new StackPanel { Spacing = 16 };
+        var list = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*,*,Auto,Auto"), ColumnSpacing = 12 };
         for (var i = 0; i < places.Length; i++)
         {
             var (name, voice, icon) = places[i];
@@ -62,10 +61,10 @@ public sealed class BzTownNav : UserControl
             var tile = new BzFrame
             {
                 Level = 2, State = i == current ? FrameState.Current : FrameState.Normal, Padding = new Thickness(10, 9),
-                Content = new StackPanel
+                Content = new Grid
                 {
-                    Orientation = Orientation.Horizontal, Spacing = 12,
-                    Children = { medal, new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { CardUi.Text(name, 18, 21, null, FontWeight.Bold, title: true), CardUi.Text(voice, 13, 16, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true) } } },
+                    ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 10,
+                    Children = { medal, CardUi.Place(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { CardUi.Text(name, 18, 21, null, FontWeight.Bold, title: true), CardUi.Text(voice, 13, 16, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true) } }, 1) },
                 },
             };
             if (actions is not null)
@@ -78,19 +77,29 @@ public sealed class BzTownNav : UserControl
                 }
                 else tile.Opacity = 0.55;
             }
-            list.Children.Add(tile);
+            list.Children.Add(CardUi.Place(tile, i));
             Tiles.Add(tile);
         }
-        Leave = new BzButton { Content = "Leave town", Kind = ButtonKind.Secondary, OnTable = true, HorizontalAlignment = HorizontalAlignment.Stretch };
+        Leave = new BzButton { Content = "Leave town", Kind = ButtonKind.Secondary, OnTable = true, VerticalAlignment = VerticalAlignment.Center };
         if (actions is not null) Leave.Click += (_, _) => actions.LeaveTownClicked();
         if (actions is not null)
         {
-            var sheets = new BzButton { Content = "Hero sheets", Kind = ButtonKind.Secondary, OnTable = true, HorizontalAlignment = HorizontalAlignment.Stretch };
+            var sheets = new BzButton { Content = "Hero sheets", Kind = ButtonKind.Secondary, OnTable = true, VerticalAlignment = VerticalAlignment.Center };
             sheets.Click += (_, _) => actions.HeroSheetsClicked();
-            list.Children.Add(sheets);
+            list.Children.Add(CardUi.Place(sheets, 4));
         }
-        list.Children.Add(Leave);
+        list.Children.Add(CardUi.Place(Leave, 5));
         Content = list;
+    }
+
+    /// <summary>The layout every town screen shares: the nav row on top and the body under it.</summary>
+    public static Grid Frame(BzTownNav nav, Control body)
+    {
+        var g = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), RowSpacing = 16, Margin = new Thickness(20, 16) };
+        g.Children.Add(nav);
+        Grid.SetRow(body, 1);
+        g.Children.Add(body);
+        return g;
     }
 
     public List<BzFrame> Tiles { get; } = [];
@@ -109,11 +118,8 @@ public sealed class BzTown : UserControl
             Level = 2, Padding = new Thickness(21, 17),
             Content = new StackPanel { Spacing = 14, Children = { Parts.Title("Town", 30), CardUi.Text(m.Voice, 15, 20, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true), facts, Patterns.Detail(m.Text) } },
         };
-        var main = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 24, Margin = new Thickness(20, 16) };
         Nav = new BzTownNav(-1, actions, 0, 1, 2, 3);
-        main.Children.Add(Nav);
-        main.Children.Add(CardUi.Place(panel, 1));
-        Content = main;
+        Content = BzTownNav.Frame(Nav, panel);
     }
 
     public BzTownNav Nav { get; }
@@ -144,7 +150,7 @@ public sealed class BzTemple : UserControl
                 Children = { CardUi.HeroLetter(r.Letter, r.Tint, 40), new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { CardUi.Text(r.Name, 18, 21, null, FontWeight.Bold, title: true), CardUi.Text(r.Class, 13, 16, CardUi.Res("InkSoft"), style: FontStyle.Italic) } } },
             };
             var pips = new BzPips { Total = 3, Filled = r.Wounds, Shape = PipShape.Drop, VerticalAlignment = VerticalAlignment.Center };
-            var w = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center, Children = { pips, CardUi.Text(r.WoundText, 14, 19, null, wrap: true).With(t => t.MaxWidth = 300) } };
+            var w = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center, Children = { pips, CardUi.Text(r.WoundText, 14, 19, null, wrap: true).With(t => t.MaxWidth = 170) } };
             var h = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { CardUi.Text(r.Hp, 15, 19, null, FontWeight.Bold), CardUi.Text(r.HpNote, 12, 15, CardUi.Res("InkSoft")) } };
             var p = CardUi.Text(r.Price, 18, 22, null, FontWeight.Bold).With(t => t.VerticalAlignment = VerticalAlignment.Center);
             Control action;
@@ -219,10 +225,8 @@ public sealed class BzTemple : UserControl
             },
         };
 
-        var main = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 24, Margin = new Thickness(20, 16) };
         Nav = new BzTownNav(0, actions, 0, 1, 2, 3);
-        main.Children.Add(Nav);
-        main.Children.Add(CardUi.Place(panel, 1));
+        var main = BzTownNav.Frame(Nav, panel);
 
         if (m.Dialog is not { } d) { Content = main; return; }
         var dialog = new BzFrame

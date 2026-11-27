@@ -163,7 +163,7 @@ public sealed class LiveGameView : ContentControl
         _dungeon.Campaign = _dungeon.Campaign || screen is ClientScreen.World or ClientScreen.Town or ClientScreen.LevelUp or ClientScreen.HeroJoins or ClientScreen.Epilogue;
         _townView.Current = screen == ClientScreen.Town;
         _worldView.Current = screen == ClientScreen.World;
-        _shell.SetRailVisible(screen is not (ClientScreen.Result or ClientScreen.World or ClientScreen.Town or ClientScreen.LevelUp or ClientScreen.HeroJoins or ClientScreen.Epilogue));
+        _shell.SetRailVisible(screen is not (ClientScreen.Result or ClientScreen.LevelUp or ClientScreen.HeroJoins or ClientScreen.Epilogue));
         switch (screen)
         {
             case ClientScreen.Combat:

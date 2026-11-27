@@ -3,7 +3,7 @@ using Ww.Blaze.Client.Avalonia.Controls;
 
 namespace Ww.Blaze.Client.Avalonia.Live;
 
-/// <summary>Puts the live world map on the screen (M4.2): the map and its panel under the top bar, no party rail (the board has none).</summary>
+/// <summary>Puts the live world map on the screen (M4.2): the map and its panel under the top bar, the party rail beside the map (not on the prologue).</summary>
 public sealed class LiveWorldView : ContentControl
 {
     private readonly WorldPresenter _presenter;
@@ -38,7 +38,8 @@ public sealed class LiveWorldView : ContentControl
         Prologue = null;
         Screen = new BzWorldMap(_presenter.BuildScreen(), _presenter);
         Content = Screen;
-        _shell.SetRailVisible(false);
+        _shell.SetRail(_presenter.BuildRail());
+        _shell.SetRailVisible(true);
         _shell.SetTopBar(_presenter.BuildTopBar());
     }
 }

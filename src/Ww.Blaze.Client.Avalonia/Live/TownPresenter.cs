@@ -129,6 +129,20 @@ public sealed class TownPresenter : ITownActions
         ? new TopBarModel(t.Screen switch { "temple" => "World map / Town / Temple", "partyHall" => "World map / Town / Party hall", "forge" => "World map / Town / Forge", "stash" => "World map / Town / Stash", _ => "World map / Town" }, "Loot", (int)Math.Round(t.Loot), "Essence", (int)Math.Round(t.Essence))
         : new TopBarModel("Town");
 
+    /// <summary>The party rail in town: every hero at his max HP (nothing is fought here), and a footer that follows the screen (Wounds in the temple, essence at the forge, loot elsewhere).</summary>
+    public PartyRailModel BuildRail()
+    {
+        if (Snapshot is not { } t) return new PartyRailModel(0, [], new RailFooterModel("Loot", "-"));
+        var heroes = t.Heroes.Select(h => new HeroTileModel(ShortName(h.Name), ClassOf(h.Name), t.PartyLevel, h.MaxHp, h.MaxHp, h.Wounds, [], Tints[h.Id % Tints.Length])).ToList();
+        var footer = t.Screen switch
+        {
+            "temple" => new RailFooterModel("Wounds in party", t.PartyWounds.ToString()),
+            "forge" or "stash" => new RailFooterModel("Essence", Money(t.Essence)),
+            _ => new RailFooterModel("Loot", Money(t.Loot)),
+        };
+        return new PartyRailModel(t.PartyLevel, heroes, footer);
+    }
+
     public TownHubModel BuildHub()
     {
         if (Snapshot is not { } t) return new TownHubModel("", [], "");

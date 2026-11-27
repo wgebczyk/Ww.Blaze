@@ -285,13 +285,20 @@ public sealed class BzForge : UserControl
         list.Children.Add(CardUi.Text("Forge a rune", 23, 27, null, FontWeight.Bold, title: true));
         list.Children.Add(Tabs());
         list.Children.Add(Tiers());
+        var groups = new StackPanel { Spacing = 10, Margin = new Thickness(0, 0, 8, 0) };
         foreach (var g in m.Groups)
         {
             var s = new StackPanel { Spacing = 6 };
             s.Children.Add(CardUi.Caps(g.Caption));
             foreach (var i in g.Items) s.Children.Add(Item(i));
-            list.Children.Add(s);
+            groups.Children.Add(s);
         }
+        // the heading, tabs and tiers stay put; the runes scroll under them instead of running off the window
+        var listBox = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), RowSpacing = 10 };
+        listBox.Children.Add(list);
+        var scroll = new ScrollViewer { VerticalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = groups };
+        Grid.SetRow(scroll, 1);
+        listBox.Children.Add(scroll);
 
         Forge = new BzButton { Content = m.ForgeText, Kind = ButtonKind.Primary, HorizontalAlignment = HorizontalAlignment.Stretch, IsEnabled = m.CanForge };
         if (!m.CanForge && m.WhyNot is { } why) ToolTip.SetTip(Forge, why);
@@ -316,13 +323,12 @@ public sealed class BzForge : UserControl
         if (m.Notice is { } notice) selected.Children.Add(CardUi.Text(notice, 13, 17, CardUi.Res("Rubric"), wrap: true));
         else if (!m.CanForge && m.WhyNot is { } reason) selected.Children.Add(CardUi.Text(reason, 13, 17, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true));
 
-        var row2 = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,340,*,376"), ColumnSpacing = 16, Margin = new Thickness(20, 16) };
+        var row2 = new Grid { ColumnDefinitions = new ColumnDefinitions("340,*,376"), ColumnSpacing = 16 };
         Nav = new BzTownNav(current, actions, 0, 1, 2, 3);
-        row2.Children.Add(Nav);
-        row2.Children.Add(CardUi.Place(Patterns.Panel(stash, double.NaN), 1));
-        row2.Children.Add(CardUi.Place(Patterns.Panel(list, double.NaN), 2));
-        row2.Children.Add(CardUi.Place(Patterns.Panel(selected, double.NaN, FrameState.Current), 3));
-        Content = row2;
+        row2.Children.Add(Patterns.Panel(stash, double.NaN));
+        row2.Children.Add(CardUi.Place(Patterns.Panel(listBox, double.NaN), 1));
+        row2.Children.Add(CardUi.Place(Patterns.Panel(selected, double.NaN, FrameState.Current), 2));
+        Content = BzTownNav.Frame(Nav, row2);
     }
 
     public BzTownNav? Nav { get; }
