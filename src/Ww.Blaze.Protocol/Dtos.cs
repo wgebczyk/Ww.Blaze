@@ -160,3 +160,15 @@ public sealed record ClassPowerDto(string Name, string Line);
 public sealed record ClassOptionDto(string Id, string Name, string Armor, string Primary, string Second, string Hp, string Summary, IReadOnlyList<ClassPowerDto> Powers);
 
 public sealed record HeroNumbersDto(string Name, int Might, int Agility, int Mind, int Hp, int ArmorClass, int Fortitude, int Reflex, int Will, int Attack, string AttackLabel, int Speed);
+
+// ---- level up (M5.3)
+
+/// <summary>A step of the class path. <paramref name="State"/>: "done" (reached), "now" (this level) or "later".</summary>
+public sealed record LevelUpStepDto(int Level, string Text, string State);
+
+/// <summary>A class power as the upgrade pick lists it: its sockets now, and whether it can take one more (with the reason when it cannot).</summary>
+public sealed record LevelUpPowerDto(string Id, string Name, string Line, int Sockets, bool CanUpgrade, string? Why);
+
+/// <summary><paramref name="UpgradeOpen"/>: an upgrade is earned and not yet picked. <paramref name="Gains"/> is what this level brings, in words.</summary>
+public sealed record LevelUpHeroDto(int Id, string Name, string ClassId, string ClassName, int Level, string Gains, IReadOnlyList<LevelUpStepDto> Path, int UpgradesEarned, int UpgradesPicked,
+    bool UpgradeOpen, IReadOnlyList<LevelUpPowerDto> Powers, int FreeUndo);

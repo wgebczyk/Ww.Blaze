@@ -2,8 +2,8 @@ using Ww.Blaze.Content;
 
 namespace Ww.Blaze.Rules;
 
-/// <summary>The screens of the game as a server-side state machine (architecture 6.2). The hero sheet is an overlay in every mode, not a mode. Level up and new hero join in M5.</summary>
-public enum GameMode { Menu, World, Dungeon, Combat, LevelResult, Town, Temple, PartyHall, Forge, Stash }
+/// <summary>The screens of the game as a server-side state machine (architecture 6.2). The hero sheet is an overlay in every mode, not a mode. LevelUp follows a completed level (M5.3).</summary>
+public enum GameMode { Menu, World, Dungeon, Combat, LevelResult, Town, Temple, PartyHall, Forge, Stash, LevelUp }
 
 /// <summary>How a level ended, as the campaign needs it (from the dungeon state's figures).</summary>
 /// <param name="Completed">The boss fell. A level the party left or fell in is not completed.</param>
@@ -73,7 +73,8 @@ public static class CampaignMachine
         [GameMode.World] = [GameMode.Menu, GameMode.Dungeon, GameMode.Town],
         [GameMode.Dungeon] = [GameMode.Combat, GameMode.LevelResult],
         [GameMode.Combat] = [GameMode.Dungeon, GameMode.LevelResult],
-        [GameMode.LevelResult] = [GameMode.World],
+        [GameMode.LevelResult] = [GameMode.World, GameMode.LevelUp],
+        [GameMode.LevelUp] = [GameMode.World],
         [GameMode.Town] = [GameMode.World, GameMode.Menu, GameMode.Temple, GameMode.PartyHall, GameMode.Forge, GameMode.Stash],
         [GameMode.Temple] = [GameMode.Town],
         [GameMode.PartyHall] = [GameMode.Town],
@@ -129,8 +130,14 @@ public static class CampaignMachine
             Wounds = [.. outcome.Wounds],
             HighestCleared = outcome.Completed ? Math.Max(s.HighestCleared, outcome.Level) : s.HighestCleared,
         };
+        // a completed level levels the party up (M5.3): its 3 points are placed as the build's shape carries them and can be moved free until the next level is entered
+        if (outcome.Completed && !next.Finished)
+            return Go(s, GameMode.LevelUp, next with { FreeUndo = [.. next.Wounds.Select(_ => 3)] }, checkpoint: true);
         return Go(s, GameMode.World, next, checkpoint: true);
     }
+
+    /// <summary>Confirm or Decide later on the level-up screen: back to the world map. The free undo stays until the next level is entered; an upgrade pick left open is offered again after the next completed level.</summary>
+    public static CampaignStep FinishLevelUp(CampaignState s) => s.Mode == GameMode.LevelUp ? Go(s, GameMode.World, s, checkpoint: true) : Refuse(s, CampaignRefusal.WrongMode);
 
     /// <summary>World map to the town. The visit fee is paid on arrival, as far as the party's loot reaches (a broke party must still be able to come home: the fee never blocks the way).</summary>
     public static CampaignStep EnterTown(CampaignState s, double fee)
@@ -178,11 +185,12 @@ public static class CampaignMachine
     /// </summary>
     public static CampaignStep ApplyRespec(CampaignState s, int hero, Loadout next, int moved, double price)
     {
-        if (s.Mode != GameMode.PartyHall) return Refuse(s, CampaignRefusal.WrongMode);
+        if (s.Mode is not (GameMode.PartyHall or GameMode.LevelUp)) return Refuse(s, CampaignRefusal.WrongMode);
         if (s.Loadouts is null || hero < 0 || hero >= s.Wounds.Length || hero >= s.Loadouts.Count) return Refuse(s, CampaignRefusal.UnknownHero);
         if (moved <= 0) return Refuse(s, CampaignRefusal.NothingToChange);
         bool free = s.FreeUndo is { } f && hero < f.Length && f[hero] >= moved;
         double cost = free ? 0 : price;
+        if (s.Mode == GameMode.LevelUp && !free) return Refuse(s, CampaignRefusal.CannotAfford);   // the level-up screen moves the new points only; anything more is the party hall's
         if (cost > s.Loot) return Refuse(s, CampaignRefusal.CannotAfford);
         int[]? undo = s.FreeUndo is null ? null : [.. s.FreeUndo];
         if (undo is not null && hero < undo.Length) undo[hero] = 0;

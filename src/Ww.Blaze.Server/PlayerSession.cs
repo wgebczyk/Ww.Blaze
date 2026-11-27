@@ -156,6 +156,10 @@ public sealed class PlayerSession
                 OnRuneCommand(msg);
                 return;
 
+            case PickUpgradeCmd or LeaveLevelUpCmd:
+                OnLevelUpCommand(msg);
+                return;
+
             case HeroSheetQuery q:
                 OnHeroSheet(q);
                 return;
@@ -278,6 +282,7 @@ public sealed class PlayerSession
         R.GameMode.PartyHall => "partyHall",
         R.GameMode.Forge => "forge",
         R.GameMode.Stash => "stash",
+        R.GameMode.LevelUp => "levelUp",
         _ => "menu",
     };
 
@@ -295,11 +300,34 @@ public sealed class PlayerSession
     /// <summary>The respec preview (M4.6): in the party hall only, nothing changes.</summary>
     private void OnRespecPreview(RespecPreviewQuery q)
     {
-        if (_campaign is not { Mode: R.GameMode.PartyHall } || _party is null) { Send(new Refused(Next(), q.Seq, "WrongMode", Mode())); return; }
+        if (_campaign is not { Mode: R.GameMode.PartyHall or R.GameMode.LevelUp } || _party is null) { Send(new Refused(Next(), q.Seq, "WrongMode", Mode())); return; }
         if (q.Hero < 0 || q.Hero >= _party.Classes.Length) { Send(new Refused(Next(), q.Seq, "UnknownHero")); return; }
         _campaign = Armory.Ensure(_campaign, _party);
         var cur = _campaign.Loadouts![q.Hero].Attributes;
         Send(new RespecPreviewReply(Next(), q.Seq, Armory.RespecPreview(_campaign, _party, q.Hero, new Ww.Blaze.Content.HeroAttributes(q.Might ?? cur.Might, q.Agility ?? cur.Agility, q.Mind ?? cur.Mind))));
+    }
+
+    /// <summary>The level-up screen's commands (M5.3): the upgrade pick, and leaving for the world map.</summary>
+    private void OnLevelUpCommand(ClientMessage msg)
+    {
+        if (_campaign is not { Mode: R.GameMode.LevelUp } c || _party is null) { Send(new CommandResult(Next(), msg.Seq, false, "WrongMode", Mode())); return; }
+        c = Armory.Ensure(c, _party);
+        if (msg is PickUpgradeCmd pick)
+        {
+            var change = Armory.PickUpgrade(c, _party, pick.Hero, pick.PowerId);
+            if (!change.Ok) { Send(new CommandResult(Next(), msg.Seq, false, change.Refusal)); return; }
+            _campaign = change.State;
+            SaveWorldMap();
+            Send(new CommandResult(Next(), msg.Seq, true));
+            SendCurrent(msg.Seq);
+            return;
+        }
+        var step = R.CampaignMachine.FinishLevelUp(c);
+        if (!step.Ok) { Send(new CommandResult(Next(), msg.Seq, false, step.Refusal.ToString())); return; }
+        _campaign = step.State;
+        SaveWorldMap();
+        Send(new CommandResult(Next(), msg.Seq, true));
+        SendCurrent(msg.Seq);
     }
 
     /// <summary>Socketing, unsocketing, moving and breaking runes: in the town only (powers-and-runes.md 5.3). Every change is saved.</summary>
@@ -535,7 +563,7 @@ public sealed class PlayerSession
         }
         _party = new PartySpec([Content.HeroCreation.Entry(pick)]);
         _level = new LevelSpec(1);
-        _campaign = R.CampaignState.New(1);
+        _campaign = Armory.Ensure(R.CampaignState.New(1), _party);   // the loadout keeps the attributes the hero was made with
         _feePaid = 0;
         SaveWorldMap();
         _log.LogInformation("Session {Player}: hero {Name} recruited", PlayerId, pick.Name);
@@ -579,6 +607,7 @@ public sealed class PlayerSession
         if (_fight is not null) SendSnapshot(replyTo);
         else if (_dungeon is not null) Send(Wire.Dungeon(_dungeon, Next(), replyTo));
         else if (_campaign is { Mode: R.GameMode.World } c) Send(Wire.World(c, _party!, Next(), replyTo));
+        else if (_campaign is { Mode: R.GameMode.LevelUp } lu) Send(Armory.LevelUp(Armory.Ensure(lu, _party!), _party!, Next(), replyTo));
         else if (_campaign is { Mode: R.GameMode.Town or R.GameMode.Temple or R.GameMode.PartyHall or R.GameMode.Forge or R.GameMode.Stash } t) Send(Wire.Town(t, _party!, _feePaid, Next(), replyTo));
     }
 
@@ -664,11 +693,12 @@ public sealed class PlayerSession
             var step = R.CampaignMachine.Continue(_campaign, outcome);
             if (!step.Ok) { Send(new Refused(Next(), seq, "CampaignRefused", step.Refusal.ToString())); return; }
             _campaign = step.State;
+            if (_campaign.Mode == R.GameMode.LevelUp) _campaign = Armory.Ensure(_campaign, _party!);   // the loadouts reach the new level before the screen asks
             _dungeon = null;
             _savedVersion = 0;
             SaveWorldMap();
             Send(new CommandResult(Next(), seq, true));
-            Send(Wire.World(_campaign, _party!, Next(), 0));
+            SendCurrent(0);
             return;
         }
         if (_fight is null && _dungeon is { Phase: R.DungeonPhase.Over })

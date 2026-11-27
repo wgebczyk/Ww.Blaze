@@ -57,6 +57,8 @@ public readonly record struct Square(int X, int Y);
 [JsonDerivedType(typeof(HeroOptionsQuery), "heroOptions")]
 [JsonDerivedType(typeof(HeroPreviewQuery), "heroPreview")]
 [JsonDerivedType(typeof(CreateHeroCmd), "createHero")]
+[JsonDerivedType(typeof(PickUpgradeCmd), "pickUpgrade")]
+[JsonDerivedType(typeof(LeaveLevelUpCmd), "leaveLevelUp")]
 public abstract record ClientMessage(long Seq);
 
 /// <summary>The first message of a connection: the device token (M2.8) and the content version the client knows (the hash of its catalog).</summary>
@@ -186,6 +188,14 @@ public sealed record HeroPreviewQuery(long Seq, HeroPickDto Pick) : ClientMessag
 /// <summary>Recruits the first hero of a world with no party (M5.2): the world is then on the world map at level 1. Answered by CommandResult (refusals: the pick's problem, "HasParty"), then a WorldSnapshot.</summary>
 public sealed record CreateHeroCmd(long Seq, HeroPickDto Pick) : ClientMessage(Seq);
 
+// ---- level up (M5.3). The attribute points are moved with RespecPreviewQuery and RespecCmd (free, the new points only); the snapshot is sent again after every command.
+
+/// <summary>The upgrade pick: one more socket on a class power. Answered by CommandResult, then a fresh <see cref="LevelUpSnapshot"/>.</summary>
+public sealed record PickUpgradeCmd(long Seq, int Hero, string PowerId) : ClientMessage(Seq);
+
+/// <summary>Confirm or Decide later: back to the world map. Answered by CommandResult, then a WorldSnapshot.</summary>
+public sealed record LeaveLevelUpCmd(long Seq) : ClientMessage(Seq);
+
 /// <summary>The facts of the gate warning (M3.6): what the player is about to walk into. Answered only on the map, next to an open boss door, on a final-boss level.</summary>
 public sealed record BossWarningQuery(long Seq) : ClientMessage(Seq);
 
@@ -201,6 +211,7 @@ public sealed record BossWarningQuery(long Seq) : ClientMessage(Seq);
 [JsonDerivedType(typeof(DungeonSnapshot), "dungeonSnapshot")]
 [JsonDerivedType(typeof(WorldSnapshot), "worldSnapshot")]
 [JsonDerivedType(typeof(TownSnapshot), "townSnapshot")]
+[JsonDerivedType(typeof(LevelUpSnapshot), "levelUpSnapshot")]
 [JsonDerivedType(typeof(CommandResult), "commandResult")]
 [JsonDerivedType(typeof(Refused), "refused")]
 [JsonDerivedType(typeof(MovePreviewReply), "movePreview")]
@@ -298,6 +309,11 @@ public sealed record DungeonSnapshot(long Seq, long ReplyTo, string Phase, int L
 /// </summary>
 public sealed record WorldSnapshot(long Seq, long ReplyTo, int HighestCleared, int NextLevel, bool Finished, double Loot, double Essence, IReadOnlyList<WorldDungeonDto> Dungeons,
     IReadOnlyList<HeroWoundsDto> Heroes, int Rooms, int BossDoorNeeded, int PoolOnEntry, double VisitFee, double CureCost, bool NextIsFinalBoss) : ServerMessage(Seq);
+
+// ---- the snapshot (level-up mode, M5.3)
+
+/// <summary>The party after a completed level: each hero at the level he has reached, his class path, the upgrade pick and the attribute points still free to move.</summary>
+public sealed record LevelUpSnapshot(long Seq, long ReplyTo, int Level, IReadOnlyList<LevelUpHeroDto> Heroes) : ServerMessage(Seq);
 
 // ---- the snapshot (town mode, M4.3)
 

@@ -34,10 +34,18 @@ public static class Armory
         for (int i = 0; i < party.Classes.Length; i++)
         {
             string cls = ClassOf(party, i);
-            list.Add(fresh ? R.HeroKits.Default(cls, level) : loadouts![i].Level == level ? loadouts[i] : R.HeroKits.ForLevel(loadouts[i], level));
+            list.Add(fresh ? Fresh(party, i, cls, level) : loadouts![i].Level == level ? loadouts[i] : R.HeroKits.ForLevel(loadouts[i], level));
         }
         if (!fresh && list.Zip(loadouts!, (a, b) => ReferenceEquals(a, b)).All(x => x) && c.Stash is not null) return c;
         return c with { Loadouts = [.. list], Stash = c.Stash ?? R.Stash.Empty };
+    }
+
+    /// <summary>A hero's first loadout: the default gear, and the attributes the hero was created with when the party entry carries them for this level (M5.2).</summary>
+    private static R.Loadout Fresh(PartySpec party, int hero, string cls, int level)
+    {
+        var l = R.HeroKits.Default(cls, level);
+        var parts = party.Classes[hero].Split(':', StringSplitOptions.TrimEntries);
+        return parts.Length > 3 && R.DungeonFactory.TryAttributes(parts[3], level) is { } a ? l with { Attributes = a } : l;
     }
 
     // ------------------------------------------------------------------ socket ids
@@ -198,6 +206,55 @@ public static class Armory
             l.Attributes.Might, l.Attributes.Agility, l.Attributes.Mind, proposed.Might, proposed.Agility, proposed.Mind,
             [Role(ctx, Attribute.Might), Role(ctx, Attribute.Agility), Role(ctx, Attribute.Mind)], why is null, why, moved, undo, free, price, c.Loot, price <= c.Loot,
             changes, problems, fresh);
+    }
+
+    /// <summary>The level-up screen (M5.3): every hero at the level he has reached, with the class path and the upgrade pick.</summary>
+    public static P.LevelUpSnapshot LevelUp(R.CampaignState c, PartySpec party, long seq, long replyTo)
+    {
+        int level = PartyLevel(c);
+        var (defs, _) = DungeonSaves.Build(party, new LevelSpec(level));
+        var heroes = new List<P.LevelUpHeroDto>();
+        for (int i = 0; i < party.Classes.Length; i++)
+        {
+            var l = c.Loadouts![i];
+            string cls = ClassOf(party, i);
+            var ctx = R.HeroContext.For(cls, level);
+            var arch = ctx.Archetype;
+            static string Nice(string id) => CatalogBuilder.Title(id.Split('.').Last());
+            var events = new List<(int Level, string Text)>();
+            foreach (var p in arch.DefaultPowers.Where(p => p.Id is not null && p.Level > 1)) events.Add((p.Level, Nice(p.Id!) + ", attack"));
+            events.Add((1, string.Join(", ", arch.DefaultPowers.Where(p => p.Id is not null && p.Level <= 1).Select(p => Nice(p.Id!)).Concat((arch.Passives ?? []).Where(p => p.Level <= 1).Select(p => Nice(p.Id))))));
+            foreach (var p in (arch.Passives ?? []).Where(p => p.Level > 1)) events.Add((p.Level, Nice(p.Id) + ", passive"));
+            foreach (var u in R.HeroContext.UpgradeLevels) events.Add((u, "Upgrade: +1 socket on a power"));
+            var path = events.OrderBy(e => e.Level).Select(e => new P.LevelUpStepDto(e.Level, e.Text, e.Level < level ? "done" : e.Level == level ? "now" : "later")).ToArray();
+
+            var sheet = R.HeroSheets.Compute(l, ctx);
+            bool open = l.Upgrades.Count < ctx.UpgradesEarned;
+            var powers = sheet.Powers.Select(sp =>
+            {
+                var info = ctx.Power(sp.Id)!;
+                bool full = R.Sockets.Capacity(l, info) >= R.HeroContext.MaxSockets;
+                return new P.LevelUpPowerDto(sp.Id, sp.Name, $"{sp.Usage}, {sp.Kind}", sp.Sockets, open && !full, !open ? null : full ? "Already has 6 sockets." : null);
+            }).ToArray();
+
+            var now = path.Where(s => s.State == "now").Select(s => s.Text).ToList();
+            string gains = now.Count > 0 ? $"This level brings {string.Join(" and ", now.Select(t => t.StartsWith("Upgrade") ? "an upgrade" : t))} and 3 attribute points."
+                : "This level brings 3 attribute points.";
+            int undo = c.FreeUndo is { } f && i < f.Length ? f[i] : 0;
+            heroes.Add(new P.LevelUpHeroDto(i, defs[i].Name, cls, CatalogBuilder.Title(cls), level, gains, path, ctx.UpgradesEarned, l.Upgrades.Count, open, powers, undo));
+        }
+        return new P.LevelUpSnapshot(seq, replyTo, level, heroes);
+    }
+
+    /// <summary>The level-up screen's upgrade pick (M5.3): one more socket on a class power. Only when an upgrade is earned and not yet picked, on a power that can still take a socket.</summary>
+    public static Change PickUpgrade(R.CampaignState c, PartySpec party, int hero, string powerId)
+    {
+        if (c.Mode != R.GameMode.LevelUp) return No(c, "WrongMode");
+        if (Hero(c, party, hero) is not { } h) return No(c, "UnknownHero");
+        if (h.L.Upgrades.Count >= h.Ctx.UpgradesEarned) return No(c, "NoUpgradeToPick");
+        if (h.Ctx.Power(powerId) is not { } info) return No(c, "UnknownPower");
+        if (R.Sockets.Capacity(h.L, info) >= R.HeroContext.MaxSockets) return No(c, "PowerFull");
+        return new(c with { Loadouts = c.Loadouts!.SetItem(hero, h.L with { Upgrades = h.L.Upgrades.Add(powerId) }) });
     }
 
     /// <summary>Confirms a respec: the machine checks the screen, the price and the free undo; the rules check the pool and the floor.</summary>

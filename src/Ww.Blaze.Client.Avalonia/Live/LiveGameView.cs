@@ -23,6 +23,7 @@ public sealed class LiveGameView : ContentControl
     private readonly LiveHeroSheetView _sheetView;
     private readonly LiveMenuView _menuView;
     private readonly LiveCreateHeroView _createView;
+    private readonly LiveLevelUpView _levelUpView;
     private readonly AppShell _shell;
 
     public LiveGameView(GameClient client, AppShell shell, CombatPresenter combat, DungeonPresenter dungeon)
@@ -47,6 +48,8 @@ public sealed class LiveGameView : ContentControl
         Sheet.OpenForge = Town.OpenForgeFromSheet;
         Menu = new MenuPresenter(client) { OpenWorld = OpenWorldAsync };
         _menuView = new LiveMenuView(Menu, shell);
+        LevelUp = new LevelUpPresenter(client);
+        _levelUpView = new LiveLevelUpView(LevelUp, shell);
         Create = new CreateHeroPresenter(client) { Back = () => Dispatcher.UIThread.Post(() => _ = ShowMenuAsync()), Recruited = OpenWorldAsync };
         _createView = new LiveCreateHeroView(Create, shell);
         Menu.WorldReplaced = () => { _dungeon.Campaign = false; Current = ClientScreen.None; Dispatcher.UIThread.Post(() => _ = ShowCreateHeroAsync()); };
@@ -73,6 +76,8 @@ public sealed class LiveGameView : ContentControl
     public LiveHeroSheetView SheetView => _sheetView;
     public MenuPresenter Menu { get; }
     public CreateHeroPresenter Create { get; }
+    public LevelUpPresenter LevelUp { get; }
+    public LiveLevelUpView LevelUpView => _levelUpView;
     public LiveCreateHeroView CreateView => _createView;
 
     /// <summary>Shows the new hero screen (a new game starts here, M5.2).</summary>
@@ -140,11 +145,13 @@ public sealed class LiveGameView : ContentControl
     {
         if (_menuView.Current) return;                                // the menu stays until the player says Continue
         if (screen == Current && screen != ClientScreen.Combat) { Rebuild(screen); return; }
+        bool enteringLevelUp = screen == ClientScreen.LevelUp;
         Current = screen;
-        _dungeon.Campaign = _dungeon.Campaign || screen is ClientScreen.World or ClientScreen.Town;
+        _levelUpView.Current = enteringLevelUp;
+        _dungeon.Campaign = _dungeon.Campaign || screen is ClientScreen.World or ClientScreen.Town or ClientScreen.LevelUp;
         _townView.Current = screen == ClientScreen.Town;
         _worldView.Current = screen == ClientScreen.World;
-        _shell.SetRailVisible(screen is not (ClientScreen.Result or ClientScreen.World or ClientScreen.Town));
+        _shell.SetRailVisible(screen is not (ClientScreen.Result or ClientScreen.World or ClientScreen.Town or ClientScreen.LevelUp));
         switch (screen)
         {
             case ClientScreen.Combat:
@@ -167,6 +174,11 @@ public sealed class LiveGameView : ContentControl
                 Content = _resultView;
                 _resultView.Rebuild();
                 break;
+            case ClientScreen.LevelUp:
+                Content = _levelUpView;
+                LevelUp.Reset();                                    // fresh drafts: the numbers of the first hero are asked
+                _levelUpView.Rebuild();
+                break;
         }
     }
 
@@ -176,6 +188,7 @@ public sealed class LiveGameView : ContentControl
         else if (screen == ClientScreen.Result) _resultView.Rebuild();
         else if (screen == ClientScreen.World) _worldView.Rebuild();
         else if (screen == ClientScreen.Town) _townView.Rebuild();
+        else if (screen == ClientScreen.LevelUp) _levelUpView.Rebuild();
     }
 
     /// <summary>Forwards a key to the screen that is showing: 1-6, M, E, A, Enter, Esc in a fight; W, A, S, D on the map.</summary>

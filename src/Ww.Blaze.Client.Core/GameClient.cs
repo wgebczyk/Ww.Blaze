@@ -19,7 +19,7 @@ public sealed class ServerRefusedException(Refused refusal) : Exception($"{refus
 /// complete the <see cref="RequestAsync"/> that asked. Because the server numbers every message and the socket keeps order, when a reply arrives every event
 /// sent before it is already queued: pump the player after a reply and the state is up to date.
 /// </summary>
-public enum ClientScreen { None, Dungeon, Combat, Result, World, Town }
+public enum ClientScreen { None, Dungeon, Combat, Result, World, Town, LevelUp }
 
 public sealed class GameClient : IAsyncDisposable
 {
@@ -52,6 +52,12 @@ public sealed class GameClient : IAsyncDisposable
 
     /// <summary>The latest town snapshot (M4.3): the square or the temple; null until the party has been to the town.</summary>
     public TownSnapshot? Town { get; private set; }
+
+    /// <summary>The latest level-up snapshot (M5.3); null outside the level-up screen.</summary>
+    public LevelUpSnapshot? LevelUp { get; private set; }
+
+    /// <summary>A level-up snapshot arrived (also after a reconnect and after every pick).</summary>
+    public event Action<LevelUpSnapshot>? LevelUpChanged;
 
     /// <summary>A town snapshot arrived (also after a reconnect).</summary>
     public event Action<TownSnapshot>? TownChanged;
@@ -208,9 +214,16 @@ public sealed class GameClient : IAsyncDisposable
                 break;
             case WorldSnapshot w:
                 World = w;
+                LevelUp = null;
                 SetScreen(ClientScreen.World);
                 WorldChanged?.Invoke(w);
                 Complete(w.ReplyTo, w);
+                break;
+            case LevelUpSnapshot lu:
+                LevelUp = lu;
+                SetScreen(ClientScreen.LevelUp);
+                LevelUpChanged?.Invoke(lu);
+                Complete(lu.ReplyTo, lu);
                 break;
             case TownSnapshot t:
                 Town = t;
@@ -221,7 +234,7 @@ public sealed class GameClient : IAsyncDisposable
             case Welcome w:
                 if (w.Mode == "menu")
                 {
-                    Dungeon = null; World = null; Town = null;       // nothing of an earlier world is left (a new game, or a fresh player)
+                    Dungeon = null; World = null; Town = null; LevelUp = null;       // nothing of an earlier world is left (a new game, or a fresh player)
                     SetScreen(ClientScreen.None);
                 }
                 Complete(w.ReplyTo, w);

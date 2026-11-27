@@ -44,7 +44,7 @@ public static class DungeonFactory
     }
 
     /// <summary>Attributes written "5-2-2" when they add up to the pool of the level and keep the floor; otherwise null (a created hero at a later level is balanced until M5.3).</summary>
-    private static HeroAttributes? TryAttributes(string text, int level)
+    public static HeroAttributes? TryAttributes(string text, int level)
     {
         var v = text.Split('-');
         if (v.Length != 3 || !v.All(x => int.TryParse(x, out _))) return null;

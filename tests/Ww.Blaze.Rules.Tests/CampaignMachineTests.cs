@@ -18,8 +18,9 @@ public class CampaignMachineTests
             case GameMode.Menu: yield return CampaignMachine.OpenMenu(s); break;
             case GameMode.World:
                 yield return CampaignMachine.CloseMenu(s);
-                yield return CampaignMachine.Continue(s, outcome);
+                yield return CampaignMachine.Continue(s, outcome with { Completed = false });
                 yield return CampaignMachine.LeaveTown(s);
+                yield return CampaignMachine.FinishLevelUp(s);
                 break;
             case GameMode.Dungeon:
                 yield return CampaignMachine.EnterLevel(s, s.NextLevel);
@@ -27,6 +28,7 @@ public class CampaignMachineTests
                 break;
             case GameMode.Combat: yield return CampaignMachine.StartFight(s); break;
             case GameMode.LevelResult: yield return CampaignMachine.EndLevel(s); break;
+            case GameMode.LevelUp: yield return CampaignMachine.Continue(s, outcome); break;
             case GameMode.Town:
                 yield return CampaignMachine.EnterTown(s, 5);
                 yield return CampaignMachine.CloseTownScreen(s);
@@ -112,10 +114,31 @@ public class CampaignMachineTests
             s = CampaignMachine.EndLevel(s).State;
             s = CampaignMachine.Continue(s, new LevelOutcome(level, true, 1, new int[4])).State;
             Assert.Equal(level, s.HighestCleared);
+            Assert.Equal(level < 30 ? GameMode.LevelUp : GameMode.World, s.Mode);   // a completed level levels the party up, except the last one
+            Assert.Equal(level < 30, s.FreeUndo is { Length: 4 } u && u.All(x => x == 3));
+            if (s.Mode == GameMode.LevelUp) s = CampaignMachine.FinishLevelUp(s).State;
             Assert.Equal(GameMode.World, s.Mode);
         }
         Assert.True(s.Finished);
         Assert.Equal(30, s.Loot);
+    }
+
+    [Fact]
+    public void The_level_up_screen_moves_only_the_free_points_and_only_from_its_own_mode()
+    {
+        var s = In(GameMode.LevelUp, highest: 7, level: 0) with { FreeUndo = [3, 3, 3, 3], Loadouts = [.. Enumerable.Range(0, 4).Select(_ => HeroKits.Default("wizard", 8))] };
+        var l = s.Loadouts![0];
+        var moved = l with { Attributes = new HeroAttributes(l.Attributes.Might + 1, l.Attributes.Agility, l.Attributes.Mind - 1) };
+        var free = CampaignMachine.ApplyRespec(s, 0, moved, 1, 99);
+        Assert.True(free.Ok);
+        Assert.Equal(s.Loot, free.State.Loot);
+        Assert.Equal(0, free.State.FreeUndo![0]);
+
+        var more = CampaignMachine.ApplyRespec(s with { FreeUndo = [0, 0, 0, 0] }, 0, moved, 1, 99);   // no free points left: the party hall's price is not charged here
+        Assert.Equal(CampaignRefusal.CannotAfford, more.Refusal);
+        Assert.Equal(CampaignRefusal.WrongMode, CampaignMachine.FinishLevelUp(In(GameMode.World)).Refusal);
+        Assert.Equal(GameMode.World, CampaignMachine.FinishLevelUp(s).State.Mode);
+        Assert.Equal([3, 3, 3, 3], CampaignMachine.FinishLevelUp(s).State.FreeUndo);       // the undo stays until the next level is entered
     }
 
     [Fact]

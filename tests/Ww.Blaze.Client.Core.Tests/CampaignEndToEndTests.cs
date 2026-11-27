@@ -46,6 +46,11 @@ public sealed class CampaignEndToEndTests
         var res = await new HeadlessLevelPlayer(c, new Random(seed)).PlayLevelAsync(level, "default", 10, seed, ct: TestContext.Current.CancellationToken);
         await c.FlushAsync(TestContext.Current.CancellationToken);
         Assert.Equal(0, res.Refusals);
+        if (res.End == "Completed")
+        {
+            Assert.Equal(ClientScreen.LevelUp, c.Screen);                        // a completed level levels the party up first (M5.3)
+            await Ok(c, q => new LeaveLevelUpCmd(q), "leave the level-up screen");
+        }
         Assert.Equal(ClientScreen.World, c.Screen);                              // the result leads back to the world map
         return res;
     }
