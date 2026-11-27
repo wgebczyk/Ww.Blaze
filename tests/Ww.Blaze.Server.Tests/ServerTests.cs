@@ -242,7 +242,7 @@ public sealed class ServerTests
         FightEndedEvent? ended = null;
         var snap = await c.Expect<CombatSnapshot>();
         await Assert.That(snap.Seq).IsEqualTo(last + 1); last = snap.Seq;
-        bool myTurn = snap.Actor is not null && snap.Pending is null;
+        bool myTurn = snap.Actor is not null && snap.Pending is null, waitingForReaction = false;
 
         for (int i = 0; i < 4000 && ended is null; i++)
         {
@@ -251,7 +251,9 @@ public sealed class ServerTests
             await Assert.That(m.Seq).IsEqualTo(last + 1); last = m.Seq;
             switch (m)
             {
-                case CommandResult r: await Assert.That(r.Ok).IsTrue(); break;
+                case CommandResult { Ok: false, Refusal: "ReactionPending" }: waitingForReaction = true; break;   // a monster's attack offered a reaction: it times out to decline, then the turn can end
+                case CommandResult r: await Assert.That(r.Ok).IsTrue().Because($"{r.Refusal} {r.Detail}"); break;
+                case ReactionAnsweredEvent when waitingForReaction: waitingForReaction = false; myTurn = true; break;
                 case TurnStartedEvent t when snap.Units[t.Unit].IsHero: myTurn = true; break;
                 case FightEndedEvent f: ended = f; break;
             }

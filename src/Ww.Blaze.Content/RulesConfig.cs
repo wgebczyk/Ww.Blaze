@@ -86,15 +86,15 @@ public sealed class RulesConfig
     /// <summary>Attack roll penalty for a Ranged or Area attack made next to an enemy that holds (<c>--engagepenalty</c>); 0 = none. With <c>Engage</c> none every adjacent enemy counts.</summary>
     public int EngagePenalty { get; set; } = 4;   // decided 2026-11-27 (roadmap step 9): -4; a -2 test showed no effect, -4 is not measured yet
 
-    // ---- scaled movement and range (roadmap step 10); defaults leave the rules unchanged until the numbers are measured
+    // ---- scaled movement and range (roadmap step 10); the defaults are decided (2026-11-28) but not measured yet
     /// <summary>Added to every creature's speed (<c>--speedshift</c>, for example -1 for 5 squares); a creature keeps its speed adjustments and is never below 0.</summary>
-    public int SpeedShift { get; set; }
+    public int SpeedShift { get; set; } = -1;   // decided 2026-11-28: one square slower; not measured yet (roadmap step 10b)
     /// <summary>Multiplier on the range of Ranged attacks and the placing distance of Area attacks (<c>--rangescale</c>, for example 0.7 turns 10 into 7); at least 1 square. Close attacks and reach are unchanged.</summary>
-    public double RangeScale { get; set; } = 1;
+    public double RangeScale { get; set; } = 0.7;   // decided 2026-11-28: ranges x0.7 (10 becomes 7); not measured yet (roadmap step 10b)
     /// <summary>What a diagonal step costs more than a straight one (<c>--diagonalextra</c>; 0 = the same, 1 = a diagonal costs 2, the default). Whole numbers only, so 1.5 is not possible. Applies to walking, shifts and the bot's walking distances; ranges and reach stay Chebyshev.</summary>
-    public int DiagonalExtra { get; set; } = 1;
+    public int DiagonalExtra { get; set; } = 1;   // decided 2026-11-28: a diagonal step costs 2; not measured yet (roadmap step 10b)
     /// <summary>How often the surcharge is paid: every <c>DiagonalEvery</c>-th diagonal step of a turn (<c>--diagonalevery</c>; 1 = every diagonal, 2 = every second one, the default).</summary>
-    public int DiagonalEvery { get; set; } = 2;   // decided 2026-11-28: a diagonal step costs 2; not measured yet (roadmap step 10b)
+    public int DiagonalEvery { get; set; } = 2;
 
     // ---- targeting
     /// <summary>True: an enemy of the attacker standing on the line to a single target (or to the centre of an Area attack) blocks it; allies never do. False: only walls block (<c>--noscreen</c>).</summary>

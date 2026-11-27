@@ -9,7 +9,7 @@ public class StepEngineTests
 {
     private static Encounter Fresh(int seed, int level = 5, string[]? party = null, int monsters = 2, int pool = 3, RulesConfig? rules = null, bool record = true)
     {
-        rules ??= new RulesConfig { DiagonalExtra = 0 };
+        rules ??= new RulesConfig { DiagonalExtra = 0, SpeedShift = 0, RangeScale = 1 };
         var heroes = DungeonFactory.Party(rules, level, party ?? ["fighter", "mage", "rogue", "cleric"], Distribution.Balanced).Select(b => b.Definition).ToArray();
         var foes = Enumerable.Range(0, monsters).Select(i => DungeonFactory.Monster(rules, level, i % 4)).ToArray();
         var e = Encounter.Create(seed, new FightSetup(heroes, foes, rules, null, pool > 0 ? new SurgeBudget { Left = pool } : null));
