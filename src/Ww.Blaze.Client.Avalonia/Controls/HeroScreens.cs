@@ -145,16 +145,16 @@ public sealed class BzRespec : UserControl
                 Parts.Kv(m.CostLabel, m.CostValue, total: true),
                 Patterns.Detail(m.CostDetail),
                 HeroParts.Note(m.Undo.Bold, m.Undo.Text, m.Undo.Good),
-                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0), Children = { Cancel, Confirm } },
             },
         };
+        var rightButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0), Children = { Cancel, Confirm } };
         if (m.GearAlready is { } already) right.Children.Insert(3, Patterns.Detail(already));
         if (m.Notice is { } notice) right.Children.Add(CardUi.Text(notice, 13, 17, CardUi.Res("Rubric"), wrap: true));
 
         var cols = new Grid { ColumnDefinitions = new ColumnDefinitions("*,520"), ColumnSpacing = 16 };
         Nav = new BzTownNav(2, actions, 0, 1, 2, 3);
         cols.Children.Add(Patterns.Panel(left, double.NaN));
-        cols.Children.Add(CardUi.Place(Patterns.Panel(right, double.NaN), 1));
+        cols.Children.Add(CardUi.Place(Patterns.Panel(BzTownNav.Docked(right, rightButtons), double.NaN), 1));
         var main = BzTownNav.Frame(Nav, cols);
         if (m.Dialog is not { } d) { Content = main; return; }
 

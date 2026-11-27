@@ -426,7 +426,7 @@ public class LiveDungeonTests
     // ------------------------------------------------------------------------------------------ M3.7: the level result
 
     [AvaloniaFact]
-    public async Task A_failed_level_shows_the_failed_result_in_the_danger_frame_with_one_primary_and_no_rail()
+    public async Task A_failed_level_shows_the_failed_result_in_the_danger_frame_with_one_primary_and_the_rail()
     {
         await using var server = await Start();
         await using var g = await Open(server, seed: 4);
@@ -439,7 +439,7 @@ public class LiveDungeonTests
         await g.SettleAsync();
 
         Assert.Equal(ClientScreen.Result, g.View.Current);
-        Assert.False(g.Shell.RailVisible);
+        Assert.True(g.Shell.RailVisible);                      // the board keeps the rail beside the result
         var m = g.Dungeon.BuildResult();
         Assert.Equal(ResultTone.Failed, m.Tone);
         Assert.Equal("The party fell", m.Title);

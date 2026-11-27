@@ -47,9 +47,15 @@ public sealed class BzTownNav : UserControl
 {
     public BzTownNav(int current, ITownActions? actions = null, params int[] built)
     {
-        var places = new[] { ("Temple", "Cure Wounds for loot", "M12 3 V21 M7 8 H17"), ("Forge", "Forge, move and break runes", "M4 8 H16 L20 4 V10 H4 Z M8 10 V16 H16 V10 M6 20 H18"),
-            ("Party hall", "Hero sheets, gear, respec", "M12 4 a3 3 0 1 0 .01 0 M5 20 C5 14 19 14 19 20"), ("Stash", "Runes not in a power", "M4 9 H20 V20 H4 Z M4 9 L6 4 H18 L20 9 M10 13 H14") };
-        var list = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*,*,Auto,Auto"), ColumnSpacing = 12 };
+        var places = new[]
+        {
+            ("Temple", "Cure Wounds for loot", "M12 20 C4 14 3 9 6 6.5 C9 4.5 11 6 12 8 C13 6 15 4.5 18 6.5 C21 9 20 14 12 20 Z"),
+            ("Forge", "Forge, move and break runes", "M12 3 C9 8 6 11 6 15 a6 6 0 0 0 12 0 C18 11 15 8 12 3 Z"),
+            ("Party hall", "Hero sheets, gear, respec", "M7 21 V4 M7 5 H18 L15 9 L18 13 H7"),
+            ("Stash", "Runes not in a power", "M9 4 H15 L14 7 C18 9 19 14 18 18 C17 20 7 20 6 18 C5 14 6 9 10 7 Z M12 11 V16"),
+        };
+        // four equal tiles and a tall Leave town button, as on the boards; the hero sheets open from a party rail tile
+        var list = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*,*,Auto"), ColumnSpacing = 12 };
         for (var i = 0; i < places.Length; i++)
         {
             var (name, voice, icon) = places[i];
@@ -60,10 +66,10 @@ public sealed class BzTownNav : UserControl
             };
             var tile = new BzFrame
             {
-                Level = 2, State = i == current ? FrameState.Current : FrameState.Normal, Padding = new Thickness(10, 9),
+                Level = 2, State = i == current ? FrameState.Current : FrameState.Normal, Padding = new Thickness(10, 9), VerticalAlignment = VerticalAlignment.Stretch,
                 Content = new Grid
                 {
-                    ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 10,
+                    ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 10, VerticalAlignment = VerticalAlignment.Center,
                     Children = { medal, CardUi.Place(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { CardUi.Text(name, 18, 21, null, FontWeight.Bold, title: true), CardUi.Text(voice, 13, 16, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true) } }, 1) },
                 },
             };
@@ -80,16 +86,23 @@ public sealed class BzTownNav : UserControl
             list.Children.Add(CardUi.Place(tile, i));
             Tiles.Add(tile);
         }
-        Leave = new BzButton { Content = "Leave town", Kind = ButtonKind.Secondary, OnTable = true, VerticalAlignment = VerticalAlignment.Center };
+        Leave = new BzButton { Content = "Leave town", Kind = ButtonKind.Secondary, OnTable = true, VerticalAlignment = VerticalAlignment.Stretch, Padding = new Thickness(22, 0) };
         if (actions is not null) Leave.Click += (_, _) => actions.LeaveTownClicked();
-        if (actions is not null)
-        {
-            var sheets = new BzButton { Content = "Hero sheets", Kind = ButtonKind.Secondary, OnTable = true, VerticalAlignment = VerticalAlignment.Center };
-            sheets.Click += (_, _) => actions.HeroSheetsClicked();
-            list.Children.Add(CardUi.Place(sheets, 4));
-        }
-        list.Children.Add(CardUi.Place(Leave, 5));
+        list.Children.Add(CardUi.Place(Leave, 4));
         Content = list;
+    }
+
+    public List<BzFrame> Tiles { get; } = [];
+    public BzButton Leave { get; }
+
+    /// <summary>A body with a footer docked to the bottom of its panel (the boards pin the totals and the primary button there).</summary>
+    public static Grid Docked(Control body, Control footer)
+    {
+        var g = new Grid { RowDefinitions = new RowDefinitions("*,Auto") };
+        g.Children.Add(body);
+        Grid.SetRow(footer, 1);
+        g.Children.Add(footer);
+        return g;
     }
 
     /// <summary>The layout every town screen shares: the nav row on top and the body under it.</summary>
@@ -102,8 +115,6 @@ public sealed class BzTownNav : UserControl
         return g;
     }
 
-    public List<BzFrame> Tiles { get; } = [];
-    public BzButton Leave { get; }
 }
 
 /// <summary>The town square: the navigation beside a Level 2 panel with what the party has and owes.</summary>
@@ -214,15 +225,16 @@ public sealed class BzTemple : UserControl
         var panel = new BzFrame
         {
             Level = 2, Padding = new Thickness(21, 17),
-            Content = new StackPanel
-            {
-                Spacing = 12,
-                Children =
+            Content = BzTownNav.Docked(
+                new StackPanel
                 {
-                    new StackPanel { Children = { CardUi.Text("Temple", 23, 27, null, FontWeight.Bold, title: true), CardUi.Text(m.Voice, 15, 20, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true) } },
-                    Header(), rows, foot,
-                },
-            },
+                    Spacing = 12,
+                    Children =
+                    {
+                        new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 24, Children = { CardUi.Text("Temple", 23, 27, null, FontWeight.Bold, title: true), CardUi.Place(CardUi.Text(m.Voice, 15, 20, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true).With(t => { t.HorizontalAlignment = HorizontalAlignment.Right; t.TextAlignment = TextAlignment.Right; t.VerticalAlignment = VerticalAlignment.Bottom; }), 1) } },
+                        Header(), rows,
+                    },
+                }, foot),
         };
 
         Nav = new BzTownNav(0, actions, 0, 1, 2, 3);

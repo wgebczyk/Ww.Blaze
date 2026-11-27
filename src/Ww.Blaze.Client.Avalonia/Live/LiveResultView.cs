@@ -3,7 +3,7 @@ using Ww.Blaze.Client.Avalonia.Controls;
 
 namespace Ww.Blaze.Client.Avalonia.Live;
 
-/// <summary>Puts the level result on the screen (M3.7): the result boards have the top bar over one centred panel and no party rail, so the rail is hidden while this view shows.</summary>
+/// <summary>Puts the level result on the screen (M3.7): the board keeps the party rail on the left with one centred panel beside it.</summary>
 public sealed class LiveResultView : ContentControl
 {
     private readonly DungeonPresenter _presenter;
@@ -22,7 +22,8 @@ public sealed class LiveResultView : ContentControl
     {
         _screen = new BzLevelResult(_presenter.BuildResult(), _presenter);
         Content = _screen;
-        _shell.SetRailVisible(false);
+        _shell.SetRail(_presenter.BuildRail());
+        _shell.SetRailVisible(true);
         _shell.SetTopBar(_presenter.BuildResultTopBar());
     }
 }

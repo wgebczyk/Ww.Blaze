@@ -139,7 +139,7 @@ public static class Wire
             var (name, flavour) = ContentNames.Dungeons[d.Id];
             return new P.WorldDungeonDto(d.Id, name, flavour, d.FirstLevel, d.LastLevel, state, cleared);
         }).ToArray();
-        var wounds = heroes.Select((h, i) => new P.HeroWoundsDto(i, h.Id, h.Name, c.Wounds[i], R.DungeonRun.MaxHp(cfg, h.HitPoints, c.Wounds[i]))).ToArray();
+        var wounds = heroes.Select((h, i) => new P.HeroWoundsDto(i, h.Id, h.Name, c.Wounds[i], R.DungeonRun.MaxHp(cfg, h.HitPoints, c.Wounds[i]), Armory.ClassOf(party, i))).ToArray();
         return new P.WorldSnapshot(seq, replyTo, c.HighestCleared, c.Finished ? 0 : c.NextLevel, c.Finished, c.Loot, c.Essence, dungeons, wounds, cfg.Rooms, cfg.BossDoorAfter,
             R.DungeonRun.PoolSize(cfg, heroes.Length), R.CampaignMachine.VisitFee(next), R.DungeonRun.CureCost(cfg, c.TotalWounds), !c.Finished && cfg.FinalBoss);
     }
@@ -150,7 +150,7 @@ public static class Wire
         int next = c.Finished ? R.CampaignState.LastLevel : c.NextLevel;
         var (heroes, cfg) = DungeonSaves.Build(party, new LevelSpec(next, FinalBoss: ContentIds.HasFinalBoss(next)));
         double price = R.CampaignMachine.CureFee(next, cfg.WoundCureFactor);
-        var rows = heroes.Select((h, i) => new P.TownHeroDto(i, h.Id, h.Name, c.Wounds[i], R.DungeonRun.MaxHp(cfg, h.HitPoints, c.Wounds[i]), h.HitPoints, price * c.Wounds[i])).ToArray();
+        var rows = heroes.Select((h, i) => new P.TownHeroDto(i, h.Id, h.Name, c.Wounds[i], R.DungeonRun.MaxHp(cfg, h.HitPoints, c.Wounds[i]), h.HitPoints, price * c.Wounds[i], Armory.ClassOf(party, i))).ToArray();
         string screen = c.Mode switch { R.GameMode.Temple => "temple", R.GameMode.PartyHall => "partyHall", R.GameMode.Forge => "forge", R.GameMode.Stash => "stash", _ => "town" };
         return new P.TownSnapshot(seq, replyTo, screen, c.Loot, c.Essence, R.CampaignMachine.VisitFee(next, cfg.VisitFeeFactor), feePaid, price, next, rows, c.TotalWounds, price * c.TotalWounds,
             cfg.WoundCap, (int)Math.Round(cfg.WoundPenalty * 100), R.CampaignMachine.RespecFee(next));

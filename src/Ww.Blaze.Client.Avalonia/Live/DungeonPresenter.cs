@@ -275,7 +275,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
     {
         if (Snapshot is not { } s) return new PartyRailModel(_level, [], new RailFooterModel("Surge pool", "-"));
         var heroes = s.Heroes.Select(h => new HeroTileModel(ShortName(h.Name), ClassOf(h.Name), s.Level, h.Hp, h.MaxHp, h.Wounds, [], Tints[h.Id % Tints.Length])).ToList();
-        string pool = s.FreeSurges > 0 ? $"{s.Pool} + {s.FreeSurges} free" : $"{s.Pool}";
+        string pool = s.Phase == "result" ? $"{s.Pool} of {s.PoolMax}" : s.FreeSurges > 0 ? $"{s.Pool} + {s.FreeSurges} free" : $"{s.Pool}";
         return new PartyRailModel(s.Level, heroes, new RailFooterModel("Surge pool", pool));
     }
 

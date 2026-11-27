@@ -142,10 +142,10 @@ public sealed record ForgeDto(double Essence, IReadOnlyList<RuneDto> Stash, IRea
 public sealed record WorldDungeonDto(string Id, string Name, string Flavour, int FirstLevel, int LastLevel, string State, int Cleared);
 
 /// <summary>A hero on the world map: his Wounds and his max HP with them (the party rail shows it).</summary>
-public sealed record HeroWoundsDto(int Id, string DefinitionId, string Name, int Wounds, int MaxHp = 0);
+public sealed record HeroWoundsDto(int Id, string DefinitionId, string Name, int Wounds, int MaxHp = 0, string ClassId = "");
 
 /// <summary>A hero in the town: his Wounds, his max HP now and without them, and what curing him costs.</summary>
-public sealed record TownHeroDto(int Id, string DefinitionId, string Name, int Wounds, int MaxHp, int CuredMaxHp, double CureCost);
+public sealed record TownHeroDto(int Id, string DefinitionId, string Name, int Wounds, int MaxHp, int CuredMaxHp, double CureCost, string ClassId = "");
 
 // ---- hero creation (M5.2). Attributes are named "Might", "Agility", "Mind"; the aura side "Ally" or "Enemy".
 

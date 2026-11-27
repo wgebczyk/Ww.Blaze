@@ -320,12 +320,20 @@ public sealed class AppShell : UserControl
         DrawRail();
     }
 
+    /// <summary>What a rail tile does when no sheet has taken the rail over (the town and the world map open the hero sheet).</summary>
+    public Action<int>? DefaultRailPick
+    {
+        get => _defaultRailPick;
+        set { _defaultRailPick = value; DrawRail(); }
+    }
+    private Action<int>? _defaultRailPick;
+
     private void DrawRail()
     {
         _grid.Children.Remove(_rail);
         bool visible = _rail.IsVisible;
         var model = _railSelected < 0 ? _railModel : _railModel with { Heroes = [.. _railModel.Heroes.Select((h, i) => h with { IsActive = i == _railSelected })] };
-        _rail = new BzPartyRail(model, _railPick) { IsVisible = visible };
+        _rail = new BzPartyRail(model, _railPick ?? _defaultRailPick) { IsVisible = visible };
         Grid.SetRow(_rail, 1);
         _grid.Children.Add(_rail);
     }
