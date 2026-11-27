@@ -120,7 +120,7 @@ public sealed class WorldPresenter : IWorldActions, IPrologueActions
     {
         if (Snapshot is not { } w) return new PartyRailModel(0, [], new RailFooterModel("Wounds in party", "-"));
         int level = w.Finished ? Math.Max(1, w.HighestCleared) : w.NextLevel;
-        var heroes = w.Heroes.Select(h => new HeroTileModel(CombatPresenter.DisplayName(h.Name).Split(' ').Last(), ClassName(h.Name), level, h.MaxHp, h.MaxHp, h.Wounds, [], Tints[h.Id % Tints.Length])).ToList();
+        var heroes = w.Heroes.Select(h => new HeroTileModel(CombatPresenter.DisplayName(h.Name).Split(' ').Last(), h.ClassId.Length > 0 ? char.ToUpperInvariant(h.ClassId[0]) + h.ClassId[1..] : ClassName(h.Name), level, h.MaxHp, h.MaxHp, h.Wounds, [], Tints[h.Id % Tints.Length])).ToList();
         return new PartyRailModel(level, heroes, new RailFooterModel("Wounds in party", w.Heroes.Sum(h => h.Wounds).ToString()));
     }
 

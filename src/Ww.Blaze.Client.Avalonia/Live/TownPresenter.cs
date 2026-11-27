@@ -133,7 +133,7 @@ public sealed class TownPresenter : ITownActions
     public PartyRailModel BuildRail()
     {
         if (Snapshot is not { } t) return new PartyRailModel(0, [], new RailFooterModel("Loot", "-"));
-        var heroes = t.Heroes.Select(h => new HeroTileModel(ShortName(h.Name), ClassOf(h.Name), t.PartyLevel, h.MaxHp, h.MaxHp, h.Wounds, [], Tints[h.Id % Tints.Length])).ToList();
+        var heroes = t.Heroes.Select(h => new HeroTileModel(ShortName(h.Name), h.ClassId.Length > 0 ? char.ToUpperInvariant(h.ClassId[0]) + h.ClassId[1..] : ClassOf(h.Name), t.PartyLevel, h.MaxHp, h.MaxHp, h.Wounds, [], Tints[h.Id % Tints.Length])).ToList();
         var footer = t.Screen switch
         {
             "temple" => new RailFooterModel("Wounds in party", t.PartyWounds.ToString()),
