@@ -40,7 +40,7 @@ public sealed class BzMainMenu : UserControl
     {
         BzButton Button(string text, ButtonKind kind, Action? click, bool enabled = true)
         {
-            var b = new BzButton { Content = text, Kind = kind, HorizontalAlignment = HorizontalAlignment.Stretch, IsEnabled = enabled && !m.Busy };
+            var b = new BzButton { Content = text, Kind = kind, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = text is "Options" or "Quit" ? HorizontalAlignment.Center : HorizontalAlignment.Left, IsEnabled = enabled && !m.Busy };   // the kit left-aligns the two big buttons
             if (click is not null) b.Click += (_, _) => click();
             return b;
         }

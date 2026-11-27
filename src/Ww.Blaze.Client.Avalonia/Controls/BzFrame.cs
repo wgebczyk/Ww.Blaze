@@ -106,6 +106,8 @@ public class BzFrame : ContentControl
             shadow = new BoxShadows(new BoxShadow { Blur = level == 1 ? 8 : level == 2 ? 12 : 14, Color = Color.FromArgb(0x8c, 0xc9, 0x96, 0x28) });
         else if (level == 3)
             shadow = new BoxShadows(new BoxShadow { OffsetY = 18, Blur = 40, Color = Color.FromArgb(0x80, 0, 0, 0) });
+        else if (level == 2)
+            shadow = new BoxShadows(new BoxShadow { OffsetY = 4, Blur = 14, Color = Color.FromArgb(0x47, 70, 45, 20) });   // the kit's .f2 drop shadow: warm, soft
         ctx.DrawRectangle(Brushes.Transparent, null, box, 0, 0, shadow);
         // Paper sits inside the innermost gap only: a level 2 frame's gap between its two rules is the table showing through
         // (kit CSS: .f2 has no background, .in has), a level 3's inner gap is paper (.mid). Level 1 is paper throughout.

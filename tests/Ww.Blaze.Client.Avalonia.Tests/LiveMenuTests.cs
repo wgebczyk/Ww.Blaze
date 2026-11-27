@@ -120,7 +120,7 @@ public class LiveMenuTests
         await g.View.ShowMenuAsync();                               // the top bar's Menu button
         await g.SettleAsync();
         Assert.True(g.View.MenuOpen);
-        Assert.Equal("Menu", g.View.Menu.BuildTopBar().Breadcrumb);
+        Assert.Equal("Main menu", g.View.Menu.BuildTopBar().Breadcrumb);
     }
 
     [AvaloniaFact]

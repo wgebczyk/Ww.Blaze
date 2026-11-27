@@ -161,6 +161,6 @@ public sealed class LevelUpPresenter : ILevelUpActions
     }
 
     public TopBarModel BuildTopBar() => _client.World is { } w
-        ? new TopBarModel("Level up", "Loot", (int)Math.Round(w.Loot), "Essence", (int)Math.Round(w.Essence))
-        : new TopBarModel("Level up");
+        ? new TopBarModel("Level cleared / Level up", "Loot", (int)Math.Round(w.Loot), "Essence", (int)Math.Round(w.Essence))
+        : new TopBarModel("Level cleared / Level up");
 }

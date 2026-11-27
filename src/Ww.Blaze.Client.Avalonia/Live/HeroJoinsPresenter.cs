@@ -57,7 +57,7 @@ public sealed class HeroJoinsPresenter : IHeroJoinsActions
 
     public HeroJoinsModel? BuildModel() => _client.HeroJoins is { } s ? new HeroJoinsModel(s, Notice, _running > 0) : null;
 
-    public TopBarModel BuildTopBar() => new("Prologue");
+    public TopBarModel BuildTopBar() => new("Prologue / A hero joins");
 }
 
 /// <summary>Puts the live "a hero joins" screen on the screen (M5.4): no party rail.</summary>

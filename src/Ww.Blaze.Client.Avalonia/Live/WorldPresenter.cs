@@ -109,9 +109,9 @@ public sealed class WorldPresenter : IWorldActions, IPrologueActions
             [.. w.Heroes.Select(h => CombatPresenter.DisplayName(h.Name).Split(' ').Last())], $"Begin level {level}", _running == 0, Notice);
     }
 
-    public TopBarModel BuildTopBar() => IsPrologue ? new TopBarModel("Prologue") : Snapshot is { } w
-        ? new TopBarModel("World", "Loot", (int)Math.Round(w.Loot), "Essence", (int)Math.Round(w.Essence))
-        : new TopBarModel("World");
+    public TopBarModel BuildTopBar() => IsPrologue ? new TopBarModel($"Prologue / Level {Snapshot!.NextLevel} of 5") : Snapshot is { } w
+        ? new TopBarModel("World map", "Loot", (int)Math.Round(w.Loot), "Essence", (int)Math.Round(w.Essence))
+        : new TopBarModel("World map");
 
     public WorldScreenModel BuildScreen()
     {

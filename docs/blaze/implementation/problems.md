@@ -755,3 +755,21 @@ under the log (as on `CombatIlluminated`, which also frees the height the taller
 - The combat log shows the current round only; the board fades earlier rounds above it.
 
 **Not compared:** the combat grid's tiles and tokens against a standalone board (only the Combat screen), the creature card tiers and strips beyond the Cards board, hover states, and the screens outside Combat and Dungeon (they were built from the older boards; the Screen boards of the Parchment kit may differ in detail and should be compared next).
+
+## P56. The other screens against the Parchment kit
+
+**Compared (2026-11-27)** at half size, board next to the app's render: Main menu, Prologue, New hero, World map, Town (Temple, Forge, Party hall), Hero sheet, Level result, Level up. **Not compared:** Hero joins, Epilogue, Cure all, Respec preview, Level failed, Gate boss, Combat final boss (the app's versions were built from the older boards and should be checked next).
+
+**Fixed now**
+- Level 2 frames get the kit's soft warm drop shadow (`.f2`: 0 4 14 rgba(70,45,20,.28)); without it every panel looked flat next to the boards.
+- Top bar breadcrumbs follow the boards: "Main menu", "World map", "World map / Town / Temple" (and the other town screens), "Prologue / Level N of 5", "Prologue / A hero joins", "Level cleared / Level up", "After the last boss".
+- Main menu: the two big buttons are left-aligned.
+
+**Structural differences, not done (each is a rebuild of a screen's layout, so it needs your go-ahead)**
+1. **Party rail on the map and town screens.** On the boards the rail stays on the left in World, every Town screen, Level result, Hero sheet and Respec, with a mode footer ("Wounds in party 3", "Loot 1,186", "Essence 86"). The app hides it there (the older boards had none). Showing it needs a rail model for those modes: the world and town snapshots carry Wounds and max HP but not each hero's class and level, so the server would send them.
+2. **Town navigation.** The boards put Temple, Forge, Party hall, Stash and Leave town as a row of tiles across the top of the main area; the app has a vertical column on the left.
+3. **Hero sheet.** The board is three book-like Level 3 panels (who, equipment and stash, powers) inside the normal shell with a "Close sheet" button; the app's overlay is flatter and uses its own tabs.
+4. **Step screens (New hero, Level up, Prologue).** The boards run the panels almost edge to edge (about 10 px margins) with a "Cancel" button in the top bar; the app's panels are narrower with 20 px margins and the buttons sit in a bottom bar. New hero's bar shows a portrait before the name.
+5. **Level result.** The board's frame is gilt for "cleared" and the rail stays visible; the app's frame and rail differ. The sandbox breadcrumb ("Sandbox / Level 3 / Fight") is development only.
+6. **Top bar.** The boards add a Journal button (decision D15 keeps it out until defined) and a hamburger icon on Menu; the loot and essence counters use small icons the app draws differently.
+7. **Main menu.** The board's Continue button carries the world name on its right edge, and Wounds on the world card are rubric.

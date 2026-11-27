@@ -140,5 +140,5 @@ public sealed class MenuPresenter : IMainMenuActions
             connection, connected, note, Notice, ConfirmingNew, Busy);
     }
 
-    public TopBarModel BuildTopBar() => new("Menu");
+    public TopBarModel BuildTopBar() => new("Main menu");
 }

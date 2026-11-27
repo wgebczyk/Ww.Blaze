@@ -126,7 +126,7 @@ public sealed class TownPresenter : ITownActions
     private static string ClassOf(string name) { var w = CombatPresenter.DisplayName(name).Split(' '); return w.Length > 1 ? string.Join(' ', w[..^1]) : "Hero"; }
 
     public TopBarModel BuildTopBar() => Snapshot is { } t
-        ? new TopBarModel(t.Screen switch { "temple" => "Town / Temple", "partyHall" => "Town / Party hall", "forge" => "Town / Forge", "stash" => "Town / Stash", _ => "Town" }, "Loot", (int)Math.Round(t.Loot), "Essence", (int)Math.Round(t.Essence))
+        ? new TopBarModel(t.Screen switch { "temple" => "World map / Town / Temple", "partyHall" => "World map / Town / Party hall", "forge" => "World map / Town / Forge", "stash" => "World map / Town / Stash", _ => "World map / Town" }, "Loot", (int)Math.Round(t.Loot), "Essence", (int)Math.Round(t.Essence))
         : new TopBarModel("Town");
 
     public TownHubModel BuildHub()

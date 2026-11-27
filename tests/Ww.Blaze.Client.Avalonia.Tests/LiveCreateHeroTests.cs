@@ -143,7 +143,7 @@ public class LiveCreateHeroTests
         Assert.NotNull(intro);
         Assert.Equal("Begin level 1", intro.Begin.Content);
         Assert.True(intro.Begin.IsEnabled);
-        Assert.Equal("Prologue", g.View.World.BuildTopBar().Breadcrumb);
+        Assert.Equal("Prologue / Level 1 of 5", g.View.World.BuildTopBar().Breadcrumb);
         Save(g.Window, "live-prologue.png");
 
         await g.View.ShowMenuAsync();

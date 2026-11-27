@@ -57,9 +57,7 @@ public sealed class EpiloguePresenter : IEpilogueActions
 
     public EpilogueModel? BuildModel() => _client.Epilogue is { } s ? new EpilogueModel(s, Notice, _running > 0) : null;
 
-    public TopBarModel BuildTopBar() => _client.Epilogue is { } s
-        ? new TopBarModel("Epilogue", "Loot", (int)Math.Round(s.Loot), "Essence", (int)Math.Round(s.Essence))
-        : new TopBarModel("Epilogue");
+    public TopBarModel BuildTopBar() => new("After the last boss");
 }
 
 /// <summary>Puts the live epilogue on the screen (M5.5): no party rail.</summary>

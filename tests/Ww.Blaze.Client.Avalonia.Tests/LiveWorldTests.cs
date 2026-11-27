@@ -106,7 +106,7 @@ public class LiveWorldTests
         Assert.Null(m.Panel.Warning);                              // no Wounds yet
 
         var bar = g.View.World.BuildTopBar();
-        Assert.Equal("World", bar.Breadcrumb);
+        Assert.Equal("World map", bar.Breadcrumb);
         Assert.Equal("Essence", bar.EssenceLabel);
         Save(g.Window, "live-world.png");
     }
@@ -153,7 +153,7 @@ public class LiveWorldTests
         await g.SettleAsync();
         var forge = g.View.TownView.Forge;
         Assert.NotNull(forge);
-        Assert.Equal("Town / Forge", g.View.Town.BuildTopBar().Breadcrumb);
+        Assert.Equal("World map / Town / Forge", g.View.Town.BuildTopBar().Breadcrumb);
         var m = g.View.Forge.BuildModel()!;
         Assert.Equal(["Damage", "Status", "Movement", "Healing"], m.Groups.Select(x => x.Caption).Take(4));
         Assert.Equal(2, m.Tier);
@@ -198,7 +198,7 @@ public class LiveWorldTests
         // the stash tile shows the same screen, and the choices are forgotten on leaving
         g.View.Town.StashTileClicked();
         await g.SettleAsync();
-        Assert.Equal("Town / Stash", g.View.Town.BuildTopBar().Breadcrumb);
+        Assert.Equal("World map / Town / Stash", g.View.Town.BuildTopBar().Breadcrumb);
         Assert.NotNull(g.View.TownView.Forge);
         g.View.Town.StashTileClicked();
         await g.SettleAsync();
@@ -235,7 +235,7 @@ public class LiveWorldTests
         await g.SettleAsync();
         var hall = g.View.TownView.PartyHall;
         Assert.NotNull(hall);
-        Assert.Equal("Town / Party hall", g.View.Town.BuildTopBar().Breadcrumb);
+        Assert.Equal("World map / Town / Party hall", g.View.Town.BuildTopBar().Breadcrumb);
         Assert.Equal(4, g.View.Hall.BuildModel()!.Tabs.Count);
         Assert.Equal(3, hall!.Steppers.Count);
         Assert.False(hall.Confirm.IsEnabled);                          // nothing has moved
@@ -303,7 +303,7 @@ public class LiveWorldTests
         var hub = g.View.TownView.Hub;
         Assert.NotNull(hub);
         Assert.Equal(4, hub!.Nav.Tiles.Count(t => t.Opacity == 1));       // every place is built
-        Assert.Equal("Town", g.View.Town.BuildTopBar().Breadcrumb);
+        Assert.Equal("World map / Town", g.View.Town.BuildTopBar().Breadcrumb);
         Assert.True(g.View.Town.Snapshot!.FeePaid > 0);
         Assert.Equal(1000 - g.View.Town.Snapshot!.FeePaid, g.View.Town.Snapshot.Loot);
 
