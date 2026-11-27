@@ -57,16 +57,20 @@ public class ShellTests
     {
         var window = new MainWindow { Width = w, Height = h };
         window.Show();
-        var scale = Math.Min(w / 1600.0, h / 900.0);
+        // The top bar and the rail keep their real size; only the screen area beside them is scaled, uniformly and centred.
         var rail = window.GetVisualDescendants().OfType<BzPartyRail>().Single();
-        var grid = (Panel)window.Shell.ScreenHost.GetVisualParent()!;
-        Assert.Equal(1600, grid.Bounds.Width);
-        Assert.Equal(900, grid.Bounds.Height);
-        Assert.Equal(288, rail.Bounds.Width);
-        // Screen position of the rail's right edge follows the uniform scale and letterbox offset.
-        var right = rail.TranslatePoint(new Point(rail.Bounds.Width, 0), window)!.Value;
-        var offsetX = (w - 1600 * scale) / 2;
-        Assert.Equal(offsetX + 288 * scale, right.X, 1);
+        var host = window.Shell.ScreenHost;
+        Assert.Equal(AppShell.HostWidth, host.Bounds.Width);
+        Assert.Equal(AppShell.HostHeight, host.Bounds.Height);
+        Assert.Equal(BzPartyRail.RailWidth, rail.Bounds.Width);
+        double areaW = w - BzPartyRail.RailWidth, areaH = h - BzTopBar.BarHeight;
+        var scale = Math.Min(areaW / AppShell.HostWidth, areaH / AppShell.HostHeight);
+        var topLeft = host.TranslatePoint(new Point(0, 0), window)!.Value;
+        var bottomRight = host.TranslatePoint(new Point(host.Bounds.Width, host.Bounds.Height), window)!.Value;
+        Assert.Equal(BzPartyRail.RailWidth + (areaW - AppShell.HostWidth * scale) / 2, topLeft.X, 0);
+        Assert.Equal(BzTopBar.BarHeight + (areaH - AppShell.HostHeight * scale) / 2, topLeft.Y, 0);
+        Assert.Equal(AppShell.HostWidth * scale, bottomRight.X - topLeft.X, 1);
+        Assert.Equal(AppShell.HostHeight * scale, bottomRight.Y - topLeft.Y, 1);
         Save(window, $"shell-{w}x{h}.png");
     }
 
