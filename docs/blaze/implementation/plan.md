@@ -362,7 +362,7 @@ detail panel with the one primary (Forge), price = weight × essence of a fair f
 | M5.3 | Level up | built 2026-11-27 (canvas 1795781729-923f; user play pending, see P52) |
 | M5.4 | Prologue and a hero joins | built 2026-11-27 (canvas 1795781729-923f; user play pending, see P53 and D18) |
 | M5.5 | Epilogue (placeholder) | built 2026-11-27 (canvas 1795781729-923f; user play pending, see P54 and D14) |
-| M5.6 | Convert grid, turn bar, map, cards to Illuminated | todo |
+| M5.6 | Convert grid, turn bar, map, cards to Illuminated | first pass 2026-11-27 from the Parchment kit canvas (see P55); user play pending |
 | M5.7 | Content pass: names and art | todo |
 | M5.8 | Options, journal, full log view | todo |
 | M5.9 | Packaging and deployment | todo |
@@ -439,3 +439,4 @@ it is, then design and build it, or drop it), full combat-log popup (architectur
 | 2026-11-27 | M5.3 built (problems.md P52): `GameMode.LevelUp` after a completed level, `LevelUpSnapshot`, `PickUpgradeCmd`, `LeaveLevelUpCmd`, the free points through `RespecCmd` in that mode, `BzLevelUpScreen`, `LevelUpPresenter`. |
 | 2026-11-27 | M5.4 built (problems.md P53, decisions.md D18): `Rules.Prologue` (the authored levels 1 to 5, shared with the balance report), `LevelSpec.Prologue`, `GameMode.HeroJoins`, `HeroJoinsSnapshot`, `WelcomeHeroCmd`, `Armory.Join`; the prologue intro replaces the world map on levels 1 to 5 (`BzPrologueScreen`), `BzHeroJoinsScreen`. |
 | 2026-11-27 | M5.5 built (problems.md P54): `GameMode.Epilogue` after the boss of level 30, `EpilogueSnapshot`, `LeaveEpilogueCmd`, journey counters (`RoomsCleared`, `WoundsTaken`) kept in the campaign, `BzEpilogueScreen` as a placeholder. D14 stays open. |
+| 2026-11-27 | M5.6 first pass (problems.md P55): the design source is the Parchment kit canvas (https://claude.ai/artifact/TwpXdivHfcafjpXCa4rE9G), not the older Illuminated boards. Compared the shared components with its Kit and Screen boards and brought the hero tile, turn bar, cards, map key, dungeon map and its side panel in line. |

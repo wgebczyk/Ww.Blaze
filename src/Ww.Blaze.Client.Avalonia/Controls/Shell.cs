@@ -33,27 +33,35 @@ public sealed class BzHeroTile : UserControl
         var name = new TextBlock { Text = m.Name, Classes = { "frame-title" }, FontSize = 20, LineHeight = 23, TextTrimming = TextTrimming.CharacterEllipsis };
         var cls = new TextBlock { Text = $"{m.ClassName} · level {m.Level}", Classes = { "voice" }, FontSize = 13, LineHeight = 16 };
 
+        // the Wounds sit at the right of the name (Parchment kit "Hero tiles"); a downed hero shows "Down" in rubric where the numbers were
+        var pips = new BzPips { Total = 3, Filled = m.Wounds, Shape = PipShape.Drop, VerticalAlignment = VerticalAlignment.Center };
+        var nameRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 6 };
+        nameRow.Children.Add(name);
+        Grid.SetColumn(pips, 1);
+        nameRow.Children.Add(pips);
+
         var hpText = new TextBlock { FontSize = 14, VerticalAlignment = VerticalAlignment.Center };
-        hpText.Inlines!.Add(new Run(m.Hp.ToString()) { FontWeight = FontWeight.Bold, Foreground = ShellRes.Brush("Parchment") });
-        hpText.Inlines.Add(new Run("/" + m.MaxHp) { Foreground = ShellRes.Brush("Muted") });
-        var bar = new BzBar { Fraction = m.HpFraction, Height = 9, VerticalAlignment = VerticalAlignment.Center };
+        if (m.IsDown) hpText.Inlines!.Add(new Run("Down") { FontWeight = FontWeight.Bold, Foreground = ShellRes.Brush("Rubric") });
+        else
+        {
+            hpText.Inlines!.Add(new Run(m.Hp.ToString()) { FontWeight = FontWeight.Bold, Foreground = ShellRes.Brush("Parchment") });
+            hpText.Inlines.Add(new Run("/" + m.MaxHp) { Foreground = ShellRes.Brush("Muted") });
+        }
+        var bar = new BzBar { Fraction = m.IsDown ? 0 : m.HpFraction, Height = 9, VerticalAlignment = VerticalAlignment.Center };
         var hpRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 3, 0, 0), ColumnSpacing = 6 };
         hpRow.Children.Add(bar);
         Grid.SetColumn(hpText, 1);
         hpRow.Children.Add(hpText);
 
-        var text = new StackPanel { Children = { name, cls, hpRow } };
+        var text = new StackPanel { Children = { nameRow, cls, hpRow } };
         var top = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 10 };
-        top.Children.Add(new BzPortrait { ClassBrush = new SolidColorBrush(Color.Parse(m.PortraitColour)), VerticalAlignment = VerticalAlignment.Center, Size = 46 });
+        top.Children.Add(new BzPortrait { ClassBrush = new SolidColorBrush(Color.Parse(m.PortraitColour)), VerticalAlignment = VerticalAlignment.Center, Size = 46, Opacity = m.IsDown ? 0.45 : 1 });
         Grid.SetColumn(text, 1);
         top.Children.Add(text);
 
         var statuses = new BzStatusRow { Statuses = m.Statuses, VerticalAlignment = VerticalAlignment.Bottom };
-        var pips = new BzPips { Total = 3, Filled = m.Wounds, Shape = PipShape.Drop, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 4) };
-        var bottom = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 6, 0, 0), MinHeight = 22, ColumnSpacing = 6 };
+        var bottom = new Grid { Margin = new Thickness(0, 6, 0, 0), MinHeight = m.Statuses.Count == 0 ? 0 : 22 };
         bottom.Children.Add(statuses);
-        Grid.SetColumn(pips, 1);
-        bottom.Children.Add(pips);
 
         frame.Content = new StackPanel { Children = { top, bottom } };
         Content = frame;

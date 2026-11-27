@@ -215,16 +215,12 @@ public sealed class BzCreatureCard : UserControl
         var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*,*,*"), ColumnSpacing = 6 };
         var items = new[] { ("AC", m.Ac), ("Fort", m.Fort), ("Ref", m.Ref), ("Will", m.Will), ("Spd", m.Speed) };
         for (var i = 0; i < items.Length; i++)
-            g.Children.Add(CardUi.Place(new BzFrame
+            g.Children.Add(CardUi.Place(new StackPanel
             {
-                Level = 1, Padding = new Thickness(2, 4),
-                Content = new StackPanel
-                {
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    Children = { CardUi.Caps(items[i].Item1, 10), CardUi.Text(items[i].Item2.ToString(), 20, 24, null, FontWeight.Bold).WithCentered() },
-                },
+                HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 2),
+                Children = { CardUi.Caps(items[i].Item1, 10).WithCentered(), CardUi.Text(items[i].Item2.ToString(), 20, 24, null, FontWeight.Bold).WithCentered() },
             }, i));
-        return g;
+        return new Border { BorderBrush = CardUi.Res("RuleSoft"), BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(0, 6, 0, 0), Child = g };
     }
 
     /// <summary>An attack or power: its icon in ink, the name in Alegreya SC, chips, and the text.</summary>
@@ -285,14 +281,26 @@ public sealed class BzPowerCard : UserControl
         Width = expanded ? 360 : 300;
         var tint = PigmentFor(m.Tint);
 
-        var icon = CardUi.Icon(m.IconPath, 30, tint, 1.9);
-        icon.VerticalAlignment = VerticalAlignment.Center;
+        var glyph = CardUi.Icon(m.IconPath, 22, tint, 1.9);
+        glyph.HorizontalAlignment = HorizontalAlignment.Center;
+        glyph.VerticalAlignment = VerticalAlignment.Center;
+        // the Parchment kit sets the glyph in a ringed medal
+        var icon = new Grid
+        {
+            Width = 40, Height = 40, VerticalAlignment = VerticalAlignment.Center,
+            Children =
+            {
+                new global::Avalonia.Controls.Shapes.Ellipse { Stroke = CardUi.Res("Ink"), StrokeThickness = 1.2, Margin = new Thickness(1) },
+                new global::Avalonia.Controls.Shapes.Ellipse { Stroke = CardUi.Res("InkFaint"), StrokeThickness = 0.8, Margin = new Thickness(4) },
+                glyph,
+            },
+        };
         var titles = new StackPanel
         {
             VerticalAlignment = VerticalAlignment.Center,
             Children = { CardUi.Text(m.Name, 21, 24, null, FontWeight.Bold, title: true), CardUi.Text(m.Subtitle, 14, 18, CardUi.Res("InkSoft"), style: FontStyle.Italic) },
         };
-        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 12 };
+        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 9 };
         header.Children.Add(icon);
         header.Children.Add(CardUi.Place(titles, 1));
         header.Children.Add(CardUi.Place(CardUi.Pin(m.Pinned), 2));
@@ -302,20 +310,16 @@ public sealed class BzPowerCard : UserControl
 
         var stats = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*"), ColumnSpacing = 6 };
         for (var i = 0; i < m.Stats.Count; i++)
-            stats.Children.Add(CardUi.Place(new BzFrame
+            stats.Children.Add(CardUi.Place(new StackPanel
             {
-                Level = 1, Padding = new Thickness(4, 4),
-                Content = new StackPanel
-                {
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    Children = { CardUi.Caps(m.Stats[i].Label, 10), CardUi.Text(m.Stats[i].Value, 18, 22, null, FontWeight.Bold, wrap: true).WithCentered() },
-                },
+                HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 2),
+                Children = { CardUi.Caps(m.Stats[i].Label, 10).WithCentered(), CardUi.Text(m.Stats[i].Value, 18, 22, null, FontWeight.Bold, wrap: true).WithCentered() },
             }, i));
 
         var body = new StackPanel { Spacing = 10 };
         body.Children.Add(header);
         body.Children.Add(chips);
-        body.Children.Add(stats);
+        body.Children.Add(new Border { BorderBrush = CardUi.Res("RuleSoft"), BorderThickness = new Thickness(0, 1, 0, 1), Padding = new Thickness(0, 4), Child = stats });
         body.Children.Add(CardUi.Text(m.Effect, 16, 22, null, wrap: true));
 
         if (expanded)
@@ -348,7 +352,10 @@ public sealed class BzPowerCard : UserControl
             body.Children.Add(CardUi.HoldHint(m.Wait, CardUi.Text(m.Sockets.Count > 0 ? $"{filled} of {m.Sockets.Count} sockets" : "no sockets", 13, 16, CardUi.Res("InkSoft"))));
         }
 
-        Content = new BzFrame { Level = 2, State = m.Pinned ? FrameState.Current : FrameState.Normal, Padding = new Thickness(11, 9), Content = body };
+        // the archetype band: 4 px of the class colour along the top edge inside the frame (Parchment kit "Cards")
+        var band = new Border { Height = 4, Background = tint, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(5, 5, 5, 0), IsHitTestVisible = false };
+        var framed = new BzFrame { Level = 2, State = m.Pinned ? FrameState.Current : FrameState.Normal, Padding = new Thickness(11, 13, 11, 9), Content = body };
+        Content = new Grid { Children = { framed, band } };
     }
 
     public PowerCardModel Model { get; }

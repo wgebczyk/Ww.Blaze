@@ -45,21 +45,35 @@ public sealed class BzDungeonScreen : UserControl
             Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center,
             Children =
             {
-                CardUi.Text($"{m.BossDoor.Cleared} of {m.BossDoor.Needed} rooms cleared", 15, 20, CardUi.Res("Muted")),
                 new BzPips { Total = m.BossDoor.Needed, Filled = Math.Min(m.BossDoor.Cleared, m.BossDoor.Needed), Shape = PipShape.Diamond, VerticalAlignment = VerticalAlignment.Center },
+                CardUi.Text($"{m.BossDoor.Cleared} of {m.BossDoor.Needed} rooms cleared", 15, 20, CardUi.Res("Muted")),
             },
         };
-        bossHead.Children.Add(CardUi.Place(progress, 1));
-        var boss = new StackPanel { Children = { bossHead, new TextBlock { Text = m.BossDoor.Note, Margin = new Thickness(0, 4, 0, 0), Classes = { "voice" } } } };
+        bool open = m.BossDoor.Cleared >= m.BossDoor.Needed;
+        bossHead.Children.Add(CardUi.Place(CardUi.Icon(open ? "M7 11 V8 A5 5 0 0 1 16.5 6 M5 11 H19 V20 H5 Z" : "M8 11 V8 A4 4 0 0 1 16 8 V11 M5 11 H19 V20 H5 Z", 18, CardUi.Res(open ? "Verdigris" : "Rubric"), 1.7).With(i => i.VerticalAlignment = VerticalAlignment.Center), 1));
+        var boss = new StackPanel { Spacing = 3, Children = { bossHead, progress, new TextBlock { Text = m.BossDoor.Note, Margin = new Thickness(0, 2, 0, 0), Classes = { "voice" } } } };
         Hover.SetTip(boss, "dungeon.bossdoor");
 
-        // You are here.
+        // You are here: a medal with the room's icon beside the name (Parchment kit "Dungeon").
+        var hereKind = m.Map.Map.Rooms.FirstOrDefault(r => r.HasParty)?.Kind ?? RoomKind.Normal;
+        var medal = new Grid
+        {
+            Width = 44, Height = 44, VerticalAlignment = VerticalAlignment.Center,
+            Children =
+            {
+                new global::Avalonia.Controls.Shapes.Ellipse { Stroke = CardUi.Res("Ink"), StrokeThickness = 1.2, Margin = new Thickness(1) },
+                new global::Avalonia.Controls.Shapes.Ellipse { Stroke = CardUi.Res("InkFaint"), StrokeThickness = 0.8, Margin = new Thickness(5) },
+                CardUi.Icon(BzDungeonMap.IconPathFor(hereKind), 22, CardUi.Res("Ink"), 1.8).WithCentered(),
+            },
+        };
+        var hereHead = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { medal, CardUi.Text(m.HereTitle, 25, 29, CardUi.Res("Parchment"), FontWeight.Bold, title: true).With(t => t.VerticalAlignment = VerticalAlignment.Center) } };
         var here = new StackPanel
         {
+            Spacing = 2,
             Children =
             {
                 CardUi.Text("YOU ARE HERE", 12, 15, CardUi.Res("Rubric"), spacing: 0.96, title: true),
-                CardUi.Text(m.HereTitle, 25, 29, CardUi.Res("Parchment"), FontWeight.Bold, title: true),
+                hereHead,
                 CardUi.Text(m.HereText, 15, 21, CardUi.Res("Muted"), style: FontStyle.Italic, wrap: true),
             },
         };
@@ -67,11 +81,14 @@ public sealed class BzDungeonScreen : UserControl
         // Legend.
         var legend = new StackPanel { Children = { PanelText.Caps("Room types") } };
         legend.Children[0].Margin = new Thickness(0, 0, 0, 4);
-        foreach (var row in m.Legend)
+        RoomKind[] kinds = [RoomKind.Start, RoomKind.Easy, RoomKind.Normal, RoomKind.Hard, RoomKind.Boss];
+        for (var i = 0; i < m.Legend.Count; i++)
         {
-            var g = new Grid { ColumnDefinitions = new ColumnDefinitions("92,*"), ColumnSpacing = 8 };
-            g.Children.Add(CardUi.Text(row.Name, 14, 20, CardUi.Res("Parchment"), FontWeight.Bold));
-            g.Children.Add(CardUi.Place(CardUi.Text(row.Text, 14, 20, CardUi.Res("Muted"), style: FontStyle.Italic), 1));
+            var row = m.Legend[i];
+            var g = new Grid { ColumnDefinitions = new ColumnDefinitions("24,92,*"), ColumnSpacing = 8 };
+            if (i < kinds.Length) g.Children.Add(CardUi.Icon(BzDungeonMap.IconPathFor(kinds[i]), 16, CardUi.Res(kinds[i] == RoomKind.Boss ? "Rubric" : "Ink"), 1.7).With(c => c.VerticalAlignment = VerticalAlignment.Center));
+            g.Children.Add(CardUi.Place(CardUi.Text(row.Name, 14, 20, CardUi.Res("Parchment"), FontWeight.Bold), 1));
+            g.Children.Add(CardUi.Place(CardUi.Text(row.Text, 14, 20, CardUi.Res("Muted"), style: FontStyle.Italic), 2));
             legend.Children.Add(g);
         }
 
@@ -95,9 +112,9 @@ public sealed class BzDungeonScreen : UserControl
             Spacing = 10, Margin = new Thickness(0, 14, 22, 14), Width = 420,
             Children =
             {
+                Panel2(here, FrameState.Current, new Thickness(16, 10)),
                 Panel2(pool, FrameState.Normal),
                 Panel2(boss, FrameState.Normal),
-                Panel2(here, FrameState.Current, new Thickness(16, 10)),
                 lower,
                 buttons,
             },

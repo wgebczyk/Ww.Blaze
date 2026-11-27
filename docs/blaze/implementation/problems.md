@@ -735,3 +735,23 @@ under the log (as on `CombatIlluminated`, which also frees the height the taller
 - **Journey numbers from the save:** dungeons cleared, party level, rooms cleared and Wounds taken. The last two are new counters in `CampaignState` (`RoomsCleared`, `WoundsTaken`, saved with the campaign; older saves read as 0): rooms are added when a level ends, Wounds when a level adds them (a temple cure does not take them back). Saves made before M5.5 therefore show smaller numbers.
 - **Not done:** the closing text and art, the choice after the ending (D14), a credits or stats page.
 - **Tests:** Rules (counters and the mode), Client.Core `EpilogueEndToEndTests` (level 30 to the epilogue and the finished map), protocol round trips, client render test.
+
+## P55. M5.6 first pass from the Parchment kit
+
+**Source:** the canvas "Blaze — Parchment kit" (https://claude.ai/artifact/TwpXdivHfcafjpXCa4rE9G, version 1795781424-0abe): Kit boards KitCards, KitCombat, KitControls, KitFrames and the Screen boards Combat and Dungeon. It has no standalone boards for the combat grid or the dungeon map; those were compared inside the Combat and Dungeon screens. Boards were viewed by turning each `.dc.html` into a static page with the canvas stylesheet and taking a headless Edge screenshot (the canvas needs a sign-in in the browser pane).
+
+**Changed to match the boards**
+- **Hero tile (party rail):** the Wound pips moved to the right of the name, and a downed hero shows "Down" in rubric with an empty bar and a faded portrait.
+- **Turn bar:** the acting hero is the lapis letter token of the initiative bar (not a portrait); the chip icons are the kit's (Move four arrows, Standard diagonal arrow, Minor diamond, Reaction return arrow); the Surge drop is an outline.
+- **Creature and power cards:** the stat numbers are plain columns under a rule, not boxes; the power card has the 4 px archetype band along its top edge and a ringed medal round its glyph.
+- **Map key:** Wall, Pillar, Door, Entrance, Rubble, Reach, Area, No line of sight (Pillar and Entrance are new swatches with tips).
+- **Combat log mock:** rows carry the italic power name like the live rows already did.
+- **Dungeon map:** icon-only rooms (no names), rooms 78 px apart on a 113 px pitch (smaller for wide levels so ten columns still fit) and centred, lines between rooms instead of door ticks, faint column guides only, a gilt rule round the room the party is in.
+- **Dungeon side panel:** "You are here" first with the room's medal, then the surge pool, the boss door (lock, diamonds under the heading) and the room types with their icons.
+
+**Deliberate differences from the boards**
+- The turn bar keeps its separate Move button (now a boot icon), because the board shows Move only as a state chip and the game needs something to click for a walk or a dash.
+- The rail keeps its footer row in combat ("Round") and the Menu button has no hamburger icon yet.
+- The combat log shows the current round only; the board fades earlier rounds above it.
+
+**Not compared:** the combat grid's tiles and tokens against a standalone board (only the Combat screen), the creature card tiers and strips beyond the Cards board, hover states, and the screens outside Combat and Dungeon (they were built from the older boards; the Screen boards of the Parchment kit may differ in detail and should be compared next).

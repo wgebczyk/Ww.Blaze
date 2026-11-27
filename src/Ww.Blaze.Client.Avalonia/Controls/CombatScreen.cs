@@ -116,8 +116,8 @@ public sealed class BzMapKey : UserControl
 {
     private static readonly (string Id, string Name)[] Items =
     [
-        ("key.wall", "Wall"), ("key.door", "Door"), ("key.rubble", "Rubble"),
-        ("key.reach", "Reach"), ("key.area", "Area"), ("key.hatched", "Hatched"),
+        ("key.wall", "Wall"), ("key.pillar", "Pillar"), ("key.door", "Door"), ("key.entrance", "Entrance"),
+        ("key.rubble", "Rubble"), ("key.reach", "Reach"), ("key.area", "Area"), ("key.hatched", "No line of sight"),   // Parchment kit "Combat" map key
     ];
 
     /// <summary>An 18 px swatch drawn like the thing it names (kit: map key).</summary>
@@ -142,6 +142,17 @@ public sealed class BzMapKey : UserControl
                 case "key.wall":
                     ctx.DrawRectangle(new SolidColorBrush(Color.Parse("#cdbb93")), new Pen(ink, 1.5), box);
                     Stripes(Color.Parse("#2b2118"), 4, 1.5, true);
+                    break;
+                case "key.pillar":
+                    ctx.DrawRectangle(new SolidColorBrush(Color.Parse("#e9d9b0")), edge, box);
+                    ctx.DrawRectangle(new SolidColorBrush(Color.Parse("#cdbb93")), new Pen(ink, 1.3), new RoundedRect(new Rect(3.5, 3.5, 11, 11), 2.5));
+                    Stripes(Color.Parse("#2b2118"), 4, 1.2, true);
+                    break;
+                case "key.entrance":
+                    ctx.DrawRectangle(new SolidColorBrush(Color.Parse("#e9d9b0")), edge, box);
+                    ctx.DrawLine(new Pen(new SolidColorBrush(Color.Parse("#a8801f")), 2), new Point(2.5, 1), new Point(2.5, 17));
+                    ctx.DrawLine(new Pen(new SolidColorBrush(Color.Parse("#a8801f")), 2), new Point(15.5, 1), new Point(15.5, 17));
+                    ctx.DrawGeometry(null, new Pen(new SolidColorBrush(Color.Parse("#9e2a1f")), 1.6, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), Geometry.Parse("M7 5 L11.5 9 L7 13"));
                     break;
                 case "key.door":
                     ctx.DrawRectangle(new SolidColorBrush(Color.Parse("#e9d9b0")), edge, box);

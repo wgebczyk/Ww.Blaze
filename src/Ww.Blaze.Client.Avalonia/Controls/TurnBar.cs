@@ -15,10 +15,10 @@ public sealed class BzActionChip : Control
 {
     private static readonly Dictionary<ActionKind, Geometry> Icons = new()
     {
-        [ActionKind.Move] = Geometry.Parse("M8 3 H14 V12 C14 13.5 18 14.5 19 16.5 V19 H5 V15 L8 13.5 Z"),
+        [ActionKind.Move] = Geometry.Parse("M12 3 V21 M3 12 H21 M12 3 L9 6 M12 3 L15 6 M12 21 L9 18 M12 21 L15 18 M3 12 L6 9 M3 12 L6 15 M21 12 L18 9 M21 12 L18 15"),   // Parchment kit: four arrows
         [ActionKind.Standard] = Geometry.Parse("M20 4 L10 14 M15 4 H20 V9 M7 11 L13 17 M9 15 L5 19 M3.5 20.5 L5 19"),
-        [ActionKind.Minor] = Geometry.Parse("M13 3 L6 13 H11 L10 21 L18 10 H13 Z"),
-        [ActionKind.Reaction] = Geometry.Parse("M18.5 8 A7.5 7.5 0 1 0 19.5 13 M19 3.5 V8.5 H14"),
+        [ActionKind.Minor] = Geometry.Parse("M12 3 L20 12 L12 21 L4 12 Z"),
+        [ActionKind.Reaction] = Geometry.Parse("M9 6 L4 11 L9 16 M4 11 H14 C17.5 11 20 13.5 20 17"),
     };
 
     public BzActionChip(ActionKind kind, ActionChipState state)
@@ -213,7 +213,7 @@ public sealed class BzSurgeButton : Control
         ctx.DrawRectangle(null, _available ? new Pen(new SolidColorBrush(this.ColorOf("Ink")), 1.5) : new Pen(new SolidColorBrush(Color.Parse("#9a8b72")), 1.5, new DashStyle([3, 2], 0)),
             new Rect(0.75, 0.75, box.Width - 1.5, box.Height - 1.5));
         using (ctx.PushTransform(Matrix.CreateScale(18 / 16.0, 18 / 16.0) * Matrix.CreateTranslation(22, 12)))
-            ctx.DrawGeometry(new SolidColorBrush(this.ColorOf(_available ? "Lapis" : "InkFaint")), null, Drop);
+            ctx.DrawGeometry(null, new Pen(new SolidColorBrush(this.ColorOf(_available ? "Lapis" : "InkFaint")), 1.4, lineJoin: PenLineJoin.Round), Drop);   // an outline in the Parchment kit
         var title = Application.Current!.FindResource("BzTitleFont") as FontFamily ?? FontFamily.Default;
         var name = new FormattedText("Surge", CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(title, FontStyle.Normal, FontWeight.Bold), 17, new SolidColorBrush(colour));
         ctx.DrawText(name, new Point(22 + 18 + 8, (42 - name.Height) / 2));
@@ -226,7 +226,16 @@ public sealed class BzSurgeButton : Control
 /// A stunned or downed hero dims the whole bar with a message.</summary>
 public sealed class BzTurnBar : UserControl
 {
-    private const string MoveIcon = "M12 3 V21 M3 12 H21 M12 3 L9 6 M12 3 L15 6 M12 21 L9 18 M12 21 L15 18 M3 12 L6 9 M3 12 L6 15 M21 12 L18 9 M21 12 L18 15";
+    /// <summary>The acting hero as the initiative bar draws him (Parchment kit "Turn bar"): a solid rounded square with the hero's letter.</summary>
+    private sealed class HeroToken(string letter, Color tint) : Control
+    {
+        protected override Size MeasureOverride(Size available) => new(44, 44);
+
+        public override void Render(DrawingContext ctx) =>
+            InitiativeBadge.Draw(ctx, true, default, 44, this.ColorOf("Paper"), this.ColorOf("Ink"), this.ColorOf("Rubric"), tint, letter, acting: true);
+    }
+
+    private const string MoveIcon = "M8 3 H14 V12 C14 13.5 18 14.5 19 16.5 V19 H5 V15 L8 13.5 Z";   // a boot: the Move button walks (the chip beside it only says whether the move is still there)
     private const string EndIcon = "M7 3 H17 M7 21 H17 M8 3 V7 L12 12 L16 7 V3 M8 21 V17 L12 12 L16 17 V21";
 
     public BzTurnBar(TurnBarModel m, ICombatActions? actions = null)
@@ -234,7 +243,7 @@ public sealed class BzTurnBar : UserControl
         Model = m;
         Height = 96; // the Level 2 frame takes ~39 px of outset and inset, the 58 px buttons need room inside it
 
-        var hero = new BzPortrait { ClassBrush = new SolidColorBrush(Color.Parse(m.HeroTint)), Size = 48, VerticalAlignment = VerticalAlignment.Center };
+        var hero = new HeroToken(m.HeroLetter, Color.Parse(m.HeroTint)) { VerticalAlignment = VerticalAlignment.Center };
 
         var chips = new StackPanel
         {

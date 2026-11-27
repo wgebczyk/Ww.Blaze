@@ -48,12 +48,12 @@ public static class MockCombatScreen
 
     public static CombatLogModel Log { get; } = new(2,
     [
-        new LogRowModel("Cinder Brute → Brann", "hit, 15", LogTone.Hurt, "log.1"),
-        new LogRowModel("Orm → Cinder Brute", "hit, 13", LogTone.Good, "log.2"),
-        new LogRowModel("Kess → Cinder Acolyte", "miss", LogTone.Miss, "log.3"),
-        new LogRowModel("Brann", "used Provoke", LogTone.Note, "log.4"),
-        new LogRowModel("Cinder Acolyte → Isolde", "Reflex, hit, 11", LogTone.Hurt, "log.5"),
-        new LogRowModel("Isolde", "saved, Dazed ends", LogTone.Good, "log.6"),
+        new LogRowModel("Cinder Brute → Brann", "hit, 15", LogTone.Hurt, "log.1", "basic attack"),
+        new LogRowModel("Orm → Cinder Brute", "hit, 13", LogTone.Good, "log.2", "Iron Counter"),
+        new LogRowModel("Kess → Cinder Acolyte", "miss", LogTone.Miss, "log.3", "basic attack"),
+        new LogRowModel("Brann", "used", LogTone.Note, "log.4", "Provoke"),
+        new LogRowModel("Cinder Acolyte → Isolde", "hit, 11", LogTone.Hurt, "log.5", "vs Reflex"),
+        new LogRowModel("Isolde", "Dazed ends", LogTone.Good, "log.6", "save"),
     ]);
 
     public static ReactionPromptModel Reaction { get; } =

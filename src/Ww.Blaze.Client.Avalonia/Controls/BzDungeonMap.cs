@@ -15,7 +15,34 @@ namespace Ww.Blaze.Client.Avalonia.Controls;
 /// </summary>
 public class BzDungeonMap : Control
 {
-    public const double Tile = 76, OriginX = 4, OriginY = 8;
+    public const double OriginX = 4, OriginY = 8;
+    private double _pitch = 76, _box = 62, _ox = OriginX, _oy = OriginY;
+
+    /// <summary>The distance between room centres: 113 px as drawn on the board, less when the map is wider or taller than the area (so a 10-column level still fits).</summary>
+    private static double PitchFor(DungeonMapState s)
+    {
+        int cols = Math.Max(1, s.Rooms.Count == 0 ? 1 : s.Rooms.Max(r => r.Col) + 1), rows = Math.Max(1, s.Rooms.Count == 0 ? 1 : s.Rooms.Max(r => r.Row) + 1);
+        return Math.Clamp(Math.Min(760.0 / cols, 600.0 / rows), 56, 113);
+    }
+
+    private static double BoxFor(double pitch) => Math.Min(78, pitch - 14);
+
+    /// <summary>The pitch and the offset that centre the rooms in the 768 × 624 area.</summary>
+    private static (double Pitch, double Ox, double Oy) LayoutFor(DungeonMapState s)
+    {
+        double pitch = PitchFor(s);
+        int cols = s.Rooms.Count == 0 ? 1 : s.Rooms.Max(r => r.Col) + 1, rows = s.Rooms.Count == 0 ? 1 : s.Rooms.Max(r => r.Row) + 1;
+        int minCol = s.Rooms.Count == 0 ? 0 : s.Rooms.Min(r => r.Col), minRow = s.Rooms.Count == 0 ? 0 : s.Rooms.Min(r => r.Row);
+        double ox = OriginX + Math.Max(0, (760 - (cols - minCol) * pitch) / 2) - minCol * pitch;
+        double oy = OriginY + Math.Max(0, (600 - (rows - minRow) * pitch) / 2) - minRow * pitch;
+        return (pitch, ox, oy);
+    }
+
+    private Rect Cell(MapRoom room)
+    {
+        double x = _ox + room.Col * _pitch + (_pitch - _box) / 2, y = _oy + room.Row * _pitch + (_pitch - _box) / 2;
+        return new Rect(x, y, _box, _box);
+    }
     public static readonly StyledProperty<DungeonMapState?> StateProperty = AvaloniaProperty.Register<BzDungeonMap, DungeonMapState?>(nameof(State));
 
     static BzDungeonMap()
@@ -32,7 +59,8 @@ public class BzDungeonMap : Control
     public MapRoom? RoomAt(Point p)
     {
         if (State is not { } s) return null;
-        int col = (int)Math.Floor((p.X - OriginX) / Tile), row = (int)Math.Floor((p.Y - OriginY) / Tile);
+        var (pitch, ox, oy) = LayoutFor(s);
+        int col = (int)Math.Floor((p.X - ox) / pitch), row = (int)Math.Floor((p.Y - oy) / pitch);
         return s.Rooms.FirstOrDefault(r => r.Col == col && r.Row == row);
     }
 
@@ -66,6 +94,12 @@ public class BzDungeonMap : Control
 
     public static string KindId(RoomKind k) => k.ToString().ToLowerInvariant();
 
+    /// <summary>The icon path of a room kind (24 px grid), for the legend and the "you are here" medal.</summary>
+    public static string IconPathFor(RoomKind k) => Looks[k].Path;
+
+    /// <summary>The ink colour of a room kind (rubric for the boss).</summary>
+    public static string InkFor(RoomKind k) => Looks[k].Icon;
+
     private static Color C(string hex) => Color.Parse(hex);
     private static IBrush B(string hex) => new SolidColorBrush(C(hex));
 
@@ -79,21 +113,22 @@ public class BzDungeonMap : Control
     public override void Render(DrawingContext ctx)
     {
         if (State is not { } s) return;
-        ctx.DrawRectangle(B("#ece0c0"), new Pen(B("#2b2118"), 1), new Rect(0.5, 0.5, 767, 623));
-        // Faint grid of tiles.
-        var gridPen = new Pen(new SolidColorBrush(C("#2b2118"), 0.07), 1);
-        for (var c = 0; c <= 10; c++) ctx.DrawLine(gridPen, new Point(OriginX + c * Tile + 0.5, OriginY), new Point(OriginX + c * Tile + 0.5, OriginY + 608));
-        for (var r = 0; r <= 8; r++) ctx.DrawLine(gridPen, new Point(OriginX, OriginY + r * Tile + 0.5), new Point(OriginX + 760, OriginY + r * Tile + 0.5));
+        (_pitch, _ox, _oy) = LayoutFor(s);
+        _box = BoxFor(_pitch);
+        // Faint column guides only (Parchment kit): the rooms and the lines between them carry the map.
+        var guide = new Pen(new SolidColorBrush(C("#2b2118"), 0.06), 1);
+        int firstCol = s.Rooms.Count == 0 ? 0 : s.Rooms.Min(rm => rm.Col), lastCol = s.Rooms.Count == 0 ? 0 : s.Rooms.Max(rm => rm.Col) + 1;
+        for (var c = firstCol; c <= lastCol; c++) ctx.DrawLine(guide, new Point(_ox + c * _pitch + 0.5, OriginY + 6), new Point(_ox + c * _pitch + 0.5, OriginY + 600));
 
+        DrawLinks(ctx, s);
         foreach (var room in s.Rooms) DrawRoom(ctx, s, room);
-        DrawDoors(ctx, s);
         foreach (var room in s.Rooms.Where(r => r.CanEnter)) DrawEnterable(ctx, room);
         foreach (var room in s.Rooms.Where(r => r.HasParty)) DrawParty(ctx, room);
     }
 
     private void DrawRoom(DrawingContext ctx, DungeonMapState s, MapRoom room)
     {
-        var box = new Rect(OriginX + room.Col * Tile, OriginY + room.Row * Tile, Tile, Tile);
+        var box = Cell(room);
         if (room.Visibility == RoomVisibility.Seen)
         {
             ctx.DrawRectangle(B("#e4d3ab"), null, box.Deflate(3));
@@ -108,14 +143,14 @@ public class BzDungeonMap : Control
             // A junction: corridor ink to each neighbour and a small paper knot in the middle.
             var visited = room.Visibility == RoomVisibility.Visited;
             var pen = new Pen(new SolidColorBrush(C("#2b2118"), 0.75), 2, visited ? null : new DashStyle([2, 2], 0));
-            var centre = new Point(box.X + 38, box.Y + 38);
+            var centre = box.Center;
             var ends = new List<Point>();
             foreach (var l in s.Links)
             {
                 var other = l.A == room.Id ? l.B : l.B == room.Id ? l.A : null;
                 if (other is null || s.Find(other) is not { } o) continue;
                 var dc = o.Col - room.Col; var dr = o.Row - room.Row;
-                ends.Add(new Point(box.X + 38 + dc * 38, box.Y + 38 + dr * 38));
+                ends.Add(new Point(centre.X + dc * _pitch / 2, centre.Y + dr * _pitch / 2));
             }
             foreach (var e in ends) ctx.DrawLine(pen, centre, e);
             ctx.DrawEllipse(B(visited ? "#efe3c6" : "#e4d3ab"), new Pen(B("#2b2118"), 1.5), centre, 7, 7);
@@ -133,14 +168,10 @@ public class BzDungeonMap : Control
         ctx.DrawRectangle(null, new Pen(B(border), 1.5, dashed ? new DashStyle([3.3, 2], 0) : null), inner.Deflate(0.75));
         ctx.DrawRectangle(null, new Pen(new SolidColorBrush(C("#2b2118"), 0.45), 1), inner.Deflate(3.5));
 
+        double iconSize = box.Width * 0.5;
         using (ctx.PushOpacity(room.Cleared && room.Visibility == RoomVisibility.Visited ? 0.45 : 1))
-        using (ctx.PushTransform(Matrix.CreateScale(40 / 24.0, 40 / 24.0) * Matrix.CreateTranslation(box.X + 18, box.Y + 9)))
-            ctx.DrawGeometry(null, new Pen(B(icon), 1.9, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), Icons[room.Kind]);
-        if (!room.HasParty)
-        {
-            var t = Format(UiStrings.Get($"room.{KindId(room.Kind)}.name"), 12, label, true);
-            ctx.DrawText(t, new Point(box.X + (box.Width - t.Width) / 2, box.Y + 9 + 40 + 3));
-        }
+        using (ctx.PushTransform(Matrix.CreateScale(iconSize / 24.0, iconSize / 24.0) * Matrix.CreateTranslation(box.X + (box.Width - iconSize) / 2, box.Y + (box.Height - iconSize) / 2)))
+            ctx.DrawGeometry(null, new Pen(B(icon), 1.9 * 24 / iconSize * 1.0 + 0.4, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), Icons[room.Kind]);
         if (room.Cleared && room.Visibility == RoomVisibility.Visited)
         {
             var badge = new Rect(box.Right - 4 - 18, box.Y + 4, 18, 18);
@@ -157,39 +188,31 @@ public class BzDungeonMap : Control
         }
     }
 
-    private void DrawDoors(DrawingContext ctx, DungeonMapState s)
+    /// <summary>The lines between rooms, centre to centre under the boxes: solid ink between two visited rooms, dashed and muted toward what has not been visited. Junctions draw their own halves.</summary>
+    private void DrawLinks(DrawingContext ctx, DungeonMapState s)
     {
         foreach (var l in s.Links)
         {
             if (s.Find(l.A) is not { } a || s.Find(l.B) is not { } b) continue;
             if (a.Kind == RoomKind.Hall && b.Kind == RoomKind.Hall) continue;
             var both = a.Visibility == RoomVisibility.Visited && b.Visibility == RoomVisibility.Visited;
-            var brush = B(both ? "#2b2118" : "#8a7b63");
-            if (a.Row == b.Row)
-            {
-                var cx = Math.Max(a.Col, b.Col);
-                ctx.DrawRectangle(brush, null, new Rect(OriginX + cx * Tile - 2, OriginY + a.Row * Tile + (l.Offset + 2) / 12 * Tile - 12.5, 4, 25));
-            }
-            else
-            {
-                var cy = Math.Max(a.Row, b.Row);
-                ctx.DrawRectangle(brush, null, new Rect(OriginX + a.Col * Tile + (l.Offset + 2) / 12 * Tile - 12.5, OriginY + cy * Tile - 2, 25, 4));
-            }
+            var pen = new Pen(B(both ? "#2b2118" : "#8a7b63"), 2, both ? null : new DashStyle([2.5, 2], 0));
+            ctx.DrawLine(pen, Cell(a).Center, Cell(b).Center);
         }
     }
 
     /// <summary>A room the party can walk into now: a dashed gilt frame, so the player sees where a click works.</summary>
     private void DrawEnterable(DrawingContext ctx, MapRoom room)
     {
-        var box = new Rect(OriginX + room.Col * Tile, OriginY + room.Row * Tile, Tile, Tile);
-        ctx.DrawRectangle(null, new Pen(B("#a8801f"), 2, new DashStyle([2.5, 1.5], 0)), box.Deflate(1.5));
+        var box = Cell(room);
+        ctx.DrawRectangle(null, new Pen(B("#a8801f"), 2, new DashStyle([2.5, 1.5], 0)), box.Inflate(2));
     }
 
     private void DrawParty(DrawingContext ctx, MapRoom room)
     {
-        var box = new Rect(OriginX + room.Col * Tile, OriginY + room.Row * Tile, Tile, Tile);
-        // You are here: a dashed rubric square round the room, and the four hero tokens along its foot.
-        ctx.DrawRectangle(null, new Pen(B("#9e2a1f"), 1.5, new DashStyle([3.3, 2], 0)), box.Deflate(0.75));
+        var box = Cell(room);
+        // You are here: a gilt double rule round the room (the board's Current look) and the four hero tokens along its foot.
+        ctx.DrawRectangle(null, new Pen(B("#a8801f"), 2.5), box.Inflate(3));
         var tints = new[] { "#a8801f", "#2f4a7a", "#3f6b4e", "#8a4a12" };
         var x = box.X + (box.Width - (4 * 14 + 3 * 3)) / 2;
         foreach (var t in tints)
