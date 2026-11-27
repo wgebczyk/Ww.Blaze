@@ -160,7 +160,5 @@ public sealed class LevelUpPresenter : ILevelUpActions
         return new LevelUpModel(s, _hero, attrs, note, changes, null, can, why, Notice, _running > 0);
     }
 
-    public TopBarModel BuildTopBar() => _client.World is { } w
-        ? new TopBarModel("Level cleared / Level up", "Loot", (int)Math.Round(w.Loot), "Essence", (int)Math.Round(w.Essence))
-        : new TopBarModel("Level cleared / Level up");
+    public TopBarModel BuildTopBar() => new("Level cleared / Level up");   // the board has no counters here
 }

@@ -128,7 +128,7 @@ public sealed class BzCreateHero : UserControl
                 });
         }
 
-        var panels = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*,*"), ColumnSpacing = 16, Height = 636 };
+        var panels = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*,*"), ColumnSpacing = 12, Height = 700 };
         var col = 0;
         foreach (var p in new Control[] { raceCol, auraCol, classCol, attrCol }) panels.Children.Add(CardUi.Place(Patterns.Panel(p, double.NaN), col++));
 
@@ -171,7 +171,7 @@ public sealed class BzCreateHero : UserControl
                 Children = { left, CardUi.Place(middle, 1), CardUi.Place(Back, 2), CardUi.Place(Recruit, 3) },
             },
         };
-        Content = new StackPanel { Margin = new Thickness(20, 12), Spacing = 14, Children = { panels, bar } };
+        Content = new StackPanel { Margin = new Thickness(10, 10), Spacing = 10, Children = { panels, bar } };
     }
 
     public TextBox NameBox { get; }

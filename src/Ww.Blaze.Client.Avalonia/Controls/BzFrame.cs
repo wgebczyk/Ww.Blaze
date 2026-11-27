@@ -72,7 +72,7 @@ public class BzFrame : ContentControl
         var rule = this.Brush("Rule");
         return State switch
         {
-            FrameState.Current => (this.Brush("Gilt"), level == 1 ? this.Brush("Gilt") : new SolidColorBrush(this.ColorOf("Gilt"), 0.7)),
+            FrameState.Current => level == 1 ? (this.Brush("Gilt"), this.Brush("Gilt")) : (new SolidColorBrush(Color.Parse("#7a5410")), new SolidColorBrush(Color.Parse("#a8801f"))),   // kit .f2.is-current: dark gilt outside, gilt inside
             FrameState.Danger => (this.Brush("Rubric"), level == 1 ? this.Brush("Rubric") : new SolidColorBrush(this.ColorOf("Rubric"), 0.6)),
             FrameState.Locked => (this.Brush("InkFaint"), this.Brush("InkFaint")),
             _ => (level == 1 ? rule : this.Brush("Ink"), rule),
@@ -103,7 +103,14 @@ public class BzFrame : ContentControl
         // Shadow or glow first, then the paper over the whole shape (the gaps between rules are paper too).
         BoxShadows shadow = default;
         if (State == FrameState.Current)
-            shadow = new BoxShadows(new BoxShadow { Blur = level == 1 ? 8 : level == 2 ? 12 : 14, Color = Color.FromArgb(0x8c, 0xc9, 0x96, 0x28) });
+        {
+            if (level == 1) shadow = new BoxShadows(new BoxShadow { Blur = 8, Color = Color.FromArgb(0x8c, 0xc9, 0x96, 0x28) });
+            else if (level == 2)   // kit: 0 0 0 2px #c9962a, 0 0 22px 4px rgba(226,170,40,.85), 0 4px 14px rgba(70,45,20,.3)
+                shadow = new BoxShadows(new BoxShadow { Blur = 22, Spread = 4, Color = Color.FromArgb(0xd9, 226, 170, 40) },
+                    [new BoxShadow { Spread = 2, Color = Color.FromRgb(0xc9, 0x96, 0x2a) }, new BoxShadow { OffsetY = 4, Blur = 14, Color = Color.FromArgb(0x4d, 70, 45, 20) }]);
+            else   // level 3: 0 0 14px rgba(201,150,40,.5), 0 18px 40px rgba(0,0,0,.5)
+                shadow = new BoxShadows(new BoxShadow { Blur = 14, Color = Color.FromArgb(0x80, 201, 150, 40) }, [new BoxShadow { OffsetY = 18, Blur = 40, Color = Color.FromArgb(0x80, 0, 0, 0) }]);
+        }
         else if (level == 3)
             shadow = new BoxShadows(new BoxShadow { OffsetY = 18, Blur = 40, Color = Color.FromArgb(0x80, 0, 0, 0) });
         else if (level == 2)
@@ -114,7 +121,7 @@ public class BzFrame : ContentControl
         var paperInset = level switch { 1 => 0.0, 2 => 4.0, _ => 4.0 };
         var paperRect = new Rect(box.X + paperInset, box.Y + paperInset, box.Width - 2 * paperInset, box.Height - 2 * paperInset);
         ctx.DrawRectangle(fill, null, paperRect);
-        if (level >= 2 && !locked) DrawVignette(ctx, paperRect);
+        if (level >= 2 && !locked) DrawVignette(ctx, paperRect, State == FrameState.Current ? Color.FromArgb(0x52, 214, 160, 40) : Color.FromArgb(0x38, 120, 82, 30), State == FrameState.Current ? 46 : 34);
 
         var lines = LinesOf(level);
         for (var i = 0; i < lines.Length; i++)
@@ -131,12 +138,10 @@ public class BzFrame : ContentControl
     }
 
     /// <summary>The kit's paper edge (an inset warm shadow, `inset 0 0 40px rgba(120,82,30,.25)`): the paper darkens toward its rim. Four soft strips along the edges, 34 px deep.</summary>
-    private static void DrawVignette(DrawingContext ctx, Rect r)
+    private static void DrawVignette(DrawingContext ctx, Rect r, Color edge, double depth)
     {
-        const double depth = 34;
         double d = Math.Min(depth, Math.Min(r.Width, r.Height) / 2);
-        var edge = Color.FromArgb(0x38, 120, 82, 30);
-        var none = Color.FromArgb(0, 120, 82, 30);
+        var none = Color.FromArgb(0, edge.R, edge.G, edge.B);
         IBrush G(RelativePoint from, RelativePoint to) => new LinearGradientBrush { StartPoint = from, EndPoint = to, GradientStops = { new GradientStop(edge, 0), new GradientStop(none, 1) } };
         ctx.DrawRectangle(G(new RelativePoint(0, 0, RelativeUnit.Relative), new RelativePoint(0, 1, RelativeUnit.Relative)), null, new Rect(r.X, r.Y, r.Width, d));
         ctx.DrawRectangle(G(new RelativePoint(0, 1, RelativeUnit.Relative), new RelativePoint(0, 0, RelativeUnit.Relative)), null, new Rect(r.X, r.Bottom - d, r.Width, d));

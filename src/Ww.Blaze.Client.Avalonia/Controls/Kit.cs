@@ -78,7 +78,7 @@ public class BzButton : Button
 
     private string TextColour() => !IsEnabled ? "Disabled" : Kind switch
     {
-        ButtonKind.Primary => OnTable ? "Ink" : "Paper",   // light on the ink slab (TableTitle turned dark with the Linen recolour)
+        ButtonKind.Primary => "Paper",   // light on the ink slab; on the linen table it stays ink (Parchment kit "Controls": On the table)
         ButtonKind.Danger => "PaperHighlight",
         ButtonKind.Ghost => OnDark ? "TopBarText" : OnTable ? "TableText" : "Ink",
         _ => OnDark ? "TopBarText" : OnTable ? "TableText" : "Ink",
@@ -110,10 +110,6 @@ public class BzButton : Button
 
         switch (Kind)
         {
-            case ButtonKind.Primary when OnTable:
-                ctx.DrawRectangle(this.Brush("Paper"), null, box);
-                ctx.DrawRectangle(null, new Pen(hover ? this.Brush("Gilt") : this.Brush("Ink"), 1), Inset(box, 2.5));
-                break;
             case ButtonKind.Primary:
                 var ink = hover ? new SolidColorBrush(Color.Parse("#3e3024")) : this.Brush("Ink");
                 ctx.DrawRectangle(ink, null, box);

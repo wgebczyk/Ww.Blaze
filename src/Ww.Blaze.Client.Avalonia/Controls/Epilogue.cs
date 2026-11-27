@@ -59,7 +59,7 @@ public sealed class BzEpilogueScreen : UserControl
             }, i));
         }
 
-        Leave = new BzButton { Content = "Back to the world map", Kind = ButtonKind.Primary, HorizontalAlignment = HorizontalAlignment.Center, IsEnabled = !m.Busy };
+        Leave = new BzButton { Content = "Back to the world map", Kind = ButtonKind.Primary, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 6, 0, 0), IsEnabled = !m.Busy };
         if (actions is not null) Leave.Click += (_, _) => actions.LeaveClicked();
         var body = new StackPanel
         {

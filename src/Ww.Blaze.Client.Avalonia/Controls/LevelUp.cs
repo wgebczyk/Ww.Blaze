@@ -152,7 +152,7 @@ public sealed class BzLevelUpScreen : UserControl
                 Content = new StackPanel { Spacing = 2, Children = { CardUi.Caps($"Coming at level {next.Level}"), CardUi.Text(next.Text + ".", 14, 19, wrap: true) } },
             });
 
-        var cols = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*"), ColumnSpacing = 16, Height = 440 };
+        var cols = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*"), ColumnSpacing = 14, Height = 472 };
         cols.Children.Add(Patterns.Panel(upgrade, double.NaN));
         cols.Children.Add(CardUi.Place(Patterns.Panel(points, double.NaN), 1));
         cols.Children.Add(CardUi.Place(Patterns.Panel(changes, double.NaN), 2));
@@ -162,7 +162,7 @@ public sealed class BzLevelUpScreen : UserControl
         if (actions is not null) { Later.Click += (_, _) => actions.DecideLaterClicked(); Confirm.Click += (_, _) => actions.ConfirmClicked(); }
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, HorizontalAlignment = HorizontalAlignment.Right, Children = { Later, Confirm } };
 
-        var body = new StackPanel { Margin = new Thickness(20, 14), Spacing = 14, Children = { head, path, cols } };
+        var body = new StackPanel { Margin = new Thickness(10, 10), Spacing = 12, Children = { head, path, cols } };
         var note = m.Notice ?? m.WhyNot;
         if (note is not null) body.Children.Add(CardUi.Text(note, 14, 19, CardUi.Res("Rubric"), wrap: true));
         body.Children.Add(buttons);

@@ -111,7 +111,7 @@ public class FrameTests
         var current = Render(new BzFrame { Level = 2, State = FrameState.Current }).Frame;
         var danger = Render(new BzFrame { Level = 2, State = FrameState.Danger }).Frame;
         var locked = Render(new BzFrame { Level = 2, State = FrameState.Locked }).Frame;
-        Assert.True(Close(Pixel(current, 20, 70), Brush("Gilt"), 12));
+        Assert.True(Close(Pixel(current, 20, 70), global::Avalonia.Media.Color.Parse("#7a5410"), 12), "Current: the kit draws the outer line in dark gilt (.f2.is-current)");
         Assert.True(Close(Pixel(danger, 20, 70), Brush("Rubric")));
         Assert.True(Close(Pixel(locked, 40, 70), Brush("PaperFaded"), 12), "locked has faded paper");
     }
