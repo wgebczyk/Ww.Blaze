@@ -147,7 +147,7 @@ public static class Wire
         }).ToArray();
         var wounds = heroes.Select((h, i) => new P.HeroWoundsDto(i, h.Id, h.Name, c.Wounds[i], R.DungeonRun.MaxHp(cfg, h.HitPoints, c.Wounds[i]), Armory.ClassOf(party, i))).ToArray();
         return new P.WorldSnapshot(seq, replyTo, c.HighestCleared, c.Finished ? 0 : c.NextLevel, c.Finished, c.Loot, c.Essence, dungeons, wounds, cfg.Rooms, cfg.BossDoorAfter,
-            R.DungeonRun.PoolSize(cfg, heroes.Length), R.CampaignMachine.VisitFee(next), R.DungeonRun.CureCost(cfg, c.TotalWounds), !c.Finished && cfg.FinalBoss);
+            R.DungeonRun.PoolSize(cfg, heroes.Length), R.CampaignMachine.VisitFee(next), R.DungeonRun.CureCost(cfg, c.TotalWounds), !c.Finished && cfg.FinalBoss, (int)c.Unlocked);
     }
 
     /// <summary>The town for a campaign in the town or one of its screens. The cure price and the visit fee are those of the level the party is at.</summary>
@@ -158,8 +158,16 @@ public static class Wire
         double price = R.CampaignMachine.CureFee(next, cfg.WoundCureFactor);
         var rows = heroes.Select((h, i) => new P.TownHeroDto(i, h.Id, h.Name, c.Wounds[i], R.DungeonRun.MaxHp(cfg, h.HitPoints, c.Wounds[i]), h.HitPoints, price * c.Wounds[i], Armory.ClassOf(party, i))).ToArray();
         string screen = c.Mode switch { R.GameMode.Temple => "temple", R.GameMode.PartyHall => "partyHall", R.GameMode.Forge => "forge", R.GameMode.Stash => "stash", _ => "town" };
+        // the quest on offer: the prologue level the party stands at (2 to 4), while its places are locked
+        P.TownQuestDto? quest = null;
+        if (R.CampaignState.IsQuestLevel(next) && c.Unlocked != R.TownFacility.All)
+        {
+            var spec = R.Prologue.Of(next);
+            int done = System.Numerics.BitOperations.PopCount((uint)c.Unlocked);
+            quest = new P.TownQuestDto(next, spec.PartySize, spec.Rooms, spec.BossActions, next < R.Prologue.LastLevel - 1, done);
+        }
         return new P.TownSnapshot(seq, replyTo, screen, c.Loot, c.Essence, R.CampaignMachine.VisitFee(next, cfg.VisitFeeFactor), feePaid, price, next, rows, c.TotalWounds, price * c.TotalWounds,
-            cfg.WoundCap, (int)Math.Round(cfg.WoundPenalty * 100), R.CampaignMachine.RespecFee(next));
+            cfg.WoundCap, (int)Math.Round(cfg.WoundPenalty * 100), R.CampaignMachine.RespecFee(next), (int)c.Unlocked, !c.QuestsOpen, quest);
     }
 
     /// <summary>The gate warning's facts (M3.6), from the boss the party is about to meet. Names come from the content's name table.</summary>

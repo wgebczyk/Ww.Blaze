@@ -12,6 +12,10 @@ public enum GameMode { Menu, World, Dungeon, Combat, LevelResult, Town, Temple, 
 /// <param name="KeptEssence">The essence the party keeps, by the same rule as the loot (M4 follow-up: essence income).</param>
 public sealed record LevelOutcome(int Level, bool Completed, double KeptLoot, int[] Wounds, double KeptEssence = 0, int Rooms = 0);
 
+/// <summary>The town's places that are locked until their prologue quest is done (dungeon-runs.md 10). The stash is always open.</summary>
+[Flags]
+public enum TownFacility { None = 0, Temple = 1, Forge = 2, PartyHall = 4, All = 7 }
+
 /// <summary>
 /// What the campaign remembers between levels (plan M4.1): how far the party has come, the money, the Wounds and the screen it is on.
 /// Immutable; <see cref="CampaignMachine"/> makes the next one. Hero HP is not here: it is restored between levels.
@@ -22,18 +26,29 @@ public sealed record LevelOutcome(int Level, bool Completed, double KeptLoot, in
 /// <param name="VisitFeePaid">The fee of the current town visit is paid (town and its screens).</param>
 /// <param name="Loadouts">One per hero (M4.5): gear, runes, upgrade picks. Null until the session first needs them.</param>
 /// <param name="Stash">The runes the player owns and has not socketed (M4.5). Null until needed.</param>
-/// <param name="FreeUndo">Per hero, the points of the last level-up that can be re-spent free in the party hall until the next level is entered (rules.md 5.2). Null or 0 when there are none; the level-up screen (M5.3) sets it.</param>
+/// <param name="Unlocked">The town places that are open. A new world has none; a world past the prologue has all (also the default, so a save from before the quests keeps every place).</param>
+/// <param name="Quest">The prologue quest being played (the place it unlocks); none outside a quest.</param>
 public sealed record CampaignState(GameMode Mode, int HighestCleared, double Loot, double Essence, int[] Wounds, int Level = 0, bool VisitFeePaid = false,
-    System.Collections.Immutable.ImmutableList<Loadout>? Loadouts = null, Stash? Stash = null, int[]? FreeUndo = null, int RoomsCleared = 0, int WoundsTaken = 0)
+    System.Collections.Immutable.ImmutableList<Loadout>? Loadouts = null, Stash? Stash = null, int[]? FreeUndo = null, int RoomsCleared = 0, int WoundsTaken = 0,
+    TownFacility Unlocked = TownFacility.All, TownFacility Quest = TownFacility.None)
 {
     public const int LastLevel = 30;
     public const int MaxWounds = 3;
 
-    /// <summary>A new world: the party at level 1 in the prologue, standing in the world map.</summary>
-    public static CampaignState New(int heroes) => new(GameMode.World, 0, 0, 0, new int[heroes]);
+    /// <summary>The prologue's levels 2 to 4 are quests played from the town, in any order (dungeon-runs.md 10).</summary>
+    public static bool IsQuestLevel(int level) => level is >= 2 and <= Prologue.LastLevel - 1;
+
+    /// <summary>A new world: the party at level 1 in the prologue, standing in the world map, the town's places still locked.</summary>
+    public static CampaignState New(int heroes) => new(GameMode.World, 0, 0, 0, new int[heroes], Unlocked: TownFacility.None);
 
     public int NextLevel => HighestCleared + 1;
     public bool Finished => HighestCleared >= LastLevel;
+
+    /// <summary>The prologue is going on and a quest is left: the party cannot leave the town yet.</summary>
+    public bool QuestsOpen => HighestCleared < Prologue.LastLevel && Unlocked != TownFacility.All;
+
+    /// <summary>Wounds, loot and the visit fee count once the temple is open (in the prologue); after it they always do.</summary>
+    public bool WoundsCount => HighestCleared >= Prologue.LastLevel || Unlocked.HasFlag(TownFacility.Temple);
 
     /// <summary>A dungeon opens when the final boss before it has fallen; the prologue is open from the start (dungeon-runs.md 11.1).</summary>
     public bool DungeonOpen(string dungeonId)
@@ -43,8 +58,8 @@ public sealed record CampaignState(GameMode Mode, int HighestCleared, double Loo
         return i == 0 || HighestCleared >= ContentIds.Dungeons[i - 1].LastLevel;
     }
 
-    /// <summary>The levels the party may enter now: only the next one, and only when its dungeon is open (it always is: the next level follows the last one cleared).</summary>
-    public bool CanEnter(int level) => level == NextLevel && level <= LastLevel && DungeonOpen(ContentIds.DungeonOfLevel(level).Id);
+    /// <summary>The levels the party may enter from the world map: only the next one, and only when its dungeon is open (it always is: the next level follows the last one cleared). The prologue quests are entered from the town.</summary>
+    public bool CanEnter(int level) => level == NextLevel && level <= LastLevel && !IsQuestLevel(level) && DungeonOpen(ContentIds.DungeonOfLevel(level).Id);
 
     public int TotalWounds => Wounds.Sum();
 }
@@ -55,7 +70,7 @@ public sealed record CampaignStep(CampaignState State, CampaignRefusal Refusal =
     public bool Ok => Refusal == CampaignRefusal.None;
 }
 
-public enum CampaignRefusal { None, WrongMode, LevelNotAvailable, BadOutcome, UnknownScreen, UnknownHero, NothingToCure, CannotAfford, NothingToChange, BadAttributes }
+public enum CampaignRefusal { None, WrongMode, LevelNotAvailable, BadOutcome, UnknownScreen, UnknownHero, NothingToCure, CannotAfford, NothingToChange, BadAttributes, Locked, QuestsOpen }
 
 /// <summary>
 /// Every legal move between modes, and nothing else (architecture 6.2: the client cannot skip a mode). A refused command returns the state unchanged.
@@ -73,11 +88,11 @@ public static class CampaignMachine
         [GameMode.World] = [GameMode.Menu, GameMode.Dungeon, GameMode.Town],
         [GameMode.Dungeon] = [GameMode.Combat, GameMode.LevelResult],
         [GameMode.Combat] = [GameMode.Dungeon, GameMode.LevelResult],
-        [GameMode.LevelResult] = [GameMode.World, GameMode.LevelUp, GameMode.Epilogue],
+        [GameMode.LevelResult] = [GameMode.World, GameMode.LevelUp, GameMode.Epilogue, GameMode.Town],
         [GameMode.Epilogue] = [GameMode.World],
-        [GameMode.LevelUp] = [GameMode.World, GameMode.HeroJoins],
-        [GameMode.HeroJoins] = [GameMode.World],
-        [GameMode.Town] = [GameMode.World, GameMode.Menu, GameMode.Temple, GameMode.PartyHall, GameMode.Forge, GameMode.Stash],
+        [GameMode.LevelUp] = [GameMode.World, GameMode.HeroJoins, GameMode.Town],
+        [GameMode.HeroJoins] = [GameMode.World, GameMode.Town],
+        [GameMode.Town] = [GameMode.World, GameMode.Menu, GameMode.Temple, GameMode.PartyHall, GameMode.Forge, GameMode.Stash, GameMode.Dungeon],
         [GameMode.Temple] = [GameMode.Town],
         [GameMode.PartyHall] = [GameMode.Town],
         [GameMode.Forge] = [GameMode.Town],
@@ -109,6 +124,15 @@ public static class CampaignMachine
         return Go(s, GameMode.Dungeon, s with { Level = level, FreeUndo = null });   // entering a level ends the free undo
     }
 
+    /// <summary>Town to a prologue quest (levels 2 to 4, in any order): the quest is the place it unlocks. Only a place still locked, only while the prologue goes on. The quest is played at the level the party has reached, so its size and strength follow the heroes, not the place.</summary>
+    public static CampaignStep EnterQuest(CampaignState s, TownFacility quest)
+    {
+        if (s.Mode != GameMode.Town) return Refuse(s, CampaignRefusal.WrongMode);
+        if (quest is not (TownFacility.Temple or TownFacility.Forge or TownFacility.PartyHall) || s.Unlocked.HasFlag(quest) || !CampaignState.IsQuestLevel(s.NextLevel))
+            return Refuse(s, CampaignRefusal.LevelNotAvailable);
+        return Go(s, GameMode.Dungeon, s with { Level = s.NextLevel, Quest = quest, FreeUndo = null, VisitFeePaid = false });
+    }
+
     /// <summary>Dungeon map to a fight (a room, or the boss).</summary>
     public static CampaignStep StartFight(CampaignState s) => Go(s, GameMode.Combat, s);
 
@@ -127,6 +151,8 @@ public static class CampaignMachine
         var next = s with
         {
             Level = 0,
+            Quest = TownFacility.None,
+            Unlocked = outcome.Completed ? s.Unlocked | s.Quest : s.Unlocked,   // a finished quest opens its place
             Loot = s.Loot + outcome.KeptLoot,
             Essence = s.Essence + outcome.KeptEssence,
             Wounds = [.. outcome.Wounds],
@@ -139,18 +165,21 @@ public static class CampaignMachine
         // a completed level levels the party up (M5.3): its 3 points are placed as the build's shape carries them and can be moved free until the next level is entered
         if (outcome.Completed && !next.Finished)
             return Go(s, GameMode.LevelUp, next with { FreeUndo = [.. next.Wounds.Select(_ => 3)] }, checkpoint: true);
-        return Go(s, GameMode.World, next, checkpoint: true);
+        return Go(s, s.Quest != TownFacility.None ? GameMode.Town : GameMode.World, next, checkpoint: true);   // a quest is left from the town, so it ends there
     }
 
-    /// <summary>Confirm or Decide later on the level-up screen: back to the world map. The free undo stays until the next level is entered; an upgrade pick left open is offered again after the next completed level.</summary>
+    /// <summary>Where the party stands after a prologue level: in the town (level 1 brings it there; a quest is taken from there, and the last one shows its place open), on the world map from level 5 on.</summary>
+    private static GameMode After(CampaignState s) => s.HighestCleared is >= 1 and < Prologue.LastLevel ? GameMode.Town : GameMode.World;
+
+    /// <summary>Confirm or Decide later on the level-up screen: on to the town while prologue quests are left, otherwise the world map. The free undo stays until the next level is entered; an upgrade pick left open is offered again after the next completed level.</summary>
     public static CampaignStep FinishLevelUp(CampaignState s, bool heroJoins = false) =>
-        s.Mode == GameMode.LevelUp ? Go(s, heroJoins ? GameMode.HeroJoins : GameMode.World, s, checkpoint: true) : Refuse(s, CampaignRefusal.WrongMode);
+        s.Mode == GameMode.LevelUp ? Go(s, heroJoins ? GameMode.HeroJoins : After(s), s with { VisitFeePaid = After(s) == GameMode.Town }, checkpoint: true) : Refuse(s, CampaignRefusal.WrongMode);
 
     /// <summary>Leaving the epilogue (M5.5): the world map, where every dungeon is cleared. What comes after the ending is decision D14.</summary>
     public static CampaignStep FinishEpilogue(CampaignState s) => s.Mode == GameMode.Epilogue ? Go(s, GameMode.World, s, checkpoint: true) : Refuse(s, CampaignRefusal.WrongMode);
 
     /// <summary>The prologue's "a hero joins" screen is done (M5.4): on to the world map, where the next prologue level waits.</summary>
-    public static CampaignStep FinishHeroJoins(CampaignState s) => s.Mode == GameMode.HeroJoins ? Go(s, GameMode.World, s, checkpoint: true) : Refuse(s, CampaignRefusal.WrongMode);
+    public static CampaignStep FinishHeroJoins(CampaignState s) => s.Mode == GameMode.HeroJoins ? Go(s, After(s), s with { VisitFeePaid = After(s) == GameMode.Town }, checkpoint: true) : Refuse(s, CampaignRefusal.WrongMode);
 
     /// <summary>A hero joins the party: his Wounds and free undo start at 0. The loadout is added by the caller (the party spec is not part of the campaign).</summary>
     public static CampaignState AddHero(CampaignState s) => s with { Wounds = [.. s.Wounds, 0], FreeUndo = s.FreeUndo is null ? null : [.. s.FreeUndo, 0] };
@@ -158,13 +187,15 @@ public static class CampaignMachine
     /// <summary>World map to the town. The visit fee is paid on arrival, as far as the party's loot reaches (a broke party must still be able to come home: the fee never blocks the way).</summary>
     public static CampaignStep EnterTown(CampaignState s, double fee)
     {
+        if (s.Mode != GameMode.World) return Refuse(s, CampaignRefusal.WrongMode);   // the town is also reached from the prologue's screens, but through their own moves
         if (fee < 0) return Refuse(s, CampaignRefusal.BadOutcome);
         double paid = Math.Min(fee, s.Loot);
         return Go(s, GameMode.Town, s with { Loot = s.Loot - paid, VisitFeePaid = true }, checkpoint: true);
     }
 
     /// <summary>Town to the world map.</summary>
-    public static CampaignStep LeaveTown(CampaignState s) => Go(s, GameMode.World, s with { VisitFeePaid = false }, checkpoint: true);
+    public static CampaignStep LeaveTown(CampaignState s) =>
+        s.Mode == GameMode.Town && s.QuestsOpen ? Refuse(s, CampaignRefusal.QuestsOpen) : Go(s, GameMode.World, s with { VisitFeePaid = false }, checkpoint: true);
 
     /// <summary>The price of curing one Wound: the factor times the level-typical creature cost (boss-and-town.md 3, factor 0.5), rounded to whole loot.</summary>
     public static double CureFee(int level, double factor = 0.5) => Math.Max(1, Math.Round(factor * Baseline.Cost(Math.Max(1, level)), MidpointRounding.AwayFromZero));   // whole loot, so rows and totals add up on screen
@@ -217,6 +248,8 @@ public static class CampaignMachine
     public static CampaignStep OpenTownScreen(CampaignState s, GameMode screen)
     {
         if (screen is not (GameMode.Temple or GameMode.PartyHall or GameMode.Forge or GameMode.Stash)) return Refuse(s, CampaignRefusal.UnknownScreen);
+        var place = screen switch { GameMode.Temple => TownFacility.Temple, GameMode.Forge => TownFacility.Forge, GameMode.PartyHall => TownFacility.PartyHall, _ => TownFacility.None };
+        if (s.Mode == GameMode.Town && !s.Unlocked.HasFlag(place)) return Refuse(s, CampaignRefusal.Locked);
         return Go(s, screen, s);
     }
 

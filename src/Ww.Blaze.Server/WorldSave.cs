@@ -9,7 +9,7 @@ namespace Ww.Blaze.Server;
 public sealed record PartySpec(string[] Classes, string Distribution = "Balanced");
 
 /// <summary>The level being played: what the configuration is built from.</summary>
-public sealed record LevelSpec(int Level, int Rooms = 10, bool FinalBoss = false, bool Prologue = false);
+public sealed record LevelSpec(int Level, int Rooms = 10, bool FinalBoss = false, bool Prologue = false, bool PrologueWounds = false);
 
 /// <summary>
 /// What is stored for a player's world (architecture 6.3): choices (the party), progress and resources (the dungeon snapshot: rooms cleared, surges, HP, Wounds, loot), the mode,

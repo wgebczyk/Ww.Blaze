@@ -11,7 +11,13 @@ public sealed record TempleModel(string Voice, IReadOnlyList<TempleHeroModel> He
     TempleDialogModel? Dialog);
 
 /// <summary>The town square: what the party has and what it owes, shown beside the town navigation.</summary>
-public sealed record TownHubModel(string Voice, IReadOnlyList<(string Label, string Value)> Facts, string Text);
+public sealed record TownHubModel(string Voice, IReadOnlyList<(string Label, string Value)> Facts, string Text, IReadOnlyList<QuestRowModel>? Quests = null, QuestBriefModel? Brief = null);
+
+/// <summary>One of the three prologue quests in the town panel: its name, the place it unlocks and whether it is done.</summary>
+public sealed record QuestRowModel(string Name, string Place, bool Done);
+
+/// <summary>The briefing of the chosen quest: name, the place it unlocks, a story card (placeholder text), facts and the button text.</summary>
+public sealed record QuestBriefModel(string Name, string Place, string Story, IReadOnlyList<(string Label, string Value)> Facts, string Begin);
 
 /// <summary>The M1 canvas content of the temple (made-up text; the gallery shows it).</summary>
 public static class MockTemple

@@ -39,6 +39,24 @@ public interface ITownActions
 
     /// <summary>The confirmation's Not now.</summary>
     void CureAllDismissed();
+
+    /// <summary>The name of the quest that unlocks a place (0 temple, 1 forge, 2 party hall), or null when the place is open. A locked place shows the quest and reacts by choosing it (prologue, dungeon-runs.md 10).</summary>
+    string? LockedQuest(int place) => null;
+
+    /// <summary>The locked place whose quest is chosen (shown in the town panel).</summary>
+    bool QuestSelected(int place) => false;
+
+    /// <summary>A locked tile: choose its quest.</summary>
+    void QuestClicked(int place) { }
+
+    /// <summary>Begin quest on the quest briefing.</summary>
+    void BeginQuestClicked() { }
+
+    /// <summary>Not now on the quest briefing.</summary>
+    void QuestDismissed() { }
+
+    /// <summary>Why Leave town does not work yet (quests are left), or null.</summary>
+    string? LeaveBlocked => null;
 }
 
 /// <summary>The town navigation (kit pattern "town nav"): a row of Level 2 tiles across the top of the main area, one per place with the open one Current, then Hero sheets and Leave town on the table. Only the places that are built react (<paramref name="built"/>); the
@@ -59,6 +77,9 @@ public sealed class BzTownNav : UserControl
         for (var i = 0; i < places.Length; i++)
         {
             var (name, voice, icon) = places[i];
+            string? quest = i < 3 ? actions?.LockedQuest(i) : null;
+            bool selected = quest is not null && actions!.QuestSelected(i);
+            if (quest is not null) { voice = "Quest: " + quest; icon = "M7 11 V8 a5 5 0 0 1 10 0 V11 M6 11 H18 V20 H6 Z M12 14 V17"; }   // a padlock
             var medal = new Grid
             {
                 Width = 40, Height = 40,
@@ -66,7 +87,7 @@ public sealed class BzTownNav : UserControl
             };
             var tile = new BzFrame
             {
-                Level = 2, State = i == current ? FrameState.Current : FrameState.Normal, Padding = new Thickness(10, 9), VerticalAlignment = VerticalAlignment.Stretch,
+                Level = 2, State = i == current || selected ? FrameState.Current : quest is not null ? FrameState.Locked : FrameState.Normal, Padding = new Thickness(10, 9), VerticalAlignment = VerticalAlignment.Stretch,
                 Content = new Grid
                 {
                     ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 10, VerticalAlignment = VerticalAlignment.Center,
@@ -75,7 +96,14 @@ public sealed class BzTownNav : UserControl
             };
             if (actions is not null)
             {
-                if (built.Contains(i))
+                if (quest is not null)
+                {
+                    tile.Cursor = new Cursor(StandardCursorType.Hand);
+                    int locked = i;
+                    tile.PointerPressed += (_, _) => actions.QuestClicked(locked);
+                    ToolTip.SetTip(tile, $"{quest}. Opens when the quest is done.");
+                }
+                else if (built.Contains(i))
                 {
                     tile.Cursor = new Cursor(StandardCursorType.Hand);
                     int place = i;
@@ -88,6 +116,7 @@ public sealed class BzTownNav : UserControl
         }
         Leave = new BzButton { Content = "Leave town", Kind = ButtonKind.Secondary, OnTable = true, VerticalAlignment = VerticalAlignment.Stretch, Padding = new Thickness(22, 0) };
         if (actions is not null) Leave.Click += (_, _) => actions.LeaveTownClicked();
+        if (actions?.LeaveBlocked is { } blocked) { Leave.IsEnabled = false; ToolTip.SetTip(Leave, blocked); }
         list.Children.Add(CardUi.Place(Leave, 4));
         Content = list;
     }
@@ -124,16 +153,51 @@ public sealed class BzTown : UserControl
     {
         var facts = new StackPanel();
         foreach (var (label, value) in m.Facts) facts.Children.Add(Parts.Kv(label, value));
-        var panel = new BzFrame
+        BzFrame panel;
+        if (m.Brief is { } brief)
         {
-            Level = 2, Padding = new Thickness(21, 17),
-            Content = new StackPanel { Spacing = 14, Children = { Parts.Title("Town", 30), CardUi.Text(m.Voice, 15, 20, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true), facts, Patterns.Detail(m.Text) } },
-        };
+            // the chosen quest: story, facts, Begin as the one primary
+            var briefFacts = new StackPanel();
+            foreach (var (label, value) in brief.Facts) briefFacts.Children.Add(Parts.Kv(label, value));
+            Begin = new BzButton { Content = brief.Begin, Kind = ButtonKind.Primary };
+            var notNow = new BzButton { Content = "Not now", Kind = ButtonKind.Ghost };
+            if (actions is not null) { Begin.Click += (_, _) => actions.BeginQuestClicked(); notNow.Click += (_, _) => actions.QuestDismissed(); }
+            panel = new BzFrame
+            {
+                Level = 2, State = FrameState.Current, Padding = new Thickness(21, 17),
+                Content = new StackPanel
+                {
+                    Spacing = 14,
+                    Children =
+                    {
+                        Parts.Title(brief.Name, 30), CardUi.Text($"Unlocks the {brief.Place}.", 15, 20, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true),
+                        CardUi.Text(brief.Story, 15, 21, wrap: true), briefFacts,
+                        new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { Begin, notNow } },
+                    },
+                },
+            };
+        }
+        else
+        {
+            var content = new StackPanel { Spacing = 14, Children = { Parts.Title("Town", 30), CardUi.Text(m.Voice, 15, 20, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true), facts } };
+            if (m.Quests is { Count: > 0 } quests)
+            {
+                var list = new StackPanel { Spacing = 4 };
+                list.Children.Add(CardUi.Text($"{quests.Count(q => q.Done)} of {quests.Count} quests done", 16, 20, null, FontWeight.Bold, title: true));
+                foreach (var q in quests) list.Children.Add(Parts.Kv(q.Name, q.Done ? $"Done · {q.Place} open" : $"Open · unlocks the {q.Place}"));
+                content.Children.Add(list);
+            }
+            content.Children.Add(Patterns.Detail(m.Text));
+            panel = new BzFrame { Level = 2, Padding = new Thickness(21, 17), Content = content };
+        }
         Nav = new BzTownNav(-1, actions, 0, 1, 2, 3);
         Content = BzTownNav.Frame(Nav, panel);
     }
 
     public BzTownNav Nav { get; }
+
+    /// <summary>Begin quest on the briefing (null when no quest is chosen).</summary>
+    public BzButton? Begin { get; private set; }
 }
 
 /// <summary>The Temple (kit screen "Town · Temple"): a Level 2 panel with a hero table (Wounds, max HP, price, Cure), the visit-fee note

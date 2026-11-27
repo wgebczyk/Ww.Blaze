@@ -152,6 +152,10 @@ public sealed class PlayerSession
                 OnTownCommand(msg);
                 return;
 
+            case EnterQuestCmd q:
+                OnEnterQuest(q);
+                return;
+
             case SocketRuneCmd or UnsocketRuneCmd or MoveRuneCmd or BreakRuneCmd:
                 OnRuneCommand(msg);
                 return;
@@ -402,7 +406,7 @@ public sealed class PlayerSession
         {
             case GoToTownCmd:
             {
-                double fee = R.CampaignMachine.VisitFee(Math.Min(c.NextLevel, R.CampaignState.LastLevel));
+                double fee = c.WoundsCount ? R.CampaignMachine.VisitFee(Math.Min(c.NextLevel, R.CampaignState.LastLevel)) : 0;   // no fee before the temple is open (the prologue)
                 step = R.CampaignMachine.EnterTown(c, fee);
                 if (step.Ok) _feePaid = c.Loot - step.State.Loot;
                 break;
@@ -474,7 +478,7 @@ public sealed class PlayerSession
         if (s.Wounds is { } given && (given.Count != classes.Length || given.Any(w => w is < 0 or > R.CampaignState.MaxWounds))) { Send(new Refused(Next(), s.Seq, "BadWounds")); return; }
         DropEverything();
         _party = new PartySpec(classes);
-        _campaign = R.CampaignState.New(classes.Length) with { HighestCleared = s.HighestCleared, Loot = Math.Max(0, s.Loot) };
+        _campaign = R.CampaignState.New(classes.Length) with { HighestCleared = s.HighestCleared, Loot = Math.Max(0, s.Loot), Unlocked = R.TownFacility.All };   // past the prologue: every place is open
         if (s.Wounds is { } wounds) _campaign = _campaign with { Wounds = [.. wounds] };
         _campaign = _campaign with { Essence = Math.Max(0, s.Essence), Stash = Armory.StashOf(s.Runes), FreeUndo = s.FreeUndo > 0 ? [.. classes.Select(_ => Math.Min(s.FreeUndo, 3))] : null };
         _level = new LevelSpec(_campaign.NextLevel);
@@ -502,17 +506,41 @@ public sealed class PlayerSession
             Send(new CommandResult(Next(), e.Seq, false, step.Refusal.ToString()));
             return;
         }
-        _campaign = step.State;
-        bool prologue = e.Level <= R.Prologue.LastLevel;
-        if (prologue && _party!.Classes.Length != R.Prologue.PartySize(e.Level)) { Send(new CommandResult(Next(), e.Seq, false, "PartyNotReady")); return; }
-        _level = new LevelSpec(e.Level, 10, Ww.Blaze.Content.ContentIds.HasFinalBoss(e.Level), prologue);
+        BeginLevel(c, step.State, e.Level, e.Seq);
+    }
+
+    /// <summary>Town to a prologue quest (levels 2 to 4, any order): the machine opens the level, the quest is the place it unlocks.</summary>
+    private void OnEnterQuest(EnterQuestCmd e)
+    {
+        if (_campaign is not { Mode: R.GameMode.Town } c || _dungeon is not null || _fight is not null)
+        {
+            Send(new Refused(Next(), e.Seq, "WrongMode", Mode()));
+            return;
+        }
+        var place = e.Place switch { "temple" => R.TownFacility.Temple, "forge" => R.TownFacility.Forge, "partyHall" => R.TownFacility.PartyHall, _ => R.TownFacility.None };
+        var step = R.CampaignMachine.EnterQuest(c, place);
+        if (!step.Ok)
+        {
+            Send(new CommandResult(Next(), e.Seq, false, step.Refusal.ToString()));
+            return;
+        }
+        BeginLevel(c, step.State, step.State.Level, e.Seq);
+    }
+
+    /// <summary>Starts the level the machine just opened (<paramref name="entered"/>) with the party's Wounds carried in. A prologue level needs the party it was tuned for; if not, nothing changes (<paramref name="before"/> stays).</summary>
+    private void BeginLevel(R.CampaignState before, R.CampaignState entered, int level, long seq)
+    {
+        bool prologue = level <= R.Prologue.LastLevel;
+        if (prologue && _party!.Classes.Length != R.Prologue.PartySize(level)) { Send(new CommandResult(Next(), seq, false, "PartyNotReady")); return; }
+        _campaign = entered;
+        _level = new LevelSpec(level, 10, Ww.Blaze.Content.ContentIds.HasFinalBoss(level), prologue, prologue && entered.WoundsCount);
         _campaign = Armory.Ensure(_campaign, _party!);   // the loadouts of the level being entered
         _dungeon = DungeonSaves.Start(_party!, _level, Random.Shared.NextInt64(), _campaign.Wounds, _campaign.Loadouts);
         Prepare(_dungeon);
         _savedVersion = 0;
         Checkpoint();
         _generation++;
-        Send(new CommandResult(Next(), e.Seq, true));
+        Send(new CommandResult(Next(), seq, true));
         Send(Wire.Dungeon(_dungeon, Next(), 0));
     }
 
@@ -722,7 +750,8 @@ public sealed class PlayerSession
         if (_fight is null && _dungeon is { Phase: R.DungeonPhase.Over } over && _campaign is not null)
         {
             SyncCampaign();
-            var outcome = new R.LevelOutcome(over.Config.Level, over.Result.End == R.EndState.Completed, _level?.Prologue == true ? 0 : over.KeptLoot, Enumerable.Range(0, over.PartySize).Select(over.Wounds).ToArray(), _level?.Prologue == true ? 0 : over.KeptEssence, over.RoomsCleared);   // the prologue has no town and no money: a wipe is a free retry
+            bool noMoney = _level?.Prologue == true && _level.PrologueWounds == false;
+            var outcome = new R.LevelOutcome(over.Config.Level, over.Result.End == R.EndState.Completed, noMoney ? 0 : over.KeptLoot, Enumerable.Range(0, over.PartySize).Select(over.Wounds).ToArray(), noMoney ? 0 : over.KeptEssence, over.RoomsCleared);   // the prologue before the temple is open has no money and no Wounds: a wipe is a free retry
             var step = R.CampaignMachine.Continue(_campaign, outcome);
             if (!step.Ok) { Send(new Refused(Next(), seq, "CampaignRefused", step.Refusal.ToString())); return; }
             _campaign = step.State;

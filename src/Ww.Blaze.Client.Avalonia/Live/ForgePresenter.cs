@@ -147,6 +147,10 @@ public sealed class ForgePresenter : IForgeActions
     public void ForgeTileClicked() => _town.ForgeTileClicked();
     public void StashTileClicked() => _town.StashTileClicked();
     public void LeaveTownClicked() => _town.LeaveTownClicked();
+    public string? LockedQuest(int place) => _town.LockedQuest(place);
+    public bool QuestSelected(int place) => _town.QuestSelected(place);
+    public void QuestClicked(int place) => _town.QuestClicked(place);
+    public string? LeaveBlocked => _town.LeaveBlocked;
     public void HeroSheetsClicked() => _town.HeroSheetsClicked();
     public void CureClicked(int hero) => _town.CureClicked(hero);
     public void CureAllClicked() => _town.CureAllClicked();

@@ -76,7 +76,8 @@ public sealed class TownPresenter : ITownActions
     {
         "CannotAfford" => "The party cannot pay for that.",
         "NothingToCure" => "Nobody has Wounds to cure.",
-        "NotAvailable" => "That place is not open yet.",
+        "NotAvailable" or "Locked" => "That place is not open yet.",
+        "QuestsOpen" => "Three quests open the road out; finish them first.",
         "WrongMode" => "Not now.",
         var other => $"Not allowed: {other}."
     };
@@ -96,6 +97,45 @@ public sealed class TownPresenter : ITownActions
 
     public void PartyHallClicked() => Do(q => new OpenTownScreenCmd(q, InPartyHall ? "town" : "partyHall"));
     public void LeaveTownClicked() => Do(q => new LeaveTownCmd(q));
+
+    // ------------------------------------------------------------------------------------------------ prologue quests (dungeon-runs.md 10)
+
+    // placeholder texts until the naming pass (plan M5.7): the quest that unlocks each place, in the order temple, forge, party hall
+    private static readonly string[] Places = ["temple", "forge", "partyHall"];
+    private static readonly string[] PlaceNames = ["temple", "forge", "party hall"];
+    private static readonly string[] QuestNames = ["Reopen the temple", "Relight the forge", "Reclaim the party hall"];
+
+    private int _quest = -1;
+
+    private bool Locked(int place) => Snapshot is { } t && place is >= 0 and < 3 && (t.Unlocked & (1 << place)) == 0;
+
+    public string? LockedQuest(int place) => Locked(place) ? QuestNames[place] : null;
+
+    public bool QuestSelected(int place) => _quest == place && Locked(place);
+
+    public void QuestClicked(int place)
+    {
+        if (!Locked(place) || _running > 0) return;
+        _quest = place;
+        Notice = null;
+        Changed?.Invoke();
+    }
+
+    public void QuestDismissed()
+    {
+        _quest = -1;
+        Changed?.Invoke();
+    }
+
+    public void BeginQuestClicked()
+    {
+        if (!QuestSelected(_quest)) return;
+        string place = Places[_quest];
+        _quest = -1;
+        Do(q => new EnterQuestCmd(q, place));
+    }
+
+    public string? LeaveBlocked => Snapshot is { CanLeave: false } ? "Three quests open the road out; finish them first." : null;
     public void CureClicked(int hero) => Do(q => new CureCmd(q, hero));
 
     public void CureAllClicked()
@@ -146,6 +186,22 @@ public sealed class TownPresenter : ITownActions
     public TownHubModel BuildHub()
     {
         if (Snapshot is not { } t) return new TownHubModel("", [], "");
+        if (t.Quest is { } quest)
+        {
+            // the prologue: places are locked, each behind a quest; the facts are those of the party's strength now
+            var rows = Enumerable.Range(0, 3).Select(p => new QuestRowModel(QuestNames[p], PlaceNames[p], !Locked(p))).ToList();
+            QuestBriefModel? brief = null;
+            if (QuestSelected(_quest))
+            {
+                int p = _quest;
+                brief = new QuestBriefModel(QuestNames[p], PlaceNames[p], "[Story text. Why the place is shut and what waits inside. Not written yet.]",
+                    [("Party", $"{quest.PartySize} heroes"), ("Rooms", $"{quest.Rooms}, then a boss with {(quest.BossActions == 1 ? "one action" : $"{quest.BossActions} actions")}"),
+                     ("Unlocks", $"the {PlaceNames[p]}"), ("A hero joins", quest.HeroJoins ? "yes, when it is done" : "no, the party is complete")], "Begin quest");
+            }
+            return new TownHubModel("The walls hold, but the doors are shut.",
+                [("Quests done", $"{quest.QuestsDone} of 3"), ("Heroes", quest.PartySize.ToString())],
+                "Choose a shut place to see its quest. The quests can be done in any order; each opens its place. Wounds, loot and the visit fee start once the temple is open. The road out opens when all three are done.", rows, brief);
+        }
         return new TownHubModel("Walls, a bell and a place to rest.",
             [("Visit fee paid", Money(t.FeePaid)), ("Loot in hand", Money(t.Loot)), ("Wounds in the party", t.PartyWounds.ToString()), ("Cure price per Wound", Money(t.CurePrice))],
             "The temple cures Wounds for loot, the party hall moves attribute points, and the forge makes runes from essence. The stash holds the runes that are not in a socket. Leave town to go back to the world map; the visit fee is not paid again until the next visit.");

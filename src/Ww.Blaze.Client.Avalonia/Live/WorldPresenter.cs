@@ -89,24 +89,33 @@ public sealed class WorldPresenter : IWorldActions, IPrologueActions
     /// <summary>The first five levels are the prologue (M5.4): the road to town replaces the world map until the party reaches it.</summary>
     public bool IsPrologue => Snapshot is { Finished: false, NextLevel: >= 1 and <= 5 };
 
-    public void BeginClicked() => EnterLevelClicked();
+    /// <summary>Levels 2 to 4 are quests taken in the town (any order): from the world map the way there is the town.</summary>
+    private bool AtTownQuests => Snapshot is { NextLevel: >= 2 and <= 4 };
+
+    public void BeginClicked()
+    {
+        if (AtTownQuests) TownClicked();
+        else EnterLevelClicked();
+    }
 
     public PrologueModel? BuildPrologue()
     {
         if (!IsPrologue || Snapshot is not { } w) return null;
         int level = w.NextLevel;
-        string[] voices = ["Alone", "A second hero joins", "A third hero joins", "The party is complete", "Reach town"];
-        var stops = Enumerable.Range(1, 5).Select(l => new PrologueStop(l, $"Level {l}", voices[l - 1], l == level, l < level)).ToArray();
+        string[] quests = ["Reopen the temple", "Relight the forge", "Reclaim the party hall"];
+        var stops = new List<PrologueStop> { new(1, "Level 1", "Alone", level == 1, level > 1) };
+        for (int p = 0; p < 3; p++) stops.Add(new PrologueStop(p + 2, quests[p], "Quest, any order", false, (w.Unlocked & (1 << p)) != 0));
+        stops.Add(new PrologueStop(5, "Level 5", "The road out", level == 5, false));
+        bool wounds = (w.Unlocked & 1) != 0;
         string rooms = (level <= 3 ? "Rooms hold single weak creatures. " : "Rooms hold full monsters, as in the rest of the game. ") + $"{w.Rooms} rooms, then a boss" + (level <= 2 ? " with one action only." : level <= 3 ? " with two actions." : " alone.");
-        var notes = new List<(string, string, string)>
-        {
-            ("No Wounds", "There is no town to cure them yet.", "Heroes can drop to 0 HP, but nothing is lost for it. Wounds start to matter from level 6."),
-        };
+        var notes = new List<(string, string, string)>();
+        if (wounds) notes.Add(("Wounds count", "The temple is open.", "Heroes who drop gain Wounds, loot is kept as in the rest of the game, and the temple cures them."));
+        else notes.Add(("No Wounds yet", "The temple is shut.", "Heroes can drop to 0 HP, but nothing is lost for it. Wounds start to matter once the temple is open."));
         if (level == 1) notes.Add(("Surges heal fully", "At level 1, one surge is enough.", "Until level 2 a surge restores a hero completely. After that a surge heals a quarter of max HP, as in the rest of the game."));
-        notes.Add(("Defeat is a free retry", "No loot lost, nothing to pay.", "If the party falls, the level starts again. HP is restored between levels. This only holds until the party reaches town."));
-        string title = level == 1 ? "You wake in the dark" : $"Level {level}";
+        if (!wounds) notes.Add(("Defeat is a free retry", "No loot lost, nothing to pay.", "If the party falls, the level starts again. HP is restored between levels. This holds until the temple is open."));
+        string title = level == 1 ? "You wake in the dark" : level == 5 ? "The road out" : "The town";
         return new PrologueModel(level, stops, $"Level {level}", title, "[Story text. Where the party is, why, and what it is looking for. Not written yet.]", rooms, notes,
-            [.. w.Heroes.Select(h => CombatPresenter.DisplayName(h.Name).Split(' ').Last())], $"Begin level {level}", _running == 0, Notice);
+            [.. w.Heroes.Select(h => CombatPresenter.DisplayName(h.Name).Split(' ').Last())], AtTownQuests ? "Go to the town" : $"Begin level {level}", _running == 0, Notice);
     }
 
     public TopBarModel BuildTopBar() => IsPrologue ? new TopBarModel($"Prologue / Level {Snapshot!.NextLevel} of 5") : Snapshot is { } w

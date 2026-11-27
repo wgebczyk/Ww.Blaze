@@ -24,6 +24,7 @@ public readonly record struct Square(int X, int Y);
 [JsonDerivedType(typeof(StartSandboxCampaign), "startSandboxCampaign")]
 [JsonDerivedType(typeof(EnterLevelCmd), "enterLevel")]
 [JsonDerivedType(typeof(GoToTownCmd), "goToTown")]
+[JsonDerivedType(typeof(EnterQuestCmd), "enterQuest")]
 [JsonDerivedType(typeof(LeaveTownCmd), "leaveTown")]
 [JsonDerivedType(typeof(OpenTownScreenCmd), "openTownScreen")]
 [JsonDerivedType(typeof(CureCmd), "cure")]
@@ -87,6 +88,9 @@ public sealed record EnterLevelCmd(long Seq, int Level) : ClientMessage(Seq);
 
 /// <summary>World map to the town. The visit fee is paid on arrival, as far as the loot reaches.</summary>
 public sealed record GoToTownCmd(long Seq) : ClientMessage(Seq);
+
+/// <summary>From the town, start the prologue quest that unlocks <paramref name="Place"/> ("temple", "forge" or "partyHall"). Any order; only a place still locked.</summary>
+public sealed record EnterQuestCmd(long Seq, string Place) : ClientMessage(Seq);
 
 /// <summary>Town to the world map.</summary>
 public sealed record LeaveTownCmd(long Seq) : ClientMessage(Seq);
@@ -318,7 +322,7 @@ public sealed record DungeonSnapshot(long Seq, long ReplyTo, string Phase, int L
 /// finished). <paramref name="Dungeons"/> are in order; exactly one is the current one (the one holding the next level), unless the campaign is finished.
 /// </summary>
 public sealed record WorldSnapshot(long Seq, long ReplyTo, int HighestCleared, int NextLevel, bool Finished, double Loot, double Essence, IReadOnlyList<WorldDungeonDto> Dungeons,
-    IReadOnlyList<HeroWoundsDto> Heroes, int Rooms, int BossDoorNeeded, int PoolOnEntry, double VisitFee, double CureCost, bool NextIsFinalBoss) : ServerMessage(Seq);
+    IReadOnlyList<HeroWoundsDto> Heroes, int Rooms, int BossDoorNeeded, int PoolOnEntry, double VisitFee, double CureCost, bool NextIsFinalBoss, int Unlocked = 7) : ServerMessage(Seq);
 
 // ---- the snapshot (level-up mode, M5.3)
 
@@ -344,7 +348,10 @@ public sealed record EpilogueSnapshot(long Seq, long ReplyTo, string Boss, int D
 /// <paramref name="CuredMaxHp"/> is the max HP he would have without Wounds. <paramref name="FeePaid"/> is what the arrival cost (the visit fee, as far as the loot reached).
 /// </summary>
 public sealed record TownSnapshot(long Seq, long ReplyTo, string Screen, double Loot, double Essence, double VisitFee, double FeePaid, double CurePrice, int PartyLevel,
-    IReadOnlyList<TownHeroDto> Heroes, int PartyWounds, double CureAllCost, int WoundCap, int WoundPercent, double RespecPrice = 0) : ServerMessage(Seq);
+    IReadOnlyList<TownHeroDto> Heroes, int PartyWounds, double CureAllCost, int WoundCap, int WoundPercent, double RespecPrice = 0, int Unlocked = 7, bool CanLeave = true, TownQuestDto? Quest = null) : ServerMessage(Seq);
+
+/// <summary>The prologue quest on offer now (the level the party is at): <paramref name="PartySize"/> heroes, <paramref name="Rooms"/> rooms, a boss with <paramref name="BossActions"/> actions, and whether a hero joins when it is done. Which places are left is in the snapshot's <c>Unlocked</c>.</summary>
+public sealed record TownQuestDto(int Level, int PartySize, int Rooms, int BossActions, bool HeroJoins, int QuestsDone);
 
 // ---- events: ordered facts for the animation and the combat log (architecture 7.4). Creatures are unit ids.
 

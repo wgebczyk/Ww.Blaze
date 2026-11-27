@@ -18,14 +18,15 @@ public class CampaignMachineTests
             case GameMode.Menu: yield return CampaignMachine.OpenMenu(s); break;
             case GameMode.World:
                 yield return CampaignMachine.CloseMenu(s);
-                yield return CampaignMachine.Continue(s, outcome with { Completed = false });
+                if (s.Quest == TownFacility.None) yield return CampaignMachine.Continue(s, outcome with { Completed = false });   // a quest is left from the town
                 yield return CampaignMachine.LeaveTown(s);
-                yield return CampaignMachine.FinishLevelUp(s);
-                yield return CampaignMachine.FinishHeroJoins(s);
+                if (s.HighestCleared is 0 or >= Prologue.LastLevel) yield return CampaignMachine.FinishLevelUp(s);   // the prologue's levels lead to the town
+                if (s.HighestCleared is 0 or >= Prologue.LastLevel) yield return CampaignMachine.FinishHeroJoins(s);
                 yield return CampaignMachine.FinishEpilogue(s);
                 break;
             case GameMode.Dungeon:
                 yield return CampaignMachine.EnterLevel(s, s.NextLevel);
+                yield return CampaignMachine.EnterQuest(s, TownFacility.Temple);
                 yield return CampaignMachine.EndFight(s);
                 break;
             case GameMode.Combat: yield return CampaignMachine.StartFight(s); break;
@@ -36,6 +37,12 @@ public class CampaignMachineTests
             case GameMode.Town:
                 yield return CampaignMachine.EnterTown(s, 5);
                 yield return CampaignMachine.CloseTownScreen(s);
+                if (s.HighestCleared is >= 1 and < Prologue.LastLevel)   // the prologue's levels end in the town
+                {
+                    yield return CampaignMachine.FinishLevelUp(s);
+                    yield return CampaignMachine.FinishHeroJoins(s);
+                    if (s.Quest != TownFacility.None) yield return CampaignMachine.Continue(s, outcome with { Completed = false });
+                }
                 break;
             default: yield return CampaignMachine.OpenTownScreen(s, to); break;
         }
@@ -49,11 +56,13 @@ public class CampaignMachineTests
         foreach (var from in modes)
             foreach (var to in modes)
             {
-                var s = In(from, level: from is GameMode.Dungeon or GameMode.Combat or GameMode.LevelResult ? 1 : 0);
-                var results = Commands(s, to).ToList();
-                bool anyOk = results.Any(r => r.Ok);
+                int level = from is GameMode.Dungeon or GameMode.Combat or GameMode.LevelResult ? 1 : 0;
+                // two worlds: the start (prologue level 1, levels from the world map) and the prologue's town time (a quest chosen, its place locked)
+                var bases = new[] { In(from, level: level), In(from, highest: 1, level: level) with { Unlocked = TownFacility.None, Quest = TownFacility.Temple } };
+                var results = bases.SelectMany(s => Commands(s, to).Select(r => (s, r))).ToList();
+                bool anyOk = results.Any(x => x.r.Ok);
                 Assert.True(CampaignMachine.IsLegal(from, to) == anyOk, $"{from} -> {to}: table says {CampaignMachine.IsLegal(from, to)}, commands say {anyOk}");
-                foreach (var r in results)
+                foreach (var (s, r) in results)
                 {
                     if (r.Ok) { Assert.Equal(to, r.State.Mode); legal++; }
                     else Assert.Equal(s, r.State);   // a refused command changes nothing
@@ -86,12 +95,60 @@ public class CampaignMachineTests
     [Fact]
     public void Only_the_next_level_can_be_entered()
     {
-        var s = In(GameMode.World, highest: 2);
-        Assert.True(CampaignMachine.EnterLevel(s, 3).Ok);
-        Assert.Equal(3, CampaignMachine.EnterLevel(s, 3).State.Level);
-        foreach (var level in new[] { 1, 2, 4, 10, 0, -1, 31 })
+        var s = In(GameMode.World, highest: 4);
+        Assert.True(CampaignMachine.EnterLevel(s, 5).Ok);
+        Assert.Equal(5, CampaignMachine.EnterLevel(s, 5).State.Level);
+        foreach (var level in new[] { 1, 2, 3, 4, 10, 0, -1, 31 })
             Assert.Equal(CampaignRefusal.LevelNotAvailable, CampaignMachine.EnterLevel(s, level).Refusal);
+        // the prologue quests (levels 2 to 4) are entered from the town, never from the world map
+        Assert.Equal(CampaignRefusal.LevelNotAvailable, CampaignMachine.EnterLevel(In(GameMode.World, highest: 2), 3).Refusal);
         Assert.Equal(CampaignRefusal.LevelNotAvailable, CampaignMachine.EnterLevel(In(GameMode.World, highest: 30), 31).Refusal);
+    }
+
+    [Fact]
+    public void Prologue_quests_unlock_their_place_in_any_order_and_the_road_out_opens_with_the_third()
+    {
+        var town = CampaignState.New(2) with { Mode = GameMode.Town, HighestCleared = 1 };
+        Assert.Equal(TownFacility.None, town.Unlocked);
+        // locked places do not open; leaving is blocked while quests are left
+        foreach (var screen in new[] { GameMode.Temple, GameMode.Forge, GameMode.PartyHall }) Assert.Equal(CampaignRefusal.Locked, CampaignMachine.OpenTownScreen(town, screen).Refusal);
+        Assert.True(CampaignMachine.OpenTownScreen(town, GameMode.Stash).Ok);
+        Assert.Equal(CampaignRefusal.QuestsOpen, CampaignMachine.LeaveTown(town).Refusal);
+
+        // any order: the party hall first, then the temple, then the forge
+        var s = town;
+        foreach (var quest in new[] { TownFacility.PartyHall, TownFacility.Temple, TownFacility.Forge })
+        {
+            var entered = CampaignMachine.EnterQuest(s, quest);
+            Assert.True(entered.Ok);
+            Assert.Equal(s.NextLevel, entered.State.Level);
+            Assert.Equal(CampaignRefusal.LevelNotAvailable, CampaignMachine.EnterQuest(entered.State with { Mode = GameMode.Town }, quest | TownFacility.Forge | TownFacility.Temple).Refusal);   // one place at a time
+            var over = CampaignMachine.EndLevel(entered.State).State;
+            var wiped = CampaignMachine.Continue(over, new LevelOutcome(over.Level, false, 0, new int[2])).State;
+            Assert.Equal(GameMode.Town, wiped.Mode);               // a wipe leaves the quest from the town, nothing unlocked
+            Assert.Equal(s.Unlocked, wiped.Unlocked);
+            var won = CampaignMachine.Continue(over, new LevelOutcome(over.Level, true, 0, new int[2])).State;
+            Assert.Equal(s.Unlocked | quest, won.Unlocked);
+            Assert.Equal(TownFacility.None, won.Quest);
+            s = CampaignMachine.FinishLevelUp(won).State;           // the prologue's levels end in the town
+            Assert.Equal(GameMode.Town, s.Mode);
+            Assert.True(CampaignMachine.OpenTownScreen(s, quest switch { TownFacility.Temple => GameMode.Temple, TownFacility.Forge => GameMode.Forge, _ => GameMode.PartyHall }).Ok);
+            Assert.Equal(CampaignRefusal.LevelNotAvailable, CampaignMachine.EnterQuest(s, quest).Refusal);   // a done quest is not played again
+        }
+        Assert.Equal(TownFacility.All, s.Unlocked);
+        Assert.Equal(4, s.HighestCleared);
+        Assert.True(CampaignMachine.LeaveTown(s).Ok);
+        Assert.False(s.QuestsOpen);
+    }
+
+    [Fact]
+    public void Wounds_count_once_the_temple_is_open_and_always_after_the_prologue()
+    {
+        var s = CampaignState.New(2) with { HighestCleared = 2 };
+        Assert.False(s.WoundsCount);
+        Assert.True((s with { Unlocked = TownFacility.Temple }).WoundsCount);
+        Assert.False((s with { Unlocked = TownFacility.Forge | TownFacility.PartyHall }).WoundsCount);
+        Assert.True((s with { HighestCleared = 5 }).WoundsCount);
     }
 
     [Fact]
@@ -111,9 +168,11 @@ public class CampaignMachineTests
     public void Levels_1_to_30_follow_each_other_through_the_six_dungeons()
     {
         var s = CampaignState.New(4);
+        var quests = new[] { TownFacility.Temple, TownFacility.Forge, TownFacility.PartyHall };
         for (int level = 1; level <= 30; level++)
         {
-            s = CampaignMachine.EnterLevel(s, level).State;
+            if (s.Mode == GameMode.Town && !CampaignState.IsQuestLevel(level)) s = CampaignMachine.LeaveTown(s).State;   // from the last quest the road out is open
+            s = (CampaignState.IsQuestLevel(level) ? CampaignMachine.EnterQuest(s, quests[level - 2]) : CampaignMachine.EnterLevel(s, level)).State;
             Assert.Equal(GameMode.Dungeon, s.Mode);
             s = CampaignMachine.EndLevel(s).State;
             s = CampaignMachine.Continue(s, new LevelOutcome(level, true, 1, new int[4])).State;
@@ -121,7 +180,7 @@ public class CampaignMachineTests
             Assert.Equal(level < 30 ? GameMode.LevelUp : GameMode.Epilogue, s.Mode);   // a completed level levels the party up; the last one ends the game (M5.5)
             Assert.Equal(level < 30, s.FreeUndo is { Length: 4 } u && u.All(x => x == 3));
             s = (s.Mode == GameMode.LevelUp ? CampaignMachine.FinishLevelUp(s) : CampaignMachine.FinishEpilogue(s)).State;
-            Assert.Equal(GameMode.World, s.Mode);
+            Assert.Equal(level < Prologue.LastLevel ? GameMode.Town : GameMode.World, s.Mode);   // the prologue levels end in the town
         }
         Assert.True(s.Finished);
         Assert.Equal(30, s.Loot);
