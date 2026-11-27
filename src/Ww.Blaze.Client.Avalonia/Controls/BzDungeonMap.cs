@@ -162,11 +162,11 @@ public class BzDungeonMap : Control
 
         var look = Looks[room.Kind];
         var boss = room.Kind == RoomKind.Boss;
-                string bg = look.Bg, border = look.Border, icon = look.Icon, label = "#2b2118";
+        string bg = look.Bg, border = look.Border, icon = look.Icon;
         var dashed = false;
         var inner = box.Deflate(3);
-        if (room.Visibility == RoomVisibility.Revealed) { bg = "#e4d3ab"; border = "#8a7b63"; icon = "#5a4a38"; dashed = true; label = "#5a4a38"; }
-        else if (room.Cleared) { icon = "#2b2118"; label = "#8a7b63"; }
+        if (room.Visibility == RoomVisibility.Revealed) { bg = "#e4d3ab"; border = "#8a7b63"; icon = "#5a4a38"; dashed = true; }
+        else if (room.Cleared) { icon = "#2b2118"; }
         ctx.DrawRectangle(B(bg), null, inner);
         ctx.DrawRectangle(null, new Pen(B(border), 1.5, dashed ? new DashStyle([3.3, 2], 0) : null), inner.Deflate(0.75));
         ctx.DrawRectangle(null, new Pen(new SolidColorBrush(C("#2b2118"), 0.45), 1), inner.Deflate(3.5));

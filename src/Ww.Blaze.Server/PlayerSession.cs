@@ -442,6 +442,7 @@ public sealed class PlayerSession
             case ForgeRuneCmd f:
             {
                 if (c.Mode is not (R.GameMode.Forge or R.GameMode.Stash)) { step = new R.CampaignStep(c, R.CampaignRefusal.WrongMode); break; }
+                if (!c.Unlocked.HasFlag(R.TownFacility.Forge)) { step = new R.CampaignStep(c, R.CampaignRefusal.Locked); break; }   // the stash is open, the forge is not (prologue)
                 var made = Armory.Make(Armory.Ensure(c, _party!), f.Def, f.Tier);
                 if (!made.Ok) { Send(new CommandResult(Next(), msg.Seq, false, made.Refusal)); return; }
                 step = new R.CampaignStep(made.State, R.CampaignRefusal.None, true);
@@ -473,19 +474,23 @@ public sealed class PlayerSession
             Send(new Refused(Next(), s.Seq, "NotAvailable", "Sandbox commands exist only in development."));
             return;
         }
-        if (s.HighestCleared is < PrologueEnd or >= R.CampaignState.LastLevel) { Send(new Refused(Next(), s.Seq, "BadLevel")); return; }
+        if (s.HighestCleared is < 1 or >= R.CampaignState.LastLevel) { Send(new Refused(Next(), s.Seq, "BadLevel")); return; }   // 1 to 4: the prologue's town, its places locked
         if (!Sandbox.Presets.TryGetValue(s.PartyPreset, out var classes)) { Send(new Refused(Next(), s.Seq, "UnknownPreset", s.PartyPreset)); return; }
         if (s.Wounds is { } given && (given.Count != classes.Length || given.Any(w => w is < 0 or > R.CampaignState.MaxWounds))) { Send(new Refused(Next(), s.Seq, "BadWounds")); return; }
+        bool prologue = s.HighestCleared < PrologueEnd;
+        if (prologue && classes.Length != R.Prologue.PartySize(s.HighestCleared + 1)) { Send(new Refused(Next(), s.Seq, "PartyNotReady")); return; }
         DropEverything();
         _party = new PartySpec(classes);
-        _campaign = R.CampaignState.New(classes.Length) with { HighestCleared = s.HighestCleared, Loot = Math.Max(0, s.Loot), Unlocked = R.TownFacility.All };   // past the prologue: every place is open
+        _campaign = R.CampaignState.New(classes.Length) with { HighestCleared = s.HighestCleared, Loot = Math.Max(0, s.Loot), Unlocked = prologue ? R.TownFacility.None : R.TownFacility.All };   // past the prologue: every place is open
+        if (prologue) _campaign = _campaign with { Mode = R.GameMode.Town, VisitFeePaid = true };   // the prologue's levels end in the town
         if (s.Wounds is { } wounds) _campaign = _campaign with { Wounds = [.. wounds] };
         _campaign = _campaign with { Essence = Math.Max(0, s.Essence), Stash = Armory.StashOf(s.Runes), FreeUndo = s.FreeUndo > 0 ? [.. classes.Select(_ => Math.Min(s.FreeUndo, 3))] : null };
         _level = new LevelSpec(_campaign.NextLevel);
         _savedVersion = 0;
         SaveWorldMap();
         _generation++;
-        Send(Wire.World(_campaign, _party, Next(), s.Seq));
+        if (prologue) SendCurrent(s.Seq);
+        else Send(Wire.World(_campaign, _party, Next(), s.Seq));
     }
 
     private const int PrologueEnd = 5;   // the campaign (world map, town) starts after level 5

@@ -329,11 +329,21 @@ public sealed class BzForge : UserControl
         if (m.Notice is { } notice) selected.Children.Add(CardUi.Text(notice, 13, 17, CardUi.Res("Rubric"), wrap: true));
         else if (!m.CanForge && m.WhyNot is { } reason) selected.Children.Add(CardUi.Text(reason, 13, 17, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true));
 
-        var row2 = new Grid { ColumnDefinitions = new ColumnDefinitions("340,*,376"), ColumnSpacing = 16 };
+        var row2 = new Grid { ColumnDefinitions = new ColumnDefinitions(m.ForgeOpen ? "340,*,376" : "340,*"), ColumnSpacing = 16 };
         Nav = new BzTownNav(current, actions, 0, 1, 2, 3);
         row2.Children.Add(Patterns.Panel(stash, double.NaN));
-        row2.Children.Add(CardUi.Place(Patterns.Panel(listBox, double.NaN), 1));
-        row2.Children.Add(CardUi.Place(Patterns.Panel(BzTownNav.Docked(selected, Forge), double.NaN, FrameState.Current), 2));
+        if (m.ForgeOpen)
+        {
+            row2.Children.Add(CardUi.Place(Patterns.Panel(listBox, double.NaN), 1));
+            row2.Children.Add(CardUi.Place(Patterns.Panel(BzTownNav.Docked(selected, Forge), double.NaN, FrameState.Current), 2));
+        }
+        else
+        {
+            // the stash is open before the forge: no runes are made until its quest is done
+            Items.Clear();   // the list was built above but is not on the screen
+            var shut = new StackPanel { Spacing = 10, Children = { CardUi.Text("The forge is shut", 23, 27, null, FontWeight.Bold, title: true), CardUi.Text("Runes cannot be made until the forge is open. Its quest is taken in the town.", 16, 22, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true) } };
+            row2.Children.Add(CardUi.Place(Patterns.Panel(shut, double.NaN, FrameState.Locked), 1));
+        }
         Content = BzTownNav.Frame(Nav, row2);
     }
 

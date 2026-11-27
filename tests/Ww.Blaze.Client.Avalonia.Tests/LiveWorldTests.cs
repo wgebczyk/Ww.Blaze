@@ -57,7 +57,7 @@ public class LiveWorldTests
         }
     }
 
-    private static async Task<Game> Open(Running s, int level = 6, double loot = 0, int[]? wounds = null, double essence = 0, string[]? runes = null)
+    private static async Task<Game> Open(Running s, int level = 6, double loot = 0, int[]? wounds = null, double essence = 0, string[]? runes = null, string preset = "default")
     {
         var client = new GameClient(s.Http, new MemoryTokenStore(null));
         var combat = new CombatPresenter(client, 1);
@@ -67,7 +67,7 @@ public class LiveWorldTests
         shell.ScreenHost.Content = view;
         var window = new Window { Width = 1600, Height = 900, Content = shell };
         window.Show();
-        await view.StartAsync(level, "default", campaign: true, loot: loot, wounds: wounds, essence: essence, runes: runes);
+        await view.StartAsync(level, preset, campaign: true, loot: loot, wounds: wounds, essence: essence, runes: runes);
         var game = new Game(window, view, dungeon, client, shell);
         await game.SettleAsync();
         return game;
@@ -292,6 +292,41 @@ public class LiveWorldTests
         await g.SettleAsync();
         Assert.NotNull(g.View.TownView.Hub);
         Assert.Null(g.View.Hall.Preview);
+    }
+
+    [AvaloniaFact]
+    public async Task The_prologue_town_shows_locked_places_and_a_quest_briefing_that_starts_the_quest()
+    {
+        await using var server = await Start();
+        await using var g = await Open(server, level: 2, preset: "duo");   // two heroes, level 1 done: the town with every place locked
+        Assert.Equal(ClientScreen.Town, g.View.Current);
+        var hub = g.View.TownView.Hub!;
+        Assert.Equal("Quest: Reopen the temple", g.View.Town.LockedQuest(0) is { } q ? "Quest: " + q : null);
+        Assert.Null(g.View.Town.LockedQuest(3));   // the stash is open
+        Assert.False(hub.Nav.Leave.IsEnabled);
+        Assert.Null(hub.Begin);
+        Save(g.Window, "live-town-prologue.png");
+
+        // from the stash (open) the forge is not: the stash shows no forge, and a locked tile still brings the briefing
+        g.View.Town.StashTileClicked();
+        await g.SettleAsync();
+        Assert.NotNull(g.View.TownView.Forge);
+        Assert.Empty(g.View.TownView.Forge!.Items);
+        Assert.False(g.View.TownView.Forge.Nav!.Leave.IsEnabled);
+        Save(g.Window, "live-town-stash-locked.png");
+        g.View.Town.QuestClicked(0);
+        await g.SettleAsync();
+        Assert.NotNull(g.View.TownView.Hub);
+        Assert.NotNull(g.View.TownView.Hub!.Begin);
+
+        g.View.Town.QuestClicked(1);
+        await g.SettleAsync();
+        Assert.NotNull(g.View.TownView.Hub!.Begin);
+        Save(g.Window, "live-town-quest.png");
+
+        g.View.Town.BeginQuestClicked();
+        await g.SettleAsync();
+        Assert.Equal(ClientScreen.Dungeon, g.View.Current);
     }
 
     [AvaloniaFact]

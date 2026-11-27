@@ -118,7 +118,8 @@ public sealed class TownPresenter : ITownActions
         if (!Locked(place) || _running > 0) return;
         _quest = place;
         Notice = null;
-        Changed?.Invoke();
+        if (Snapshot is { Screen: not "town" }) Do(q => new OpenTownScreenCmd(q, "town"));   // the briefing is on the square: walk back to it from the stash
+        else Changed?.Invoke();
     }
 
     public void QuestDismissed()
@@ -199,7 +200,7 @@ public sealed class TownPresenter : ITownActions
                      ("Unlocks", $"the {PlaceNames[p]}"), ("A hero joins", quest.HeroJoins ? "yes, when it is done" : "no, the party is complete")], "Begin quest");
             }
             return new TownHubModel("The walls hold, but the doors are shut.",
-                [("Quests done", $"{quest.QuestsDone} of 3"), ("Heroes", quest.PartySize.ToString())],
+                [("Heroes", quest.PartySize.ToString())],
                 "Choose a shut place to see its quest. The quests can be done in any order; each opens its place. Wounds, loot and the visit fee start once the temple is open. The road out opens when all three are done.", rows, brief);
         }
         return new TownHubModel("Walls, a bell and a place to rest.",

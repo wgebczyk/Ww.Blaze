@@ -207,6 +207,6 @@ public sealed class ForgePresenter : IForgeActions
         string price = $"{tier.Price} essence";
         string priceText = $"Price is a weight times the essence of a fair fight. {item.Name} has weight {item.Weight}. A tier II rune costs weight times 12; tier I weight times 4, tier III weight times 41.";
         return new ForgeModel($"{stash.Count} rune{(stash.Count == 1 ? "" : "s")}, not in a power", stash, stashNote, _tab, _tier, groups, name, tier.Text,
-            "Frozen when forged: it never grows stronger.", price, priceText, N0(f.Essence), can ? N0(f.Essence - tier.Price) : "—", FitNote(item), $"Forge {name}, {price}", can, can ? null : why, Notice);
+            "Frozen when forged: it never grows stronger.", price, priceText, N0(f.Essence), can ? N0(f.Essence - tier.Price) : "—", FitNote(item), $"Forge {name}, {price}", can, can ? null : why, Notice, _town.Snapshot is not { } t || (t.Unlocked & 2) != 0);   // the stash is open before the forge is (prologue)
     }
 }

@@ -133,7 +133,7 @@ public sealed class BzCreateHero : UserControl
         foreach (var p in new Control[] { raceCol, auraCol, classCol, attrCol }) panels.Children.Add(CardUi.Place(Patterns.Panel(p, double.NaN), col++));
 
         // the bar: name, summary, Recruit
-        NameBox = new TextBox { Text = st.Name, MaxLength = 20, Watermark = "Name your hero", FontSize = 20, FontWeight = FontWeight.Bold, BorderThickness = new Thickness(0, 0, 0, 1.5), Background = Brushes.Transparent, Foreground = CardUi.Res("Ink"), Padding = new Thickness(0, 2) };
+        NameBox = new TextBox { Text = st.Name, MaxLength = 20, PlaceholderText = "Name your hero", FontSize = 20, FontWeight = FontWeight.Bold, BorderThickness = new Thickness(0, 0, 0, 1.5), Background = Brushes.Transparent, Foreground = CardUi.Res("Ink"), Padding = new Thickness(0, 2) };
         // The default text box theme turns dark when hovered or focused; on paper the field stays an ink line on the bar in every state.
         foreach (var key in new[] { "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused", "TextControlBackgroundDisabled" })
             NameBox.Resources[key] = Brushes.Transparent;

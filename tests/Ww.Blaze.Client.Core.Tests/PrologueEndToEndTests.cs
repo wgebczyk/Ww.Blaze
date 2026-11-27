@@ -88,7 +88,18 @@ public sealed class PrologueEndToEndTests
                     await c.FlushAsync(ct);
                 }
                 Assert.Equal(ClientScreen.Town, c.Screen);   // every prologue level ends in the town
-                if (level == 1) Assert.Equal(0, System.Numerics.BitOperations.PopCount((uint)c.Town!.Unlocked));
+                if (level == 1)
+                {
+                    Assert.Equal(0, System.Numerics.BitOperations.PopCount((uint)c.Town!.Unlocked));
+                    // the stash is open, the forge is not: nothing is made there
+                    Assert.True((await c.CommandAsync(q => new OpenTownScreenCmd(q, "stash"), ct)).Ok);
+                    await c.FlushAsync(ct);
+                    var forged = await c.CommandAsync(q => new ForgeRuneCmd(q, "ongoing", 1), ct);
+                    Assert.False(forged.Ok);
+                    Assert.Equal("Locked", forged.Refusal);
+                    Assert.True((await c.CommandAsync(q => new OpenTownScreenCmd(q, "town"), ct)).Ok);
+                    await c.FlushAsync(ct);
+                }
                 if (level == 2)
                 {
                     // the locked places are refused, the open one is not

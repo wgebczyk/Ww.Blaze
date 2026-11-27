@@ -144,7 +144,7 @@ public sealed class LiveGameView : ContentControl
         await _combat.StartAsync(level, preset, sandbox: false);       // connects, loads the catalog
         if (_client.Welcome?.Mode == "menu")
         {
-            if (campaign) await World.StartCampaignAsync(preset, Math.Max(5, level - 1), loot, wounds, essence, runes);   // --level is the level to enter first
+            if (campaign) await World.StartCampaignAsync(preset, Math.Max(preset == "default" ? 5 : 1, level - 1), loot, wounds, essence, runes);   // --level is the level to enter first
             else await _dungeon.StartLevelAsync(level, preset, rooms, finalBoss);
         }
         await _client.FlushAsync();

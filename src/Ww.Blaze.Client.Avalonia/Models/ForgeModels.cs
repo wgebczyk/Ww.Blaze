@@ -13,7 +13,7 @@ public sealed record ForgeGroupModel(string Caption, IReadOnlyList<ForgeItemMode
 /// and Forge as the one primary on the right. Forge is disabled with the missing essence in its tip when the party cannot pay.
 /// </summary>
 public sealed record ForgeModel(string StashVoice, IReadOnlyList<ForgeStashRowModel> Stash, string StashNote, int Tab, int Tier, IReadOnlyList<ForgeGroupModel> Groups,
-    string SelectedName, string SelectedText, string SelectedNote, string PriceValue, string PriceText, string Have, string After, string FitNote, string ForgeText, bool CanForge, string? WhyNot, string? Notice);
+    string SelectedName, string SelectedText, string SelectedNote, string PriceValue, string PriceText, string Have, string After, string FitNote, string ForgeText, bool CanForge, string? WhyNot, string? Notice, bool ForgeOpen = true);
 
 /// <summary>The M1 canvas content of the forge (made-up text; the gallery shows it).</summary>
 public static class MockForge
