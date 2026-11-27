@@ -155,6 +155,22 @@ public class StepEngineTests
     }
 
     [Test]
+    public async Task A_save_penalty_makes_a_status_harder_to_shake_off()
+    {
+        var e = Fresh(3);
+        var hero = e.CurrentActor!;
+        var foe = e.Combatants.First(c => !c.IsHero);
+        var rng = new Rng(7);
+        hero.ApplyStatus(Status.Dazed, foe, false, savePenalty: 20);              // no d20 minus 20 reaches the save
+        for (int i = 0; i < 100; i++) hero.SaveAgainstStatuses(rng);
+        await Assert.That(hero.HasStatus(Status.Dazed)).IsTrue();
+
+        hero.ApplyStatus(Status.Slowed, foe, false);                               // without a penalty it ends within a few saves
+        for (int i = 0; i < 100; i++) hero.SaveAgainstStatuses(rng);
+        await Assert.That(hero.HasStatus(Status.Slowed)).IsFalse();
+    }
+
+    [Test]
     public async Task A_dazed_hero_cannot_dash_after_a_move()
     {
         var e = Fresh(3);

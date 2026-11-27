@@ -139,7 +139,9 @@ public sealed class Combatant
 
     private readonly HashSet<Status> _brief = new(); // statuses that end at the end of the creature's next turn with no save (Marked; rune test: a one-turn Stun)
 
-    public void ApplyStatus(Status s, Combatant source, bool atWill = false, bool brief = false)
+    private readonly Dictionary<Status, int> _savePenalty = new(); // tier III status runes: the penalty on the save against that status
+
+    public void ApplyStatus(Status s, Combatant source, bool atWill = false, bool brief = false, int savePenalty = 0)
     {
         if (s == Status.Dominated && Def.ImmuneDominated) return; // bosses cannot be Dominated
         if (s == Status.Stunned && Def.ImmuneStunned) return;     // the final boss of a dungeon cannot be Stunned either
@@ -149,7 +151,7 @@ public sealed class Combatant
             if (!_status.TryGetValue(s, out var old) || old.Source != source) { _status[s] = (source, atWill); Emit(new StatusApplied(Index, s.ToString(), source.Index, false)); }
             return;
         }
-        if (!_status.ContainsKey(s)) { _status[s] = (source, atWill); if (brief) _brief.Add(s); Emit(new StatusApplied(Index, s.ToString(), source.Index, brief)); }
+        if (!_status.ContainsKey(s)) { _status[s] = (source, atWill); if (brief) _brief.Add(s); if (savePenalty > 0) _savePenalty[s] = savePenalty; Emit(new StatusApplied(Index, s.ToString(), source.Index, brief)); }
     }
 
     /// <summary>Penalty on this creature's attack roll against <paramref name="target"/> from being Marked: -2 against anyone but the marker.</summary>
@@ -162,7 +164,7 @@ public sealed class Combatant
         {
             if (key == Status.Marked || _brief.Contains(key)) continue;
             int roll = rng.Next(1, 21);
-            if (roll >= Rules.SaveThreshold) { _status.Remove(key); Emit(new StatusEnded(Index, key.ToString(), roll)); }
+            if (roll - SavePenaltyOf(key) >= Rules.SaveThreshold) { _status.Remove(key); _savePenalty.Remove(key); Emit(new StatusEnded(Index, key.ToString(), roll)); }
         }
     }
 
@@ -176,9 +178,11 @@ public sealed class Combatant
         foreach (var key in _status.Keys.ToArray())
         {
             int roll = rng.Next(1, 21);
-            if (roll >= Rules.SaveThreshold) { _status.Remove(key); Emit(new StatusEnded(Index, key.ToString(), roll)); }
+            if (roll - SavePenaltyOf(key) >= Rules.SaveThreshold) { _status.Remove(key); _savePenalty.Remove(key); Emit(new StatusEnded(Index, key.ToString(), roll)); }
         }
     }
+
+    private int SavePenaltyOf(Status s) => _savePenalty.TryGetValue(s, out var p) ? p : 0;
 
     // ---------------------------------------------------------------- ally buffs (see AllyEffects)
 

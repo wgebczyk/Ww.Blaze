@@ -96,7 +96,7 @@ public sealed class AttackSpec
     private bool _counter, _minor;
     private int _runeHit, _runeBonus;
     private (int Value, int Hit, int Bonus)? _runeOngoing;
-    private readonly List<Status> _statuses = new();
+    private readonly List<(Status Status, int SavePenalty)> _statuses = new();
     private readonly List<AllyEffect> _ally = new();
 
     internal AttackSpec(AttackKind kind, bool isBasic, RulesConfig config)
@@ -143,7 +143,8 @@ public sealed class AttackSpec
     public AttackSpec Bonus(int adjust) { _bonusAdjust = adjust; return this; }
 
     /// <summary>The attack adds a status on a hit (save ends). Its price is already in <see cref="HitDamage"/>; ignored with <c>--nostatuses</c>.</summary>
-    public AttackSpec Status(Status status) { _statuses.Add(status); return this; }
+    /// <param name="savePenalty">Penalty on the target's saving throw against this status (a tier III status rune); carried in the result's value.</param>
+    public AttackSpec Status(Status status, int savePenalty = 0) { _statuses.Add((status, savePenalty)); return this; }
 
     /// <summary>The attack does something for the user's side when it hits (buff, heal, ally attack). Its price is already in <see cref="HitDamage"/>; ignored with <c>--nobuffs</c>.</summary>
     public AttackSpec Ally(AllyEffectKind kind, int value, AllyScope scope, int range = 5, double scale = 1) { _ally.Add(new AllyEffect(kind, value, scope, range, scale)); return this; }
@@ -242,7 +243,7 @@ public sealed class AttackSpec
         var results = new List<AttackResult> { new(ResultKind.Damage, Math.Max(5, damage) * _multi) };
         if (_ongoing || _runeOngoing is not null) results.Add(new AttackResult(ResultKind.OngoingDamage, ongoing, _ongoingKind, _ongoingBrief ? "EndOfNextTurn" : "SavingThrow"));
         if (Config.StatusesEnabled)
-            foreach (var s in _statuses) results.Add(new AttackResult(ResultKind.Status, 0, s.ToString(), "SavingThrow"));
+            foreach (var (s, penalty) in _statuses) results.Add(new AttackResult(ResultKind.Status, penalty, s.ToString(), "SavingThrow"));
         if (Config.StatusesEnabled)
             foreach (var s in _briefStatuses) results.Add(new AttackResult(ResultKind.Status, 0, s.ToString(), "EndOfNextTurn"));
 

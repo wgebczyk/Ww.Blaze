@@ -315,6 +315,20 @@ public class GearAndRuneTests
     }
 
     [Test]
+    public async Task An_ongoing_rune_is_refused_on_a_power_that_already_has_ongoing_damage()
+    {
+        var ctx = HeroContext.For("sorcerer", 10);
+        var (a, b, c) = Content.Baseline.BalancedAttributes(10);
+        var l = Loadout.Start("sorcerer", 10, new HeroAttributes(c, b, a));
+        var withOngoing = ctx.Powers.First(p => p.HasOngoing);
+        var without = ctx.Powers.First(p => !p.HasOngoing && p.Usage == AttackUsage.Encounter);
+        await Assert.That(Sockets.WhyNot(l, ctx, R("ongoing"), SocketTarget.OnPower(withOngoing.Id))).IsEqualTo(SocketRefusal.AlreadyOngoing);
+        await Assert.That(Sockets.WhyNot(l, ctx, R("slowed"), SocketTarget.OnPower(withOngoing.Id))).IsNotEqualTo(SocketRefusal.AlreadyOngoing);
+        await Assert.That(Sockets.WhyNot(l, ctx, R("ongoing"), SocketTarget.OnPower(without.Id))).IsEqualTo(SocketRefusal.None);
+        await Assert.That(Sockets.Reason(SocketRefusal.AlreadyOngoing)).Contains("ongoing");
+    }
+
+    [Test]
     public async Task A_rune_cannot_sit_in_two_sockets_and_moving_is_free_and_all_or_nothing()
     {
         var ctx = HeroContext.For("duelist", 10);
@@ -350,7 +364,7 @@ public class GearAndRuneTests
         await Assert.That(Hit("ongoing", 3, AttackUsage.AtWill, 20)).IsEqualTo(5);                              // -15 from 20
         await Assert.That(Hit("ongoing", 3, AttackUsage.Encounter, 22)).IsEqualTo(5);                           // -25, down to the floor of 5
         await Assert.That(Hit("slowed", 1, AttackUsage.AtWill, 20)).IsEqualTo(19);
-        await Assert.That(Hit("dazed", 1, AttackUsage.AtWill, 20)).IsEqualTo(18);
+        await Assert.That(Hit("dazed", 1, AttackUsage.AtWill, 20)).IsEqualTo(19);
         await Assert.That(Hit("blinded", 1, AttackUsage.AtWill, 20)).IsEqualTo(17);
         await Assert.That(Hit("push", 1, AttackUsage.AtWill, 20)).IsEqualTo(20);
         await Assert.That(Hit("pull", 1, AttackUsage.AtWill, 20)).IsEqualTo(19);
@@ -363,10 +377,49 @@ public class GearAndRuneTests
     }
 
     [Test]
+    public async Task Immobilized_Slowed_and_Dazed_are_tiered_by_duration_and_save_and_price()
+    {
+        int Hit(string def, int tier) => 100 - Runes.HitDamage(100, [Runes.Effect(R(def, tier), AttackUsage.AtWill, 2)]);
+        await Assert.That(new[] { 1, 2, 3 }.Select(t => Hit("immobilized", t))).IsEquivalentTo([1, 3, 6], CollectionOrdering.Matching);
+        await Assert.That(new[] { 1, 2, 3 }.Select(t => Hit("slowed", t))).IsEquivalentTo([1, 1, 3], CollectionOrdering.Matching);
+        await Assert.That(new[] { 1, 2, 3 }.Select(t => Hit("dazed", t))).IsEquivalentTo([1, 3, 6], CollectionOrdering.Matching);
+        await Assert.That(Runes.BonusAdjust([Runes.Effect(R("immobilized", 3), AttackUsage.AtWill, 2)])).IsEqualTo(-1);
+        await Assert.That(Runes.BonusAdjust([Runes.Effect(R("dazed", 3), AttackUsage.AtWill, 2)])).IsEqualTo(-1);
+
+        await Assert.That(Runes.IsBrief(R("slowed", 1))).IsTrue();
+        await Assert.That(Runes.IsBrief(R("slowed", 2))).IsFalse();
+        await Assert.That(Runes.IsBrief(R("blinded", 1))).IsFalse();
+        await Assert.That(Runes.SavePenalty(R("dazed", 3))).IsEqualTo(Runes.HardSavePenalty);
+        await Assert.That(Runes.SavePenalty(R("dazed", 2))).IsEqualTo(0);
+        await Assert.That(Runes.SavePenalty(R("weakened", 3))).IsEqualTo(0);
+
+        await Assert.That(Runes.Describe(R("immobilized", 1))).Contains("end of the target's next turn");
+        await Assert.That(Runes.Describe(R("immobilized", 2))).IsEqualTo("Immobilized, save ends.");
+        await Assert.That(Runes.Describe(R("immobilized", 3))).Contains("−2");
+    }
+
+    [Test]
+    public async Task A_tiered_status_rune_puts_the_duration_and_save_penalty_on_the_attack()
+    {
+        AttackResult StatusOf(string def, int tier)
+        {
+            var rune = R(def, tier);
+            var creature = Content.GenericCreature.AtLevel(10, new RulesConfig()).Basic(AttackKind.Melee, s => LoadoutHero.Apply(s, rune, AttackUsage.AtWill, 2)).Build();
+            return creature.Attacks.Single().Results.Single(r => r.Kind == ResultKind.Status);
+        }
+        var t1 = StatusOf("immobilized", 1);
+        await Assert.That((t1.DamageKind, t1.EndOn, t1.Value)).IsEqualTo(("Immobilized", "EndOfNextTurn", 0));
+        var t2 = StatusOf("slowed", 2);
+        await Assert.That((t2.DamageKind, t2.EndOn, t2.Value)).IsEqualTo(("Slowed", "SavingThrow", 0));
+        var t3 = StatusOf("dazed", 3);
+        await Assert.That((t3.DamageKind, t3.EndOn, t3.Value)).IsEqualTo(("Dazed", "SavingThrow", Runes.HardSavePenalty));
+    }
+
+    [Test]
     public async Task Hit_damage_never_drops_below_5_and_runes_add_up()
     {
-        var effects = new[] { "ongoing", "slowed", "dazed", "blinded" }.Select(d => Runes.Effect(R(d), AttackUsage.AtWill, 2)).ToList();   // 5 + 1 + 2 + 3 = 11
-        await Assert.That(Runes.HitDamage(20, effects)).IsEqualTo(9);
+        var effects = new[] { "ongoing", "slowed", "dazed", "blinded" }.Select(d => Runes.Effect(R(d), AttackUsage.AtWill, 2)).ToList();   // 5 + 1 + 1 + 3 = 10
+        await Assert.That(Runes.HitDamage(20, effects)).IsEqualTo(10);
         await Assert.That(Runes.HitDamage(12, effects)).IsEqualTo(5);
         await Assert.That(Runes.HitDamage(7, [])).IsEqualTo(7);
     }

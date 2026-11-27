@@ -15,7 +15,7 @@ public readonly record struct SocketTarget(SocketKind Kind, string? PowerId = nu
 
 public enum SocketRefusal
 {
-    None, NoSuchTarget, NeedsDefenseRune, NeedsShapeRune, NotOnWeaponList, EncounterOnly, NotOnArea, NeedsMovementKind, CategoryTaken, NoFreeSocket, ItemNotWorn,
+    None, NoSuchTarget, NeedsDefenseRune, NeedsShapeRune, NotOnWeaponList, EncounterOnly, NotOnArea, NeedsMovementKind, CategoryTaken, NoFreeSocket, ItemNotWorn, AlreadyOngoing,
 }
 
 /// <summary>The result of a socket command: the next loadout, or why not (the loadout is then the one given).</summary>
@@ -67,6 +67,7 @@ public static class Sockets
                 if (target.PowerId is null || ctx.Power(target.PowerId) is not { } p) return SocketRefusal.NoSuchTarget;
                 if (def.IsDefense) return SocketRefusal.NeedsShapeRune;
                 if (def.EncounterOnly && p.Usage != AttackUsage.Encounter) return SocketRefusal.EncounterOnly;
+                if (def.Id == "ongoing" && p.HasOngoing) return SocketRefusal.AlreadyOngoing;   // ongoing damage of one kind does not stack: the power has its own
                 var shape = Shape(def, p.Kind);
                 if (shape != SocketRefusal.None) return shape;
                 var held = l.PowerRunesOf(p.Id).ToList();
@@ -140,6 +141,7 @@ public static class Sockets
         SocketRefusal.CategoryTaken => "Only one rune of each category.",
         SocketRefusal.NoFreeSocket => "No free socket.",
         SocketRefusal.ItemNotWorn => "The item does not fit the hero yet.",
+        SocketRefusal.AlreadyOngoing => "This power already has ongoing damage.",
         _ => "",
     };
 }

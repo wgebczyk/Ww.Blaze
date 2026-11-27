@@ -42,6 +42,10 @@ public static class LoadoutHero
         };
     }
 
+    /// <summary>Immobilized, Slowed, Dazed by tier: I until the end of the target's next turn, II save ends, III save ends at a penalty to the save.</summary>
+    private static AttackSpec TieredStatus(AttackSpec s, Status status, Rune r) =>
+        Runes.IsBrief(r) ? s.StatusBrief(status) : s.Status(status, Runes.SavePenalty(r));
+
     /// <summary>What a shape rune does to the attack of a power of the given usage, with a weapon of the given tier (powers-and-runes.md 3.1).</summary>
     public static void Apply(AttackSpec s, Rune r, AttackUsage usage, int weaponTier)
     {
@@ -52,9 +56,9 @@ public static class LoadoutHero
             case "ongoing": s.RuneOngoing(Runes.Amount(r), hit, bonus); break;
             case "heal": s.RuneHeal(Runes.Amount(r), hit, bonus); break;
             case "multi-attack": s.RuneMulti(hit, bonus); break;
-            case "immobilized": s.Status(Status.Immobilized).Pay(hit, bonus); break;
-            case "slowed": s.Status(Status.Slowed).Pay(hit, bonus); break;
-            case "dazed": s.Status(Status.Dazed).Pay(hit, bonus); break;
+            case "immobilized": TieredStatus(s, Status.Immobilized, r).Pay(hit, bonus); break;
+            case "slowed": TieredStatus(s, Status.Slowed, r).Pay(hit, bonus); break;
+            case "dazed": TieredStatus(s, Status.Dazed, r).Pay(hit, bonus); break;
             case "weakened": s.Status(Status.Weakened).Pay(hit, bonus); break;
             case "blinded": s.Status(Status.Blinded).Pay(hit, bonus); break;
             case "stunned": s.StatusBrief(Status.Stunned).FloorHit().Pay(0, bonus); break;

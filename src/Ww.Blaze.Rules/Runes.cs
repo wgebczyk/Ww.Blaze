@@ -84,9 +84,9 @@ public static class Runes
     public static string Describe(Rune r) => r.Def switch
     {
         "ongoing" => $"Ongoing {Amount(r)}, save ends.",
-        "immobilized" => "Immobilized, save ends.",
-        "slowed" => "Slowed, save ends.",
-        "dazed" => "Dazed, save ends.",
+        "immobilized" => StatusText("Immobilized", r),
+        "slowed" => StatusText("Slowed", r),
+        "dazed" => StatusText("Dazed", r),
         "weakened" => "Weakened, save ends.",
         "stunned" => "Stunned until the end of the target's next turn, no save.",
         "blinded" => "Blinded, save ends.",
@@ -101,6 +101,26 @@ public static class Runes
         "ward" => "+1 to Fortitude, Reflex and Will.",
         "resist" => $"Damage reduction {ResistValue(r)} against every hit.",
         _ => "",
+    };
+
+    // ------------------------------------------------------------------ tiered statuses (roadmap step 8)
+
+    /// <summary>Penalty on the saving throw against a tier III Immobilized, Slowed or Dazed (tunable).</summary>
+    public const int HardSavePenalty = 2;
+
+    private static bool IsTieredStatus(Rune r) => r.Def is "immobilized" or "slowed" or "dazed";
+
+    /// <summary>Tier I of Immobilized, Slowed and Dazed lasts until the end of the target's next turn, no save.</summary>
+    public static bool IsBrief(Rune r) => IsTieredStatus(r) && r.Tier == 1;
+
+    /// <summary>Tier III of Immobilized, Slowed and Dazed: the target saves at this penalty (0 for every other rune and tier).</summary>
+    public static int SavePenalty(Rune r) => IsTieredStatus(r) && r.Tier == 3 ? HardSavePenalty : 0;
+
+    private static string StatusText(string name, Rune r) => r.Tier switch
+    {
+        1 => $"{name} until the end of the target's next turn, no save.",
+        2 => $"{name}, save ends.",
+        _ => $"{name}, save ends at −{HardSavePenalty} to the save.",
     };
 
     // ------------------------------------------------------------------ magnitudes
@@ -126,9 +146,9 @@ public static class Runes
         return r.Def switch
         {
             "ongoing" => new(r.Tier switch { 1 => 5, 2 => 7, _ => enc ? 25 : 15 }, enc ? 2 : 1, false),
-            "immobilized" => new(1, -0.5, false),
-            "slowed" => new(1, 0, false),
-            "dazed" => new(2, 0, false),
+            "immobilized" => r.Tier switch { 1 => new(1, 0, false), 2 => new(3, -0.5, false), _ => new(6, -1, false) },
+            "slowed" => r.Tier switch { 3 => new(3, 0, false), _ => new(1, 0, false) },
+            "dazed" => r.Tier switch { 1 => new(1, 0, false), 2 => new(3, 0, false), _ => new(6, -1, false) },
             "weakened" => new(2, -2, false),
             "stunned" => new(0, -2, true),
             "blinded" => new(3, 0, false),

@@ -66,7 +66,7 @@ public sealed class HeroContext
         foreach (var slot in archetype.DefaultPowers.Where(s => s.Level <= level && s.Id is not null))
         {
             var attack = built.Definition.Attacks.First(a => a.PowerId == slot.Id);
-            powers.Add(new PowerInfo(slot.Id!, attack.Name, attack.Kind, attack.Usage, slot.Level));
+            powers.Add(new PowerInfo(slot.Id!, attack.Name, attack.Kind, attack.Usage, slot.Level, attack.Results.Any(r => r.Kind == ResultKind.OngoingDamage)));
         }
         return new HeroContext { Archetype = archetype, Level = level, Config = config, Powers = powers };
     }
@@ -82,7 +82,7 @@ public sealed class HeroContext
 }
 
 /// <summary>A class power as the build sees it: its kind and usage, and the level it was gained at (its tier is the weapon-tier band of that level: sockets = tier, powers-and-runes.md 2).</summary>
-public sealed record PowerInfo(string Id, string Name, AttackKind Kind, AttackUsage Usage, int GainedLevel)
+public sealed record PowerInfo(string Id, string Name, AttackKind Kind, AttackUsage Usage, int GainedLevel, bool HasOngoing = false)
 {
     public int Tier => Baseline.WeaponTierForLevel(GainedLevel);
 }

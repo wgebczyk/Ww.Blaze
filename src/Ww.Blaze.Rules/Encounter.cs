@@ -681,7 +681,7 @@ public sealed partial class Encounter
                 if (_recording) Emit(new DamageDealt(self.Index, target.Index, atk.Id, parts!, hitDamage - applied, Math.Max(0, hpBefore - target.Hp), target.Hp));
                 extra = 0; // the package is added once, to the attack's damage
             }
-            else if (r.Kind == ResultKind.Status) target.ApplyStatus(Enum.Parse<Status>(r.DamageKind!), self, atk.Usage == AttackUsage.AtWill, brief: r.EndOn == "EndOfNextTurn");
+            else if (r.Kind == ResultKind.Status) target.ApplyStatus(Enum.Parse<Status>(r.DamageKind!), self, atk.Usage == AttackUsage.AtWill, brief: r.EndOn == "EndOfNextTurn", savePenalty: r.Value);
             else target.ApplyOngoing(r.DamageKind ?? "", r.Value + Passives.OngoingBonus(self), self, atk.Usage == AttackUsage.AtWill, brief: r.EndOn == "EndOfNextTurn");
             if (!target.Alive) break;
         }

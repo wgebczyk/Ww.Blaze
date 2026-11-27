@@ -104,10 +104,14 @@ to the Duelist page, races.md and rules.md.
    *Status and movement runes measured 2026-11-19* (8.3): Stunned and Dominated are 4 to 20 times underpriced, other statuses grow with
    level, forced movement has no simulated value. Still to do: the cross-category check, and the decisions listed under item 20.
 8. **Tiered status runes: Immobilized, Slowed, Dazed** (item 20: statuses are worth more at higher levels while their price is flat).
-   Tier I is a short version (the effect lasts until the end of your next turn, no save), tier II is today's rune (save ends),
-   tier III adds a strengthening (Immobilized: no shift or teleport; Slowed: -2 AC; Dazed: -2 to the save). Draft hit costs I / II / III
+   Tier I is a short version (the effect lasts until the end of the target's next turn, no save, like the Stunned rune), tier II is
+   today's rune (save ends), tier III is save ends at **-2 to the save** (one new mechanic for all three; the draft's separate side
+   effects were dropped: no shift or teleport is a no-op for monsters and -2 AC would need a status-driven AC modifier). Hit costs I / II / III
    and bonus adjust: Immobilized 1 / 3 / 6 (0 / -0.5 / -1), Slowed 1 / 1 / 3 (0), Dazed 1 / 3 / 6 (0 / 0 / -1); tier III of Immobilized
-   and Dazed encounter-only until an at-will surcharge exists. To do, in order:
+   and Dazed encounter-only until an at-will surcharge exists (not enforced yet). **Implemented 2026-11-27** (a to c and the unit tests; the
+   sim check in d is **left open, to retest later** (decision 2026-11-27): the report has the tiers, run `--runes --only "Immobilized I,Slowed I,Dazed I"` when wanted).
+   Also added 2026-11-27: an Ongoing rune is refused on a power that already has ongoing damage (`SocketRefusal.AlreadyOngoing`; ongoing of one
+   kind does not stack and the power would pay twice). To do, in order:
    a. `Runes.cs`: tier-dependent `Describe` and `Effect` for the three runes; keep the forge price (weight x tier unit) unchanged.
    b. `Statuses.cs` and `Encounter.cs`: the "until the end of your next turn" duration (as Stunned has for the target), and the tier III
       side effects (no shift or teleport, -2 AC, -2 to the save).

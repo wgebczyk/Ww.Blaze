@@ -15,7 +15,7 @@ public static class AttackText
         foreach (var r in a.Results.Where(r => r.Kind == ResultKind.OngoingDamage))
             list.Add($"ongoing {r.Value}{(string.IsNullOrWhiteSpace(r.DamageKind) ? "" : " " + r.DamageKind!.ToLowerInvariant())} damage, {Ends(r.EndOn)}");
         foreach (var r in a.Results.Where(r => r.Kind == ResultKind.Status))
-            list.Add($"{r.DamageKind}, {Ends(r.EndOn)}");
+            list.Add($"{r.DamageKind}, {Ends(r.EndOn)}{(r.Value > 0 && r.EndOn != "EndOfNextTurn" ? $" at −{r.Value} to the save" : "")}");
         if (a.Forced is { } f) list.Add($"{f.Kind.ToString().ToLowerInvariant()} {f.Distance}");
         if (a.ShiftBefore > 0) list.Add($"shift {a.ShiftBefore} before the attack");
         if (a.ShiftAfter > 0) list.Add($"shift {a.ShiftAfter} after the attack");

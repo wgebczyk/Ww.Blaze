@@ -61,6 +61,17 @@ public static class RuneReport
             yield return new RuneDef("status", name, (_, _) => h, (_, _) => s => s.Status(st).Pay(h, b), levels);
         }
 
+        // tiered Immobilized, Slowed, Dazed (roadmap step 8): tier I until the end of the target's next turn, II save ends, III save ends at -2; priced by Runes.Effect, measured at the levels of the tier
+        foreach (var def in new[] { "immobilized", "slowed", "dazed" })
+            for (int t = 1; t <= 3; t++)
+            {
+                var (d, tier) = (def, t);
+                var rune = new Rune(0, d, tier);
+                int Cost(bool atWill, int level) => (int)Math.Round(Runes.Effect(rune, atWill ? AttackUsage.AtWill : AttackUsage.Encounter, Baseline.WeaponTierForLevel(level)).HitCost, MidpointRounding.ToEven);
+                yield return new RuneDef("status", $"{rune.Definition.Name} {"I II III".Split(' ')[t - 1]} (tiered)", Cost,
+                    (atWill, level) => s => LoadoutHero.Apply(s, rune, atWill ? AttackUsage.AtWill : AttackUsage.Encounter, Baseline.WeaponTierForLevel(level)), TierLevels[t - 1]);
+            }
+
         // candidate rule for Stunned (powers-and-runes.md 8.4): encounter power only, hit damage down to the floor of 5, attack bonus -2
         yield return new RuneDef("status", "Stunned floor", (atWill, level) => Baseline.WeaponDamage(Baseline.WeaponTierForLevel(level)) + (atWill ? 0 : 2) - 5,
             (atWill, level) => s => s.Status(Status.Stunned).Pay(Baseline.WeaponDamage(Baseline.WeaponTierForLevel(level)) + (atWill ? 0 : 2) - 5, -2), all);
