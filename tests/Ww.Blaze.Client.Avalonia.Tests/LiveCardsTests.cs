@@ -77,7 +77,7 @@ public class LiveCardsTests
             window.UpdateLayout();                                                              // the screen is in the tree only after a layout pass
             var grid = view.Screen!.GridControl;
             var monster = p.State!.Units.First(u => !u.IsHero && u.Alive);
-            var hover = new CardHover((id, v, wait) => p.CreatureCard(id, v, wait) is { } m ? new BzCreatureCard(m) : null);
+            var hover = new CardHover((id, v, wait, pin) => p.CreatureCard(id, v, wait) is { } m ? new BzCreatureCard(m with { Pinned = pin }) : null);
             var area = new global::Avalonia.Rect((monster.Pos.X + 1) * grid.TileSize, (monster.Pos.Y + 1) * grid.TileSize, grid.TileSize, grid.TileSize);
             hover.Set(monster.Id, grid, area);
             Assert.Null(hover.Card);                                                            // not before the short rest
@@ -92,8 +92,21 @@ public class LiveCardsTests
             Directory.CreateDirectory(dir);
             frame!.Save(Path.Combine(dir, "live-creature-card.png"), PngBitmapEncoderOptions.Default);
 
-            hover.Clear();
+            // the pin keeps the card: expanded, in place, and the pointer leaving the area no longer takes it
+            var at = (global::Avalonia.Controls.Canvas.GetLeft(hover.Card!), global::Avalonia.Controls.Canvas.GetTop(hover.Card!));
+            hover.Pin();
             Assert.Null(hover.Card);
+            var pinned = Assert.IsType<BzCreatureCard>(Assert.Single(hover.Pinned).Value);
+            Assert.True(pinned.Model.Pinned);
+            Assert.Equal(CardView.Expanded, pinned.Model.View);
+            Assert.Equal(at, (global::Avalonia.Controls.Canvas.GetLeft(pinned), global::Avalonia.Controls.Canvas.GetTop(pinned)));
+            hover.Set(monster.Id, grid, area);
+            hover.Advance(3000);
+            Assert.Null(hover.Card);                                                            // the pinned card is the one on screen
+            hover.Clear();
+            Assert.Single(hover.Pinned);
+            hover.Unpin(monster.Id);
+            Assert.Empty(hover.Pinned);
         }
         finally { window.Close(); await client.DisposeAsync(); await app.StopAsync(); await app.DisposeAsync(); }
     }
@@ -113,7 +126,7 @@ public class LiveCardsTests
             Assert.Contains(card.Chips, c => c.Text.StartsWith("vs "));
             Assert.Null(p.PowerCard(slots.Count + 1, CardView.Compact, 0));                      // no such slot
 
-            var hover = new CardHover((slot, v, wait) => p.PowerCard(slot, v, wait) is { } m ? new BzPowerCard(m) : null);
+            var hover = new CardHover((slot, v, wait, pin) => p.PowerCard(slot, v, wait) is { } m ? new BzPowerCard(m with { Pinned = pin }) : null);
             window.UpdateLayout();
             var button = view.Screen!.TurnBar;
             hover.Set(1, button, new global::Avalonia.Rect(0, 0, 58, 58));

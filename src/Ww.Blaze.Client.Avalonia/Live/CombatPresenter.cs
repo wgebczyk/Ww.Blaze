@@ -26,6 +26,7 @@ public sealed class CombatPresenter : ICombatActions
     private const string IconClose = "M12 3 V21 M4.2 7.5 L19.8 16.5 M4.2 16.5 L19.8 7.5";
     public const int MaxPowers = 6;
     private const int MaxLogRows = 8;
+    private const int MaxLogKept = 200;
 
     private readonly GameClient _client;
     private readonly Random _seeds;
@@ -304,7 +305,7 @@ public sealed class CombatPresenter : ICombatActions
         UiStrings.Set(id + ".tip", tip);
         if (detail is not null) UiStrings.Set(id + ".detail", detail);
         _log.Add(new LogRowModel(text, result, tone, id, power));
-        if (_log.Count > 40) _log.RemoveAt(0);
+        if (_log.Count > MaxLogKept) _log.RemoveAt(0);
     }
 
     /// <summary>One action in the log: the attack, what it did and what followed are one row, with the steps in the long hover.</summary>
@@ -344,7 +345,7 @@ public sealed class CombatPresenter : ICombatActions
     {
         switch (e)
         {
-            case RoundStartedEvent r: _logRound = r.Round; _log.Clear(); _cur = null; break;
+            case RoundStartedEvent r: _logRound = r.Round; _cur = null; if (r.Round > 1) Row($"Round {r.Round}", "", LogTone.Note, $"Round {r.Round} begins."); break;
             case PowerUsedEvent p:
                 _lastPower = AttackName(p.AttackId); _lastPowerUnit = p.Unit; _cur = null;
                 if (p.Targets.Count == 0)
@@ -361,7 +362,7 @@ public sealed class CombatPresenter : ICombatActions
                 string id = "live.log." + (++_logId);
                 cur.Id = id; cur.Index = _log.Count;
                 _log.Add(new LogRowModel("", "", LogTone.Note, id));
-                if (_log.Count > 40) { _log.RemoveAt(0); cur.Index--; }
+                if (_log.Count > MaxLogKept) { _log.RemoveAt(0); cur.Index--; }
                 _cur = cur;
                 Commit(cur, st);
                 break;

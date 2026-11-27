@@ -68,7 +68,7 @@ internal static class CardUi
     /// <summary>The pin button: a ghost button with a pin icon; pinned fills the pin in gilt.</summary>
     public static Control Pin(bool pinned) => new Border
     {
-        Width = 32, Height = 32, VerticalAlignment = VerticalAlignment.Top,
+        Width = 32, Height = 32, VerticalAlignment = VerticalAlignment.Top, Tag = "pin", Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand),
         Child = Icon("M9 3 H15 L14 9 L18 13 H6 L10 9 Z M12 13 V21", 18, pinned ? Res("GiltInk") : Res("InkSoft"), 1.6, pinned ? Res("Gilt") : null),
     };
 
