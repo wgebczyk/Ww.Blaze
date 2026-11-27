@@ -77,7 +77,7 @@ public class EngagementTests
     [Test]
     public async Task A_diagonal_step_costs_extra_when_the_rule_says_so()
     {
-        var plain = OpenFight(new RulesConfig { Engage = "none" }).PreviewMove()!;
+        var plain = OpenFight(new RulesConfig { Engage = "none", DiagonalExtra = 0 }).PreviewMove()!;
         var dear = OpenFight(new RulesConfig { Engage = "none", DiagonalExtra = 1 }).PreviewMove()!;
         await Assert.That(plain.At(new Pos(4, 4))?.Cost).IsEqualTo(4);        // today: a diagonal costs 1
         await Assert.That(dear.At(new Pos(4, 4))?.Cost).IsEqualTo(8);         // four diagonal steps of 2

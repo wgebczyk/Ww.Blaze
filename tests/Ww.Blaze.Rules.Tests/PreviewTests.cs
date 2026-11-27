@@ -18,7 +18,7 @@ public class PreviewTests
     private static CreatureDefinition Def(string id, int ac, int speed, params AttackDefinition[] attacks) =>
         new(id, id, 5, 10, 60, new Defenses(ac, 12, 12, 12), new Movement(speed), attacks);
 
-    private static Encounter Fight(string[] rows, CreatureDefinition hero, Pos heroAt, params (int Ac, Pos At)[] foes) => FightWith(new RulesConfig(), rows, hero, heroAt, foes);
+    private static Encounter Fight(string[] rows, CreatureDefinition hero, Pos heroAt, params (int Ac, Pos At)[] foes) => FightWith(new RulesConfig { DiagonalExtra = 0 }, rows, hero, heroAt, foes);
 
     private static Encounter FightWith(RulesConfig rules, string[] rows, CreatureDefinition hero, Pos heroAt, params (int Ac, Pos At)[] foes)
     {
@@ -295,7 +295,7 @@ public class PreviewTests
     [Test]
     public async Task Aura_zones_cover_the_squares_in_reach_and_the_creatures_in_them()
     {
-        var rules = new RulesConfig();
+        var rules = new RulesConfig { DiagonalExtra = 0 };
         var party = DungeonFactory.Party(rules, 5, ["fighter:human:ally", "mage", "rogue", "cleric"], Distribution.Balanced).Select(b => b.Definition).ToArray();
         var foe = Def("foe", 15, 6);
         // heroes: (0,0) carries Rally; (4,4) is 4 squares away (inside, the radius at level 5 is 4); (5,5) is 5 away (outside); (3,0) inside
@@ -313,7 +313,7 @@ public class PreviewTests
     [Test]
     public async Task An_enemy_aura_covers_the_other_side_and_no_zone_without_auras()
     {
-        var rules = new RulesConfig();
+        var rules = new RulesConfig { DiagonalExtra = 0 };
         var party = DungeonFactory.Party(rules, 5, ["fighter:human:enemy"], Distribution.Balanced).Select(b => b.Definition).ToArray();
         var layout = new FightLayout(BattleMap.FromRows(Open8), [new Pos(0, 0)], [new Pos(3, 3), new Pos(7, 7)]);
         var e = Encounter.Create(1, new FightSetup(party, [Def("a", 15, 6), Def("b", 15, 6)], rules, Layout: layout));
@@ -333,7 +333,7 @@ public class PreviewTests
         int moves = 0, attacks = 0;
         for (int seed = 0; seed < 25; seed++)
         {
-            var rules = new RulesConfig();
+            var rules = new RulesConfig { DiagonalExtra = 0 };
             var party = DungeonFactory.Party(rules, 12, ["fighter:human:ally", "scout", "wizard", "cleric:elf:ally"], Distribution.Balanced).Select(b => b.Definition).ToArray();
             var foes = Enumerable.Range(0, 3).Select(i => DungeonFactory.Monster(rules, 12, i + 1)).ToArray();
             var e = Encounter.Create(seed, new FightSetup(party, foes, rules, Surges: new SurgeBudget { Left = 3 })) ;
