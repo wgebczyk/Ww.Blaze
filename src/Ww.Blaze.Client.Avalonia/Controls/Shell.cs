@@ -46,7 +46,7 @@ public sealed class BzHeroTile : UserControl
         else
         {
             hpText.Inlines!.Add(new Run(m.Hp.ToString()) { FontWeight = FontWeight.Bold, Foreground = ShellRes.Brush("Parchment") });
-            hpText.Inlines.Add(new Run("/" + m.MaxHp) { Foreground = ShellRes.Brush("Muted") });
+            hpText.Inlines.Add(new Run(" / " + m.MaxHp) { Foreground = ShellRes.Brush("Muted") });
         }
         var bar = new BzBar { Fraction = m.IsDown ? 0 : m.HpFraction, Height = 9, VerticalAlignment = VerticalAlignment.Center };
         var hpRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 3, 0, 0), ColumnSpacing = 6 };
@@ -61,7 +61,7 @@ public sealed class BzHeroTile : UserControl
         top.Children.Add(text);
 
         var statuses = new BzStatusRow { Statuses = m.Statuses, VerticalAlignment = VerticalAlignment.Bottom };
-        var bottom = new Grid { Margin = new Thickness(0, 6, 0, 0), MinHeight = m.Statuses.Count == 0 ? 0 : 22 };
+        var bottom = new Grid { Margin = new Thickness(0, m.Statuses.Count == 0 ? 0 : 6, 0, 0), MinHeight = m.Statuses.Count == 0 ? 0 : 22 };
         bottom.Children.Add(statuses);
 
         frame.Content = new StackPanel { Children = { top, bottom } };
@@ -105,12 +105,13 @@ public sealed class BzPartyRail : UserControl
             tiles.Children.Add(tile);
         }
 
-        var footer = new BzFrame
+        // Parchment kit: the footer is plain text on the table under a rule, not a boxed panel.
+        var footer = new Border
         {
-            Level = 1,
             Width = BzHeroTile.TileWidth,
-            Padding = new Thickness(12, 8),
-            Content = FooterRow(m.Footer),
+            Padding = new Thickness(4, 10, 4, 0),
+            BorderBrush = ShellRes.Brush("ChromeLine"), BorderThickness = new Thickness(0, 1, 0, 0),
+            Child = FooterRow(m.Footer),
         };
 
         var root = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto"), RowSpacing = 12, Margin = new Thickness(12, 16) };
@@ -134,8 +135,8 @@ public sealed class BzPartyRail : UserControl
     private static Control FooterRow(RailFooterModel f)
     {
         var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        g.Children.Add(new TextBlock { Text = f.Label, FontSize = 15, Foreground = ShellRes.Brush("InkSoft"), VerticalAlignment = VerticalAlignment.Center });
-        var v = new TextBlock { Text = f.Value, FontSize = 19, FontWeight = FontWeight.Bold, Foreground = ShellRes.Brush("Parchment") };
+        g.Children.Add(new TextBlock { Text = f.Label, FontSize = 15, Foreground = ShellRes.Brush("TableMuted"), VerticalAlignment = VerticalAlignment.Center });
+        var v = new TextBlock { Text = f.Value, FontSize = 19, FontWeight = FontWeight.Bold, Foreground = ShellRes.Brush("TableTitle") };
         Grid.SetColumn(v, 1);
         g.Children.Add(v);
         return g;

@@ -112,7 +112,9 @@ public class BzFrame : ContentControl
         // Paper sits inside the innermost gap only: a level 2 frame's gap between its two rules is the table showing through
         // (kit CSS: .f2 has no background, .in has), a level 3's inner gap is paper (.mid). Level 1 is paper throughout.
         var paperInset = level switch { 1 => 0.0, 2 => 4.0, _ => 4.0 };
-        ctx.DrawRectangle(fill, null, new Rect(box.X + paperInset, box.Y + paperInset, box.Width - 2 * paperInset, box.Height - 2 * paperInset));
+        var paperRect = new Rect(box.X + paperInset, box.Y + paperInset, box.Width - 2 * paperInset, box.Height - 2 * paperInset);
+        ctx.DrawRectangle(fill, null, paperRect);
+        if (level >= 2 && !locked) DrawVignette(ctx, paperRect);
 
         var lines = LinesOf(level);
         for (var i = 0; i < lines.Length; i++)
@@ -126,6 +128,20 @@ public class BzFrame : ContentControl
 
         if (level >= 2) DrawFleurons(ctx, box, level, outer, fill);
         if (level == 3) DrawOrnament(ctx, box, outer, fill);
+    }
+
+    /// <summary>The kit's paper edge (an inset warm shadow, `inset 0 0 40px rgba(120,82,30,.25)`): the paper darkens toward its rim. Four soft strips along the edges, 34 px deep.</summary>
+    private static void DrawVignette(DrawingContext ctx, Rect r)
+    {
+        const double depth = 34;
+        double d = Math.Min(depth, Math.Min(r.Width, r.Height) / 2);
+        var edge = Color.FromArgb(0x38, 120, 82, 30);
+        var none = Color.FromArgb(0, 120, 82, 30);
+        IBrush G(RelativePoint from, RelativePoint to) => new LinearGradientBrush { StartPoint = from, EndPoint = to, GradientStops = { new GradientStop(edge, 0), new GradientStop(none, 1) } };
+        ctx.DrawRectangle(G(new RelativePoint(0, 0, RelativeUnit.Relative), new RelativePoint(0, 1, RelativeUnit.Relative)), null, new Rect(r.X, r.Y, r.Width, d));
+        ctx.DrawRectangle(G(new RelativePoint(0, 1, RelativeUnit.Relative), new RelativePoint(0, 0, RelativeUnit.Relative)), null, new Rect(r.X, r.Bottom - d, r.Width, d));
+        ctx.DrawRectangle(G(new RelativePoint(0, 0, RelativeUnit.Relative), new RelativePoint(1, 0, RelativeUnit.Relative)), null, new Rect(r.X, r.Y + d, d, Math.Max(0, r.Height - 2 * d)));
+        ctx.DrawRectangle(G(new RelativePoint(1, 0, RelativeUnit.Relative), new RelativePoint(0, 0, RelativeUnit.Relative)), null, new Rect(r.Right - d, r.Y + d, d, Math.Max(0, r.Height - 2 * d)));
     }
 
     private void DrawFleurons(DrawingContext ctx, Rect box, int level, IBrush line, IBrush fill)
