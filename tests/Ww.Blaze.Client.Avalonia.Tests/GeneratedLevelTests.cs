@@ -23,6 +23,7 @@ public class GeneratedLevelTests
             RulesKind.Easy => ClientKind.Easy,
             RulesKind.Normal => ClientKind.Normal,
             RulesKind.Hard => ClientKind.Hard,
+            RulesKind.Corridor => ClientKind.Hall,
             _ => ClientKind.Boss
         };
         return new DungeonMapState

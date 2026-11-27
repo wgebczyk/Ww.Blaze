@@ -88,6 +88,7 @@ public class BzDungeonMap : Control
         [RoomKind.Normal] = new("#efe3c6", "#2b2118", "#2b2118", "M4 4 V20 M20 4 V20 M4 9 H20 M4 15 H20 M7 9 V7 H11 V9 M7 15 V13 H11 V15"),
         [RoomKind.Hard] = new("#efe3c6", "#2b2118", "#2b2118", "M6 4 L8 9 M18 4 L16 9 M7 10 C7 6 17 6 17 10 V14 L15 16 V20 H9 V16 L7 14 Z M10 12 L10.5 12 M14 12 L13.5 12"),
         [RoomKind.Boss] = new("#efe3c6", "#9e2a1f", "#9e2a1f", "M4 18 L3 7 L8 11 L12 4 L16 11 L21 7 L20 18 Z M4 21 H20"),
+        [RoomKind.Hall] = new("#e4d3ab", "#8a7b63", "#5a4a38", "M3 12 H21 M12 3 V21 M9.5 12 a2.5 2.5 0 1 0 5 0 a2.5 2.5 0 1 0 -5 0"),   // a corridor junction
     };
 
     private static readonly Dictionary<RoomKind, Geometry> Icons = Looks.ToDictionary(k => k.Key, k => Geometry.Parse(k.Value.Path));

@@ -265,7 +265,7 @@ public sealed class DungeonState
         if (target is null) return new(DungeonRefusal.UnknownRoom);
         if (!Map.Neighbours(Here).Any(r => r.Id == roomId)) return new(DungeonRefusal.NotNextDoor);
 
-        bool needsFight = target.Kind != RoomKind.Start && !_cleared.Contains(roomId);
+        bool needsFight = target.Kind is not (RoomKind.Start or RoomKind.Corridor) && !_cleared.Contains(roomId);   // the start and the corridors are walked through
         if (!needsFight) { Here = roomId; _visited.Add(roomId); Mark(); return new(DungeonRefusal.None); }
 
         if (target.Kind == RoomKind.Boss && !BossDoorOpen) return new(DungeonRefusal.BossDoorShut, $"{Config.BossDoorAfter - _cleared.Count} more");

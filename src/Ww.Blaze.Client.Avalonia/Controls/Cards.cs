@@ -146,6 +146,7 @@ public sealed class BzCreatureCard : UserControl
         var body = new StackPanel { Spacing = 10 };
         body.Children.Add(header);
         body.Children.Add(HpBlock(m, t));
+        if (m.Statuses is { Count: > 0 } statuses) body.Children.Add(new BzStatusRow { Statuses = statuses });   // what is on it now (immobilized, marked...), compact or expanded
 
         if (!expanded)
         {

@@ -1,7 +1,8 @@
 namespace Ww.Blaze.Rules;
 
-/// <summary>Room kinds that have rules behind them (decision D8): the start stairs, easy, normal and hard fights, the boss room.</summary>
-public enum RoomKind { Start, Easy, Normal, Hard, Boss }
+/// <summary>Room kinds that have rules behind them (decision D8): the start stairs, easy, normal and hard fights, the boss room. A corridor is a passage tile with no fight: the party walks through it
+/// and it never counts toward the boss door.</summary>
+public enum RoomKind { Start, Easy, Normal, Hard, Boss, Corridor }
 
 /// <summary>One room of a generated level: a tile on the map grid (<see cref="LevelMap.Columns"/> x <see cref="LevelMap.Rows"/>) and what is in it.
 /// <paramref name="Content"/> is null for the start room.</summary>
@@ -28,6 +29,7 @@ public sealed class LevelMap
 
     public LevelRoom Start => Rooms.Single(r => r.Kind == RoomKind.Start);
     public LevelRoom Boss => Rooms.Single(r => r.Kind == RoomKind.Boss);
+    public IEnumerable<LevelRoom> Corridors => Rooms.Where(r => r.Kind == RoomKind.Corridor);
     public IEnumerable<LevelRoom> FightRooms => Rooms.Where(r => r.IsFight);
 
     public LevelRoom Room(string id) => Rooms.First(r => r.Id == id);
@@ -78,29 +80,45 @@ public static class LevelGenerator
 {
     private static readonly (int Dc, int Dr)[] Steps = [(1, 0), (0, -1), (0, 1), (-1, 0)];
 
+    /// <summary>Chance that a gap on the spine, and a side branch, gets a corridor tile: rooms mostly meet through corridors, a room opening straight onto another room is the exception.</summary>
+    private const double SpineCorridorChance = 0.7, SideCorridorChance = 0.6;
+
     /// <summary>
-    /// A spine of <c>BossDoorAfter</c> fight rooms runs from the start to the boss (a self-avoiding walk that mostly heads east); the other fight
-    /// rooms hang off it as side rooms, and a few extra passages are added where they do not shorten the way to the boss. Easy, normal and hard
-    /// fights are mixed 3 : 2 : 1 over all fight rooms. <c>cfg.Rooms</c> is the number of fight rooms (8-12 by the rules, at least the boss door count).
+    /// A spine of <c>BossDoorAfter</c> fight rooms runs from the start to the boss (a self-avoiding walk that mostly heads east), usually with a corridor tile between one room and the next;
+    /// the other fight rooms hang off it as side rooms, mostly at the end of a corridor of their own, and a few extra passages are added where they do not shorten the way to the boss
+    /// (and only where one end is a corridor, so rooms rarely open onto each other). Easy, normal and hard fights are mixed 3 : 2 : 1 over all fight rooms.
+    /// <c>cfg.Rooms</c> is the number of fight rooms (8-12 by the rules, at least the boss door count); corridors are on top of that.
     /// </summary>
     public static LevelMap Generate(DungeonConfig cfg, int partySize, Rng rng)
     {
         int fights = Math.Clamp(cfg.Rooms, cfg.BossDoorAfter, 12);
         int spine = cfg.BossDoorAfter;
 
-        var cells = new List<(int Col, int Row)>();
-        for (int attempt = 0; attempt < 200 && cells.Count == 0; attempt++)
-            cells = Walk(spine + 2, rng) ?? [];
+        // the spine, interior nodes in order: a corridor (maybe) before each spine room and before the boss
+        var pattern = new List<bool> { };     // true = corridor
+        for (int i = 0; i <= spine; i++)
+        {
+            if (rng.NextDouble() < SpineCorridorChance) pattern.Add(true);
+            if (i < spine) pattern.Add(false);
+        }
+
+        List<(int Col, int Row)> cells = [];
+        for (int attempt = 0; attempt < 400 && cells.Count == 0; attempt++)
+            cells = Walk(pattern.Count + 2, rng) ?? [];
         if (cells.Count == 0) throw new InvalidOperationException("No spine found.");
 
         var cellList = new List<(int Col, int Row)>(cells);
+        var corridor = new List<bool> { false };
+        corridor.AddRange(pattern);
+        corridor.Add(false);
         var parent = new List<int> { -1 };          // index of the room each one was attached to
         for (int i = 1; i < cellList.Count; i++) parent.Add(i - 1);
 
         var occupied = cellList.ToHashSet();
         int bossIdx = cellList.Count - 1;
-        // side rooms: any free tile next to a room other than the boss (and not touching the boss)
-        while (cellList.Count - 2 < fights)
+        int placed = spine;
+        // side rooms: any free tile next to a node other than the boss (and not touching the boss)
+        while (placed < fights)
         {
             var options = new List<(int From, (int, int) Cell)>();
             for (int i = 0; i < cellList.Count; i++)
@@ -114,27 +132,43 @@ public static class LevelGenerator
             }
             if (options.Count == 0) break;
             var pick = options[rng.Next(options.Count)];
+            int from = pick.From;
+            if (!corridor[from] && rng.NextDouble() < SideCorridorChance)
+            {
+                // a corridor tile first, with the room one step beyond it
+                var beyond = new List<(int, int)>();
+                foreach (var (dc, dr) in Steps)
+                {
+                    var c = (pick.Cell.Item1 + dc, pick.Cell.Item2 + dr);
+                    if (InGrid(c) && c != cellList[from] && !occupied.Contains(c) && !Touches(c, cellList[bossIdx])) beyond.Add(c);
+                }
+                if (beyond.Count > 0)
+                {
+                    cellList.Add(pick.Cell); corridor.Add(true); parent.Add(from); occupied.Add(pick.Cell);
+                    from = cellList.Count - 1;
+                    pick = (from, beyond[rng.Next(beyond.Count)]);
+                }
+            }
             cellList.Add(pick.Cell);
-            parent.Add(pick.From);
+            corridor.Add(false);
+            parent.Add(from);
             occupied.Add(pick.Cell);
+            placed++;
         }
 
         // Rooms and kinds.
-        int fightCount = cellList.Count - 2;
+        int fightCount = placed;
         var kinds = Mix(fightCount, rng);
         var rooms = new List<LevelRoom>();
-        int fightIdx = 0;
         for (int i = 0; i < cellList.Count; i++)
-        {
-            var (col, row) = cellList[i];
-            if (i == 0) rooms.Add(new LevelRoom("start", col, row, RoomKind.Start, null));
-            else if (i == bossIdx) rooms.Add(new LevelRoom("boss", col, row, RoomKind.Boss, DungeonFactory.BossRoom(cfg, partySize)));
-            else rooms.Add(null!);
-        }
-        // fight rooms get ids in layout order, kinds shuffled over them
+            rooms.Add(i == 0 ? new LevelRoom("start", cellList[0].Col, cellList[0].Row, RoomKind.Start, null) : null!);
+        rooms[bossIdx] = new LevelRoom("boss", cellList[bossIdx].Col, cellList[bossIdx].Row, RoomKind.Boss, DungeonFactory.BossRoom(cfg, partySize));
+        // fight rooms and corridors get ids in layout order, kinds shuffled over the fights
+        int fightIdx = 0, corridorIdx = 0;
         for (int i = 1; i < cellList.Count; i++)
         {
             if (i == bossIdx) continue;
+            if (corridor[i]) { rooms[i] = new LevelRoom($"c{++corridorIdx}", cellList[i].Col, cellList[i].Row, RoomKind.Corridor, null); continue; }
             var kind = kinds[fightIdx];
             rooms[i] = new LevelRoom($"r{fightIdx + 1}", cellList[i].Col, cellList[i].Row, kind, DungeonFactory.FightRoom(cfg, partySize, kind, rng));
             fightIdx++;
@@ -142,11 +176,11 @@ public static class LevelGenerator
         var links = new List<LevelLink>();
         for (int i = 1; i < cellList.Count; i++) links.Add(new LevelLink(rooms[parent[i]].Id, rooms[i].Id));
 
-        // Extra passages between neighbouring rooms (loops), only where the way to the boss keeps its length.
+        // Extra passages between neighbouring tiles (loops), only where one end is a corridor and the way to the boss keeps its length.
         var candidates = new List<(int, int)>();
         for (int i = 0; i < rooms.Count; i++)
             for (int j = i + 1; j < rooms.Count; j++)
-                if (Touches(cellList[i], cellList[j]) && !links.Any(l => Joins(l, rooms[i].Id, rooms[j].Id))) candidates.Add((i, j));
+                if ((corridor[i] || corridor[j]) && Touches(cellList[i], cellList[j]) && !links.Any(l => Joins(l, rooms[i].Id, rooms[j].Id))) candidates.Add((i, j));
         int extra = rng.Next(0, 3);
         while (extra > 0 && candidates.Count > 0)
         {

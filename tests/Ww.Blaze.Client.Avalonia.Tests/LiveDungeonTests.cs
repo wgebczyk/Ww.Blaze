@@ -158,6 +158,7 @@ public class LiveDungeonTests
         await using var g = await Open(server, level: 3, rooms: 7, seed: 9);
 
         int fights = 0, surgesUsed = 0;
+        var entered = new Dictionary<string, int>();
         for (int step = 0; step < 80 && g.View.Current != ClientScreen.Result; step++)
         {
             await g.SettleAsync();
@@ -190,8 +191,11 @@ public class LiveDungeonTests
                         g.Dungeon.SpendSurgesToggled();
                     }
                     // the boss when its door is open, otherwise the nearest room to fight
-                    var enter = g.Dungeon.BuildScreen().Map.Map.Rooms.Where(r => r.CanEnter).OrderBy(r => r.Cleared ? 1 : 0).ThenBy(r => r.Id).ToList();
-                    var go = (snap.BossDoorOpen && snap.RoomsCleared >= 7 ? enter.FirstOrDefault() : enter.FirstOrDefault(r => !r.Cleared) ?? enter.First())!;
+                    // (corridors are never "cleared": the room walked into least often goes first, so the walk goes on through them and does not turn back and forth)
+                    var enter = g.Dungeon.BuildScreen().Map.Map.Rooms.Where(r => r.CanEnter).ToList();
+                    var go = (snap.BossDoorOpen && snap.RoomsCleared >= 7 && enter.FirstOrDefault(r => r.Id == "boss") is { } boss ? boss
+                        : enter.OrderBy(r => r.Cleared ? 1 : 0).ThenBy(r => entered.GetValueOrDefault(r.Id)).ThenBy(r => r.Id).First());
+                    entered[go.Id] = entered.GetValueOrDefault(go.Id) + 1;
                     g.Dungeon.RoomClicked(go.Id);
                     break;
             }
@@ -251,7 +255,8 @@ public class LiveDungeonTests
         var key = (next.Col - here.Col, next.Row - here.Row) switch { (1, 0) => Key.D, (-1, 0) => Key.A, (0, -1) => Key.W, _ => Key.S };
         Assert.True(g.View.HandleKey(key));
         await g.SettleAsync();
-        Assert.Equal(ClientScreen.Combat, g.View.Current);         // the first room of a level is a fight
+        // the room is a fight or a corridor (the map does not say before it is visited): either way the party has moved
+        Assert.True(g.View.Current == ClientScreen.Combat || g.Dungeon.Snapshot!.Here == next.Id);
 
         // a key that leads nowhere does nothing
         Assert.False(g.View.HandleKey(Key.Q));

@@ -263,7 +263,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
 
     private static RoomKind KindOf(string? kind) => kind switch
     {
-        "start" => RoomKind.Start, "easy" => RoomKind.Easy, "normal" => RoomKind.Normal, "hard" => RoomKind.Hard, "boss" => RoomKind.Boss,
+        "corridor" => RoomKind.Hall, "start" => RoomKind.Start, "easy" => RoomKind.Easy, "normal" => RoomKind.Normal, "hard" => RoomKind.Hard, "boss" => RoomKind.Boss,
         _ => RoomKind.Hall          // a room only seen: the map draws "?" and ignores the kind
     };
 

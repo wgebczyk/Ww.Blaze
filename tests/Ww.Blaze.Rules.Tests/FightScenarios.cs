@@ -15,10 +15,8 @@ public static class FightScenarios
     private static readonly string[] Classes = ["fighter", "mage", "rogue", "duelist", "berserker", "marshal", "assassin", "scout", "bard", "wizard", "sorcerer", "cleric"];
     private static readonly int[] Levels = [2, 5, 8, 10, 13, 17, 20, 24, 29, 30];
 
-    public static IEnumerable<string> Lines(int count)
-    {
-        for (int n = 0; n < count; n++) yield return Play(n);
-    }
+    /// <summary>The lines of the first <paramref name="count"/> scenarios, in order. Every scenario has its own seeds and state, so they are played on all cores.</summary>
+    public static IEnumerable<string> Lines(int count) => ParallelEnumerable.Range(0, count).AsOrdered().Select(n => Play(n)).ToList();
 
     public static string Play(int n, bool recordEvents = false)
     {

@@ -36,8 +36,7 @@ public sealed class GearInFightsSocketTests
         await c.Until<WorldSnapshot>();
         await c.Send(q => new EnterLevelCmd(q, 10));
         var map = await c.Until<DungeonSnapshot>();
-        await c.Send(q => new MoveToRoomCmd(q, map.Map.Rooms.First(r => r.CanEnter && r.Kind != "boss").Id));
-        return (await c.Until<CombatSnapshot>()).Units;
+        return (await c.WalkToFight(map)).Fight.Units;
     }
 
     [Fact]
@@ -102,8 +101,7 @@ public sealed class GearInFightsSocketTests
             await again.Hello(token);
             await again.Expect<Welcome>();
             var map = await again.Until<DungeonSnapshot>();                              // the level comes back on its map
-            await again.Send(q => new MoveToRoomCmd(q, map.Map.Rooms.First(r => r.CanEnter && r.Kind != "boss").Id));
-            var resumed = (await again.Until<CombatSnapshot>()).Units;
+            var resumed = (await again.WalkToFight(map)).Fight.Units;
             Assert.Equal(ac, resumed.First(u => u.IsHero && u.Id == 0).Defenses.ArmorClass);
         }
         finally

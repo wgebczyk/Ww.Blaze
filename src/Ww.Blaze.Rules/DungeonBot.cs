@@ -40,7 +40,7 @@ public static class DungeonBot
             }
             if (state.Phase != DungeonPhase.Map) break;
 
-            var next = goingToBoss ? NextStep(state, to => to.Kind == RoomKind.Boss) : NextStep(state, to => to.IsFight && !state.IsCleared(to.Id));
+            var next = goingToBoss ? NextStep(state, to => to.Kind == RoomKind.Boss) : NextStep(state, OnWayToBoss(state)) ?? NextStep(state, to => to.IsFight && !state.IsCleared(to.Id));
             next ??= NextStep(state, to => to.Kind == RoomKind.Boss);   // nothing left to clear: the boss
             if (next is null) { state.Apply(new LeaveLevel()); break; }
             var go = state.Apply(new MoveToRoom(next));
@@ -69,6 +69,35 @@ public static class DungeonBot
             else if (s.Pool <= reserve || frac >= healBelow) return;
             if (!s.Apply(new SpendSurge(worst)).Ok) return;
         }
+    }
+
+    /// <summary>The uncleared fight rooms that lie on a way to the boss needing the fewest fights: clearing those first never costs a fight more than the boss door asks for
+    /// (a room in a dead end is fought only when nothing on the way is left). Corridors and cleared rooms are free to walk through.</summary>
+    private static Func<LevelRoom, bool> OnWayToBoss(DungeonState s)
+    {
+        var map = s.Map;
+        int Cost(LevelRoom r) => r.IsFight && !s.IsCleared(r.Id) ? 1 : 0;
+        Dictionary<string, int> Costs(string from)
+        {
+            var dist = map.Rooms.ToDictionary(r => r.Id, _ => int.MaxValue);
+            dist[from] = 0;
+            var queue = new PriorityQueue<string, int>();
+            queue.Enqueue(from, 0);
+            while (queue.TryDequeue(out var id, out var d))
+            {
+                if (d > dist[id]) continue;
+                foreach (var n in map.Neighbours(id))
+                {
+                    int nd = d + Cost(n);
+                    if (nd < dist[n.Id]) { dist[n.Id] = nd; queue.Enqueue(n.Id, nd); }
+                }
+            }
+            return dist;
+        }
+        var here = Costs(s.Here);
+        var boss = Costs(map.Boss.Id);
+        int best = here[map.Boss.Id];
+        return r => r.IsFight && !s.IsCleared(r.Id) && here[r.Id] != int.MaxValue && here[r.Id] + boss[r.Id] - Cost(r) == best;
     }
 
     /// <summary>The next room on the shortest way to the nearest room that matches (through cleared and uncleared rooms alike; an uncleared room on the way is fought).</summary>

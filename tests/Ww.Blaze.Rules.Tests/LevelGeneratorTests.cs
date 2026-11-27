@@ -38,6 +38,25 @@ public class LevelGeneratorTests
     }
 
     [Fact]
+    public void Corridors_are_common_and_rooms_rarely_open_straight_onto_each_other()
+    {
+        int links = 0, roomToRoom = 0, withCorridor = 0;
+        for (int seed = 0; seed < 500; seed++)
+        {
+            var map = Make(seed, rooms: 8 + seed % 5);
+            if (map.Corridors.Any()) withCorridor++;
+            Assert.All(map.Corridors, c => Assert.Null(c.Content));
+            foreach (var l in map.Links)
+            {
+                links++;
+                if (map.Room(l.A).Kind != RoomKind.Corridor && map.Room(l.B).Kind != RoomKind.Corridor) roomToRoom++;
+            }
+        }
+        Assert.Equal(500, withCorridor);
+        Assert.True(roomToRoom < links * 0.25, $"{roomToRoom} of {links} links join two rooms");
+    }
+
+    [Fact]
     public void Links_join_neighbouring_tiles_and_every_room_is_reachable()
     {
         for (int seed = 0; seed < 500; seed++)

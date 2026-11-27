@@ -600,7 +600,8 @@ public sealed class CombatPresenter : ICombatActions
             }
         var effects = u.Statuses.Select(x => x.ToLowerInvariant()).Concat(u.Ongoing.Select(o => $"ongoing {o.Value}")).ToList();
         return new CreatureCardModel(tier, DisplayName(u.Name), subtitle, u.Hp, u.MaxHp, u.Defenses.ArmorClass, u.Defenses.Fortitude, u.Defenses.Reflex, u.Defenses.Will, u.Speed, traits, attacks, [], threat,
-            view, false, wait, effects.Count == 0 ? "none" : string.Join(", ", effects), letters);
+            view, false, wait, effects.Count == 0 ? "none" : string.Join(", ", effects), letters,
+            u.Statuses.Select(x => Enum.TryParse<StatusKind>(x, true, out var k) ? (StatusKind?)k : null).OfType<StatusKind>().Distinct().ToList());
     }
 
     private static string Defence(string d) => d switch { "ArmorClass" => "AC", "Fortitude" => "Fortitude", "Reflex" => "Reflex", "Will" => "Will", var o => o };

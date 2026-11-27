@@ -34,7 +34,8 @@ public sealed record CreatureCardModel(
     bool Pinned = false,
     double Wait = 0.6,
     string Effects = "none",
-    IReadOnlyList<string>? ThreatLetters = null);
+    IReadOnlyList<string>? ThreatLetters = null,
+    IReadOnlyList<Controls.StatusKind>? Statuses = null);
 
 public sealed record CardStat(string Label, string Value);
 

@@ -21,8 +21,6 @@ public sealed class DungeonSocketTests
         return (c, map);
     }
 
-    private static string NeighbourFight(DungeonSnapshot d) => d.Map.Rooms.First(r => r.CanEnter && r.Kind != "boss").Id;
-
     [Fact]
     public async Task A_level_starts_on_the_map_with_only_the_start_and_its_neighbours_in_view()
     {
@@ -56,11 +54,7 @@ public sealed class DungeonSocketTests
         var (c, map) = await Enter(s, await s.RegisterAsync());
         await using var _ = c;
 
-        long move = await c.Send(q => new MoveToRoomCmd(q, NeighbourFight(map)));
-        var result = await c.Expect<CommandResult>();
-        Assert.Equal(move, result.ReplyTo);
-        Assert.True(result.Ok);
-        var fight = await c.Expect<CombatSnapshot>();
+        var (fight, _) = await c.WalkToFight(map);
         Assert.Equal(1, fight.Units.Count(u => u.IsHero));
 
         // commands of the map are not accepted during the fight
@@ -205,9 +199,7 @@ public sealed class DungeonSocketTests
                 var (c, map) = await Enter(first, token, seed: 5);
                 await using var _ = c;
                 before = map;
-                await c.Send(q => new MoveToRoomCmd(q, NeighbourFight(map)));
-                Assert.True((await c.Expect<CommandResult>()).Ok);
-                await c.Expect<CombatSnapshot>();           // a fight is on; it is not saved
+                before = (await c.WalkToFight(map)).LastMap;     // a fight is on (corridors on the way are saved); the fight itself is not
             }                                              // the server stops here
 
             await using var second = await Start(saveFile: file);

@@ -95,6 +95,24 @@ public sealed class ServerTests
             throw new Xunit.Sdk.XunitException("Not seen: " + typeof(T).Name);
         }
 
+        /// <summary>Walks on from the map, through any corridors (a room not seen yet may be one: the server does not say), into the first fight; the fight and the last map before it.</summary>
+        public async Task<(CombatSnapshot Fight, DungeonSnapshot LastMap)> WalkToFight(DungeonSnapshot map)
+        {
+            for (int step = 0; step < 20; step++)
+            {
+                var room = map.Map.Rooms.First(r => r.CanEnter && r.Kind != "boss" && r.Visibility == "seen");
+                await Send(q => new MoveToRoomCmd(q, room.Id));
+                Assert.True((await Until<CommandResult>()).Ok);
+                while (true)
+                {
+                    var next = await Next() ?? throw new Xunit.Sdk.XunitException("The socket closed on the way to a fight");
+                    if (next is CombatSnapshot fight) return (fight, map);
+                    if (next is DungeonSnapshot d) { map = d; break; }
+                }
+            }
+            throw new Xunit.Sdk.XunitException("No fight found on the way");
+        }
+
         public async ValueTask DisposeAsync()
         {
             try { if (_ws.State == WebSocketState.Open) await _ws.CloseAsync(WebSocketCloseStatus.NormalClosure, "", CancellationToken.None); } catch (WebSocketException) { }
