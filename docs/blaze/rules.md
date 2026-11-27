@@ -29,7 +29,7 @@ simulator, not a settled rule. Levels run **1–30**.
 
 | Part | Rule |
 |---|---|
-| Move | up to the creature's speed; **a diagonal step costs 2** (a straight step 1, rubble +1 more; decided 2026-11-28, not measured yet: roadmap step 10), so a speed-6 creature walks 3 diagonal squares or 6 straight ones |
+| Move | up to the creature's speed; **every second diagonal step of a turn costs 2** (straight steps 1, rubble +1 more; the count runs on through the turn's moves; decided 2026-11-28, not measured yet: roadmap step 10), so a speed-6 creature walks 4 diagonal squares (1+2+1+2) or 6 straight ones |
 | **Standard action** | one: an attack, **or a healing surge** (dungeon-runs.md 12, once per hero per fight), **or a dash** (a second move, below) |
 | **Minor action** | one, **only** for a power with the Minor action rune (powers-and-runes.md 3.1); it is used in addition to the standard action and without moving. A creature has no other minor action |
 | **Reaction** | **one per creature per round in all**, from any source (a once-per-fight reaction such as Perfect Parry or Last Rite also uses it). It can happen on any creature's turn |

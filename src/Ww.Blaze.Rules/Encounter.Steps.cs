@@ -78,6 +78,7 @@ public sealed partial class Encounter
         public bool Dashed;           // the standard action was spent on a second move
         public string? PendingShift;  // a walk that included the shift before this power: the power must be used next
         public int BotStage;
+        public int DiagK;             // diagonal steps walked since the last one that paid the surcharge (every second diagonal pays)
     }
 
     /// <summary>What is left of the current hero's turn (null when no hero is waiting).</summary>
@@ -254,7 +255,7 @@ public sealed partial class Encounter
             if (c.HasStatus(Status.Dazed) && _turn.Attacked) return Refusal.Dazed; // dazed: move or attack, not both
         }
 
-        int cost = 0;
+        int cost = 0, diagK = _turn.DiagK;
         var prev = c.Pos;
         var foeBlocked = GraphMoves ? FoeBlocked(c) : null;
         var stop = StopMask(c);
@@ -265,7 +266,7 @@ public sealed partial class Encounter
             int step;
             if (GraphMoves)
             {
-                if (_map.StepCost(prev, p, _config.DiagonalExtra) is not { } sc) { detail = "no step from " + prev + " to " + p; return Refusal.BadPath; }
+                if (_map.StepCost(prev, p, Diag(diagK)) is not { } sc) { detail = "no step from " + prev + " to " + p; return Refusal.BadPath; }
                 if (foeBlocked![_map.Index(p)]) { detail = "an enemy stands on " + p; return Refusal.BadPath; } // enemies cannot be passed
                 step = IsHeld(c) ? 1 : sc;      // engaged: one step of any terrain (rubble too)
             }
@@ -275,6 +276,7 @@ public sealed partial class Encounter
                 step = 1;
             }
             cost += step;
+            if (GraphMoves && !IsHeld(c)) diagK = BattleMap.DiagonalCountAfter(prev, p, Diag(), diagK);
             prev = p;
         }
         if (_all.Any(o => o != c && o.Alive && o.Pos == prev)) { detail = "the last square " + prev + " is taken"; return Refusal.BadPath; } // the last square must be free
@@ -287,6 +289,7 @@ public sealed partial class Encounter
 
         if (m.Dash) { _turn.StandardUsed = true; _turn.Dashed = true; _turn.Walked -= c.Speed; }   // the second move: a whole speed more, paid with the standard action
 
+        _turn.DiagK = diagK;
         _turn.Walked += Math.Max(0, cost - shift);          // the shift of the power comes first and costs no speed
         if (shiftPower is null) _turn.Moved = true; else _turn.PendingShift = shiftPower.Id;
         MoveCreature(c, prev, m.Path, cost, shiftPower is not null ? "shift" : m.Dash ? "dash" : "walk");

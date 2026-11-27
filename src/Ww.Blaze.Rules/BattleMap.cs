@@ -37,6 +37,20 @@ public sealed record Door(DoorSide Side, int Offset)
 /// Line of sight is a ray from square centre to square centre, sampled four times per square; it is blocked by walls only (creatures block only through the creature-aware overload, see EnemiesScreen)
 /// and the two end squares do not count. It is symmetric. The rules mirror the combat-grid mock in the high-level UI design.
 /// </summary>
+/// <summary>
+/// What a diagonal step costs more than a straight one (<paramref name="Extra"/>), and how often: every <paramref name="Every"/>-th diagonal of a walk pays it (1 = every diagonal,
+/// 2 = every second one). <paramref name="StartK"/> is how many diagonals since the last one that paid, at the start of the walk (a turn's earlier moves count).
+/// </summary>
+public readonly record struct Diagonals(int Extra = 0, int Every = 1, int StartK = 0)
+{
+    public bool Active => Extra > 0;
+    private int Period => Math.Max(1, Every);
+    /// <summary>The surcharge of the next diagonal step after <paramref name="k"/> diagonals since the last one that paid.</summary>
+    public int Surcharge(int k) => Extra > 0 && k >= Period - 1 ? Extra : 0;
+    /// <summary>The count after a diagonal step.</summary>
+    public int Next(int k) => Period <= 1 ? 0 : (k + 1) % Period;
+}
+
 public sealed class BattleMap
 {
 
@@ -160,69 +174,63 @@ public sealed class BattleMap
 
     /// <summary>Movement cost to every square within <paramref name="budget"/> from <paramref name="from"/> (<see cref="int.MaxValue"/> = out of reach).
     /// <paramref name="blocked"/> marks squares that cannot be entered (living enemies).</summary>
-    public int[] MoveCosts(Pos from, int budget, bool[] blocked, bool[]? stop = null, bool flat = false, int diagonal = 0)
-    {
-        var dist = new int[Size * Size];
-        Array.Fill(dist, int.MaxValue);
-        int start = Index(from);
-        dist[start] = 0;
-        var queue = new Queue<int>();
-        queue.Enqueue(start);
-        while (queue.Count > 0)
-        {
-            int cur = queue.Dequeue();
-            if (stop is not null && cur != start && stop[cur]) continue;   // movement ends on a square next to a holding enemy
-            int cx = cur % Size, cy = cur / Size;
-            for (int dx = -1; dx <= 1; dx++)
-            for (int dy = -1; dy <= 1; dy++)
-            {
-                if ((dx == 0 && dy == 0) || !CanStep(cx, cy, dx, dy, out int next) || blocked[next]) continue;
-                int nd = dist[cur] + Enter(next, dx, dy, flat, diagonal);
-                if (nd <= budget && nd < dist[next]) { dist[next] = nd; queue.Enqueue(next); }
-            }
-        }
-        return dist;
-    }
+    public int[] MoveCosts(Pos from, int budget, bool[] blocked, bool[]? stop = null, bool flat = false, Diagonals diag = default) =>
+        Walk([Index(from)], budget, blocked, stop, flat, diag).Dist;
 
-    /// <summary>The cost of entering a square by a step of (dx, dy): 1 (rubble 2), plus <paramref name="diagonal"/> for a diagonal step; a flat (engaged) step is 1.</summary>
-    private int Enter(int index, int dx, int dy, bool flat, int diagonal) => flat ? 1 : EnterCost(index) + (dx != 0 && dy != 0 ? diagonal : 0);
+    /// <summary>The cost of entering a square by a step of (dx, dy) after <paramref name="k"/> diagonal steps since the last one that paid: 1 (rubble 2), plus the diagonal surcharge; a flat (engaged) step is 1.</summary>
+    private int Enter(int index, int dx, int dy, bool flat, Diagonals diag, int k) => flat ? 1 : EnterCost(index) + (dx != 0 && dy != 0 ? diag.Surcharge(k) : 0);
 
-    /// <summary>The cost of one step from <paramref name="from"/> to the adjacent square <paramref name="to"/> (1, rubble 2, a diagonal step <paramref name="diagonal"/> more), or null when the step is not allowed
-    /// (not adjacent, out of the field, a wall, or cutting a wall corner on a diagonal).</summary>
-    public int? StepCost(Pos from, Pos to, int diagonal = 0)
-    {
-        int dx = to.X - from.X, dy = to.Y - from.Y;
-        if (Math.Abs(dx) > 1 || Math.Abs(dy) > 1 || (dx == 0 && dy == 0) || !InBounds(from.X, from.Y)) return null;
-        return CanStep(from.X, from.Y, dx, dy, out int next) ? Enter(next, dx, dy, false, diagonal) : null;
-    }
+    private static int NextK(int dx, int dy, bool flat, Diagonals diag, int k) => !flat && dx != 0 && dy != 0 && diag.Active ? diag.Next(k) : k;
 
-    /// <summary>The cost to every square within <paramref name="budget"/> of <paramref name="from"/> and, for each, the square the cheapest way came from
-    /// (-1 for the start and for squares out of reach). <paramref name="blocked"/> marks squares that cannot be entered (living enemies). The same walk as <see cref="MoveCosts"/>.</summary>
-    public (int[] Cost, int[] From) MoveField(Pos from, int budget, bool[] blocked, bool[]? stop = null, bool flat = false, int diagonal = 0)
+    /// <summary>Walks the squares from the start squares (cheapest first by relaxation): the cost to each, where the cheapest way came from, and the diagonal count (mod <see cref="Diagonals.Every"/>) it arrives with.
+    /// With a diagonal surcharge the cost of a step depends on the diagonals before it, so each square keeps the cheapest arrival and, on equal cost, the one whose next diagonal is cheaper.</summary>
+    private (int[] Dist, int[] Prev, int[] K) Walk(IReadOnlyList<int> starts, int budget, bool[]? blocked, bool[]? stop, bool flat, Diagonals diag)
     {
         var dist = new int[Size * Size];
         var prev = new int[Size * Size];
+        var kk = new int[Size * Size];
         Array.Fill(dist, int.MaxValue);
         Array.Fill(prev, -1);
-        int start = Index(from);
-        dist[start] = 0;
         var queue = new Queue<int>();
-        queue.Enqueue(start);
+        foreach (var st in starts) { dist[st] = 0; kk[st] = diag.StartK; queue.Enqueue(st); }
         while (queue.Count > 0)
         {
             int cur = queue.Dequeue();
-            if (stop is not null && cur != start && stop[cur]) continue;   // movement ends on a square next to a holding enemy
+            if (stop is not null && dist[cur] != 0 && stop[cur]) continue;   // movement ends on a square next to a holding enemy
             int cx = cur % Size, cy = cur / Size;
             for (int dx = -1; dx <= 1; dx++)
             for (int dy = -1; dy <= 1; dy++)
             {
-                if ((dx == 0 && dy == 0) || !CanStep(cx, cy, dx, dy, out int next) || blocked[next]) continue;
-                int nd = dist[cur] + Enter(next, dx, dy, flat, diagonal);
-                if (nd <= budget && nd < dist[next]) { dist[next] = nd; prev[next] = cur; queue.Enqueue(next); }
+                if ((dx == 0 && dy == 0) || !CanStep(cx, cy, dx, dy, out int next) || (blocked is not null && blocked[next])) continue;
+                int nd = dist[cur] + Enter(next, dx, dy, flat, diag, kk[cur]);
+                int nk = NextK(dx, dy, flat, diag, kk[cur]);
+                if (nd <= budget && (nd < dist[next] || (nd == dist[next] && nd != 0 && nk < kk[next])))
+                { dist[next] = nd; prev[next] = cur; kk[next] = nk; queue.Enqueue(next); }
             }
         }
+        return (dist, prev, kk);
+    }
+
+    /// <summary>The cost of one step from <paramref name="from"/> to the adjacent square <paramref name="to"/> (1, rubble 2, a diagonal step its surcharge more; <see cref="Diagonals.StartK"/> is the diagonal count so far), or null when the step is not allowed
+    /// (not adjacent, out of the field, a wall, or cutting a wall corner on a diagonal).</summary>
+    public int? StepCost(Pos from, Pos to, Diagonals diag = default)
+    {
+        int dx = to.X - from.X, dy = to.Y - from.Y;
+        if (Math.Abs(dx) > 1 || Math.Abs(dy) > 1 || (dx == 0 && dy == 0) || !InBounds(from.X, from.Y)) return null;
+        return CanStep(from.X, from.Y, dx, dy, out int next) ? Enter(next, dx, dy, false, diag, diag.StartK) : null;
+    }
+
+    /// <summary>The diagonal count after the step from <paramref name="from"/> to <paramref name="to"/>, given the count before it.</summary>
+    public static int DiagonalCountAfter(Pos from, Pos to, Diagonals diag, int k) => NextK(to.X - from.X, to.Y - from.Y, false, diag, k);
+
+    /// <summary>The cost to every square within <paramref name="budget"/> of <paramref name="from"/> and, for each, the square the cheapest way came from
+    /// (-1 for the start and for squares out of reach). <paramref name="blocked"/> marks squares that cannot be entered (living enemies). The same walk as <see cref="MoveCosts"/>.</summary>
+    public (int[] Cost, int[] From) MoveField(Pos from, int budget, bool[] blocked, bool[]? stop = null, bool flat = false, Diagonals diag = default)
+    {
+        int start = Index(from);
+        var (dist, prev, kk) = Walk([start], budget, blocked, stop, flat, diag);
         // Many cheapest ways usually exist (a step across or a step along costs the same): where the walk came from is the neighbour closest to the straight line from the start,
-        // so paths run straight and do not hug a wall or bend for no reason.
+        // so paths run straight and do not hug a wall or bend for no reason. A way counts only if it arrives with the same diagonal count, so the path replays at the same cost.
         for (int i = 0; i < prev.Length; i++)
         {
             if (i == start || dist[i] == int.MaxValue) continue;
@@ -237,7 +245,7 @@ public sealed class BattleMap
                 if (!InBounds(px, py)) continue;
                 int p = py * Size + px;
                 if (dist[p] == int.MaxValue || blocked[p] || (p != start && stop is not null && stop[p])) continue;
-                if (!CanStep(px, py, dx, dy, out int n) || n != i || dist[p] + Enter(i, dx, dy, flat, diagonal) != dist[i]) continue;
+                if (!CanStep(px, py, dx, dy, out int n) || n != i || dist[p] + Enter(i, dx, dy, flat, diag, kk[p]) != dist[i] || NextK(dx, dy, flat, diag, kk[p]) != kk[i]) continue;
                 long cross = Math.Abs(lx * (py - sy) - ly * (px - sx));
                 int step = Math.Abs(dx) + Math.Abs(dy);
                 if (best < 0 || cross < bestCross || (cross == bestCross && step < bestStep)) { best = p; bestCross = cross; bestStep = step; }
@@ -276,9 +284,9 @@ public sealed class BattleMap
 
     /// <summary>A cheapest path from <paramref name="from"/> to <paramref name="to"/> within <paramref name="budget"/> (the squares after the start, in order), or null when
     /// there is none. <paramref name="blocked"/> marks squares that cannot be entered (living enemies).</summary>
-    public List<Pos>? PathTo(Pos from, Pos to, int budget, bool[] blocked, bool[]? stop = null, bool flat = false, int diagonal = 0)
+    public List<Pos>? PathTo(Pos from, Pos to, int budget, bool[] blocked, bool[]? stop = null, bool flat = false, Diagonals diag = default)
     {
-        var (cost, prev) = MoveField(from, budget, blocked, stop, flat, diagonal);
+        var (cost, prev) = MoveField(from, budget, blocked, stop, flat, diag);
         int cur = Index(to), start = Index(from);
         if (cost[cur] == int.MaxValue) return null;
         var path = new List<Pos>();
@@ -293,26 +301,8 @@ public sealed class BattleMap
     }
 
     /// <summary>Walking cost from the nearest of <paramref name="sources"/> to every square, ignoring creatures (the bot's "how far to the enemy").</summary>
-    public int[] DistanceField(IEnumerable<Pos> sources, int diagonal = 0)
-    {
-        var dist = new int[Size * Size];
-        Array.Fill(dist, int.MaxValue);
-        var queue = new Queue<int>();
-        foreach (var s in sources) { int i = Index(s); dist[i] = 0; queue.Enqueue(i); }
-        while (queue.Count > 0)
-        {
-            int cur = queue.Dequeue();
-            int cx = cur % Size, cy = cur / Size;
-            for (int dx = -1; dx <= 1; dx++)
-            for (int dy = -1; dy <= 1; dy++)
-            {
-                if ((dx == 0 && dy == 0) || !CanStep(cx, cy, dx, dy, out int next)) continue;
-                int nd = dist[cur] + Enter(next, dx, dy, false, diagonal);
-                if (nd < dist[next]) { dist[next] = nd; queue.Enqueue(next); }
-            }
-        }
-        return dist;
-    }
+    public int[] DistanceField(IEnumerable<Pos> sources, Diagonals diag = default) =>
+        Walk(sources.Select(Index).ToList(), int.MaxValue, null, null, false, diag with { StartK = 0 }).Dist;
 
     // ---------------------------------------------------------------- spawns
 

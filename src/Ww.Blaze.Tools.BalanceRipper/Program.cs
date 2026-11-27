@@ -44,7 +44,8 @@ const string Usage = """
       --engage <m>      engagement (decided 2026-11-22: all, both sides, stop on entry; flags below change it): a creature next to an enemy that holds it can only shift 1 square, not walk: none | all (the rule) | melee (basic attack is melee) | class list, e.g. duelist,marshal; monsters are held by heroes only unless --engageheroes
       --engageheroes    monsters hold heroes too (the default); --heroesfree: only heroes hold monsters
       --speedshift <n>  added to every creature's speed (default 0; roadmap step 10)
-      --diagonalextra <n> a diagonal step costs n more than a straight one (default 0; roadmap step 10)
+      --diagonalextra <n> a diagonal step costs n more than a straight one (default 1; roadmap step 10)
+      --diagonalevery <n> only every n-th diagonal step of a turn pays it (default 2; 1 = every diagonal)
       --rangescale <x>  multiplier on Ranged range and Area placing distance (default 1; roadmap step 10)
       --engagepenalty <n> (default 4) experiment: a Ranged or Area attack made next to an enemy that holds rolls n lower (with --engage none: any adjacent enemy)
       --engagestop      (the default) walking onto a square next to a holding enemy ends the move (rooms map)
@@ -253,6 +254,7 @@ try
             case "--engagepenalty": rules.EngagePenalty = int.Parse(Next()); break;
             case "--speedshift": rules.SpeedShift = int.Parse(Next()); break;
             case "--diagonalextra": rules.DiagonalExtra = int.Parse(Next()); break;
+            case "--diagonalevery": rules.DiagonalEvery = int.Parse(Next()); break;
             case "--rangescale": rules.RangeScale = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
             case "--onereaction": rules.OneReactionPerRound = true; break;
             case "--perpowerreaction": rules.OneReactionPerRound = false; break;

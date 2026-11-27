@@ -78,7 +78,7 @@ public class EngagementTests
     public async Task A_diagonal_step_costs_extra_when_the_rule_says_so()
     {
         var plain = OpenFight(new RulesConfig { Engage = "none", DiagonalExtra = 0 }).PreviewMove()!;
-        var dear = OpenFight(new RulesConfig { Engage = "none", DiagonalExtra = 1 }).PreviewMove()!;
+        var dear = OpenFight(new RulesConfig { Engage = "none", DiagonalExtra = 1, DiagonalEvery = 1 }).PreviewMove()!;
         await Assert.That(plain.At(new Pos(4, 4))?.Cost).IsEqualTo(4);        // today: a diagonal costs 1
         await Assert.That(dear.At(new Pos(4, 4))?.Cost).IsEqualTo(8);         // four diagonal steps of 2
         await Assert.That(dear.At(new Pos(4, 0))?.Cost).IsEqualTo(4);         // straight steps are unchanged
@@ -89,10 +89,36 @@ public class EngagementTests
     [Test]
     public async Task A_move_is_refused_when_its_diagonal_steps_cost_more_than_the_speed()
     {
-        var e = OpenFight(new RulesConfig { Engage = "none", DiagonalExtra = 1 });
+        var e = OpenFight(new RulesConfig { Engage = "none", DiagonalExtra = 1, DiagonalEvery = 1 });
         await Assert.That(e.Apply(new MoveCommand([new Pos(1, 1), new Pos(2, 2), new Pos(3, 3), new Pos(4, 4), new Pos(5, 5)])).Refusal).IsEqualTo(Refusal.TooFar);
         await Assert.That(e.Apply(new MoveCommand([new Pos(1, 1), new Pos(2, 2), new Pos(3, 3), new Pos(4, 4)])).Refusal).IsEqualTo(Refusal.None);
         await Assert.That(e.Combatants[0].Pos).IsEqualTo(new Pos(4, 4));
+    }
+
+    [Test]
+    public async Task Every_second_diagonal_step_costs_2_and_the_count_runs_on_through_the_turn()
+    {
+        var rules = new RulesConfig { Engage = "none" };              // the defaults: a surcharge of 1 on every second diagonal
+        await Assert.That(rules.DiagonalExtra).IsEqualTo(1);
+        await Assert.That(rules.DiagonalEvery).IsEqualTo(2);
+
+        var move = OpenFight(rules).PreviewMove()!;
+        await Assert.That(move.At(new Pos(1, 1))?.Cost).IsEqualTo(1);   // the first diagonal is free of the surcharge
+        await Assert.That(move.At(new Pos(2, 2))?.Cost).IsEqualTo(3);   // the second pays 2
+        await Assert.That(move.At(new Pos(4, 4))?.Cost).IsEqualTo(6);   // 1 + 2 + 1 + 2
+        await Assert.That(move.At(new Pos(4, 0))?.Cost).IsEqualTo(4);
+        await Assert.That(move.At(new Pos(6, 6))).IsNull();             // 9 is more than the speed of 8
+        var path = move.PathTo(new Pos(4, 4))!;
+        await Assert.That(path.Count).IsEqualTo(4);
+
+        var e = OpenFight(rules);
+        await Assert.That(e.Apply(new MoveCommand(path)).Ok).IsTrue();            // the previewed path is accepted at its previewed cost
+        await Assert.That(e.PreviewMove()!.Budget).IsEqualTo(2);                   // 8 - 6
+
+        var split = OpenFight(rules);
+        await Assert.That(split.Apply(new MoveCommand([new Pos(1, 1)])).Ok).IsTrue();   // 1: the first diagonal
+        await Assert.That(split.Apply(new MoveCommand([new Pos(2, 2)])).Ok).IsTrue();   // 2: the second, in another command of the same turn
+        await Assert.That(split.PreviewMove()!.Budget).IsEqualTo(5);                       // 8 - 3: splitting a walk does not reset the count
     }
 
     [Test]
