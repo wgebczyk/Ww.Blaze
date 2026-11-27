@@ -188,12 +188,22 @@ public sealed class BzHeroSheet : UserControl
             {
                 if (sock.Rune is { } r)
                 {
-                    var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto,Auto"), ColumnSpacing = 8 };
+                    // The column is narrow: the rune and its text on top, the three buttons on their own row beneath so nothing leaves the frame.
+                    var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), RowDefinitions = new RowDefinitions("Auto,Auto"), ColumnSpacing = 8, RowSpacing = 4 };
                     g.Children.Add(TownParts.Rune(true));
                     g.Children.Add(CardUi.Place(new StackPanel { Children = { CardUi.Text(r.Name, 15, 19, null, FontWeight.Bold), CardUi.Text(r.Detail, 13, 17, CardUi.Res("InkSoft"), wrap: true) } }, 1));
-                    g.Children.Add(CardUi.Place(Button("Move", ButtonKind.Ghost, () => actions!.MoveClicked(r.Serial)), 2));
-                    g.Children.Add(CardUi.Place(Button("Stash", ButtonKind.Ghost, () => actions!.ToStashClicked(r.Serial)), 3));
-                    g.Children.Add(CardUi.Place(Button("Break", ButtonKind.Ghost, () => actions!.BreakClicked(r.Serial)), 4));
+                    var btns = new StackPanel
+                    {
+                        Orientation = Orientation.Horizontal, Spacing = 6,
+                        Children =
+                        {
+                            Button("Move", ButtonKind.Ghost, () => actions!.MoveClicked(r.Serial)),
+                            Button("Stash", ButtonKind.Ghost, () => actions!.ToStashClicked(r.Serial)),
+                            Button("Break", ButtonKind.Ghost, () => actions!.BreakClicked(r.Serial)),
+                        },
+                    };
+                    Grid.SetRow(btns, 1); Grid.SetColumn(btns, 1);
+                    g.Children.Add(btns);
                     det.Children.Add(g);
                 }
                 else det.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { TownParts.Rune(false), CardUi.Text("Empty. Pick a rune in the stash.", 13, 17, CardUi.Res("InkSoft")) } });

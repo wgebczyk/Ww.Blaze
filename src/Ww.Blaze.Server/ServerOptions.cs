@@ -40,6 +40,9 @@ public interface ISaveStore
     /// <summary>Replaces the player's world save (a checkpoint).</summary>
     void SaveWorld(string playerId, WorldSave save);
 
+    /// <summary>Removes the player's world save (a new game). The combat logs stay.</summary>
+    void DeleteWorld(string playerId);
+
     /// <summary>Stores the log of a fight that ended; returns its id.</summary>
     long AddCombatLog(string playerId, CombatLogEntry log);
 
@@ -71,6 +74,8 @@ public sealed class MemorySaveStore : ISaveStore
         _worlds.TryGetValue(playerId, out var json) ? _migrations.Read(json) : null;
 
     public void SaveWorld(string playerId, WorldSave save) => _worlds[playerId] = SaveMigrations.Write(save);
+
+    public void DeleteWorld(string playerId) => _worlds.TryRemove(playerId, out _);
 
     public long AddCombatLog(string playerId, CombatLogEntry log)
     {

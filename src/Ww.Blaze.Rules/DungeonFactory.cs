@@ -29,7 +29,10 @@ public static class DungeonFactory
             var hero = GenericHero.AtLevel(level, rules).As(Archetype(parts[0]));
             if (parts.Length > 1)
                 hero = hero.Race(Race.Parse(parts[1]), parts.Length > 2 ? Enum.Parse<AuraSide>(parts[2], ignoreCase: true) : AuraSide.Ally);
-            hero = dist switch
+            // "class:race:side:might-agility-mind:name" (M5.2): the attributes of a created hero while they fit the level, and its name
+            if (parts.Length > 3 && TryAttributes(parts[3], level) is { } custom) hero = hero.Attributes(custom.Might, custom.Agility, custom.Mind);
+            if (parts.Length > 4 && parts[4].Length > 0) hero = hero.Named(parts[4]);
+            hero = parts.Length > 3 && TryAttributes(parts[3], level) is not null ? hero : dist switch
             {
                 Distribution.StackedPrimary => hero.StackedPrimary(),
                 Distribution.StackedPair => hero.StackedPair(),
@@ -38,6 +41,16 @@ public static class DungeonFactory
             party.Add(hero.DefaultPowers().Build());
         }
         return party;
+    }
+
+    /// <summary>Attributes written "5-2-2" when they add up to the pool of the level and keep the floor; otherwise null (a created hero at a later level is balanced until M5.3).</summary>
+    private static HeroAttributes? TryAttributes(string text, int level)
+    {
+        var v = text.Split('-');
+        if (v.Length != 3 || !v.All(x => int.TryParse(x, out _))) return null;
+        var a = new HeroAttributes(int.Parse(v[0]), int.Parse(v[1]), int.Parse(v[2]));
+        int floor = Baseline.AttributeFloor(level);
+        return a.Sum == Baseline.AttributePool(level) && a.Might >= floor && a.Agility >= floor && a.Mind >= floor ? a : null;
     }
 
     public static DungeonLevel Level(DungeonConfig cfg, int partySize, Rng rng)

@@ -60,7 +60,7 @@ public static class CatalogBuilder
         return body with { Version = hash };
     }
 
-    private static CatalogAttackDto Attack(AttackDefinition a)
+    internal static CatalogAttackDto Attack(AttackDefinition a)
     {
         string shape = a.Kind switch
         {
@@ -93,5 +93,5 @@ public static class CatalogBuilder
     };
 
     /// <summary>"warding-prayer" or "cleric" as a name: words capitalised. Names that matter (statuses, dungeons) come from content, not from here.</summary>
-    private static string Title(string id) => string.Join(' ', id.Split('-', '.').Select(w => w.Length == 0 ? w : char.ToUpperInvariant(w[0]) + w[1..]));
+    internal static string Title(string id) => string.Join(' ', id.Split('-', '.').Select(w => w.Length == 0 ? w : char.ToUpperInvariant(w[0]) + w[1..]));
 }

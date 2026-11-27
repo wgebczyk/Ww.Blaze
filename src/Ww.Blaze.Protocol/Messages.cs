@@ -52,6 +52,11 @@ public readonly record struct Square(int X, int Y);
 [JsonDerivedType(typeof(AuraZonesQuery), "auraZones")]
 [JsonDerivedType(typeof(BossWarningQuery), "bossWarning")]
 [JsonDerivedType(typeof(HeroSheetQuery), "heroSheet")]
+[JsonDerivedType(typeof(WorldSummaryQuery), "worldSummary")]
+[JsonDerivedType(typeof(NewGameCmd), "newGame")]
+[JsonDerivedType(typeof(HeroOptionsQuery), "heroOptions")]
+[JsonDerivedType(typeof(HeroPreviewQuery), "heroPreview")]
+[JsonDerivedType(typeof(CreateHeroCmd), "createHero")]
 public abstract record ClientMessage(long Seq);
 
 /// <summary>The first message of a connection: the device token (M2.8) and the content version the client knows (the hash of its catalog).</summary>
@@ -166,6 +171,21 @@ public sealed record AuraZonesQuery(long Seq) : ClientMessage(Seq);
 /// <c>power:&lt;id&gt;</c>; null: the hero's first power). Answered in every mode of a campaign.</summary>
 public sealed record HeroSheetQuery(long Seq, int Hero, string? Target = null) : ClientMessage(Seq);
 
+/// <summary>What the main menu shows about the player's world (M5.1). Answered in every mode.</summary>
+public sealed record WorldSummaryQuery(long Seq) : ClientMessage(Seq);
+
+/// <summary>Throws the player's world away (the client asks "are you sure" first): the saved level, the campaign, the party. Answered by CommandResult; the player is in the menu with no world after it.</summary>
+public sealed record NewGameCmd(long Seq) : ClientMessage(Seq);
+
+/// <summary>The races and classes a new hero can be made from (M5.2). Answered in every mode.</summary>
+public sealed record HeroOptionsQuery(long Seq) : ClientMessage(Seq);
+
+/// <summary>The starting numbers of a hero made from these picks, or why they are not allowed (M5.2).</summary>
+public sealed record HeroPreviewQuery(long Seq, HeroPickDto Pick) : ClientMessage(Seq);
+
+/// <summary>Recruits the first hero of a world with no party (M5.2): the world is then on the world map at level 1. Answered by CommandResult (refusals: the pick's problem, "HasParty"), then a WorldSnapshot.</summary>
+public sealed record CreateHeroCmd(long Seq, HeroPickDto Pick) : ClientMessage(Seq);
+
 /// <summary>The facts of the gate warning (M3.6): what the player is about to walk into. Answered only on the map, next to an open boss door, on a final-boss level.</summary>
 public sealed record BossWarningQuery(long Seq) : ClientMessage(Seq);
 
@@ -191,6 +211,9 @@ public sealed record BossWarningQuery(long Seq) : ClientMessage(Seq);
 [JsonDerivedType(typeof(HeroSheetReply), "heroSheetReply")]
 [JsonDerivedType(typeof(RespecPreviewReply), "respecPreviewReply")]
 [JsonDerivedType(typeof(ForgeReply), "forgeReply")]
+[JsonDerivedType(typeof(WorldSummaryReply), "worldSummaryReply")]
+[JsonDerivedType(typeof(HeroOptionsReply), "heroOptionsReply")]
+[JsonDerivedType(typeof(HeroPreviewReply), "heroPreviewReply")]
 [JsonDerivedType(typeof(FightStartedEvent), "fightStarted")]
 [JsonDerivedType(typeof(RoundStartedEvent), "roundStarted")]
 [JsonDerivedType(typeof(TurnStartedEvent), "turnStarted")]
@@ -235,6 +258,13 @@ public sealed record AuraZonesReply(long Seq, long ReplyTo, IReadOnlyList<AuraZo
 /// <summary>What the gate warning shows about a final boss: the dungeon and the boss by name, how many attacks it makes a turn, what it cannot be, whether it has a second big area attack,
 /// and the reward as a multiple of a room's. The party's HP, Wounds and surges are in the dungeon snapshot.</summary>
 /// <summary>The sheet of one hero: see <see cref="HeroSheetDto"/>.</summary>
+public sealed record HeroOptionsReply(long Seq, long ReplyTo, IReadOnlyList<RaceOptionDto> Races, IReadOnlyList<ClassOptionDto> Classes, int Points, int Floor) : ServerMessage(Seq);
+
+public sealed record HeroPreviewReply(long Seq, long ReplyTo, string? Problem, HeroNumbersDto? Numbers) : ServerMessage(Seq);
+
+/// <summary>The world card of the main menu. <paramref name="HasWorld"/> is false when there is nothing to continue; the other fields are then empty. <paramref name="Title"/> is the dungeon and the level in it, <paramref name="Line"/> what comes next.</summary>
+public sealed record WorldSummaryReply(long Seq, long ReplyTo, bool HasWorld, string Title, string Line, int Wounds, double Loot, double Essence) : ServerMessage(Seq);
+
 public sealed record HeroSheetReply(long Seq, long ReplyTo, HeroSheetDto Sheet) : ServerMessage(Seq);
 
 public sealed record ForgeReply(long Seq, long ReplyTo, ForgeDto Forge) : ServerMessage(Seq);

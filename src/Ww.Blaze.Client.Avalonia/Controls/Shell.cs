@@ -125,7 +125,7 @@ public sealed class BzTopBar : UserControl
 {
     public const double BarHeight = 64;
 
-    public BzTopBar(TopBarModel m)
+    public BzTopBar(TopBarModel m, Action? onMenu = null)
     {
         Height = BarHeight;
         var mark = new TextBlock
@@ -141,7 +141,9 @@ public sealed class BzTopBar : UserControl
         var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 28, VerticalAlignment = VerticalAlignment.Center };
         if (m.LootLabel is not null) right.Children.Add(Counter(m.LootLabel, Coin(), m.Loot));
         if (m.EssenceLabel is not null) right.Children.Add(Counter(m.EssenceLabel, EssenceGem(), m.Essence));
-        right.Children.Add(new BzButton { Content = "Menu", Kind = ButtonKind.Ghost, Size = ButtonSize.Small, OnTable = true, OnDark = true });
+        MenuButton = new BzButton { Content = "Menu", Kind = ButtonKind.Ghost, Size = ButtonSize.Small, OnTable = true, OnDark = true };
+        if (onMenu is not null) MenuButton.Click += (_, _) => onMenu();
+        right.Children.Add(MenuButton);
 
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(48, 0) };
         row.Children.Add(left);
@@ -156,6 +158,8 @@ public sealed class BzTopBar : UserControl
             Child = row,
         };
     }
+
+    public BzButton MenuButton { get; }
 
     private static Control Counter(string label, Control icon, int value) => new StackPanel
     {
@@ -210,7 +214,7 @@ public sealed class AppShell : UserControl
             ColumnDefinitions = new ColumnDefinitions($"{BzPartyRail.RailWidth},*"),
         };
         _grid = grid;
-        _topBar = new BzTopBar(topBar);
+        _topBar = new BzTopBar(topBar, () => MenuRequested?.Invoke());
         Grid.SetColumnSpan(_topBar, 2);
         grid.Children.Add(_topBar);
         _rail = new BzPartyRail(rail);
@@ -248,6 +252,9 @@ public sealed class AppShell : UserControl
         _grid.Children.Add(_overlayBox);
     }
 
+    /// <summary>The top bar's Menu button was clicked (M5.1).</summary>
+    public event Action? MenuRequested;
+
     public bool OverlayShown => _overlay is not null;
 
     public bool RailVisible => _rail.IsVisible;
@@ -274,7 +281,7 @@ public sealed class AppShell : UserControl
     public void SetTopBar(TopBarModel topBar)
     {
         _grid.Children.Remove(_topBar);
-        _topBar = new BzTopBar(topBar);
+        _topBar = new BzTopBar(topBar, () => MenuRequested?.Invoke());
         Grid.SetColumnSpan(_topBar, 2);
         _grid.Children.Add(_topBar);
     }

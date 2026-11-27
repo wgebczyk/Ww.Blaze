@@ -145,3 +145,18 @@ public sealed record HeroWoundsDto(int Id, string DefinitionId, string Name, int
 
 /// <summary>A hero in the town: his Wounds, his max HP now and without them, and what curing him costs.</summary>
 public sealed record TownHeroDto(int Id, string DefinitionId, string Name, int Wounds, int MaxHp, int CuredMaxHp, double CureCost);
+
+// ---- hero creation (M5.2). Attributes are named "Might", "Agility", "Mind"; the aura side "Ally" or "Enemy".
+
+public sealed record HeroPickDto(string Class, string Race, string Aura, string RacePoint, string ClassPoint, string Name);
+
+public sealed record AuraOptionDto(string Name, string Side, string Text);
+
+public sealed record RaceOptionDto(string Id, string Name, string First, string Second, int Speed, AuraOptionDto Ally, AuraOptionDto Enemy);
+
+public sealed record ClassPowerDto(string Name, string Line);
+
+/// <summary><paramref name="Armor"/>: "heavy", "light" or "cloth". <paramref name="Primary"/> and <paramref name="Second"/> are the two attributes its two points may go to.</summary>
+public sealed record ClassOptionDto(string Id, string Name, string Armor, string Primary, string Second, string Hp, string Summary, IReadOnlyList<ClassPowerDto> Powers);
+
+public sealed record HeroNumbersDto(string Name, int Might, int Agility, int Mind, int Hp, int ArmorClass, int Fortitude, int Reflex, int Will, int Attack, string AttackLabel, int Speed);

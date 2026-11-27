@@ -21,6 +21,8 @@ public sealed class LiveGameView : ContentControl
     private readonly LiveWorldView _worldView;
     private readonly LiveTownView _townView;
     private readonly LiveHeroSheetView _sheetView;
+    private readonly LiveMenuView _menuView;
+    private readonly LiveCreateHeroView _createView;
     private readonly AppShell _shell;
 
     public LiveGameView(GameClient client, AppShell shell, CombatPresenter combat, DungeonPresenter dungeon)
@@ -43,6 +45,13 @@ public sealed class LiveGameView : ContentControl
         _sheetView = new LiveHeroSheetView(Sheet, shell);
         World.OpenSheet = Town.OpenSheet = () => Sheet.Open(0);
         Sheet.OpenForge = Town.OpenForgeFromSheet;
+        Menu = new MenuPresenter(client) { OpenWorld = OpenWorldAsync };
+        _menuView = new LiveMenuView(Menu, shell);
+        Create = new CreateHeroPresenter(client) { Back = () => Dispatcher.UIThread.Post(() => _ = ShowMenuAsync()), Recruited = OpenWorldAsync };
+        _createView = new LiveCreateHeroView(Create, shell);
+        Menu.WorldReplaced = () => { _dungeon.Campaign = false; Current = ClientScreen.None; Dispatcher.UIThread.Post(() => _ = ShowCreateHeroAsync()); };
+        shell.MenuRequested += () => Dispatcher.UIThread.Post(() => _ = ShowMenuAsync());
+        client.Disconnected += why => Dispatcher.UIThread.Post(() => _ = ShowMenuAsync());
         Content = _dungeonView;
         client.ScreenChanged += s => Dispatcher.UIThread.Post(() => Show(s));
         client.DungeonChanged += _ => Dispatcher.UIThread.Post(dungeon.Refresh);
@@ -62,6 +71,57 @@ public sealed class LiveGameView : ContentControl
     public ForgePresenter Forge { get; }
     public HeroSheetPresenter Sheet { get; }
     public LiveHeroSheetView SheetView => _sheetView;
+    public MenuPresenter Menu { get; }
+    public CreateHeroPresenter Create { get; }
+    public LiveCreateHeroView CreateView => _createView;
+
+    /// <summary>Shows the new hero screen (a new game starts here, M5.2).</summary>
+    public async Task ShowCreateHeroAsync()
+    {
+        _menuView.Current = true;                  // nothing the server sends may take the screen away meanwhile
+        _createView.Current = true;
+        Content = _createView;
+        await Create.OpenAsync();
+        _createView.Rebuild();
+    }
+    public LiveMenuView MenuView => _menuView;
+
+    /// <summary>True while the main menu is on screen: the server's snapshots keep arriving, but they do not take the screen away until Continue.</summary>
+    public bool MenuOpen => _menuView.Current;
+
+    public bool CreateOpen => _createView.Current;
+
+    /// <summary>Connects and shows the main menu: normal play (the sandbox start below is for development).</summary>
+    public async Task StartMenuAsync()
+    {
+        await _combat.StartAsync(5, "default", sandbox: false);        // connects, loads the catalog; a world on the server is picked up but not shown yet
+        await _client.FlushAsync();
+        await ShowMenuAsync();
+    }
+
+    /// <summary>Puts the menu on screen and asks the server for the world card.</summary>
+    public async Task ShowMenuAsync()
+    {
+        if (Sheet.IsOpen) Sheet.CloseClicked();
+        _menuView.Current = true;
+        _createView.Current = false;
+        _townView.Current = false;
+        _worldView.Current = false;
+        Content = _menuView;
+        _menuView.Rebuild();
+        await Menu.RefreshAsync();
+    }
+
+    private async Task OpenWorldAsync()
+    {
+        await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            _menuView.Current = false;
+            _createView.Current = false;
+            Current = ClientScreen.None;               // whatever screen the server has is shown afresh
+            Show(_client.Screen);
+        });
+    }
 
     /// <summary>Connects, and starts a sandbox level when the server has none for this player (a level in progress is picked up where its last checkpoint left it).</summary>
     public async Task StartAsync(int level, string preset, int rooms = 10, bool finalBoss = false, bool campaign = false, double loot = 0, int[]? wounds = null, double essence = 0, string[]? runes = null)
@@ -78,6 +138,7 @@ public sealed class LiveGameView : ContentControl
 
     public void Show(ClientScreen screen)
     {
+        if (_menuView.Current) return;                                // the menu stays until the player says Continue
         if (screen == Current && screen != ClientScreen.Combat) { Rebuild(screen); return; }
         Current = screen;
         _dungeon.Campaign = _dungeon.Campaign || screen is ClientScreen.World or ClientScreen.Town;
@@ -120,6 +181,7 @@ public sealed class LiveGameView : ContentControl
     /// <summary>Forwards a key to the screen that is showing: 1-6, M, E, A, Enter, Esc in a fight; W, A, S, D on the map.</summary>
     public bool HandleKey(Key key)
     {
+        if (MenuOpen) return false;
         if (Sheet.IsOpen)
         {
             if (key == Key.Escape) Sheet.CloseClicked();

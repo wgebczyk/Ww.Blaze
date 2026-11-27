@@ -290,7 +290,7 @@ public sealed class BzCombatScreen : UserControl
         right.Children.Add(new BzMapKey());
 
         var cols = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18, VerticalAlignment = VerticalAlignment.Top, Children = { gridFrame, right } };
-        var body = new StackPanel { Margin = new Thickness(20, 4), Spacing = 6 };
+        var body = new StackPanel { Margin = new Thickness(20, 0), Spacing = 6 };
         if (Initiative is not null) body.Children.Add(Initiative);
         body.Children.Add(cols);
         body.Children.Add(TurnBar);

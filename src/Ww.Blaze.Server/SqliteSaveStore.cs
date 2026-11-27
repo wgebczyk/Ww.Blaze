@@ -81,6 +81,12 @@ public sealed class SqliteSaveStore : ISaveStore
         tx.Commit();
     }
 
+    public void DeleteWorld(string playerId)
+    {
+        using var c = Open();
+        Run(c, "DELETE FROM worlds WHERE player_id = $p", ("$p", playerId));
+    }
+
     public long AddCombatLog(string playerId, CombatLogEntry log)
     {
         using var c = Open();

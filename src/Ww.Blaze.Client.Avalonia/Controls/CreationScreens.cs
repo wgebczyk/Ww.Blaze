@@ -33,7 +33,7 @@ internal static class Patterns
     }
 
     /// <summary>Kit .choice: pick one of several. Selected is the Current Level 1 frame, disabled the Locked one.</summary>
-    public static Control Choice(string name, string? note = null, string? sub = null, bool selected = false, bool disabled = false, (string Text, TagKind Kind)? chip = null)
+    public static Control Choice(string name, string? note = null, string? sub = null, bool selected = false, bool disabled = false, (string Text, TagKind Kind)? chip = null, Action? onClick = null)
     {
         var top = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         top.Children.Add(CardUi.Text(name, 16, 20, null, FontWeight.Bold, title: true));
@@ -41,15 +41,17 @@ internal static class Patterns
         if (chip is { } c) top.Children.Add(CardUi.Place(CardUi.Chip(c.Text, c.Kind), 1));
         var col = new StackPanel { Spacing = 1, Children = { top } };
         if (sub is not null) col.Children.Add(CardUi.Text(sub, 13, 17, CardUi.Res("InkSoft"), wrap: true));
-        return new BzFrame
+        var frame = new BzFrame
         {
             Level = 1, State = disabled ? FrameState.Locked : selected ? FrameState.Current : FrameState.Normal,
             Padding = new Thickness(11, 7), Margin = new Thickness(4, 0), Content = col, Cursor = new global::Avalonia.Input.Cursor(global::Avalonia.Input.StandardCursorType.Hand),
         };
+        if (onClick is not null && !disabled) frame.PointerPressed += (_, _) => onClick();
+        return frame;
     }
 
     /// <summary>Kit .tabs: switch the view of one panel. The selected tab has a rubric underline.</summary>
-    public static Control Tabs(IEnumerable<(string Name, string? Count)> tabs, int selected)
+    public static Control Tabs(IEnumerable<(string Name, string? Count)> tabs, int selected, Action<int>? onPick = null)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
         var i = 0;
@@ -59,25 +61,29 @@ internal static class Patterns
             var t = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, VerticalAlignment = VerticalAlignment.Center };
             t.Children.Add(CardUi.Text(name, 15, 20, CardUi.Res(on ? "Ink" : "InkSoft"), FontWeight.Bold, title: true));
             if (count is not null) t.Children.Add(CardUi.Text(count, 12, 16, CardUi.Res("InkSoft")));
-            row.Children.Add(new Border { Height = 36, Padding = new Thickness(14, 0), BorderBrush = on ? CardUi.Res("Rubric") : Brushes.Transparent, BorderThickness = new Thickness(0, 0, 0, 2), Child = t });
+            var tab = new Border { Height = 36, Padding = new Thickness(14, 0), BorderBrush = on ? CardUi.Res("Rubric") : Brushes.Transparent, BorderThickness = new Thickness(0, 0, 0, 2), Child = t, Background = Brushes.Transparent };
+            if (onPick is not null) { int index = i - 1; tab.PointerPressed += (_, _) => onPick(index); }
+            row.Children.Add(tab);
         }
         return new Border { BorderBrush = CardUi.Res("Rule"), BorderThickness = new Thickness(0, 0, 0, 1), Child = row };
     }
 
     /// <summary>Kit .seg: one of two or three values inline; the pressed one is an ink slab.</summary>
-    public static Control Seg(IEnumerable<string> values, int selected)
+    public static Control Seg(IEnumerable<string> values, int selected, Action<int>? onPick = null)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         var i = 0;
         foreach (var v in values)
         {
             var on = i == selected;
-            row.Children.Add(new Border
+            var seg = new Border
             {
                 Height = 30, Padding = new Thickness(12, 0), Background = on ? CardUi.Res("Ink") : Brushes.Transparent,
                 BorderBrush = CardUi.Res("Rule"), BorderThickness = new Thickness(i == 0 ? 0 : 1, 0, 0, 0),
-                Child = CardUi.Text(v, 14, 18, on ? CardUi.Res("TableTitle") : CardUi.Res("Ink"), FontWeight.Bold, title: true).WithCentered(),
-            });
+                Child = CardUi.Text(v, 14, 18, on ? CardUi.Res("Paper") : CardUi.Res("Ink"), FontWeight.Bold, title: true).WithCentered(),
+            };
+            if (onPick is not null) { int index = i; seg.PointerPressed += (_, _) => onPick(index); }
+            row.Children.Add(seg);
             i++;
         }
         return new Border { BorderBrush = CardUi.Res("Ink"), BorderThickness = new Thickness(1.5), HorizontalAlignment = HorizontalAlignment.Left, Child = row };

@@ -1,6 +1,7 @@
 using System.Net.WebSockets;
 using System.Threading.Channels;
 using Microsoft.Extensions.Logging;
+using Ww.Blaze.Content;
 using Ww.Blaze.Protocol;
 using R = Ww.Blaze.Rules;
 
@@ -175,6 +176,29 @@ public sealed class PlayerSession
 
             case ContinueCmd:
                 OnContinue(msg.Seq);
+                return;
+
+            case WorldSummaryQuery:
+                Send(WorldSummary(msg.Seq));
+                return;
+
+            case NewGameCmd:
+                OnNewGame(msg.Seq);
+                return;
+
+            case HeroOptionsQuery:
+                Send(HeroOptions.Reply(Next(), msg.Seq));
+                return;
+
+            case HeroPreviewQuery q:
+                {
+                    var (pick, problem) = HeroOptions.Read(q.Pick);
+                    Send(new HeroPreviewReply(Next(), q.Seq, problem, pick is null ? null : HeroOptions.Numbers(pick)));
+                }
+                return;
+
+            case CreateHeroCmd c:
+                OnCreateHero(c);
                 return;
 
             case BossWarningQuery:
@@ -475,6 +499,60 @@ public sealed class PlayerSession
         {
             _log.LogError(e, "Session {Player}: the saved level could not be read", PlayerId);
         }
+    }
+
+    /// <summary>The world card of the main menu (M5.1): where the campaign stands, or that there is nothing to continue.</summary>
+    private WorldSummaryReply WorldSummary(long replyTo)
+    {
+        if (_campaign is not { } c)
+        {
+            // a sandbox level (development) has no campaign: say what is there, so the menu can offer to go back to it
+            if (_dungeon is { } d && _level is { } l) return new WorldSummaryReply(Next(), replyTo, true, $"Sandbox level {l.Level}", d.Phase == R.DungeonPhase.Over ? "The level is over." : "A level is in progress.", 0, d.Loot, 0);
+            return new WorldSummaryReply(Next(), replyTo, false, "", "", 0, 0, 0);
+        }
+        int shown = c.Finished ? R.CampaignState.LastLevel : c.NextLevel;
+        var dungeon = ContentIds.DungeonOfLevel(shown);
+        string name = ContentNames.Dungeons[dungeon.Id].Item1;
+        string title = $"{name}, level {shown - dungeon.FirstLevel + 1} of {dungeon.LastLevel - dungeon.FirstLevel + 1}";
+        string line = c.Finished ? "Every dungeon is cleared."
+            : _dungeon is not null ? $"Level {_dungeon.Config.Level} is in progress." : $"Level {c.NextLevel} is next" + (ContentIds.HasFinalBoss(c.NextLevel) ? ", and it ends in the final boss." : ".");
+        return new WorldSummaryReply(Next(), replyTo, true, title, line, c.TotalWounds, c.Loot, c.Essence);
+    }
+
+    /// <summary>Recruits the first hero of a world with no party (M5.2): the party is that one hero at level 1 and stands on the world map. Heroes who join later come with the prologue (M5.4).</summary>
+    private void OnCreateHero(CreateHeroCmd c)
+    {
+        if (_party is not null || _campaign is not null || _dungeon is not null || _fight is not null)
+        {
+            Send(new CommandResult(Next(), c.Seq, false, "HasParty"));
+            return;
+        }
+        var (pick, problem) = HeroOptions.Read(c.Pick);
+        if (pick is null)
+        {
+            Send(new CommandResult(Next(), c.Seq, false, problem));
+            return;
+        }
+        _party = new PartySpec([Content.HeroCreation.Entry(pick)]);
+        _level = new LevelSpec(1);
+        _campaign = R.CampaignState.New(1);
+        _feePaid = 0;
+        SaveWorldMap();
+        _log.LogInformation("Session {Player}: hero {Name} recruited", PlayerId, pick.Name);
+        Send(new CommandResult(Next(), c.Seq, true));
+        SendCurrent(c.Seq);
+    }
+
+    /// <summary>A new game (M5.1): the player's world is thrown away, in memory and in the store. The client has asked the player to confirm.</summary>
+    private void OnNewGame(long seq)
+    {
+        DropEverything();
+        (_campaign, _party, _level) = (null, null, null);
+        _savedVersion = 0;
+        _feePaid = 0;
+        _store.DeleteWorld(PlayerId);
+        _log.LogInformation("Session {Player}: new game, the world was deleted", PlayerId);
+        Send(new CommandResult(Next(), seq, true));
     }
 
     private void DropEverything()

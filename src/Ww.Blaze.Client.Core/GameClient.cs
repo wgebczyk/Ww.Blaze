@@ -69,6 +69,10 @@ public sealed class GameClient : IAsyncDisposable
     /// <summary>The screen changed (raised on the reader's thread; a UI marshals it).</summary>
     public event Action<ClientScreen>? ScreenChanged;
 
+    /// <summary>What the main menu shows about the player's world (M5.1).</summary>
+    public async Task<WorldSummaryReply> GetWorldSummaryAsync(CancellationToken ct = default) =>
+        await RequestAsync(q => new WorldSummaryQuery(q), ct) as WorldSummaryReply ?? throw new InvalidOperationException("The server did not send the world summary.");
+
     /// <summary>Waits until everything the server sent before this call has been read: the answer to a cheap query comes after it (messages arrive in order).</summary>
     public async Task FlushAsync(CancellationToken ct = default) => await RequestAsync(q => new LegalActionsQuery(q), ct);
     public bool Connected => _socket?.State == WebSocketState.Open;
@@ -215,7 +219,11 @@ public sealed class GameClient : IAsyncDisposable
                 Complete(t.ReplyTo, t);
                 break;
             case Welcome w:
-                if (w.Mode == "menu") SetScreen(ClientScreen.None);
+                if (w.Mode == "menu")
+                {
+                    Dungeon = null; World = null; Town = null;       // nothing of an earlier world is left (a new game, or a fresh player)
+                    SetScreen(ClientScreen.None);
+                }
                 Complete(w.ReplyTo, w);
                 break;
             case CommandResult c: Complete(c.ReplyTo, c); break;
@@ -230,6 +238,9 @@ public sealed class GameClient : IAsyncDisposable
             case HeroSheetReply x: Complete(x.ReplyTo, x); break;
             case RespecPreviewReply x: Complete(x.ReplyTo, x); break;
             case ForgeReply x: Complete(x.ReplyTo, x); break;
+            case WorldSummaryReply x: Complete(x.ReplyTo, x); break;
+            case HeroOptionsReply x: Complete(x.ReplyTo, x); break;
+            case HeroPreviewReply x: Complete(x.ReplyTo, x); break;
         }
     }
 

@@ -125,10 +125,10 @@ public sealed class BzIconButton : Control
             var hot = IsPointerOver;
             ctx.DrawRectangle(new SolidColorBrush(hot ? Color.Parse("#3e3024") : ink), null, new Rect(0, 0, w, h));
             ctx.DrawRectangle(null, new Pen(new SolidColorBrush(hot ? this.ColorOf("Gilt") : Color.Parse("#6b5a45")), 1), new Rect(2.5, 2.5, w - 5, h - 5));
-            var text = new FormattedText("End turn", CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(title, FontStyle.Normal, FontWeight.Bold), 17, new SolidColorBrush(this.ColorOf("TableTitle")));
+            var text = new FormattedText("End turn", CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(title, FontStyle.Normal, FontWeight.Bold), 17, new SolidColorBrush(this.ColorOf("Paper")));
             var tx = (w - text.Width + 26) / 2;
             using (ctx.PushTransform(Matrix.CreateScale(18 / 24.0, 18 / 24.0) * Matrix.CreateTranslation(tx - 26, (h - 18) / 2)))
-                ctx.DrawGeometry(null, new Pen(new SolidColorBrush(this.ColorOf("TableTitle")), 1.8 * 24 / 18, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), _icon);
+                ctx.DrawGeometry(null, new Pen(new SolidColorBrush(this.ColorOf("Paper")), 1.8 * 24 / 18, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), _icon);
             ctx.DrawText(text, new Point(tx, (h - text.Height) / 2));
             return;
         }
@@ -232,7 +232,7 @@ public sealed class BzTurnBar : UserControl
     public BzTurnBar(TurnBarModel m, ICombatActions? actions = null)
     {
         Model = m;
-        Height = 78;
+        Height = 96; // the Level 2 frame takes ~39 px of outset and inset, the 58 px buttons need room inside it
 
         var hero = new BzPortrait { ClassBrush = new SolidColorBrush(Color.Parse(m.HeroTint)), Size = 48, VerticalAlignment = VerticalAlignment.Center };
 

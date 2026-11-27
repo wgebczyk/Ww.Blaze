@@ -317,7 +317,7 @@ accepts M3.
 | M4.5 | Hero sheet overlay | built 2026-11-24 (compared by look with the kit mock; user play pending, see P44) |
 | M4.6 | Party hall and respec | built 2026-11-25 (compared by look with the kit mock; user play pending, see P45 and D21) |
 | M4.7 | Forge and stash | built 2026-11-25 (compared by look with the kit mock; user play pending, see P46; essence income still missing) |
-| M4.8 | Full loop and milestone review | built 2026-11-25 (loop test and review written; acceptance waits for the user's play-through, see P47) |
+| M4.8 | Full loop and milestone review | done 2026-11-27 (user accepted M4) |
 
 **M4.1 Campaign state.** Five dungeons after the prologue (levels 6–10, 11–14, 15–19, 20–24, 25–30), a dungeon opens when the
 final boss before it falls, current level, loot and essence totals, the party's Wounds. Server modes World ⇄ Town, Town ⇄
@@ -357,8 +357,8 @@ detail panel with the one primary (Forge), price = weight × essence of a fair f
 
 | Step | Title | Status |
 |---|---|---|
-| M5.1 | Main menu, new game, continue, takeover | todo |
-| M5.2 | New hero | todo |
+| M5.1 | Main menu, new game, continue, takeover | built 2026-11-27 (canvas 1795781729-923f; user play pending, see P50) |
+| M5.2 | New hero | built 2026-11-27 (canvas 1795781729-923f; user play pending, see P51) |
 | M5.3 | Level up | todo |
 | M5.4 | Prologue and a hero joins | todo |
 | M5.5 | Epilogue (placeholder) | todo |
@@ -433,3 +433,6 @@ it is, then design and build it, or drop it), full combat-log popup (architectur
 | 2026-11-25 | M4.8 built: `CampaignEndToEndTests` (a screenless client plays world, level, result, town with temple, party hall, forge and stash, world and the next level through a server restart in the town); protocol round-trip lists completed for the M4.6 and M4.7 messages; M4 review written (problems.md P47). Acceptance of M4 waits for the user. |
 | 2026-11-25 | Essence income built (problems.md P48): a level pays creature cost / 4 per room and five times that for the boss, kept by the loot rule, added to the campaign on Continue; shown on the Dungeon and result top bars and as result rows. |
 | 2026-11-25 | Runes and gear count in fights (problems.md P49): heroes of a campaign level are built from their loadouts (`LoadoutHero`), the sheet's defenses and the worn weapon included; the sheet's basic hit now includes the attack kind adjustment. |
+| 2026-11-27 | M4 accepted by the user. Next: M5.1. |
+| 2026-11-27 | M5.1 built (problems.md P50): `BzMainMenu` from a model, `MenuPresenter`, `LiveMenuView`; `WorldSummaryQuery` / `WorldSummaryReply`, `NewGameCmd`, `ISaveStore.DeleteWorld`; the app opens on the menu, the top bar's Menu button comes back to it, a taken-over device says so; sandbox starts need a sandbox argument. |
+| 2026-11-27 | M5.2 built (problems.md P51): `HeroCreation` (Content), party entries carry attributes and name, `HeroOptionsQuery` / `HeroPreviewQuery` / `CreateHeroCmd`, `BzCreateHero`, `CreateHeroPresenter`; a new game ends on the new hero screen and Recruit puts the one hero on the world map. |
