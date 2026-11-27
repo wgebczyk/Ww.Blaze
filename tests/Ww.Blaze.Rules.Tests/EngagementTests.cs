@@ -32,6 +32,56 @@ public class EngagementTests
         return e;
     }
 
+    private static AttackDefinition Shot(AttackKind kind) =>
+        new("shot", "shot", kind, AttackUsage.AtWill, new AttackHit(10, Defense.ArmorClass), [new AttackResult(ResultKind.Damage, 5)], false, Range: 10, AreaRadius: kind == AttackKind.Area ? 1 : null);
+
+    [Test]
+    public async Task A_ranged_or_area_attack_next_to_an_enemy_rolls_minus_4_and_a_melee_attack_does_not()
+    {
+        var hero = Fight(new RulesConfig(), new Pos(3, 3), new Pos(4, 2)).Combatants[0];                       // next to the foe
+        await Assert.That(new RulesConfig().EngagePenalty).IsEqualTo(4);
+        await Assert.That(hero.EngagedPenalty(Shot(AttackKind.Ranged))).IsEqualTo(4);
+        await Assert.That(hero.EngagedPenalty(Shot(AttackKind.Area))).IsEqualTo(4);
+        await Assert.That(hero.EngagedPenalty(Shot(AttackKind.Close))).IsEqualTo(0);
+        await Assert.That(hero.EngagedPenalty(Shot(AttackKind.Melee))).IsEqualTo(0);
+        await Assert.That(hero.EngagedPenalty(Shot(AttackKind.Ranged), new Pos(0, 3))).IsEqualTo(0);            // from a square away from the foe
+    }
+
+    [Test]
+    public async Task The_engaged_penalty_is_the_configured_one_and_zero_turns_it_off()
+    {
+        var off = Fight(new RulesConfig { EngagePenalty = 0 }, new Pos(3, 3), new Pos(4, 2)).Combatants[0];
+        await Assert.That(off.EngagedPenalty(Shot(AttackKind.Ranged))).IsEqualTo(0);
+        var two = Fight(new RulesConfig { EngagePenalty = 2 }, new Pos(3, 3), new Pos(4, 2)).Combatants[0];
+        await Assert.That(two.EngagedPenalty(Shot(AttackKind.Ranged))).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task A_speed_shift_changes_every_move_budget()
+    {
+        var plain = Fight(new RulesConfig { Engage = "none" }, new Pos(0, 3), new Pos(4, 2)).PreviewMove()!;
+        var slower = Fight(new RulesConfig { Engage = "none", SpeedShift = -3 }, new Pos(0, 3), new Pos(4, 2)).PreviewMove()!;
+        await Assert.That(plain.Budget).IsEqualTo(8);
+        await Assert.That(slower.Budget).IsEqualTo(5);
+        await Assert.That(slower.At(new Pos(5, 3))?.Cost).IsEqualTo(5);
+        await Assert.That(slower.At(new Pos(6, 3))).IsNull();
+    }
+
+    [Test]
+    public async Task A_range_scale_shortens_ranged_and_area_attacks_only()
+    {
+        int Range(AttackKind kind, double scale)
+        {
+            var def = GenericCreature.AtLevel(10, new RulesConfig { RangeScale = scale }).Attack(kind).Build();
+            return def.Attacks.Single().Range!.Value;
+        }
+        await Assert.That(Range(AttackKind.Ranged, 1)).IsEqualTo(10);
+        await Assert.That(Range(AttackKind.Ranged, 0.6)).IsEqualTo(6);
+        await Assert.That(Range(AttackKind.Area, 0.7)).IsEqualTo(7);
+        await Assert.That(Range(AttackKind.Close, 0.5)).IsEqualTo(3);        // a close attack keeps its size
+        await Assert.That(Range(AttackKind.Ranged, 0.01)).IsEqualTo(1);      // never below one square
+    }
+
     [Test]
     public async Task Without_engagement_the_corridor_is_walked_to_the_end()
     {

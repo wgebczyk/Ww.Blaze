@@ -257,7 +257,7 @@ public sealed class Combatant
 
     public int MaxHp => Def.HitPoints;
     public bool Bloodied => Hp * 2 <= MaxHp;
-    public int Speed => HasStatus(Status.Immobilized) ? 0 : Math.Max(0, Def.Movement.Speed + _modifiers.Sum(m => m.Speed)) / (HasStatus(Status.Slowed) ? 2 : 1);
+    public int Speed => HasStatus(Status.Immobilized) ? 0 : Math.Max(0, Def.Movement.Speed + Config.SpeedShift + _modifiers.Sum(m => m.Speed)) / (HasStatus(Status.Slowed) ? 2 : 1);
     public int AttackBonus(AttackContext c) => _modifiers.Sum(m => m.Attack?.Invoke(c) ?? 0);
     public int DefenseBonus(AttackContext c) => _modifiers.Sum(m => m.Defense?.Invoke(c) ?? 0);
     public int ResistOngoing => _modifiers.Sum(m => m.ResistOngoing);

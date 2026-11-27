@@ -217,6 +217,7 @@ public sealed class AttackSpec
             AttackKind.Close => _range ?? 3,
             _ => _range ?? 10
         };
+        if (range is { } r && Kind is AttackKind.Ranged or AttackKind.Area && Config.RangeScale != 1) range = Math.Max(1, (int)Math.Round(r * Config.RangeScale, MidpointRounding.AwayFromZero));
         CloseShape? shape = Kind == AttackKind.Close ? _shape ?? CloseShape.Blast : null;
         int? radius = Kind == AttackKind.Area ? _radius ?? 1 : null;
 

@@ -130,7 +130,10 @@ to the Duelist page, races.md and rules.md.
    c. Make it the rule: set the default, show it in the attack card and combat log (so the player sees why the roll is lower), update
       `rules.md` 2.0 (replace "No penalty") and the rune and class notes that assumed none (Push and Slide runes, Skirmish Shot, shifts).
    d. Tests for the penalty (engaged, not engaged, Stunned enemy does not engage, Melee unaffected).
-   Not started. Depends on nothing; best run after step 8 so the status rune measurements are not mixed with this change.
+   **Implemented 2026-11-27, no sim run (by decision):** `EngagePenalty` defaults to 4 (Ranged and Area only; the log shows an "engaged"
+   part in the roll; rules.md 2.0 updated; tests in EngagementTests). The golden-file scenario pins it to 0. **Still to do after the
+   other work: 9a (measure -4 against 0 and 2) and 9b (recheck the bot's -5 % per -1 factor in `Encounter.cs`, and who gets the penalty);**
+   the attack card could also show the penalty before the roll (9c, client).
 10. **Scale down movement and range of attacks.** Today a hero moves 6 squares (race -1 to +2, Elf 7) with diagonals costing 1 (Chebyshev), on a
     16 x 16 field, and a Ranged attack reaches 10 squares (default; Cleric and Mocking Verse 6, Area within 6 to 10), so most squares and most
     targets are always in reach. Decided 2026-11-27: **Dash stays a whole second move (double move)**; the rest below is the proposal to
@@ -150,6 +153,12 @@ to the Duelist page, races.md and rules.md.
        docs that quote a range. Rescale the field size or room sizes if the shorter ranges leave rooms too large.
     d. Client: check that the move highlight, range overlay and the "out of range" text still read well at the new numbers; tests for the
        diagonal cost and the new defaults.
-    Not started. Do it before step 9 is finalised (the -4 penalty depends on how often heroes end up engaged) and keep it separate from step 8.
+    **Partly implemented 2026-11-27, no sim run (by decision):** `RulesConfig.SpeedShift` (added to every creature's speed, `--speedshift`) and
+    `RangeScale` (Ranged range and Area placing distance, `--rangescale`, at least 1 square; Close and reach unchanged), both with unchanged
+    defaults (0 and 1), so play is the same until numbers are chosen; unit tests in EngagementTests. **Still to do after the other work:**
+    the diagonal cost (not built: path costs are whole numbers, so 1.5 needs doubled costs or "every second diagonal costs 2", and it touches
+    `BattleMap` move costs, `DistanceField`, the empty field's flat step and the bot's reach), the measurement 10b (speed 6 / 5 / 4 against
+    range 10 / 8 / 6), deciding the numbers and then setting the defaults (10c: also the hero sheet's speed, which still shows the race
+    speed without the shift, `rules.md` and `races.md`), and the client check 10d.
 
 Critical path: steps 2 and 3.

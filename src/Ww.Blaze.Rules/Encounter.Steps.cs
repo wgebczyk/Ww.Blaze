@@ -535,6 +535,7 @@ public sealed partial class Encounter
         if (Passives.Attack(c) is int pa and not 0) bonus.Add(new Part("passive", pa));
         if (self.HasStatus(Status.Blinded)) bonus.Add(new Part(nameof(Status.Blinded), -Statuses.BlindedPenalty));
         if (self.MarkPenaltyAgainst(target) is int mark and not 0) bonus.Add(new Part(nameof(Status.Marked), -mark));
+        if (self.EngagedPenalty(atk) is int engaged and not 0) bonus.Add(new Part("engaged", -engaged));
         int total = Combatant.AttackRoll(c);
         if (bonus.Sum(p => p.Value) != total) bonus.Add(new Part("cap", total - bonus.Sum(p => p.Value)));   // the cap on bonuses from others
 

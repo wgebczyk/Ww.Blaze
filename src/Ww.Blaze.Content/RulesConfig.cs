@@ -84,7 +84,13 @@ public sealed class RulesConfig
     /// <summary>True: walking onto a square next to a holding enemy ends the move (<c>--engagestop</c>; rooms map only).</summary>
     public bool EngageStop { get; set; } = true;
     /// <summary>Attack roll penalty for a Ranged or Area attack made next to an enemy that holds (<c>--engagepenalty</c>); 0 = none. With <c>Engage</c> none every adjacent enemy counts.</summary>
-    public int EngagePenalty { get; set; }
+    public int EngagePenalty { get; set; } = 4;   // decided 2026-11-27 (roadmap step 9): -4; a -2 test showed no effect, -4 is not measured yet
+
+    // ---- scaled movement and range (roadmap step 10); defaults leave the rules unchanged until the numbers are measured
+    /// <summary>Added to every creature's speed (<c>--speedshift</c>, for example -1 for 5 squares); a creature keeps its speed adjustments and is never below 0.</summary>
+    public int SpeedShift { get; set; }
+    /// <summary>Multiplier on the range of Ranged attacks and the placing distance of Area attacks (<c>--rangescale</c>, for example 0.7 turns 10 into 7); at least 1 square. Close attacks and reach are unchanged.</summary>
+    public double RangeScale { get; set; } = 1;
 
     // ---- targeting
     /// <summary>True: an enemy of the attacker standing on the line to a single target (or to the centre of an Area attack) blocks it; allies never do. False: only walls block (<c>--noscreen</c>).</summary>

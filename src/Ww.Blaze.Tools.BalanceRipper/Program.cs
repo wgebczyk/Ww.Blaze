@@ -43,7 +43,9 @@ const string Usage = """
       --noscreen        an enemy on the line no longer blocks a single-target or Area attack (the rule before 2026-11-22: walls only); --screen is the default
       --engage <m>      engagement (decided 2026-11-22: all, both sides, stop on entry; flags below change it): a creature next to an enemy that holds it can only shift 1 square, not walk: none | all (the rule) | melee (basic attack is melee) | class list, e.g. duelist,marshal; monsters are held by heroes only unless --engageheroes
       --engageheroes    monsters hold heroes too (the default); --heroesfree: only heroes hold monsters
-      --engagepenalty <n> experiment: a Ranged or Area attack made next to an enemy that holds rolls n lower (with --engage none: any adjacent enemy)
+      --speedshift <n>  added to every creature's speed (default 0; roadmap step 10)
+      --rangescale <x>  multiplier on Ranged range and Area placing distance (default 1; roadmap step 10)
+      --engagepenalty <n> (default 4) experiment: a Ranged or Area attack made next to an enemy that holds rolls n lower (with --engage none: any adjacent enemy)
       --engagestop      (the default) walking onto a square next to a holding enemy ends the move (rooms map)
       --onereaction     a creature has one reaction per round in all (decided 2026-11-20, the default); --perpowerreaction gives every reaction power its own limit (the earlier rule)
       --wind <m>        heroes may spend a pool surge during a fight (decided 2026-11-20: standard, the default): off (the earlier rule) | minor (a minor action) | standard (costs the turn); --windat <x> HP fraction (default 0.35), --windrevive also revives a downed adjacent ally
@@ -248,6 +250,8 @@ try
             case "--nostop": rules.EngageStop = false; break;
             case "--heroesfree": rules.EngageHeroes = false; break;
             case "--engagepenalty": rules.EngagePenalty = int.Parse(Next()); break;
+            case "--speedshift": rules.SpeedShift = int.Parse(Next()); break;
+            case "--rangescale": rules.RangeScale = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
             case "--onereaction": rules.OneReactionPerRound = true; break;
             case "--perpowerreaction": rules.OneReactionPerRound = false; break;
             case "--wind": rules.WindMode = Next().ToLowerInvariant(); break;
