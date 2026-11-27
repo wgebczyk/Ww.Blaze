@@ -85,6 +85,10 @@ public static class Armory
         return legal with { Powers = powers };
     }
 
+    /// <summary>Everything a power does, in words (runes included: the hero is built with them).</summary>
+    private static string EffectOf(CreatureDefinition hero, string powerId) =>
+        hero.Attacks.FirstOrDefault(a => a.PowerId == powerId) is { } a ? AttackText.Effect(a) : "";
+
     private static P.RuneDto Rune(R.Rune r) => new(r.Serial, r.Def, r.Definition.Name, r.Definition.Category.ToString().ToLowerInvariant(), r.Tier, R.Runes.Describe(r), R.Runes.ForgePrice(r), R.Runes.BreakRefund(r));
 
     private static P.SheetNumberDto Number(R.SheetNumber n) => new(n.Name, n.Total, n.Parts.Select(p => new P.PartDto(p.Source, p.Value)).ToArray());
@@ -108,7 +112,7 @@ public static class Armory
         string cls = ClassOf(party, hero);
         var ctx = R.HeroContext.For(cls, level);
         var (race, side) = RaceOf(party, hero);
-        var (defs, cfg) = DungeonSaves.Build(party, new LevelSpec(level));
+        var (defs, cfg) = DungeonSaves.Build(party, new LevelSpec(level), c.Loadouts);
         var sheet = R.HeroSheets.Compute(l, ctx);
         var worn = R.GearRules.Worn(l, ctx);
 
@@ -136,7 +140,7 @@ public static class Armory
             var plain = sp with { };    // the numbers without runes
             int plainBonus = sp.AttackBonus - R.Runes.BonusAdjust(sp.Runes.Select(r => R.Runes.Effect(r, sp.Usage, worn.Weapon?.Tier ?? 0)));
             return new P.PowerSheetDto(sp.Id, sp.Name, sp.Kind.ToString().ToLowerInvariant(), sp.Usage.ToString().ToLowerInvariant(), info.GainedLevel, info.Tier, l.Upgrades.Count(u => u == sp.Id), sp.Sockets,
-                sp.Runes.Select(Rune).ToArray(), sp.PlainHit, plainBonus, sp.HitDamage, sp.AttackBonus);
+                sp.Runes.Select(Rune).ToArray(), sp.PlainHit, plainBonus, sp.HitDamage, sp.AttackBonus, EffectOf(defs[hero], sp.Id));
         }).ToArray();
 
         int wounds = c.Wounds[hero];
@@ -249,7 +253,7 @@ public static class Armory
     {
         int level = PartyLevel(c);
         int i = party.Classes.Length - 1;
-        var (defs, _) = DungeonSaves.Build(party, new LevelSpec(level));
+        var (defs, _) = DungeonSaves.Build(party, new LevelSpec(level), c.Loadouts);
         var d = defs[i];
         var l = c.Loadouts![i];
         var (race, side) = RaceOf(party, i);
@@ -287,7 +291,7 @@ public static class Armory
             {
                 var info = ctx.Power(sp.Id)!;
                 bool full = R.Sockets.Capacity(l, info) >= R.HeroContext.MaxSockets;
-                return new P.LevelUpPowerDto(sp.Id, sp.Name, $"{sp.Usage}, {sp.Kind}", sp.Sockets, open && !full, !open ? null : full ? "Already has 6 sockets." : null);
+                return new P.LevelUpPowerDto(sp.Id, sp.Name, $"{sp.Usage}, {sp.Kind}. {Title(EffectOf(defs[i], sp.Id))}", sp.Sockets, open && !full, !open ? null : full ? "Already has 6 sockets." : null);
             }).ToArray();
 
             var now = path.Where(s => s.State == "now").Select(s => s.Text).ToList();

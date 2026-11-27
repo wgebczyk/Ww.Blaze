@@ -187,13 +187,13 @@ public sealed class HeroSheetPresenter : IHeroSheetActions
         string? hint = _moving is { } mv ? "Pick the socket to move the rune to." : null;
 
         string targetPower = _target?.StartsWith("power:", StringComparison.Ordinal) == true ? _target[6..] : "";
-        var powers = s.Powers.Select(p => new SheetPowerRowModel(p.Id, p.Name, $"{Title(p.Usage)}, {p.Kind}", p.Sockets, p.Runes.Count, p.Id == targetPower)).ToList();
+        var powers = s.Powers.Select(p => new SheetPowerRowModel(p.Id, p.Name, $"{Title(p.Usage)}, {p.Kind}" + (p.Effect.Length > 0 ? ". " + char.ToUpperInvariant(p.Effect[0]) + p.Effect[1..] + "." : ""), p.Sockets, p.Runes.Count, p.Id == targetPower)).ToList();
 
         SheetPowerDetailModel? detail = null;
         if (s.Powers.FirstOrDefault(p => p.Id == targetPower) is { } d)
         {
             var sockets = d.Runes.Select(r => new SheetSocketModel(Rune(r))).Concat(Enumerable.Range(0, Math.Max(0, d.Sockets - d.Runes.Count)).Select(_ => new SheetSocketModel(null))).ToList();
-            string gained = $"{Title(d.Kind)}. Gained at level {d.GainedLevel}: tier {d.Tier}, so {Plural(d.Tier, "socket")}" + (d.Upgrades > 0 ? $", and {d.Upgrades} more from upgrades." : ".");
+            string gained = (d.Effect.Length > 0 ? $"Does: {d.Effect}. " : "") + $"{Title(d.Kind)}. Gained at level {d.GainedLevel}: tier {d.Tier}, so {Plural(d.Tier, "socket")}" + (d.Upgrades > 0 ? $", and {d.Upgrades} more from upgrades." : ".");
             string runes = d.Runes.Count == 0 ? "no runes" : string.Join(", ", d.Runes.Select(r => r.Name.ToLowerInvariant()));
             detail = new(d.Id, d.Name, Title(d.Usage), gained, $"{d.PlainHit} damage", $"{Signed(d.PlainBonus)} to hit", $"{d.Hit} damage, {runes}", $"{Signed(d.Bonus)} to hit", sockets,
                 "Runes change shape, not strength. Each pays for its effect in damage or accuracy. One rune per category.");

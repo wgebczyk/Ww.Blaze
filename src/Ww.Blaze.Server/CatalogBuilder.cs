@@ -69,13 +69,7 @@ public static class CatalogBuilder
             AttackKind.Area => $"Area burst {a.AreaRadius} within {a.Range}",
             _ => a.CloseAttackKind == CloseShape.Burst ? $"Close burst {a.Range}" : $"Close blast {a.Range}"
         };
-        var results = a.Results.Select(r => r.Kind switch
-        {
-            ResultKind.Damage => $"{r.Value} damage",
-            ResultKind.OngoingDamage => $"ongoing {r.Value} {r.DamageKind}".Trim(),
-            _ => r.DamageKind ?? "status"
-        });
-        string text = $"{shape}, {(a.Usage == AttackUsage.AtWill ? "at-will" : "encounter")}{(a.MinorAction ? ", minor action" : "")}, versus {a.AttackHit.Defense}: {string.Join(", ", results)}.";
+        string text = $"{shape}, {(a.Usage == AttackUsage.AtWill ? "at-will" : "encounter")}{(a.MinorAction ? ", minor action" : "")}, versus {a.AttackHit.Defense}: {AttackText.Effect(a)}.";
         return new CatalogAttackDto(a.Id, a.PowerId, a.Name, a.Kind.ToString(), a.Usage.ToString(), a.IsBasic, a.MinorAction, a.Range, a.AreaRadius, text);
     }
 

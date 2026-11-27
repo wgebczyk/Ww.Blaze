@@ -108,7 +108,7 @@ public sealed record WeaponDto(string Type, int Tier, int Damage, int Accuracy, 
 public sealed record StashRuneDto(RuneDto Rune, bool Fits, string? WhyNot);
 
 /// <summary>A class power with its sockets: its plain numbers and the numbers with its runes.</summary>
-public sealed record PowerSheetDto(string Id, string Name, string Kind, string Usage, int GainedLevel, int Tier, int Upgrades, int Sockets, IReadOnlyList<RuneDto> Runes, int PlainHit, int PlainBonus, int Hit, int Bonus);
+public sealed record PowerSheetDto(string Id, string Name, string Kind, string Usage, int GainedLevel, int Tier, int Upgrades, int Sockets, IReadOnlyList<RuneDto> Runes, int PlainHit, int PlainBonus, int Hit, int Bonus, string Effect = "");
 
 public sealed record GearProblemDto(string Item, string Code, string Detail);
 

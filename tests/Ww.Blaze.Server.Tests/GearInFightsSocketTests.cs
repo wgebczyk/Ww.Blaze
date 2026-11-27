@@ -44,21 +44,29 @@ public sealed class GearInFightsSocketTests
     public async Task A_rune_socketed_in_a_power_is_part_of_the_power_in_the_fight_s_legal_actions()
     {
         await using var s = await Start();
-        await using var c = await Open(s, ["slowed:1"]);
+        await using var c = await Open(s, ["slowed:1", "dazed:1"]);
         await c.Send(q => new GoToTownCmd(q));
         await c.Until<TownSnapshot>();
-        var sheet = await Sheet(c, 0);
-        var power = sheet.Powers.First(p => p.Sockets >= 1);
-        await c.Send(q => new SocketRuneCmd(q, 0, sheet.Stash.Single().Rune.Serial, "power:" + power.Id));
-        await Assert.That((await c.Until<CommandResult>()).Ok).IsTrue();
+        // a rune in the first socketed power of each hero: whoever acts first holds one
+        var socketed = new Dictionary<int, (PowerSheetDto Power, string Rune)>();
+        for (int hero = 0; hero < 2; hero++)
+        {
+            var sheet = await Sheet(c, hero);
+            var power = sheet.Powers.First(p => p.Sockets >= 1);
+            var rune = sheet.Stash.First().Rune;
+            await c.Send(q => new SocketRuneCmd(q, hero, rune.Serial, "power:" + power.Id));
+            await Assert.That((await c.Until<CommandResult>()).Ok).IsTrue();
+            socketed[hero] = (power, rune.Def);
+        }
 
         await FirstFight(c);
         long seq = await c.Send(q => new LegalActionsQuery(q));
         var legal = await c.Until<LegalActionsReply>(r => r.ReplyTo == seq);
-        var held = legal.Powers.Single(p => p.PowerId == power.Id);
-        await Assert.That(held.Sockets).IsEqualTo(power.Sockets);
-        await Assert.That((held.Runes!).Single().Def).IsEqualTo("slowed");
-        foreach (var p in legal.Powers.Where(p => p.PowerId is not null && p.PowerId != power.Id)) await Assert.That(p.Runes!).IsEmpty();
+        var mine = socketed[legal.Actor];
+        var held = legal.Powers.Single(p => p.PowerId == mine.Power.Id);
+        await Assert.That(held.Sockets).IsEqualTo(mine.Power.Sockets);
+        await Assert.That(held.Runes!.Single().Def).IsEqualTo(mine.Rune);
+        foreach (var p in legal.Powers.Where(p => p.PowerId is not null && p.PowerId != mine.Power.Id)) await Assert.That(p.Runes!).IsEmpty();
     }
 
     [Test]

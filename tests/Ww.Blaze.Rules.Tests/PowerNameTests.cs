@@ -49,4 +49,30 @@ public class PowerNameTests
             foreach (var passive in archetype.Passives!) await Assert.That(passiveRows).Contains((passive.Level, ContentIds.PassiveName(passive.Id)));
         }
     }
+
+    /// <summary>Every effect of a class power is in its text: nothing a power does is left out of the combat card, the sheet or the catalog.</summary>
+    [Test]
+    public async Task The_effect_text_names_everything_a_power_does()
+    {
+        var smoldering = GenericHero.AtLevel(1, new RulesConfig()).As(HeroClasses.Sorcerer).Balanced().DefaultPowers().Build().Definition.Attacks.Single(a => a.PowerId == "sorcerer.smoldering-bolt");
+        await Assert.That(AttackText.Effect(smoldering)).Contains("ongoing 5 damage, save ends");
+
+        foreach (var archetype in HeroClasses.All)
+        {
+            var def = GenericHero.AtLevel(30, new RulesConfig()).As(archetype).Balanced().DefaultPowers().Build().Definition;
+            foreach (var a in def.Attacks)
+            {
+                string text = AttackText.Effect(a);
+                string who = $"{archetype.Id} {a.Name}";
+                foreach (var r in a.Results.Where(r => r.Kind == ResultKind.Status)) await Assert.That(text).Contains(r.DamageKind!).Because(who);
+                if (a.Results.Any(r => r.Kind == ResultKind.OngoingDamage)) await Assert.That(text).Contains("ongoing").Because(who);
+                if (a.Hits > 1) await Assert.That(text).Contains("attacks").Because(who);
+                if (a.ShiftBefore > 0) await Assert.That(text).Contains("before the attack").Because(who);
+                if (a.ShiftAfter > 0) await Assert.That(text).Contains("after the attack").Because(who);
+                if (a.CounterBasic) await Assert.That(text).Contains("basic attack").Because(who);
+                if (a.Forced is not null) await Assert.That(text).Contains(a.Forced.Kind.ToString().ToLowerInvariant()).Because(who);
+                await Assert.That(AttackText.Effects(a).Count(e => e.Contains(": "))).IsEqualTo(a.AllyEffects?.Count ?? 0).Because(who);   // one phrase per ally effect
+            }
+        }
+    }
 }

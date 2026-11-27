@@ -475,7 +475,7 @@ public sealed class CombatPresenter : ICombatActions
                 int n = i + 1;
                 var state = _powerSlot?.AttackId == p.AttackId ? PowerSlotState.Selected : p.Usable ? PowerSlotState.Available : PowerSlotState.Used;
                 var cat = _catalog?.Classes.SelectMany(c => c.Powers).FirstOrDefault(c => c.Id == p.AttackId);
-                UiStrings.Set($"live.power.{n}.tip", $"{Humanize(p.Name)}: {cat?.Description ?? p.Kind}" + (p.Runes is { Count: > 0 } held ? $" Runes: {string.Join(", ", held.Select(RuneLabel))}." : ""));
+                UiStrings.Set($"live.power.{n}.tip", $"{Humanize(p.Name)}: {hero?.Attacks?.FirstOrDefault(x => x.Id == p.AttackId)?.Text ?? cat?.Description ?? p.Kind}" + (p.Runes is { Count: > 0 } held ? $" Runes: {string.Join(", ", held.Select(RuneLabel))}." : ""));
                 if (!p.Usable) UiStrings.Set($"live.power.{n}.detail", $"Cannot be used now: {Words(p.WhyNot)}.");
                 else UiStrings.Remove($"live.power.{n}.detail");          // the slot id is reused by every hero and turn: no stale reason
                 powers.Add(new PowerSlotModel(n, p.Kind switch { "Melee" => IconMelee, "Ranged" => IconRanged, "Area" => IconArea, _ => IconClose }, state, p.Sockets, p.Runes?.Count ?? 0, $"live.power.{n}", UseCard: true));
