@@ -243,7 +243,7 @@ public sealed class BzTurnBar : UserControl
         Model = m;
         Height = 96; // the Level 2 frame takes ~39 px of outset and inset, the 58 px buttons need room inside it
 
-        var hero = new HeroToken(m.HeroLetter, Color.Parse(m.HeroTint)) { VerticalAlignment = VerticalAlignment.Center };
+        var hero = new HeroToken(m.HeroLetter, Pigments.For(m.HeroTint)) { VerticalAlignment = VerticalAlignment.Center };
 
         var chips = new StackPanel
         {

@@ -85,7 +85,7 @@ public class BzCombatGrid : Control
     private static readonly Color Dark = Color.Parse("#f7ecd2");
     private static readonly Color Paper = Color.Parse("#efe3c6");
 
-    private static readonly Geometry Skull = Geometry.Parse("M12 3 C7 3 5 7 5 10 C5 13 7 14 8 15 V19 H16 V15 C17 14 19 13 19 10 C19 7 17 3 12 3 Z M9.5 11 H9.6 M14.5 11 H14.6");
+    private static readonly Geometry Skull = Geometry.Parse("M12 4 C8 4 5 7 5 10.5 C5 13 6.5 14 7.5 14.8 V18 H16.5 V14.8 C17.5 14 19 13 19 10.5 C19 7 16 4 12 4 Z M9.5 10.5 a1.4 1.4 0 1 0 0.01 0 M14.5 10.5 a1.4 1.4 0 1 0 0.01 0 M10.5 18 V16 M13.5 18 V16");
 
     private static readonly (string Points, string Fill)[] RubblePolys =
     [
@@ -169,30 +169,12 @@ public class BzCombatGrid : Control
 
         DrawOverlay(ctx, ov, box, k);
 
-        if (t == Terrain.Rubble)
-        {
-            var flip = (c + r) % 2 != 0;
-            var m = Matrix.CreateScale(box.Width / 36.0, box.Height / 36.0);
-            if (flip) m = Matrix.CreateScale(-1, 1) * Matrix.CreateTranslation(36, 0) * m;
-            using (ctx.PushTransform(m * Matrix.CreateTranslation(box.X, box.Y)))
-                foreach (var (points, fill) in RubblePolys)
-                {
-                    var g = new StreamGeometry();
-                    using (var gc = g.Open())
-                    {
-                        var pts = points.Split(' ').Select(p => p.Split(',')).Select(p => new Point(double.Parse(p[0], CultureInfo.InvariantCulture), double.Parse(p[1], CultureInfo.InvariantCulture))).ToArray();
-                        gc.BeginFigure(pts[0], true);
-                        foreach (var pt in pts.Skip(1)) gc.LineTo(pt);
-                        gc.EndFigure(true);
-                    }
-                    ctx.DrawGeometry(new SolidColorBrush(Color.Parse("#c9b285")), new Pen(new SolidColorBrush(Text), 1.2, lineJoin: PenLineJoin.Round), g);
-                }
-        }
+        if (t == Terrain.Rubble) DrawStones(ctx, box, c, r, k);
 
         if (s.Labels[c, r] is { } label)
         {
-            var f = Format(label, Math.Max(10, 14 * k), Text, true);
-            ctx.DrawText(f, new Point(box.Right - 3 * k - f.Width, box.Bottom - f.Height + 1 * k));
+            var f = Format(label, Math.Max(9, 15 * k), Color.Parse("#5a4a38"), true);
+            ctx.DrawText(f, new Point(box.Right - 4.5 * k - f.Width, box.Bottom - f.Height));
         }
         if (s.StepNumbers[c, r] is > 0 and var step)
         {
@@ -200,6 +182,32 @@ public class BzCombatGrid : Control
             var badge = new Rect(box.X + 3 * k, box.Y + 3 * k, d, d);
             ctx.DrawEllipse(new SolidColorBrush(Text), null, badge.Center, d / 2, d / 2);
             DrawCentered(ctx, step.ToString(), Math.Max(10, 13 * k), Dark, badge);
+        }
+    }
+
+    /// <summary>Rubble: seven small irregular stones scattered over the tile, the same for the same tile every time (kit "Combat grid").</summary>
+    private static void DrawStones(DrawingContext ctx, Rect box, int c, int r, double k)
+    {
+        k *= 1.5;   // the kit draws on a 32 px tile; k is relative to the older 48 px tile
+        var rng = new Random(c * 7919 + r * 104729 + 17);
+        var fill = new SolidColorBrush(Color.Parse("#c9b285"));
+        var pen = new Pen(new SolidColorBrush(Text), Math.Max(0.7, 0.9 * k), lineJoin: PenLineJoin.Round);
+        for (var i = 0; i < 7; i++)
+        {
+            double cx = box.X + (4 + rng.NextDouble() * 24) * k, cy = box.Y + (4 + rng.NextDouble() * 20) * k, radius = (1.8 + rng.NextDouble() * 2.2) * k;
+            int n = 5 + rng.Next(3);
+            var g = new StreamGeometry();
+            using (var gc = g.Open())
+            {
+                for (var j = 0; j < n; j++)
+                {
+                    double ang = (j + rng.NextDouble() * 0.4) / n * Math.PI * 2, rad = radius * (0.7 + rng.NextDouble() * 0.4);
+                    var pt = new Point(cx + Math.Cos(ang) * rad, cy + Math.Sin(ang) * rad);
+                    if (j == 0) gc.BeginFigure(pt, true); else gc.LineTo(pt);
+                }
+                gc.EndFigure(true);
+            }
+            ctx.DrawGeometry(fill, pen, g);
         }
     }
 
@@ -211,9 +219,9 @@ public class BzCombatGrid : Control
 
         if (ov.HasFlag(CellOverlay.Reach)) { Fill(Color.FromArgb(46, 47, 74, 122)); Edge(Color.FromArgb(120, 47, 74, 122)); }
         if (ov.HasFlag(CellOverlay.Dash)) { Fill(Color.FromArgb(46, 168, 128, 31)); Edge(Color.FromArgb(130, 168, 128, 31)); }
-        if (ov.HasFlag(CellOverlay.Area)) { Fill(Color.FromArgb(51, 158, 42, 31)); Edge(Color.FromArgb(150, 158, 42, 31)); }
+        if (ov.HasFlag(CellOverlay.Area)) Fill(Color.FromArgb(51, 158, 42, 31));
         if (ov.HasFlag(CellOverlay.AllyAura)) { Fill(Color.FromArgb(46, 63, 107, 78)); Edge(Color.FromArgb(130, 63, 107, 78)); }
-        if (ov.HasFlag(CellOverlay.NoLos)) { Hatch(ctx, box, Color.FromArgb(153, 158, 42, 31)); Edge(Color.FromArgb(150, 158, 42, 31)); }
+        if (ov.HasFlag(CellOverlay.NoLos)) Hatch(ctx, box, Color.FromArgb(153, 158, 42, 31));
         if (ov.HasFlag(CellOverlay.EnemyAura)) { Hatch(ctx, box, Color.FromArgb(120, 158, 42, 31)); Edge(Color.FromArgb(150, 158, 42, 31)); }
     }
 
@@ -294,15 +302,32 @@ public class BzCombatGrid : Control
         ctx.DrawText(f, new Point(at.X + (w - f.Width) / 2, at.Y + (h - f.Height) / 2));
     }
 
+    /// <summary>A label on the board (kit): paper, a 1 px rule and italic bold text in one colour: green for a hit chance, ink-soft for no line of sight.</summary>
+    private void DrawLabel(DrawingContext ctx, string text, Point at, Color colour, double minWidth, double k)
+    {
+        var size = Math.Max(11, 13 * k);
+        var family = Application.Current!.FindResource("BzBodyFont") as FontFamily ?? FontFamily.Default;
+        var f = new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(family, FontStyle.Italic, FontWeight.Bold), size, new SolidColorBrush(colour));
+        var w = Math.Max(minWidth * Math.Max(k, 0.8), f.Width + 16 * k);
+        var h = Math.Max(16, 20 * k);
+        ctx.DrawRectangle(new SolidColorBrush(Paper), new Pen(new SolidColorBrush(colour), 1), new Rect(at.X, at.Y, w, h));
+        ctx.DrawText(f, new Point(at.X + (w - f.Width) / 2, at.Y + (h - f.Height) / 2));
+    }
+
     private void DrawAttack(DrawingContext ctx, AttackPreview a, double T, double k)
     {
+        k *= 1.5;   // the kit draws on a 32 px tile; k is relative to the older 48 px tile
         var side = a.BurstSize * T;
         var burst = new Rect((a.BurstCol - a.BurstSize / 2) * T, (a.BurstRow - a.BurstSize / 2) * T, side, side);
-        if (a.BurstSize > 0) ctx.DrawRectangle(null, new Pen(new SolidColorBrush(Ember), 2, new DashStyle([4, 4], 0)), burst);
-        var dash = new Pen(new SolidColorBrush(Text), Math.Max(2, 3 * k), new DashStyle([8.0 / 3, 6.0 / 3], 0), PenLineCap.Round);
-        ctx.DrawLine(dash, Center(a.FromCol, a.FromRow, T), Center(a.ToCol, a.ToRow, T));
-        if (!string.IsNullOrEmpty(a.HitChance)) DrawChip(ctx, a.HitChance, new Point((a.FromCol + 3) * T - 4 * k, (a.FromRow) * T - 26 * k), Text, Dark, 48, k);
-        if (!string.IsNullOrEmpty(a.NoLosText)) DrawChip(ctx, a.NoLosText, new Point(a.NoLosCol * T - 4 * k, a.NoLosRow * T + 4 * k), Red, Dark, 56, k);
+        var rule = Math.Max(1.2, 1.5 * k);
+        if (a.BurstSize > 0) ctx.DrawRectangle(null, new Pen(new SolidColorBrush(Ember), rule, new DashStyle([6 / 1.5, 4 / 1.5], 0)), burst);
+        var dots = new Pen(new SolidColorBrush(Red), rule, new DashStyle([2 / 1.5, 4 / 1.5], 0), PenLineCap.Round);
+        ctx.DrawLine(dots, Center(a.FromCol, a.FromRow, T), Center(a.ToCol, a.ToRow, T));
+        var target = Center(a.ToCol, a.ToRow, T);
+        if (!string.IsNullOrEmpty(a.HitChance))
+            DrawLabel(ctx, a.HitChance.EndsWith('%') ? a.HitChance + " to hit" : a.HitChance, new Point(target.X + 18 * k, target.Y - 28 * k), Verdigris, 80, k);
+        if (!string.IsNullOrEmpty(a.NoLosText))
+            DrawLabel(ctx, a.NoLosText == "no LOS" ? "no line of sight" : a.NoLosText, new Point(a.NoLosCol * T + 2 * k, a.NoLosRow * T + 4 * k), Color.Parse("#6d604c"), 108, k);
     }
 
     /// <summary>The tile without its grid line strip (left and top, 1 px): where floor content is drawn.</summary>
@@ -328,33 +353,41 @@ public class BzCombatGrid : Control
         DrawChip(ctx, p.Chip, new Point((dc + 1) * T + 4 * k, dr * T - 26 * k + T * 0.0), Text, Dark, 0, k);
     }
 
+    /// <summary>A unit (kit "Combat grid"): a hero is a paper rounded square ruled in his colour with his letter, the one acting is solid with a paper ring; a creature is a rubric disc with a skull. The HP bar sits under the token.</summary>
     private void DrawUnit(DrawingContext ctx, GridUnit u, double T, double k)
     {
-        var x = u.Col * T + 0.5 + 5 * k; // +0.5: centred in the content box, beside the line strip
-        var y = u.Row * T + 0.5 + 8 * k;
-        var w = 38 * k;
-        // HP bar above the token.
-        var barH = Math.Max(3, 4 * k);
-        ctx.DrawRectangle(new SolidColorBrush(Color.FromArgb(150, 255, 250, 235)), new Pen(new SolidColorBrush(Text), 1), new Rect(x, u.Row * T + 0.5 + 2 * k, w, barH));
-        var hp = u.Side == UnitSide.Hero ? (u.HpFraction > 0.5 ? "#3f6b4e" : u.HpFraction > 0.25 ? "#7a5c12" : "#9e2a1f") : "#9e2a1f";
-        ctx.DrawRectangle(new SolidColorBrush(Color.Parse(hp)), null, new Rect(x, u.Row * T + 0.5 + 2 * k, w * Math.Clamp(u.HpFraction, 0, 1), barH));
+        k *= 1.5;   // the kit draws on a 32 px tile; k is relative to the older 48 px tile
+        double x0 = u.Col * T, y0 = u.Row * T;
+        double cx = x0 + 16 * k;
+        var frac = Math.Clamp(u.HpFraction, 0, 1);
+        var bar = new Rect(cx - 11 * k, y0 + 27 * k, 22 * k, Math.Max(3, 3 * k));
+        string hp = u.Side == UnitSide.Hero ? (u.HpFraction > 0.5 ? "#3f6b4e" : u.HpFraction > 0.25 ? "#7a5c12" : "#9e2a1f") : "#9e2a1f";
 
-        var border = Math.Max(2, 3 * k);
-        var token = new Rect(x + border / 2, y + border / 2, w - border, w - border);
         if (u.Side == UnitSide.Hero)
         {
-            var tint = Color.Parse(u.Tint);
-            if (u.IsActive) ctx.DrawRectangle(null, new Pen(new SolidColorBrush(Color.FromArgb(150, 201, 150, 40)), 5 * k), new Rect(x - 1, y - 1, w + 2, w + 2), 11 * k, 11 * k);
-            ctx.DrawRectangle(new SolidColorBrush(tint), new Pen(new SolidColorBrush(u.IsActive ? Gilt : Text), Math.Max(1.5, 2 * k)), token, 8 * k, 8 * k);
-            DrawCentered(ctx, u.Letter, Math.Max(11, 19 * k), Dark, new Rect(x, y, w, w));
+            var tint = Pigments.For(u.Tint);
+            var token = new Rect(x0 + 4 * k, y0 + 3 * k, 24 * k, 24 * k);
+            if (u.IsActive)
+            {
+                ctx.DrawRectangle(new SolidColorBrush(tint), new Pen(new SolidColorBrush(Text), Math.Max(1, 1.2 * k)), token, 5 * k, 5 * k);
+                ctx.DrawRectangle(null, new Pen(new SolidColorBrush(Paper), 1), new Rect(token.X + 2.5 * k, token.Y + 2.5 * k, 19 * k, 19 * k), 3.5 * k, 3.5 * k);
+                DrawCentered(ctx, u.Letter, Math.Max(11, 14 * k), Dark, token);
+            }
+            else
+            {
+                ctx.DrawRectangle(new SolidColorBrush(Paper), new Pen(new SolidColorBrush(Color.FromArgb(153, tint.R, tint.G, tint.B)), Math.Max(1.2, 1.5 * k)), token, 5 * k, 5 * k);
+                DrawCentered(ctx, u.Letter, Math.Max(11, 14 * k), Color.Parse("#5a4a38"), token);
+            }
         }
         else
         {
-            ctx.DrawEllipse(new SolidColorBrush(Red), new Pen(new SolidColorBrush(Text), Math.Max(1.5, 2 * k)), token.Center, token.Width / 2, token.Height / 2);
-            var icon = 22 * k;
-            var ik = icon / 24;
-            using (ctx.PushTransform(Matrix.CreateScale(ik, ik) * Matrix.CreateTranslation(x + (w - icon) / 2, y + (w - icon) / 2)))
-                ctx.DrawGeometry(null, new Pen(new SolidColorBrush(Dark), 2, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), Skull);
+            var centre = new Point(cx, y0 + 14 * k);
+            ctx.DrawEllipse(new SolidColorBrush(Red), new Pen(new SolidColorBrush(Text), Math.Max(1, 1.2 * k)), centre, 12 * k, 12 * k);
+            var ik = 0.667 * k;
+            using (ctx.PushTransform(Matrix.CreateScale(ik, ik) * Matrix.CreateTranslation(centre.X - 8 * k, centre.Y - 8 * k)))
+                ctx.DrawGeometry(null, new Pen(new SolidColorBrush(Color.Parse("#f3e6c4")), 2.2, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), Skull);
         }
+        ctx.DrawRectangle(new SolidColorBrush(Paper), new Pen(new SolidColorBrush(Text), 0.6), bar);
+        ctx.DrawRectangle(new SolidColorBrush(Color.Parse(hp)), null, new Rect(bar.X, bar.Y, bar.Width * frac, bar.Height));
     }
 }

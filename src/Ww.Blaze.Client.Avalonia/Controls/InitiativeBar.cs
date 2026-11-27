@@ -81,7 +81,7 @@ public sealed class BzInitiativeToken : Control
         using (done ? ctx.PushOpacity(0.45) : default)
         {
             InitiativeBadge.Draw(ctx, m.IsHero, default, 34, this.ColorOf("Paper"), this.ColorOf("Ink"), this.ColorOf("Rubric"),
-                Color.Parse(m.IsHero ? m.Tint : "#9e2a1f"), m.Letter, acting, done);
+                m.IsHero ? Pigments.For(m.Tint) : Color.Parse("#9e2a1f"), m.Letter, acting, done);
             var name = NameText();
             ctx.DrawText(name, new Point(34 + 8, (34 - name.Height) / 2));
         }
