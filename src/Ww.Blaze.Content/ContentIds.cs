@@ -25,6 +25,38 @@ public static class ContentIds
 
     public const string Town = "town";
 
+    private static readonly HashSet<string> SmallWords = ["of", "and", "the"];
+
+    /// <summary>Names the docs write with an apostrophe (an id has none).</summary>
+    private static readonly IReadOnlyDictionary<string, string> Apostrophes = new Dictionary<string, string>
+    {
+        ["duelists-poise"] = "Duelist's Poise", ["commanders-calm"] = "Commander's Calm", ["leaders-presence"] = "Leader's Presence",
+    };
+
+    /// <summary>The display name of a content id: the part after the dot, in title case with the small words low ("Banner of Victory", "Duck and Weave"). The id is never shown.</summary>
+    public static string DisplayName(string id)
+    {
+        var tail = id[(id.IndexOf('.') + 1)..];
+        if (Apostrophes.TryGetValue(tail, out var named)) return named;
+        var words = tail.Split('-', StringSplitOptions.RemoveEmptyEntries);
+        return string.Join(' ', words.Select((w, i) => i > 0 && SmallWords.Contains(w) ? w : char.ToUpperInvariant(w[0]) + w[1..]));
+    }
+
+    /// <summary>The display name of a class power from its id: <c>wizard.binding-mist</c> is "Binding Mist".</summary>
+    public static string PowerName(string powerId) => DisplayName(powerId);
+
+    /// <summary>The display name of a class passive from its id: <c>duelists-poise</c> is "Duelist's Poise".</summary>
+    public static string PassiveName(string passiveId) => DisplayName(passiveId);
+
+    /// <summary>The name of a class's basic attack (docs/blaze/classes/*.md section 2); null for the generic archetypes.</summary>
+    public static string? BasicAttackName(string classId) => classId switch
+    {
+        "duelist" => "Sword Strike", "berserker" => "Heavy Swing", "marshal" => "Spear Thrust",
+        "assassin" => "Dagger Strike", "scout" => "Bow Shot", "bard" => "Rapier Strike",
+        "wizard" => "Force Dart", "sorcerer" => "Arcane Bolt", "cleric" => "Mace Strike",
+        _ => null,
+    };
+
     public static DungeonId DungeonOfLevel(int level) =>
         Dungeons.FirstOrDefault(d => level >= d.FirstLevel && level <= d.LastLevel)
         ?? throw new ArgumentOutOfRangeException(nameof(level), level, "Levels are 1 to 30.");

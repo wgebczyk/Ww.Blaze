@@ -1,5 +1,6 @@
+using TUnit.Core.Executors;
+using System.IO;
 using Avalonia.Headless;
-using Avalonia.Headless.XUnit;
 using Avalonia.Media.Imaging;
 using Avalonia.Controls;
 using Avalonia.Threading;
@@ -13,7 +14,7 @@ using Ww.Blaze.Client.Avalonia.Live;
 using Ww.Blaze.Client.Avalonia.Models;
 using Ww.Blaze.Client.Core;
 using Ww.Blaze.Server;
-using Xunit;
+using System.Threading.Tasks;
 
 namespace Ww.Blaze.Client.Avalonia.Tests;
 
@@ -73,50 +74,50 @@ public class LiveWorldTests
         return game;
     }
 
-    private static void Save(Window window, string name)
+    private static async Task Save(Window window, string name)
     {
         var frame = window.CaptureRenderedFrame();
-        Assert.NotNull(frame);
+        await Assert.That(frame).IsNotNull();
         var dir = Path.Combine(AppContext.BaseDirectory, "renders");
         Directory.CreateDirectory(dir);
         frame!.Save(Path.Combine(dir, name), PngBitmapEncoderOptions.Default);
     }
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task The_campaign_opens_on_the_world_map_with_the_next_level_ready()
     {
         await using var server = await Start();
         await using var g = await Open(server);
 
-        Assert.Equal(ClientScreen.World, g.View.Current);
+        await Assert.That(g.View.Current).IsEqualTo(ClientScreen.World);
         var screen = g.View.WorldView.Screen;
-        Assert.NotNull(screen);
-        Assert.Contains(g.View.WorldView.GetVisualDescendants(), v => v is BzWorldMap);
-        Assert.Equal("Enter level 6", screen!.Enter.Content);
-        Assert.True(screen.Enter.IsEnabled);
-        Assert.True(screen.Town.IsEnabled);
+        await Assert.That(screen).IsNotNull();
+        await Assert.That(g.View.WorldView.GetVisualDescendants().Any(v => v is BzWorldMap)).IsTrue();
+        await Assert.That(screen!.Enter.Content).IsEqualTo("Enter level 6");
+        await Assert.That(screen.Enter.IsEnabled).IsTrue();
+        await Assert.That(screen.Town.IsEnabled).IsTrue();
 
         var m = g.View.World.BuildScreen();
-        Assert.Equal(6, m.Nodes.Count);                            // the town and five dungeons
-        Assert.Equal(WorldNodeState.Current, m.Nodes[1].State);
-        Assert.All(m.Nodes.Skip(2), n => Assert.Equal(WorldNodeState.Locked, n.State));
-        Assert.Equal("Dungeon 1 of 5 · levels 6 to 10", m.Panel.Eyebrow);
-        Assert.Equal(5, m.Panel.Levels);
-        Assert.Equal(0, m.Panel.Cleared);
-        Assert.Null(m.Panel.Warning);                              // no Wounds yet
+        await Assert.That(m.Nodes.Count).IsEqualTo(6);                            // the town and five dungeons
+        await Assert.That(m.Nodes[1].State).IsEqualTo(WorldNodeState.Current);
+        foreach (var n in m.Nodes.Skip(2)) await Assert.That(n.State).IsEqualTo(WorldNodeState.Locked);
+        await Assert.That(m.Panel.Eyebrow).IsEqualTo("Dungeon 1 of 5 · levels 6 to 10");
+        await Assert.That(m.Panel.Levels).IsEqualTo(5);
+        await Assert.That(m.Panel.Cleared).IsEqualTo(0);
+        await Assert.That(m.Panel.Warning).IsNull();                              // no Wounds yet
 
         var bar = g.View.World.BuildTopBar();
-        Assert.Equal("World map", bar.Breadcrumb);
-        Assert.Equal("Essence", bar.EssenceLabel);
-        Assert.True(g.Shell.RailVisible);                          // the party rail stays on the left (P56)
+        await Assert.That(bar.Breadcrumb).IsEqualTo("World map");
+        await Assert.That(bar.EssenceLabel).IsEqualTo("Essence");
+        await Assert.That(g.Shell.RailVisible).IsTrue();                          // the party rail stays on the left (P56)
         var rail = g.View.World.BuildRail();
-        Assert.Equal(4, rail.Heroes.Count);
-        Assert.All(rail.Heroes, h => { Assert.Equal(6, h.Level); Assert.True(h.MaxHp > 0); Assert.Equal(h.MaxHp, h.Hp); });
-        Assert.Equal("Wounds in party", rail.Footer.Label);
-        Save(g.Window, "live-world.png");
+        await Assert.That(rail.Heroes.Count).IsEqualTo(4);
+        foreach (var h in rail.Heroes) { await Assert.That(h.Level).IsEqualTo(6); await Assert.That(h.MaxHp > 0).IsTrue(); await Assert.That(h.Hp).IsEqualTo(h.MaxHp); }
+        await Assert.That(rail.Footer.Label).IsEqualTo("Wounds in party");
+        await Save(g.Window, "live-world.png");
     }
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task Enter_starts_the_next_level_and_its_result_leads_back_to_the_world_map()
     {
         await using var server = await Start();
@@ -124,29 +125,29 @@ public class LiveWorldTests
 
         g.View.World.EnterLevelClicked();
         await g.SettleAsync();
-        Assert.Equal(ClientScreen.Dungeon, g.View.Current);
-        Assert.Equal(6, g.Dungeon.Snapshot!.Level);
+        await Assert.That(g.View.Current).IsEqualTo(ClientScreen.Dungeon);
+        await Assert.That(g.Dungeon.Snapshot!.Level).IsEqualTo(6);
 
         g.Dungeon.LeaveClicked();                                  // asks first
         await g.SettleAsync();
         g.Dungeon.LeaveClicked();
         await g.SettleAsync();
-        Assert.Equal(ClientScreen.Result, g.View.Current);
+        await Assert.That(g.View.Current).IsEqualTo(ClientScreen.Result);
 
         var result = g.Dungeon.BuildResult();
-        Assert.Equal("Back to the world map", result.PrimaryButton);
-        Assert.Null(result.SecondaryButton);
-        Assert.Contains(result.Rewards, r => r.Label == "Essence kept");      // essence is part of what a level pays
-        Assert.Equal("Essence", g.Dungeon.BuildResultTopBar().EssenceLabel);
+        await Assert.That(result.PrimaryButton).IsEqualTo("Back to the world map");
+        await Assert.That(result.SecondaryButton).IsNull();
+        await Assert.That(result.Rewards.Any(r => r.Label == "Essence kept")).IsTrue();      // essence is part of what a level pays
+        await Assert.That(g.Dungeon.BuildResultTopBar().EssenceLabel).IsEqualTo("Essence");
 
         g.Dungeon.PrimaryClicked();
         await g.SettleAsync();
-        Assert.Equal(ClientScreen.World, g.View.Current);
-        Assert.Equal(5, g.View.World.Snapshot!.HighestCleared);    // left, not cleared
-        Assert.Equal("Enter level 6", g.View.WorldView.Screen!.Enter.Content);
+        await Assert.That(g.View.Current).IsEqualTo(ClientScreen.World);
+        await Assert.That(g.View.World.Snapshot!.HighestCleared).IsEqualTo(5);    // left, not cleared
+        await Assert.That(g.View.WorldView.Screen!.Enter.Content).IsEqualTo("Enter level 6");
     }
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task The_forge_lists_runes_forges_with_essence_and_breaks_stash_runes()
     {
         await using var server = await Start();
@@ -157,61 +158,61 @@ public class LiveWorldTests
         g.View.Town.ForgeTileClicked();
         await g.SettleAsync();
         var forge = g.View.TownView.Forge;
-        Assert.NotNull(forge);
-        Assert.Equal("World map / Town / Forge", g.View.Town.BuildTopBar().Breadcrumb);
+        await Assert.That(forge).IsNotNull();
+        await Assert.That(g.View.Town.BuildTopBar().Breadcrumb).IsEqualTo("World map / Town / Forge");
         var m = g.View.Forge.BuildModel()!;
-        Assert.Equal(["Damage", "Status", "Movement", "Healing"], m.Groups.Select(x => x.Caption).Take(4));
-        Assert.Equal(2, m.Tier);
-        Assert.Single(m.Stash);
-        Assert.Equal(1, forge!.BreakButtons.Count);
-        Assert.Equal("20", m.Have);
+        await Assert.That(m.Groups.Select(x => x.Caption).Take(4)).IsEqualTo(["Damage", "Status", "Movement", "Healing"]);
+        await Assert.That(m.Tier).IsEqualTo(2);
+        await Assert.That(m.Stash).HasSingleItem();
+        await Assert.That(forge!.BreakButtons.Count).IsEqualTo(1);
+        await Assert.That(m.Have).IsEqualTo("20");
 
         // Ongoing II costs 36: not enough, and the tip says how much is missing
         g.View.Forge.ItemPicked("ongoing");
         await g.SettleAsync();
         m = g.View.Forge.BuildModel()!;
-        Assert.Equal("Ongoing II", m.SelectedName);
-        Assert.False(m.CanForge);
-        Assert.Contains("16 more essence", m.WhyNot);
-        Assert.False(g.View.TownView.Forge!.Forge.IsEnabled);
-        Save(g.Window, "live-forge.png");
+        await Assert.That(m.SelectedName).IsEqualTo("Ongoing II");
+        await Assert.That(m.CanForge).IsFalse();
+        await Assert.That(m.WhyNot).Contains("16 more essence");
+        await Assert.That(g.View.TownView.Forge!.Forge.IsEnabled).IsFalse();
+        await Save(g.Window, "live-forge.png");
 
         // tier I is 12: affordable
         g.View.Forge.TierPicked(1);
         await g.SettleAsync();
         m = g.View.Forge.BuildModel()!;
-        Assert.True(m.CanForge);
-        Assert.Equal("12 essence", m.PriceValue);
-        Assert.Equal("8", m.After);
-        Assert.True(g.View.TownView.Forge!.Forge.IsEnabled);
+        await Assert.That(m.CanForge).IsTrue();
+        await Assert.That(m.PriceValue).IsEqualTo("12 essence");
+        await Assert.That(m.After).IsEqualTo("8");
+        await Assert.That(g.View.TownView.Forge!.Forge.IsEnabled).IsTrue();
         g.View.Forge.ForgeConfirmed();
         await g.SettleAsync();
-        Assert.Equal(8, g.View.Town.Snapshot!.Essence);
-        Assert.Equal(2, g.View.Forge.BuildModel()!.Stash.Count);
+        await Assert.That(g.View.Town.Snapshot!.Essence).IsEqualTo(8);
+        await Assert.That(g.View.Forge.BuildModel()!.Stash.Count).IsEqualTo(2);
 
         // the defense tab lists the defense runes
         g.View.Forge.TabPicked(1);
         await g.SettleAsync();
-        Assert.Equal(["Guard", "Ward", "Resist"], g.View.Forge.BuildModel()!.Groups.Select(x => x.Caption));
+        await Assert.That(g.View.Forge.BuildModel()!.Groups.Select(x => x.Caption)).IsEqualTo(["Guard", "Ward", "Resist"]);
 
         // breaking gives half back
         g.View.Forge.BreakClicked(g.View.Forge.Forge!.Stash[0].Serial);
         await g.SettleAsync();
-        Assert.Single(g.View.Forge.BuildModel()!.Stash);
-        Assert.True(g.View.Town.Snapshot!.Essence > 8);
+        await Assert.That(g.View.Forge.BuildModel()!.Stash).HasSingleItem();
+        await Assert.That(g.View.Town.Snapshot!.Essence > 8).IsTrue();
 
         // the stash tile shows the same screen, and the choices are forgotten on leaving
         g.View.Town.StashTileClicked();
         await g.SettleAsync();
-        Assert.Equal("World map / Town / Stash", g.View.Town.BuildTopBar().Breadcrumb);
-        Assert.NotNull(g.View.TownView.Forge);
+        await Assert.That(g.View.Town.BuildTopBar().Breadcrumb).IsEqualTo("World map / Town / Stash");
+        await Assert.That(g.View.TownView.Forge).IsNotNull();
         g.View.Town.StashTileClicked();
         await g.SettleAsync();
-        Assert.NotNull(g.View.TownView.Hub);
-        Assert.Null(g.View.Forge.Forge);
+        await Assert.That(g.View.TownView.Hub).IsNotNull();
+        await Assert.That(g.View.Forge.Forge).IsNull();
     }
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task The_hero_sheet_opens_the_forge_in_town()
     {
         await using var server = await Start();
@@ -220,14 +221,14 @@ public class LiveWorldTests
         await g.SettleAsync();
         g.View.Sheet.Open(0);
         await g.SettleAsync();
-        Assert.True(g.View.SheetView.Sheet!.OpenForge.IsEnabled);
+        await Assert.That(g.View.SheetView.Sheet!.OpenForge.IsEnabled).IsTrue();
         g.View.Sheet.OpenForgeClicked();
         await g.SettleAsync();
-        Assert.False(g.View.Sheet.IsOpen);
-        Assert.NotNull(g.View.TownView.Forge);
+        await Assert.That(g.View.Sheet.IsOpen).IsFalse();
+        await Assert.That(g.View.TownView.Forge).IsNotNull();
     }
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task The_party_hall_moves_points_shows_the_gear_check_and_a_confirmed_respec_costs_loot()
     {
         await using var server = await Start();
@@ -239,13 +240,13 @@ public class LiveWorldTests
         g.View.Town.PartyHallClicked();
         await g.SettleAsync();
         var hall = g.View.TownView.PartyHall;
-        Assert.NotNull(hall);
-        Assert.Equal("World map / Town / Party hall", g.View.Town.BuildTopBar().Breadcrumb);
-        Assert.Equal(4, g.View.Hall.BuildModel()!.Tabs.Count);
-        Assert.Equal(3, hall!.Steppers.Count);
-        Assert.False(hall.Confirm.IsEnabled);                          // nothing has moved
-        Assert.All(hall.Steppers, s => Assert.False(s.CanIncrease));   // every point is placed
-        Assert.All(hall.Steppers, s => Assert.True(s.CanDecrease));
+        await Assert.That(hall).IsNotNull();
+        await Assert.That(g.View.Town.BuildTopBar().Breadcrumb).IsEqualTo("World map / Town / Party hall");
+        await Assert.That(g.View.Hall.BuildModel()!.Tabs.Count).IsEqualTo(4);
+        await Assert.That(hall!.Steppers.Count).IsEqualTo(3);
+        await Assert.That(hall.Confirm.IsEnabled).IsFalse();                          // nothing has moved
+        foreach (var s in hall.Steppers) await Assert.That(s.CanIncrease).IsFalse();   // every point is placed
+        foreach (var s in hall.Steppers) await Assert.That(s.CanDecrease).IsTrue();
 
         // take two points from the weakest attribute and give them to the strongest
         var m0 = g.View.Hall.BuildModel()!;
@@ -253,139 +254,139 @@ public class LiveWorldTests
         hall.Steppers[weak].Step(-1);
         await g.SettleAsync();
         hall = g.View.TownView.PartyHall!;
-        Assert.False(hall.Confirm.IsEnabled);                          // a point is still to place
-        Assert.Contains("1 point still to place", g.View.Hall.BuildModel()!.Intro);
+        await Assert.That(hall.Confirm.IsEnabled).IsFalse();                          // a point is still to place
+        await Assert.That(g.View.Hall.BuildModel()!.Intro).Contains("1 point still to place");
         hall.Steppers[strong].Step(1);
         await g.SettleAsync();
         hall = g.View.TownView.PartyHall!;
-        Assert.True(hall.Confirm.IsEnabled);
+        await Assert.That(hall.Confirm.IsEnabled).IsTrue();
         var m = g.View.Hall.BuildModel()!;
-        Assert.Equal(g.View.Town.Snapshot!.RespecPrice.ToString("N0", System.Globalization.CultureInfo.InvariantCulture), m.CostValue);
-        Assert.Contains("loot", m.ConfirmText);
-        Assert.Equal(6, m.Numbers.Count);
-        Assert.Contains(m.Numbers, n => n.Dir != 0);
-        Save(g.Window, "live-party-hall.png");
+        await Assert.That(m.CostValue).IsEqualTo(g.View.Town.Snapshot!.RespecPrice.ToString("N0", System.Globalization.CultureInfo.InvariantCulture));
+        await Assert.That(m.ConfirmText).Contains("loot");
+        await Assert.That(m.Numbers.Count).IsEqualTo(6);
+        await Assert.That(m.Numbers.Any(n => n.Dir != 0)).IsTrue();
+        await Save(g.Window, "live-party-hall.png");
 
         g.View.Hall.ConfirmClicked();
         await g.SettleAsync();
-        Assert.NotNull(g.View.Hall.BuildModel()!.Dialog);
-        Assert.NotNull(g.View.TownView.PartyHall!.DialogConfirm);
-        Save(g.Window, "live-party-hall-dialog.png");
+        await Assert.That(g.View.Hall.BuildModel()!.Dialog).IsNotNull();
+        await Assert.That(g.View.TownView.PartyHall!.DialogConfirm).IsNotNull();
+        await Save(g.Window, "live-party-hall-dialog.png");
         g.View.Hall.DialogBack();
         await g.SettleAsync();
-        Assert.Null(g.View.Hall.BuildModel()!.Dialog);
-        Assert.Equal(loot, g.View.Town.Snapshot!.Loot);                // nothing spent yet
+        await Assert.That(g.View.Hall.BuildModel()!.Dialog).IsNull();
+        await Assert.That(g.View.Town.Snapshot!.Loot).IsEqualTo(loot);                // nothing spent yet
 
         g.View.Hall.ConfirmClicked();
         g.View.Hall.DialogConfirmed();
         await g.SettleAsync();
-        Assert.Equal(loot - g.View.Town.Snapshot!.RespecPrice, g.View.Town.Snapshot.Loot);
+        await Assert.That(g.View.Town.Snapshot.Loot).IsEqualTo(loot - g.View.Town.Snapshot!.RespecPrice);
         var after = g.View.Hall.BuildModel()!;
-        Assert.False(g.View.TownView.PartyHall!.Confirm.IsEnabled);    // loaded again, nothing moved
-        Assert.Equal(m.Attributes.Select(a => a.Value), after.Attributes.Select(a => a.Value));
+        await Assert.That(g.View.TownView.PartyHall!.Confirm.IsEnabled).IsFalse();    // loaded again, nothing moved
+        await Assert.That(after.Attributes.Select(a => a.Value)).IsEqualTo(m.Attributes.Select(a => a.Value));
 
         // another hero's tab, then back to the square: the drafts are forgotten
         g.View.Hall.HeroPicked(1);
         await g.SettleAsync();
-        Assert.Equal(1, g.View.Hall.BuildModel()!.Selected);
+        await Assert.That(g.View.Hall.BuildModel()!.Selected).IsEqualTo(1);
         g.View.Town.PartyHallClicked();
         await g.SettleAsync();
-        Assert.NotNull(g.View.TownView.Hub);
-        Assert.Null(g.View.Hall.Preview);
+        await Assert.That(g.View.TownView.Hub).IsNotNull();
+        await Assert.That(g.View.Hall.Preview).IsNull();
     }
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task The_prologue_town_shows_locked_places_and_a_quest_briefing_that_starts_the_quest()
     {
         await using var server = await Start();
         await using var g = await Open(server, level: 2, preset: "duo");   // two heroes, level 1 done: the town with every place locked
-        Assert.Equal(ClientScreen.Town, g.View.Current);
+        await Assert.That(g.View.Current).IsEqualTo(ClientScreen.Town);
         var hub = g.View.TownView.Hub!;
-        Assert.Equal("Quest: Reopen the temple", g.View.Town.LockedQuest(0) is { } q ? "Quest: " + q : null);
-        Assert.Null(g.View.Town.LockedQuest(3));   // the stash is open
-        Assert.False(hub.Nav.Leave.IsEnabled);
-        Assert.Null(hub.Begin);
-        Save(g.Window, "live-town-prologue.png");
+        await Assert.That(g.View.Town.LockedQuest(0) is { } q ? "Quest: " + q : null).IsEqualTo("Quest: Reopen the temple");
+        await Assert.That(g.View.Town.LockedQuest(3)).IsNull();   // the stash is open
+        await Assert.That(hub.Nav.Leave.IsEnabled).IsFalse();
+        await Assert.That(hub.Begin).IsNull();
+        await Save(g.Window, "live-town-prologue.png");
 
         // from the stash (open) the forge is not: the stash shows no forge, and a locked tile still brings the briefing
         g.View.Town.StashTileClicked();
         await g.SettleAsync();
-        Assert.NotNull(g.View.TownView.Forge);
-        Assert.Empty(g.View.TownView.Forge!.Items);
-        Assert.False(g.View.TownView.Forge.Nav!.Leave.IsEnabled);
-        Save(g.Window, "live-town-stash-locked.png");
+        await Assert.That(g.View.TownView.Forge).IsNotNull();
+        await Assert.That(g.View.TownView.Forge!.Items).IsEmpty();
+        await Assert.That(g.View.TownView.Forge.Nav!.Leave.IsEnabled).IsFalse();
+        await Save(g.Window, "live-town-stash-locked.png");
         g.View.Town.QuestClicked(0);
         await g.SettleAsync();
-        Assert.NotNull(g.View.TownView.Hub);
-        Assert.NotNull(g.View.TownView.Hub!.Begin);
+        await Assert.That(g.View.TownView.Hub).IsNotNull();
+        await Assert.That(g.View.TownView.Hub!.Begin).IsNotNull();
 
         g.View.Town.QuestClicked(1);
         await g.SettleAsync();
-        Assert.NotNull(g.View.TownView.Hub!.Begin);
-        Save(g.Window, "live-town-quest.png");
+        await Assert.That(g.View.TownView.Hub!.Begin).IsNotNull();
+        await Save(g.Window, "live-town-quest.png");
 
         g.View.Town.BeginQuestClicked();
         await g.SettleAsync();
-        Assert.Equal(ClientScreen.Dungeon, g.View.Current);
+        await Assert.That(g.View.Current).IsEqualTo(ClientScreen.Dungeon);
     }
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task The_party_goes_to_town_pays_the_fee_and_cures_in_the_temple()
     {
         await using var server = await Start();
         await using var g = await Open(server, loot: 1000, wounds: [1, 0, 2, 0]);
-        Assert.True(g.View.WorldView.Screen!.Town.IsEnabled);
-        Assert.Contains("Wounds", g.View.World.BuildScreen().Panel.Warning);
+        await Assert.That(g.View.WorldView.Screen!.Town.IsEnabled).IsTrue();
+        await Assert.That(g.View.World.BuildScreen().Panel.Warning).Contains("Wounds");
 
         g.View.World.TownClicked();
         await g.SettleAsync();
-        Assert.Equal(ClientScreen.Town, g.View.Current);
+        await Assert.That(g.View.Current).IsEqualTo(ClientScreen.Town);
         var hub = g.View.TownView.Hub;
-        Assert.NotNull(hub);
-        Assert.Equal(4, hub!.Nav.Tiles.Count(t => t.Opacity == 1));       // every place is built
-        Assert.Equal("World map / Town", g.View.Town.BuildTopBar().Breadcrumb);
-        Assert.True(g.View.Town.Snapshot!.FeePaid > 0);
-        Assert.Equal(1000 - g.View.Town.Snapshot!.FeePaid, g.View.Town.Snapshot.Loot);
+        await Assert.That(hub).IsNotNull();
+        await Assert.That(hub!.Nav.Tiles.Count(t => t.Opacity == 1)).IsEqualTo(4);       // every place is built
+        await Assert.That(g.View.Town.BuildTopBar().Breadcrumb).IsEqualTo("World map / Town");
+        await Assert.That(g.View.Town.Snapshot!.FeePaid > 0).IsTrue();
+        await Assert.That(g.View.Town.Snapshot.Loot).IsEqualTo(1000 - g.View.Town.Snapshot!.FeePaid);
 
         g.View.Town.TempleClicked();
         await g.SettleAsync();
         var temple = g.View.TownView.Temple;
-        Assert.NotNull(temple);
-        Assert.Equal(2, temple!.CureButtons.Count);                      // two hurt heroes
-        Assert.All(temple.CureButtons, b => Assert.True(b.IsEnabled));
-        Assert.True(temple.CureAll.IsEnabled);
+        await Assert.That(temple).IsNotNull();
+        await Assert.That(temple!.CureButtons.Count).IsEqualTo(2);                      // two hurt heroes
+        foreach (var b in temple.CureButtons) await Assert.That(b.IsEnabled).IsTrue();
+        await Assert.That(temple.CureAll.IsEnabled).IsTrue();
         var m = g.View.Town.BuildTemple();
-        Assert.Equal(4, m.Heroes.Count);
-        Assert.Equal(3, m.Heroes.Sum(h => h.Wounds));
-        Save(g.Window, "live-temple.png");
+        await Assert.That(m.Heroes.Count).IsEqualTo(4);
+        await Assert.That(m.Heroes.Sum(h => h.Wounds)).IsEqualTo(3);
+        await Save(g.Window, "live-temple.png");
 
         g.View.Town.CureClicked(0);
         await g.SettleAsync();
-        Assert.Equal(2, g.View.Town.Snapshot!.PartyWounds);
-        Assert.Single(g.View.TownView.Temple!.CureButtons);
+        await Assert.That(g.View.Town.Snapshot!.PartyWounds).IsEqualTo(2);
+        await Assert.That(g.View.TownView.Temple!.CureButtons).HasSingleItem();
 
         g.View.Town.CureAllClicked();                                    // asks first
         await g.SettleAsync();
-        Assert.NotNull(g.View.Town.BuildTemple().Dialog);
-        Assert.NotNull(g.View.TownView.Temple!.DialogConfirm);
-        Save(g.Window, "live-temple-dialog.png");
+        await Assert.That(g.View.Town.BuildTemple().Dialog).IsNotNull();
+        await Assert.That(g.View.TownView.Temple!.DialogConfirm).IsNotNull();
+        await Save(g.Window, "live-temple-dialog.png");
         g.View.Town.CureAllDismissed();
         await g.SettleAsync();
-        Assert.Equal(2, g.View.Town.Snapshot!.PartyWounds);
+        await Assert.That(g.View.Town.Snapshot!.PartyWounds).IsEqualTo(2);
 
         g.View.Town.CureAllClicked();
         g.View.Town.CureAllConfirmed();
         await g.SettleAsync();
-        Assert.Equal(0, g.View.Town.Snapshot!.PartyWounds);
-        Assert.False(g.View.TownView.Temple!.CureAll.IsEnabled);
+        await Assert.That(g.View.Town.Snapshot!.PartyWounds).IsEqualTo(0);
+        await Assert.That(g.View.TownView.Temple!.CureAll.IsEnabled).IsFalse();
 
         g.View.Town.LeaveTownClicked();
         await g.SettleAsync();
-        Assert.Equal(ClientScreen.World, g.View.Current);
-        Assert.Null(g.View.World.BuildScreen().Panel.Warning);           // no Wounds any more
+        await Assert.That(g.View.Current).IsEqualTo(ClientScreen.World);
+        await Assert.That(g.View.World.BuildScreen().Panel.Warning).IsNull();           // no Wounds any more
     }
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task A_party_that_cannot_pay_sees_Cure_disabled_with_the_reason()
     {
         await using var server = await Start();
@@ -396,10 +397,10 @@ public class LiveWorldTests
         await g.SettleAsync();
 
         var m = g.View.Town.BuildTemple();
-        Assert.False(m.CanCureAll);
-        Assert.Contains("curing everyone costs", m.CureAllWhyNot);
-        Assert.All(m.Heroes, h => { Assert.False(h.CanCure); Assert.NotNull(h.WhyNot); });
-        Assert.All(g.View.TownView.Temple!.CureButtons, b => Assert.False(b.IsEnabled));
-        Assert.False(g.View.TownView.Temple.CureAll.IsEnabled);
+        await Assert.That(m.CanCureAll).IsFalse();
+        await Assert.That(m.CureAllWhyNot).Contains("curing everyone costs");
+        foreach (var h in m.Heroes) { await Assert.That(h.CanCure).IsFalse(); await Assert.That(h.WhyNot).IsNotNull(); }
+        foreach (var b in g.View.TownView.Temple!.CureButtons) await Assert.That(b.IsEnabled).IsFalse();
+        await Assert.That(g.View.TownView.Temple.CureAll.IsEnabled).IsFalse();
     }
 }

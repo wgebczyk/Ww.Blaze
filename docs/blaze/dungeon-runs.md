@@ -286,10 +286,10 @@ and the prologue ends when it **reaches town**.
 **Temple, Forge and Party hall locked** (the Stash is open); each locked place has one quest, a prologue level played **from the town in any order**. A finished quest unlocks its place,
 and a hero joins after the first two. The levels above keep their tuning by **party size** (the first quest done is played at the "level 2" row, the second at "level 3", the third at "level 4"), so
 the table and its measurements still hold; only the place a quest opens differs. Leaving the town is blocked until the three quests are done; then the road out opens to level 5 (the last prologue level).
-Wounds, loot kept and the visit fee start **per run once the Temple is open** (before that: no Wounds, no loot, a free retry); from level 5 on they always count. The design brief for the screens is
+Wounds and the visit fee start **once the Temple is open** (before that: no Wounds, a free retry); loot and essence are kept as the result screen shows them, from level 1 on. From level 5 on everything counts. The design brief for the screens is
 [implementation/design-brief-town-quests.md](implementation/design-brief-town-quests.md).
 
-Common rules (until the Temple is open): **no Wounds** (nothing to cure them yet), HP is restored between levels, and a wipe is a **free retry** of the level (no loot is
+Common rules (until the Temple is open): **no Wounds** (nothing to cure them yet), HP is restored between levels, and a wipe is a **free retry** of the level (nothing is
 lost, nothing is paid). Heroes join in a fixed order (a rescue or recruitment in the story). Joining at the start of levels 2, 3 and 4
 (party 1, 2, 3, 4, 4) is a proposal; other schedules can be tried with `--plevel` (party size is the ninth field).
 

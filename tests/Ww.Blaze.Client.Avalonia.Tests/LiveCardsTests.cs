@@ -1,5 +1,6 @@
+using TUnit.Core.Executors;
+using System.IO;
 using Avalonia.Headless;
-using Avalonia.Headless.XUnit;
 using Avalonia.Media.Imaging;
 using Avalonia.Controls;
 using Avalonia.Threading;
@@ -13,7 +14,7 @@ using Ww.Blaze.Client.Avalonia.Live;
 using Ww.Blaze.Client.Avalonia.Models;
 using Ww.Blaze.Client.Core;
 using Ww.Blaze.Server;
-using Xunit;
+using System.Threading.Tasks;
 
 namespace Ww.Blaze.Client.Avalonia.Tests;
 
@@ -38,7 +39,7 @@ public class LiveCardsTests
         return (app, client, presenter, view, window);
     }
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task A_creature_on_the_map_has_a_card_with_its_numbers_attacks_and_the_chance_to_hit_each_hero()
     {
         var (app, client, p, view, window) = await Open();
@@ -46,29 +47,29 @@ public class LiveCardsTests
         {
             var st = p.State!;
             var monster = st.Units.First(u => !u.IsHero && u.Alive);
-            Assert.Equal(monster.Id, p.UnitIdAtDrawn(monster.Pos.X + 1, monster.Pos.Y + 1));     // the grid square leads to the unit
-            Assert.Null(p.UnitIdAtDrawn(0, 0));                                                 // the wall ring holds nobody
+            await Assert.That(p.UnitIdAtDrawn(monster.Pos.X + 1, monster.Pos.Y + 1)).IsEqualTo(monster.Id);     // the grid square leads to the unit
+            await Assert.That(p.UnitIdAtDrawn(0, 0)).IsNull();                                                 // the wall ring holds nobody
 
             var card = p.CreatureCard(monster.Id, CardView.Expanded, 1)!;
-            Assert.Equal(monster.Hp, card.Hp);
-            Assert.Equal(monster.Defenses.ArmorClass, card.Ac);
-            Assert.NotEmpty(card.Attacks);
-            Assert.All(card.Attacks, a => Assert.Contains("vs", a.Text));
-            Assert.Equal(st.Units.Count(u => u.IsHero), card.Threat.Count);                     // one chance per hero, from base defenses
-            Assert.All(card.Threat, t => Assert.InRange(t, 5, 95));
-            Assert.Equal(CreatureTier.Regular, card.Tier);
-            Assert.StartsWith("Level 10", card.Subtitle);
+            await Assert.That(card.Hp).IsEqualTo(monster.Hp);
+            await Assert.That(card.Ac).IsEqualTo(monster.Defenses.ArmorClass);
+            await Assert.That(card.Attacks).IsNotEmpty();
+            foreach (var a in card.Attacks) await Assert.That(a.Text).Contains("vs");
+            await Assert.That(card.Threat.Count).IsEqualTo(st.Units.Count(u => u.IsHero));                     // one chance per hero, from base defenses
+            foreach (var t in card.Threat) await Assert.That(t).IsBetween(5,95);
+            await Assert.That(card.Tier).IsEqualTo(CreatureTier.Regular);
+            await Assert.That(card.Subtitle).StartsWith("Level 10");
 
             var hero = st.Units.First(u => u.IsHero);
             var heroCard = p.CreatureCard(hero.Id, CardView.Compact, 0.2)!;
-            Assert.Empty(heroCard.Threat);
-            Assert.NotEmpty(heroCard.Attacks);                                                  // a hero's card lists his powers
-            Assert.Equal(CardView.Compact, heroCard.View);
+            await Assert.That(heroCard.Threat).IsEmpty();
+            await Assert.That(heroCard.Attacks).IsNotEmpty();                                                  // a hero's card lists his powers
+            await Assert.That(heroCard.View).IsEqualTo(CardView.Compact);
         }
         finally { window.Close(); await client.DisposeAsync(); await app.StopAsync(); await app.DisposeAsync(); }
     }
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task Resting_on_a_creature_shows_the_compact_card_and_holding_grows_it()
     {
         var (app, client, p, view, window) = await Open();
@@ -80,14 +81,14 @@ public class LiveCardsTests
             var hover = new CardHover((id, v, wait, pin) => p.CreatureCard(id, v, wait) is { } m ? new BzCreatureCard(m with { Pinned = pin }) : null);
             var area = new global::Avalonia.Rect((monster.Pos.X + 1) * grid.TileSize, (monster.Pos.Y + 1) * grid.TileSize, grid.TileSize, grid.TileSize);
             hover.Set(monster.Id, grid, area);
-            Assert.Null(hover.Card);                                                            // not before the short rest
+            await Assert.That(hover.Card).IsNull();                                                            // not before the short rest
             hover.Advance(200);
-            Assert.Equal(CardView.Compact, ((BzCreatureCard)hover.Card!).Model.View);
+            await Assert.That(((BzCreatureCard)hover.Card!).Model.View).IsEqualTo(CardView.Compact);
             hover.Advance(2600);
-            Assert.Equal(CardView.Expanded, ((BzCreatureCard)hover.Card!).Model.View);
+            await Assert.That(((BzCreatureCard)hover.Card!).Model.View).IsEqualTo(CardView.Expanded);
             Dispatcher.UIThread.RunJobs();
             var frame = window.CaptureRenderedFrame();
-            Assert.NotNull(frame);
+            await Assert.That(frame).IsNotNull();
             var dir = Path.Combine(AppContext.BaseDirectory, "renders");
             Directory.CreateDirectory(dir);
             frame!.Save(Path.Combine(dir, "live-creature-card.png"), PngBitmapEncoderOptions.Default);
@@ -95,45 +96,45 @@ public class LiveCardsTests
             // the pin keeps the card: expanded, in place, and the pointer leaving the area no longer takes it
             var at = (global::Avalonia.Controls.Canvas.GetLeft(hover.Card!), global::Avalonia.Controls.Canvas.GetTop(hover.Card!));
             hover.Pin();
-            Assert.Null(hover.Card);
-            var pinned = Assert.IsType<BzCreatureCard>(Assert.Single(hover.Pinned).Value);
-            Assert.True(pinned.Model.Pinned);
-            Assert.Equal(CardView.Expanded, pinned.Model.View);
-            Assert.Equal(at, (global::Avalonia.Controls.Canvas.GetLeft(pinned), global::Avalonia.Controls.Canvas.GetTop(pinned)));
+            await Assert.That(hover.Card).IsNull();
+            var pinned = await Assert.That((hover.Pinned).Single().Value).IsTypeOf<BzCreatureCard>();
+            await Assert.That(pinned.Model.Pinned).IsTrue();
+            await Assert.That(pinned.Model.View).IsEqualTo(CardView.Expanded);
+            await Assert.That((global::Avalonia.Controls.Canvas.GetLeft(pinned), global::Avalonia.Controls.Canvas.GetTop(pinned))).IsEqualTo(at);
             hover.Set(monster.Id, grid, area);
             hover.Advance(3000);
-            Assert.Null(hover.Card);                                                            // the pinned card is the one on screen
+            await Assert.That(hover.Card).IsNull();                                                            // the pinned card is the one on screen
             hover.Clear();
-            Assert.Single(hover.Pinned);
+            await Assert.That(hover.Pinned).HasSingleItem();
             hover.Unpin(monster.Id);
-            Assert.Empty(hover.Pinned);
+            await Assert.That(hover.Pinned).IsEmpty();
         }
         finally { window.Close(); await client.DisposeAsync(); await app.StopAsync(); await app.DisposeAsync(); }
     }
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task A_power_slot_has_a_card_with_attack_damage_and_range()
     {
         var (app, client, p, view, window) = await Open();
         try
         {
             var slots = p.BuildScreen().TurnBar.Powers;
-            Assert.NotEmpty(slots);
-            Assert.All(slots, s => Assert.True(s.UseCard));
+            await Assert.That(slots).IsNotEmpty();
+            foreach (var s in slots) await Assert.That(s.UseCard).IsTrue();
             var card = p.PowerCard(1, CardView.Expanded, 1)!;
-            Assert.NotEmpty(card.Name);
-            Assert.Contains(card.Stats, s => s.Label == "Attack");
-            Assert.Contains(card.Chips, c => c.Text.StartsWith("vs "));
-            Assert.Null(p.PowerCard(slots.Count + 1, CardView.Compact, 0));                      // no such slot
+            await Assert.That(card.Name).IsNotEmpty();
+            await Assert.That(card.Stats.Any(s => s.Label == "Attack")).IsTrue();
+            await Assert.That(card.Chips.Any(c => c.Text.StartsWith("vs "))).IsTrue();
+            await Assert.That(p.PowerCard(slots.Count + 1, CardView.Compact, 0)).IsNull();                      // no such slot
 
             var hover = new CardHover((slot, v, wait, pin) => p.PowerCard(slot, v, wait) is { } m ? new BzPowerCard(m with { Pinned = pin }) : null);
             window.UpdateLayout();
             var button = view.Screen!.TurnBar;
             hover.Set(1, button, new global::Avalonia.Rect(0, 0, 58, 58));
             hover.Advance(200);
-            Assert.IsType<BzPowerCard>(hover.Card);
+            await Assert.That(hover.Card).IsTypeOf<BzPowerCard>();
             hover.Advance(2600);
-            Assert.Equal(CardView.Expanded, ((BzPowerCard)hover.Card!).Model.View);
+            await Assert.That(((BzPowerCard)hover.Card!).Model.View).IsEqualTo(CardView.Expanded);
             Dispatcher.UIThread.RunJobs();
             var frame = window.CaptureRenderedFrame();
             var dir = Path.Combine(AppContext.BaseDirectory, "renders");

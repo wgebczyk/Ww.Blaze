@@ -66,8 +66,8 @@ public sealed class BzLevelUpScreen : UserControl
             bool now = st.State == "now";
             var medal = new Grid
             {
-                Width = 44, Height = 44, HorizontalAlignment = HorizontalAlignment.Center, Opacity = st.State == "later" ? 0.7 : 1,
-                Children = { new BzMedallion { Diameter = 44, IconBrush = CardUi.Res(now ? "GiltInk" : "Ink") }, CardUi.Text(st.Level.ToString(), 20, 24, CardUi.Res(now ? "GiltInk" : "Ink"), FontWeight.Bold, title: true).WithCentered() },
+                Width = 44, Height = 44, HorizontalAlignment = HorizontalAlignment.Center,   // opaque: the line behind the path must not show through
+                Children = { new BzMedallion { Diameter = 44, IconBrush = CardUi.Res(now ? "GiltInk" : "Ink") }, CardUi.Text(st.Level.ToString(), 20, 24, CardUi.Res(now ? "GiltInk" : st.State == "later" ? "InkSoft" : "Ink"), FontWeight.Bold, title: true).WithCentered() },
             };
             track.Children.Add(CardUi.Place(new StackPanel { Spacing = 4, Margin = new Thickness(4, 0), Children = { medal, CardUi.Text(st.Text, 12, 15, null, now ? FontWeight.Bold : FontWeight.Normal, wrap: true).WithCentered() } }, i));
         }

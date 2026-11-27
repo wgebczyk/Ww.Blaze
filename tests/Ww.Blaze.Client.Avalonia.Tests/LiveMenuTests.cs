@@ -1,6 +1,7 @@
+using TUnit.Core.Executors;
+using System.IO;
 using Avalonia.Headless;
 using Avalonia.Controls;
-using Avalonia.Headless.XUnit;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Microsoft.AspNetCore.Builder;
@@ -11,7 +12,7 @@ using Ww.Blaze.Client.Avalonia.Controls;
 using Ww.Blaze.Client.Avalonia.Live;
 using Ww.Blaze.Client.Core;
 using Ww.Blaze.Server;
-using Xunit;
+using System.Threading.Tasks;
 
 namespace Ww.Blaze.Client.Avalonia.Tests;
 
@@ -68,31 +69,31 @@ public class LiveMenuTests
         return game;
     }
 
-    private static void Save(Window window, string name)
+    private static async Task Save(Window window, string name)
     {
         var frame = window.CaptureRenderedFrame();
-        Assert.NotNull(frame);
+        await Assert.That(frame).IsNotNull();
         var dir = Path.Combine(AppContext.BaseDirectory, "renders");
         Directory.CreateDirectory(dir);
         frame!.Save(Path.Combine(dir, name), PngBitmapEncoderOptions.Default);
     }
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task A_player_without_a_world_sees_New_game_as_the_one_primary_and_no_Continue()
     {
         await using var server = await Start();
         await using var g = await Open(server);
 
-        Assert.True(g.View.MenuOpen);
+        await Assert.That(g.View.MenuOpen).IsTrue();
         var m = g.View.MenuView.Screen!;
-        Assert.Null(m.Continue);
-        Assert.Equal(ButtonKind.Primary, m.NewGame.Kind);
-        Assert.False(m.Options.IsEnabled);                          // not designed yet (M5.8)
-        Assert.True(g.View.Menu.BuildModel() is { HasWorld: false, Connection: "Connected" });
-        Save(g.Window, "live-menu-new.png");
+        await Assert.That(m.Continue).IsNull();
+        await Assert.That(m.NewGame.Kind).IsEqualTo(ButtonKind.Primary);
+        await Assert.That(m.Options.IsEnabled).IsFalse();                          // not designed yet (M5.8)
+        await Assert.That(g.View.Menu.BuildModel() is { HasWorld: false, Connection: "Connected" }).IsTrue();
+        await Save(g.Window, "live-menu-new.png");
     }
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task Continue_opens_the_world_where_the_server_has_it_and_the_Menu_button_comes_back()
     {
         await using var server = await Start();
@@ -100,30 +101,30 @@ public class LiveMenuTests
         await using (var first = await Open(server, campaign: true)) token = first.Client.Token!;
         await using var g = await Open(server, token);
 
-        Assert.True(g.View.MenuOpen);
+        await Assert.That(g.View.MenuOpen).IsTrue();
         var m = g.View.MenuView.Screen!;
-        Assert.NotNull(m.Continue);
-        Assert.Equal(ButtonKind.Primary, m.Continue!.Kind);
-        Assert.Equal(ButtonKind.Secondary, m.NewGame.Kind);
+        await Assert.That(m.Continue).IsNotNull();
+        await Assert.That(m.Continue!.Kind).IsEqualTo(ButtonKind.Primary);
+        await Assert.That(m.NewGame.Kind).IsEqualTo(ButtonKind.Secondary);
         var model = g.View.Menu.BuildModel();
-        Assert.Equal("Mossgrave Barrows, level 5 of 5", model.Title);
-        Assert.Equal("1", model.Wounds);
-        Assert.Equal("700", model.Loot);
-        Assert.Equal("40", model.Essence);
-        Save(g.Window, "live-menu.png");
+        await Assert.That(model.Title).IsEqualTo("Mossgrave Barrows, level 5 of 5");
+        await Assert.That(model.Wounds).IsEqualTo("1");
+        await Assert.That(model.Loot).IsEqualTo("700");
+        await Assert.That(model.Essence).IsEqualTo("40");
+        await Save(g.Window, "live-menu.png");
 
         g.View.Menu.ContinueClicked();
         await g.SettleAsync();
-        Assert.False(g.View.MenuOpen);
-        Assert.Equal(ClientScreen.World, g.View.Current);
+        await Assert.That(g.View.MenuOpen).IsFalse();
+        await Assert.That(g.View.Current).IsEqualTo(ClientScreen.World);
 
         await g.View.ShowMenuAsync();                               // the top bar's Menu button
         await g.SettleAsync();
-        Assert.True(g.View.MenuOpen);
-        Assert.Equal("Main menu", g.View.Menu.BuildTopBar().Breadcrumb);
+        await Assert.That(g.View.MenuOpen).IsTrue();
+        await Assert.That(g.View.Menu.BuildTopBar().Breadcrumb).IsEqualTo("Main menu");
     }
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task New_game_asks_first_and_replaces_the_world_only_when_confirmed()
     {
         await using var server = await Start();
@@ -133,27 +134,27 @@ public class LiveMenuTests
 
         g.View.Menu.NewGameClicked();
         await g.SettleAsync();
-        Assert.True(g.View.Menu.ConfirmingNew);
+        await Assert.That(g.View.Menu.ConfirmingNew).IsTrue();
         var dialog = g.View.MenuView.Screen!;
-        Assert.NotNull(dialog.ReplaceWorld);
-        Save(g.Window, "live-menu-confirm.png");
+        await Assert.That(dialog.ReplaceWorld).IsNotNull();
+        await Save(g.Window, "live-menu-confirm.png");
 
         g.View.Menu.NewGameCancelled();                             // keep it
         await g.SettleAsync();
-        Assert.True(g.View.Menu.Summary!.HasWorld);
-        Assert.NotNull(g.View.MenuView.Screen!.Continue);
+        await Assert.That(g.View.Menu.Summary!.HasWorld).IsTrue();
+        await Assert.That(g.View.MenuView.Screen!.Continue).IsNotNull();
 
         g.View.Menu.NewGameClicked();
         g.View.Menu.NewGameConfirmed();
         await g.SettleAsync();
-        Assert.False(g.View.Menu.ConfirmingNew);
-        Assert.False(g.View.Menu.Summary!.HasWorld);
-        Assert.True(g.View.CreateOpen);                             // a new world starts with its first hero (M5.2)
-        Assert.Equal(ClientScreen.None, g.Client.Screen);
-        Assert.Null(g.Client.World);
+        await Assert.That(g.View.Menu.ConfirmingNew).IsFalse();
+        await Assert.That(g.View.Menu.Summary!.HasWorld).IsFalse();
+        await Assert.That(g.View.CreateOpen).IsTrue();                             // a new world starts with its first hero (M5.2)
+        await Assert.That(g.Client.Screen).IsEqualTo(ClientScreen.None);
+        await Assert.That(g.Client.World).IsNull();
     }
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task A_device_that_was_taken_over_says_so_and_Continue_takes_the_world_back()
     {
         await using var server = await Start();
@@ -161,18 +162,18 @@ public class LiveMenuTests
         await using var two = await Open(server, one.Client.Token);   // the same world on another device: the first socket is closed
         await one.SettleAsync();
 
-        Assert.False(one.Client.Connected);
+        await Assert.That(one.Client.Connected).IsFalse();
         var model = one.View.Menu.BuildModel();
-        Assert.Equal("Open on another device", model.Connection);
-        Assert.False(model.Good);
-        Assert.True(one.View.MenuOpen);                             // the closed device goes to its menu
+        await Assert.That(model.Connection).IsEqualTo("Open on another device");
+        await Assert.That(model.Good).IsFalse();
+        await Assert.That(one.View.MenuOpen).IsTrue();                             // the closed device goes to its menu
 
         one.View.Menu.ContinueClicked();
         await one.SettleAsync();
-        Assert.True(one.Client.Connected);
-        Assert.False(one.View.MenuOpen);
-        Assert.Equal(ClientScreen.World, one.View.Current);
+        await Assert.That(one.Client.Connected).IsTrue();
+        await Assert.That(one.View.MenuOpen).IsFalse();
+        await Assert.That(one.View.Current).IsEqualTo(ClientScreen.World);
         await two.SettleAsync();
-        Assert.False(two.Client.Connected);                          // and now the other one is closed
+        await Assert.That(two.Client.Connected).IsFalse();                          // and now the other one is closed
     }
 }

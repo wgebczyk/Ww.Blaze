@@ -1,43 +1,44 @@
+using TUnit.Core.Executors;
+using System.IO;
 using Avalonia.Media.Imaging;
 using Avalonia.Headless;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Ww.Blaze.Client.Avalonia.Gallery;
-using Xunit;
+using System.Threading.Tasks;
 
 namespace Ww.Blaze.Client.Avalonia.Tests;
 
 public class ThemeTests
 {
-    [AvaloniaFact]
-    public void All_colour_tokens_resolve()
+    [Test, TestExecutor<AvaloniaTestExecutor>]
+    public async Task All_colour_tokens_resolve()
     {
         foreach (var name in TypePage.ColourNames)
-            Assert.IsAssignableFrom<IBrush>(Application.Current!.FindResource($"Bz{name}Brush"));
+            await Assert.That(Application.Current!.FindResource($"Bz{name}Brush")).IsAssignableTo<IBrush>();
         var ember = (SolidColorBrush)Application.Current!.FindResource("BzEmberBrush")!;
-        Assert.Equal(Color.Parse("#a8801f"), ember.Color);
+        await Assert.That(ember.Color).IsEqualTo(Color.Parse("#a8801f"));
     }
 
-    [AvaloniaFact]
-    public void Embedded_fonts_resolve_to_alegreya()
+    [Test, TestExecutor<AvaloniaTestExecutor>]
+    public async Task Embedded_fonts_resolve_to_alegreya()
     {
         var title = (FontFamily)Application.Current!.FindResource("BzTitleFont")!;
         var body = (FontFamily)Application.Current!.FindResource("BzBodyFont")!;
-        Assert.True(FontManager.Current.TryGetGlyphTypeface(new Typeface(title, FontStyle.Normal, FontWeight.Bold), out var t));
-        Assert.Contains("Alegreya SC", t!.FamilyName);
-        Assert.True(FontManager.Current.TryGetGlyphTypeface(new Typeface(body, FontStyle.Italic, FontWeight.Normal), out var b));
-        Assert.Contains("Alegreya", b!.FamilyName);
+        await Assert.That(FontManager.Current.TryGetGlyphTypeface(new Typeface(title, FontStyle.Normal, FontWeight.Bold), out var t)).IsTrue();
+        await Assert.That(t!.FamilyName).Contains("Alegreya SC");
+        await Assert.That(FontManager.Current.TryGetGlyphTypeface(new Typeface(body, FontStyle.Italic, FontWeight.Normal), out var b)).IsTrue();
+        await Assert.That(b!.FamilyName).Contains("Alegreya");
     }
 
-    [AvaloniaFact]
-    public void Type_page_renders_to_png()
+    [Test, TestExecutor<AvaloniaTestExecutor>]
+    public async Task Type_page_renders_to_png()
     {
         var window = new Window { Width = 900, Height = 700, Content = new TypePage() };
         window.Show();
         var frame = window.CaptureRenderedFrame();
-        Assert.NotNull(frame);
+        await Assert.That(frame).IsNotNull();
         var dir = Path.Combine(AppContext.BaseDirectory, "renders");
         Directory.CreateDirectory(dir);
         frame!.Save(Path.Combine(dir, "type-page.png"), PngBitmapEncoderOptions.Default);

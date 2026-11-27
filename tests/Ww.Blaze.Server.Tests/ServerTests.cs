@@ -1,4 +1,3 @@
-using Xunit;
 using System.Net.Http.Json;
 using System.Net.WebSockets;
 using System.Text;
@@ -9,6 +8,7 @@ using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.DependencyInjection;
 using Ww.Blaze.Protocol;
 using Ww.Blaze.Server;
+using System.Threading.Tasks;
 
 namespace Ww.Blaze.Server.Tests;
 
@@ -80,8 +80,8 @@ public sealed class ServerTests
         public async Task<T> Expect<T>() where T : ServerMessage
         {
             var m = await Next();
-            Assert.NotNull(m);
-            return Assert.IsType<T>(m);
+            await Assert.That(m).IsNotNull();
+            return await Assert.That(m).IsTypeOf<T>();
         }
 
         /// <summary>Reads until a message of the type shows up (events and replies in between are skipped).</summary>
@@ -89,10 +89,10 @@ public sealed class ServerTests
         {
             for (int i = 0; i < limit; i++)
             {
-                var m = await Next() ?? throw new Xunit.Sdk.XunitException("The socket closed while waiting for " + typeof(T).Name);
+                var m = await Next() ?? throw new InvalidOperationException("The socket closed while waiting for " + typeof(T).Name);
                 if (m is T t && (where is null || where(t))) return t;
             }
-            throw new Xunit.Sdk.XunitException("Not seen: " + typeof(T).Name);
+            throw new InvalidOperationException("Not seen: " + typeof(T).Name);
         }
 
         /// <summary>Walks on from the map, through any corridors (a room not seen yet may be one: the server does not say), into the first fight; the fight and the last map before it.</summary>
@@ -102,15 +102,15 @@ public sealed class ServerTests
             {
                 var room = map.Map.Rooms.First(r => r.CanEnter && r.Kind != "boss" && r.Visibility == "seen");
                 await Send(q => new MoveToRoomCmd(q, room.Id));
-                Assert.True((await Until<CommandResult>()).Ok);
+                await Assert.That((await Until<CommandResult>()).Ok).IsTrue();
                 while (true)
                 {
-                    var next = await Next() ?? throw new Xunit.Sdk.XunitException("The socket closed on the way to a fight");
+                    var next = await Next() ?? throw new InvalidOperationException("The socket closed on the way to a fight");
                     if (next is CombatSnapshot fight) return (fight, map);
                     if (next is DungeonSnapshot d) { map = d; break; }
                 }
             }
-            throw new Xunit.Sdk.XunitException("No fight found on the way");
+            throw new InvalidOperationException("No fight found on the way");
         }
 
         public async ValueTask DisposeAsync()
@@ -120,20 +120,20 @@ public sealed class ServerTests
         }
     }
 
-    [Fact]
+    [Test]
     public async Task Health_and_register_work_and_every_token_is_new()
     {
         await using var s = await Start();
-        var health = await s.Client.GetFromJsonAsync<JsonElement>(new Uri(s.Http, "/health"), TestContext.Current.CancellationToken);
-        Assert.Equal("ok", health.GetProperty("status").GetString());
+        var health = await s.Client.GetFromJsonAsync<JsonElement>(new Uri(s.Http, "/health"), TestContext.Current!.Execution.CancellationToken);
+        await Assert.That(health.GetProperty("status").GetString()).IsEqualTo("ok");
         string a = await s.RegisterAsync(), b = await s.RegisterAsync();
-        Assert.NotEqual(a, b);
-        Assert.True(a.Length >= 40);
-        var catalog = ProtocolJson.ReadCatalog(await s.Client.GetStringAsync(new Uri(s.Http, "/catalog"), TestContext.Current.CancellationToken));
-        Assert.Equal(CatalogBuilder.Build().Version, catalog.Version);
+        await Assert.That(b).IsNotEqualTo(a);
+        await Assert.That(a.Length >= 40).IsTrue();
+        var catalog = ProtocolJson.ReadCatalog(await s.Client.GetStringAsync(new Uri(s.Http, "/catalog"), TestContext.Current!.Execution.CancellationToken));
+        await Assert.That(catalog.Version).IsEqualTo(CatalogBuilder.Build().Version);
     }
 
-    [Fact]
+    [Test]
     public async Task A_player_registers_connects_starts_a_sandbox_fight_and_gets_a_snapshot()
     {
         await using var s = await Start();
@@ -142,31 +142,31 @@ public sealed class ServerTests
         long helloSeq = await c.Hello(token);
 
         var welcome = await c.Expect<Welcome>();
-        Assert.Equal(helloSeq, welcome.ReplyTo);
-        Assert.Equal(1, welcome.Seq);
-        Assert.Equal("menu", welcome.Mode);
-        Assert.Equal(CatalogBuilder.Build().Version, welcome.ContentVersion);
+        await Assert.That(welcome.ReplyTo).IsEqualTo(helloSeq);
+        await Assert.That(welcome.Seq).IsEqualTo(1);
+        await Assert.That(welcome.Mode).IsEqualTo("menu");
+        await Assert.That(welcome.ContentVersion).IsEqualTo(CatalogBuilder.Build().Version);
 
         long start = await c.Send(q => new StartSandboxEncounter(q, 5, "default", 42, "north"));
         var snap = await c.Expect<CombatSnapshot>();
-        Assert.Equal(start, snap.ReplyTo);
-        Assert.Equal(2, snap.Seq);
-        Assert.Equal("north", snap.Entry);
-        Assert.Equal(16, snap.Map.Size);
-        Assert.Equal(4 + Sandbox.Foes, snap.Units.Count);
-        Assert.NotNull(snap.Actor ?? (snap.Pending is null ? null : snap.Pending.Reactor));
+        await Assert.That(snap.ReplyTo).IsEqualTo(start);
+        await Assert.That(snap.Seq).IsEqualTo(2);
+        await Assert.That(snap.Entry).IsEqualTo("north");
+        await Assert.That(snap.Map.Size).IsEqualTo(16);
+        await Assert.That(snap.Units.Count).IsEqualTo(4 + Sandbox.Foes);
+        await Assert.That(snap.Actor ?? (snap.Pending is null ? null : snap.Pending.Reactor)).IsNotNull();
 
         // a query is answered from the fight
         if (snap.Actor is not null)
         {
             long q = await c.Send(x => new LegalActionsQuery(x));
             var legal = await c.Expect<LegalActionsReply>();
-            Assert.Equal(q, legal.ReplyTo);
-            Assert.Equal(snap.Actor, legal.Actor);
+            await Assert.That(legal.ReplyTo).IsEqualTo(q);
+            await Assert.That(legal.Actor).IsEqualTo(snap.Actor);
         }
     }
 
-    [Fact]
+    [Test]
     public async Task A_bad_token_a_missing_hello_and_a_wrong_protocol_are_turned_away()
     {
         await using var s = await Start();
@@ -175,30 +175,30 @@ public sealed class ServerTests
         {
             await c.Hello("not-a-token");
             var r = await c.Expect<Refused>();
-            Assert.Equal("BadToken", r.Reason);
-            Assert.Null(await c.Next());
+            await Assert.That(r.Reason).IsEqualTo("BadToken");
+            await Assert.That(await c.Next()).IsNull();
         }
         await using (var c = await Client.Open(s))
         {
             await c.Send(q => new LegalActionsQuery(q));
-            Assert.Equal("HelloExpected", (await c.Expect<Refused>()).Reason);
-            Assert.Null(await c.Next());
+            await Assert.That((await c.Expect<Refused>()).Reason).IsEqualTo("HelloExpected");
+            await Assert.That(await c.Next()).IsNull();
         }
         await using (var c = await Client.Open(s))
         {
             string token = await s.RegisterAsync();
             await c.Send(q => new Hello(q, token, null, 999));
-            Assert.Equal("ProtocolVersion", (await c.Expect<Refused>()).Reason);
-            Assert.Null(await c.Next());
+            await Assert.That((await c.Expect<Refused>()).Reason).IsEqualTo("ProtocolVersion");
+            await Assert.That(await c.Next()).IsNull();
         }
         await using (var c = await Client.Open(s))       // says nothing at all
         {
-            Assert.Equal("HelloTimeout", (await c.Expect<Refused>()).Reason);
-            Assert.Null(await c.Next());
+            await Assert.That((await c.Expect<Refused>()).Reason).IsEqualTo("HelloTimeout");
+            await Assert.That(await c.Next()).IsNull();
         }
     }
 
-    [Fact]
+    [Test]
     public async Task Sandbox_commands_exist_only_in_development_and_bad_input_is_refused()
     {
         await using (var prod = await Start(development: false))
@@ -207,29 +207,29 @@ public sealed class ServerTests
             await c.Hello(await prod.RegisterAsync());
             await c.Expect<Welcome>();
             await c.Send(q => new StartSandboxEncounter(q, 5, "default", 1));
-            Assert.Equal("NotAvailable", (await c.Expect<Refused>()).Reason);
+            await Assert.That((await c.Expect<Refused>()).Reason).IsEqualTo("NotAvailable");
         }
         await using var dev = await Start();
         await using var d = await Client.Open(dev);
         await d.Hello(await dev.RegisterAsync());
         await d.Expect<Welcome>();
         await d.Send(q => new StartSandboxEncounter(q, 0, "default", 1));
-        Assert.Equal("BadLevel", (await d.Expect<Refused>()).Reason);
+        await Assert.That((await d.Expect<Refused>()).Reason).IsEqualTo("BadLevel");
         await d.Send(q => new StartSandboxEncounter(q, 5, "nobody", 1));
-        Assert.Equal("UnknownPreset", (await d.Expect<Refused>()).Reason);
+        await Assert.That((await d.Expect<Refused>()).Reason).IsEqualTo("UnknownPreset");
         await d.Send(q => new StartSandboxEncounter(q, 5, "default", 1, "up"));
-        Assert.Equal("BadEntry", (await d.Expect<Refused>()).Reason);
+        await Assert.That((await d.Expect<Refused>()).Reason).IsEqualTo("BadEntry");
         await d.Send(q => new LegalActionsQuery(q));
-        Assert.Equal("NoFight", (await d.Expect<Refused>()).Reason);
+        await Assert.That((await d.Expect<Refused>()).Reason).IsEqualTo("NoFight");
         await d.Send(q => new Hello(q, "x"));
-        Assert.Equal("AlreadyHello", (await d.Expect<Refused>()).Reason);
+        await Assert.That((await d.Expect<Refused>()).Reason).IsEqualTo("AlreadyHello");
         await d.SendRaw("{ not json");
-        Assert.Equal("BadMessage", (await d.Expect<Refused>()).Reason);
+        await Assert.That((await d.Expect<Refused>()).Reason).IsEqualTo("BadMessage");
         await d.Send(q => new EndTurnCmd(q));                                  // the connection is still fine
-        Assert.Equal("NoFight", (await d.Expect<Refused>()).Reason);
+        await Assert.That((await d.Expect<Refused>()).Reason).IsEqualTo("NoFight");
     }
 
-    [Fact]
+    [Test]
     public async Task A_whole_fight_is_played_over_the_socket_with_sequence_numbers_that_never_skip()
     {
         await using var s = await Start(reactionSeconds: 0.2);
@@ -241,25 +241,25 @@ public sealed class ServerTests
         long last = 1;
         FightEndedEvent? ended = null;
         var snap = await c.Expect<CombatSnapshot>();
-        Assert.Equal(last + 1, snap.Seq); last = snap.Seq;
+        await Assert.That(snap.Seq).IsEqualTo(last + 1); last = snap.Seq;
         bool myTurn = snap.Actor is not null && snap.Pending is null;
 
         for (int i = 0; i < 4000 && ended is null; i++)
         {
             if (myTurn) { await c.Send(q => new EndTurnCmd(q)); myTurn = false; }
-            var m = await c.Next() ?? throw new Xunit.Sdk.XunitException("closed");
-            Assert.Equal(last + 1, m.Seq); last = m.Seq;
+            var m = await c.Next() ?? throw new InvalidOperationException("closed");
+            await Assert.That(m.Seq).IsEqualTo(last + 1); last = m.Seq;
             switch (m)
             {
-                case CommandResult r: Assert.True(r.Ok, r.Refusal); break;
+                case CommandResult r: await Assert.That(r.Ok).IsTrue(); break;
                 case TurnStartedEvent t when snap.Units[t.Unit].IsHero: myTurn = true; break;
                 case FightEndedEvent f: ended = f; break;
             }
         }
-        Assert.NotNull(ended);
+        await Assert.That(ended).IsNotNull();
     }
 
-    [Fact]
+    [Test]
     public async Task A_reaction_prompt_that_is_not_answered_times_out_to_decline()
     {
         await using var s = await Start(reactionSeconds: 0.3);
@@ -279,7 +279,7 @@ public sealed class ServerTests
             while (prompt is null && guard++ < 500)
             {
                 if (myTurn) { await c.Send(q => new EndTurnCmd(q)); myTurn = false; }
-                var m = await c.Next() ?? throw new Xunit.Sdk.XunitException("closed");
+                var m = await c.Next() ?? throw new InvalidOperationException("closed");
                 if (m is TurnStartedEvent t && snap.Units[t.Unit].IsHero) myTurn = true;
                 if (m is ReactionOfferedEvent o) prompt = o.Prompt;
                 if (m is FightEndedEvent) break;
@@ -287,14 +287,14 @@ public sealed class ServerTests
             if (prompt is null) continue;
 
             var answered = await c.Until<ReactionAnsweredEvent>();
-            Assert.False(answered.Taken);
-            Assert.Equal(prompt.Reactor, answered.Reactor);
+            await Assert.That(answered.Taken).IsFalse();
+            await Assert.That(answered.Reactor).IsEqualTo(prompt.Reactor);
             return;
         }
         Assert.Fail("No seed produced a reaction prompt.");
     }
 
-    [Fact]
+    [Test]
     public async Task A_second_connection_takes_over_and_finds_the_fight_where_it_was()
     {
         await using var s = await Start();
@@ -309,26 +309,26 @@ public sealed class ServerTests
         await using var second = await Client.Open(s);
         long hello = await second.Hello(token);
         var welcome = await second.Expect<Welcome>();
-        Assert.Equal(hello, welcome.ReplyTo);
-        Assert.Equal("combat", welcome.Mode);
-        Assert.Equal(1, welcome.Seq);                       // the sequence starts again with the connection
+        await Assert.That(welcome.ReplyTo).IsEqualTo(hello);
+        await Assert.That(welcome.Mode).IsEqualTo("combat");
+        await Assert.That(welcome.Seq).IsEqualTo(1);                       // the sequence starts again with the connection
         var after = await second.Expect<CombatSnapshot>();
-        Assert.Equal(before.Round, after.Round);
-        Assert.Equal(before.Units.Select(u => u.Pos), after.Units.Select(u => u.Pos));
-        Assert.Equal(before.Map.Rows, after.Map.Rows);
+        await Assert.That(after.Round).IsEqualTo(before.Round);
+        await Assert.That(after.Units.Select(u => u.Pos)).IsEquivalentTo(before.Units.Select(u => u.Pos), CollectionOrdering.Matching);
+        await Assert.That(after.Map.Rows).IsEquivalentTo(before.Map.Rows, CollectionOrdering.Matching);
 
         // the old socket is closed; the new one works
-        Assert.Null(await first.Next());
+        await Assert.That(await first.Next()).IsNull();
         await second.Send(q => new AuraZonesQuery(q));
         await second.Expect<AuraZonesReply>();
 
         // another player is not affected
         await using var other = await Client.Open(s);
         await other.Hello(await s.RegisterAsync());
-        Assert.Equal("menu", (await other.Expect<Welcome>()).Mode);
+        await Assert.That((await other.Expect<Welcome>()).Mode).IsEqualTo("menu");
     }
 
-    [Fact]
+    [Test]
     public async Task A_fight_survives_a_dropped_connection()
     {
         await using var s = await Start();
@@ -343,9 +343,9 @@ public sealed class ServerTests
         }
         await using var again = await Client.Open(s);
         await again.Hello(token);
-        Assert.Equal("combat", (await again.Expect<Welcome>()).Mode);
+        await Assert.That((await again.Expect<Welcome>()).Mode).IsEqualTo("combat");
         var after = await again.Expect<CombatSnapshot>();
-        Assert.Equal(before.Units.Count, after.Units.Count);
-        Assert.Equal(before.Actor, after.Actor);
+        await Assert.That(after.Units.Count).IsEqualTo(before.Units.Count);
+        await Assert.That(after.Actor).IsEqualTo(before.Actor);
     }
 }

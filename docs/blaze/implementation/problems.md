@@ -179,9 +179,9 @@ Text, names, counts and prices on the canvas are for layout review only. Builder
 string table or tests (the throwaway M1 mock view models may show them for side-by-side comparison). Rules come from `docs/blaze` and the simulator.
 
 **P1 solved (M1.1, 2026-11-20).** Avalonia **12.1.5** (`Avalonia`, `Avalonia.Desktop`, `Avalonia.Themes.Simple`) runs on `net11.0`;
-tests use `Avalonia.Headless.XUnit` 12.1.5 + `Avalonia.Skia` on xunit.v3 3.2.2 (PNG rendering works: `window.CaptureRenderedFrame()` with Skia and
+tests use `Avalonia.Headless` + `Avalonia.Skia` on TUnit (since 2026-11-27; UI tests carry `[TestExecutor<AvaloniaTestExecutor>]`, which runs them on the headless UI thread; PNG rendering works: `window.CaptureRenderedFrame()` with Skia and
 `UseHeadlessDrawing = false`, checked in M1.3; renders go to `bin/.../renders/`). `Directory.Build.props` holds the shared target framework and nullable settings. Solution file:
-`Ww.Blaze.slnx`.
+`Ww.Blaze.slnx`. Package versions live in `Directory.Packages.props` (central package management); `global.json` selects the Microsoft Testing Platform runner, so `dotnet test` runs every test project, and every test in it, in parallel.
 
 **M1.4 note (2026-11-20).** `BzFrame` is checked by pixel tests (line, gap, filet, scooped corner, state colours, flat locked fill) and a
 rendered gallery (`FramesPage`, `renders/frames-page.png`), but not yet side by side with the `DSFrames` board, because the browser

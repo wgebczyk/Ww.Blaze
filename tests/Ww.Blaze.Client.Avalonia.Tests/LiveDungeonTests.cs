@@ -1,8 +1,9 @@
+using TUnit.Core.Executors;
+using System.IO;
 using Avalonia.Media.Imaging;
 using global::Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
-using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -17,7 +18,7 @@ using Ww.Blaze.Client.Core;
 using Ww.Blaze.Protocol;
 using Ww.Blaze.Rules;
 using Ww.Blaze.Server;
-using Xunit;
+using System.Threading.Tasks;
 
 namespace Ww.Blaze.Client.Avalonia.Tests;
 
@@ -76,45 +77,45 @@ public class LiveDungeonTests
         return game;
     }
 
-    private static void Save(Window window, string name)
+    private static async Task Save(Window window, string name)
     {
         var frame = window.CaptureRenderedFrame();
-        Assert.NotNull(frame);
+        await Assert.That(frame).IsNotNull();
         var dir = Path.Combine(AppContext.BaseDirectory, "renders");
         Directory.CreateDirectory(dir);
         frame!.Save(Path.Combine(dir, name), PngBitmapEncoderOptions.Default);
     }
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task A_level_opens_on_the_dungeon_screen_with_the_start_room_and_its_neighbours()
     {
         await using var server = await Start();
         await using var g = await Open(server);
 
-        Assert.Equal(ClientScreen.Dungeon, g.View.Current);
+        await Assert.That(g.View.Current).IsEqualTo(ClientScreen.Dungeon);
         var m = g.Dungeon.BuildScreen();
         var rooms = m.Map.Map.Rooms;
-        Assert.Single(rooms, r => r.Visibility == RoomVisibility.Visited && r.HasParty && r.Kind == Ww.Blaze.Client.Avalonia.Models.RoomKind.Start);
-        Assert.True(rooms.Count(r => r.Visibility == RoomVisibility.Seen) >= 1);
-        Assert.All(rooms.Where(r => r.Visibility == RoomVisibility.Seen), r => Assert.True(r.CanEnter));
-        Assert.True(m.Map.Map.FogOn);
-        Assert.Equal(m.Surges.Max, m.Surges.Left);
-        Assert.Equal(0, m.BossDoor.Cleared);
-        Assert.Equal(6, m.BossDoor.Needed);
+        await Assert.That(rooms.Where(r => r.Visibility == RoomVisibility.Visited && r.HasParty && r.Kind == Ww.Blaze.Client.Avalonia.Models.RoomKind.Start)).HasSingleItem();
+        await Assert.That(rooms.Count(r => r.Visibility == RoomVisibility.Seen) >= 1).IsTrue();
+        foreach (var r in rooms.Where(r => r.Visibility == RoomVisibility.Seen)) await Assert.That(r.CanEnter).IsTrue();
+        await Assert.That(m.Map.Map.FogOn).IsTrue();
+        await Assert.That(m.Surges.Left).IsEqualTo(m.Surges.Max);
+        await Assert.That(m.BossDoor.Cleared).IsEqualTo(0);
+        await Assert.That(m.BossDoor.Needed).IsEqualTo(6);
 
         var rail = g.Dungeon.BuildRail();
-        Assert.Equal(4, rail.Heroes.Count);
-        Assert.Equal("Surge pool", rail.Footer.Label);
-        Assert.Equal(m.Surges.Max.ToString(), rail.Footer.Value);
-        Assert.NotNull(g.Dungeon.BuildTopBar().LootLabel);
+        await Assert.That(rail.Heroes.Count).IsEqualTo(4);
+        await Assert.That(rail.Footer.Label).IsEqualTo("Surge pool");
+        await Assert.That(rail.Footer.Value).IsEqualTo(m.Surges.Max.ToString());
+        await Assert.That(g.Dungeon.BuildTopBar().LootLabel).IsNotNull();
 
         // the screen on the window is the Dungeon screen with the map control
-        Assert.NotNull(g.View.DungeonView.Screen);
-        Assert.Contains(g.View.DungeonView.Screen!.GetVisualDescendants(), v => v is BzDungeonMap);
-        Save(g.Window, "live-dungeon-start.png");
+        await Assert.That(g.View.DungeonView.Screen).IsNotNull();
+        await Assert.That(g.View.DungeonView.Screen!.GetVisualDescendants().Any(v => v is BzDungeonMap)).IsTrue();
+        await Save(g.Window, "live-dungeon-start.png");
     }
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task Clicking_a_room_starts_its_fight_and_the_fight_ends_back_on_the_map()
     {
         await using var server = await Start();
@@ -123,35 +124,35 @@ public class LiveDungeonTests
         var room = g.Dungeon.BuildScreen().Map.Map.Rooms.First(r => r.CanEnter);
         g.Dungeon.RoomClicked(room.Id);
         await g.SettleAsync();
-        Assert.Equal(ClientScreen.Combat, g.View.Current);
-        Assert.NotNull(g.View.CombatView.Screen);
-        Assert.Equal(4, g.Combat.BuildScreen().Grid.Units.Count(u => u.Side == UnitSide.Hero));
-        Assert.Contains("Fight", g.Combat.BuildTopBar().Breadcrumb);
-        Save(g.Window, "live-dungeon-fight.png");
+        await Assert.That(g.View.Current).IsEqualTo(ClientScreen.Combat);
+        await Assert.That(g.View.CombatView.Screen).IsNotNull();
+        await Assert.That(g.Combat.BuildScreen().Grid.Units.Count(u => u.Side == UnitSide.Hero)).IsEqualTo(4);
+        await Assert.That(g.Combat.BuildTopBar().Breadcrumb).Contains("Fight");
+        await Save(g.Window, "live-dungeon-fight.png");
 
         var result = await LiveCombatTests.PlayAsync(g.Combat, 4);
-        Assert.NotNull(result);
-        Assert.Equal("Continue", g.Combat.BuildScreen().Result!.ButtonText);
+        await Assert.That(result).IsNotNull();
+        await Assert.That(g.Combat.BuildScreen().Result!.ButtonText).IsEqualTo("Continue");
 
         g.Combat.NewFightClicked();      // the overlay's button: Continue
         await g.SettleAsync();
-        Assert.Equal(result!.Won ? ClientScreen.Dungeon : ClientScreen.Result, g.View.Current);
+        await Assert.That(g.View.Current).IsEqualTo(result!.Won ? ClientScreen.Dungeon : ClientScreen.Result);
         var m = g.Dungeon.BuildScreen();
         if (result.Won)
         {
-            Assert.Equal(1, m.BossDoor.Cleared);
-            Assert.True(m.Map.Map.Rooms.Single(r => r.Id == room.Id).Cleared);
-            Assert.True(g.Dungeon.BuildTopBar().Loot > 0);
-            Assert.Contains("free surge", m.Surges.Note);
-            Save(g.Window, "live-dungeon-after-fight.png");
+            await Assert.That(m.BossDoor.Cleared).IsEqualTo(1);
+            await Assert.That(m.Map.Map.Rooms.Single(r => r.Id == room.Id).Cleared).IsTrue();
+            await Assert.That(g.Dungeon.BuildTopBar().Loot > 0).IsTrue();
+            await Assert.That(m.Surges.Note).Contains("free surge");
+            await Save(g.Window, "live-dungeon-after-fight.png");
         }
         else
         {
-            Assert.Equal(ResultTone.Failed, g.Dungeon.BuildResult().Tone);
+            await Assert.That(g.Dungeon.BuildResult().Tone).IsEqualTo(ResultTone.Failed);
         }
     }
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task Walking_a_level_fights_its_rooms_spends_surges_and_ends_with_a_result()
     {
         await using var server = await Start();
@@ -166,7 +167,7 @@ public class LiveDungeonTests
             {
                 case ClientScreen.Combat:
                     var result = await LiveCombatTests.PlayAsync(g.Combat, 100 + step);
-                    Assert.NotNull(result);
+                    await Assert.That(result).IsNotNull();
                     fights++;
                     g.Combat.NewFightClicked();
                     break;
@@ -180,13 +181,13 @@ public class LiveDungeonTests
                         int before = snap.Pool + snap.FreeSurges;
                         g.Dungeon.SpendSurgesToggled();
                         var picker = g.Dungeon.BuildScreen().SurgeHeroes!;
-                        Assert.True(picker.Single(h => h.Id == hurt.Id).CanHeal);
-                        Assert.All(picker.Where(h => h.Hp >= h.MaxHp), h => Assert.False(h.CanHeal));
+                        await Assert.That(picker.Single(h => h.Id == hurt.Id).CanHeal).IsTrue();
+                        foreach (var h in picker.Where(h => h.Hp >= h.MaxHp)) await Assert.That(h.CanHeal).IsFalse();
                         g.Dungeon.SurgeHeroClicked(hurt.Id);
                         await g.SettleAsync();
                         var after = g.Dungeon.Snapshot!;
-                        Assert.Equal(before - 1, after.Pool + after.FreeSurges);
-                        Assert.True(after.Heroes.Single(h => h.Id == hurt.Id).Hp > hurt.Hp);
+                        await Assert.That(after.Pool + after.FreeSurges).IsEqualTo(before - 1);
+                        await Assert.That(after.Heroes.Single(h => h.Id == hurt.Id).Hp > hurt.Hp).IsTrue();
                         surgesUsed++;
                         g.Dungeon.SpendSurgesToggled();
                     }
@@ -202,15 +203,15 @@ public class LiveDungeonTests
         }
         await g.SettleAsync();
 
-        Assert.Equal(ClientScreen.Result, g.View.Current);
-        Assert.True(fights >= 1, "no fight was played");
+        await Assert.That(g.View.Current).IsEqualTo(ClientScreen.Result);
+        await Assert.That(fights >= 1).IsTrue().Because("no fight was played");
         var over = g.Dungeon.BuildResult();
-        Assert.Contains(over.Rewards, r => r.Label.StartsWith("Loot from"));
-        Assert.Equal(4, over.Heroes.Count);
-        Save(g.Window, "live-dungeon-result.png");
+        await Assert.That(over.Rewards.Any(r => r.Label.StartsWith("Loot from"))).IsTrue();
+        await Assert.That(over.Heroes.Count).IsEqualTo(4);
+        await Save(g.Window, "live-dungeon-result.png");
     }
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task Leave_level_asks_twice_then_shows_the_result_and_a_new_level_starts_from_it()
     {
         await using var server = await Start();
@@ -219,31 +220,31 @@ public class LiveDungeonTests
         g.Dungeon.LeaveClicked();
         await g.SettleAsync();
         var armed = g.Dungeon.BuildScreen();
-        Assert.True(armed.LeaveArmed);
-        Assert.Contains("again", armed.LeaveNote);
-        Assert.Equal(ClientScreen.Dungeon, g.View.Current);
+        await Assert.That(armed.LeaveArmed).IsTrue();
+        await Assert.That(armed.LeaveNote).Contains("again");
+        await Assert.That(g.View.Current).IsEqualTo(ClientScreen.Dungeon);
 
         g.Dungeon.SpendSurgesToggled();          // any other action disarms it
         g.Dungeon.SpendSurgesToggled();
-        Assert.False(g.Dungeon.BuildScreen().LeaveArmed);
+        await Assert.That(g.Dungeon.BuildScreen().LeaveArmed).IsFalse();
 
         g.Dungeon.LeaveClicked();
         g.Dungeon.LeaveClicked();
         await g.SettleAsync();
-        Assert.Equal(ClientScreen.Result, g.View.Current);
+        await Assert.That(g.View.Current).IsEqualTo(ClientScreen.Result);
         var over = g.Dungeon.BuildResult();
-        Assert.Equal("You left the level", over.Title);
-        Assert.Equal(ResultTone.Left, over.Tone);
-        Assert.Equal("0", over.Rewards.Single(r => r.Big && !r.Label.StartsWith("Essence")).Value);
+        await Assert.That(over.Title).IsEqualTo("You left the level");
+        await Assert.That(over.Tone).IsEqualTo(ResultTone.Left);
+        await Assert.That(over.Rewards.Single(r => r.Big && !r.Label.StartsWith("Essence")).Value).IsEqualTo("0");
 
         g.Dungeon.ContinueClicked();
         await g.SettleAsync();
-        Assert.Equal(ClientScreen.Dungeon, g.View.Current);
-        Assert.Equal("map", g.Dungeon.Snapshot!.Phase);
-        Assert.Equal(0, g.Dungeon.Snapshot!.RoomsCleared);
+        await Assert.That(g.View.Current).IsEqualTo(ClientScreen.Dungeon);
+        await Assert.That(g.Dungeon.Snapshot!.Phase).IsEqualTo("map");
+        await Assert.That(g.Dungeon.Snapshot!.RoomsCleared).IsEqualTo(0);
     }
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task Keys_w_a_s_d_walk_to_the_room_in_that_direction_and_a_closed_door_gives_a_notice()
     {
         await using var server = await Start();
@@ -253,16 +254,16 @@ public class LiveDungeonTests
         var here = snap.Map.Rooms.Single(r => r.HasParty);
         var next = snap.Map.Rooms.First(r => r.CanEnter);
         var key = (next.Col - here.Col, next.Row - here.Row) switch { (1, 0) => Key.D, (-1, 0) => Key.A, (0, -1) => Key.W, _ => Key.S };
-        Assert.True(g.View.HandleKey(key));
+        await Assert.That(g.View.HandleKey(key)).IsTrue();
         await g.SettleAsync();
         // the room is a fight or a corridor (the map does not say before it is visited): either way the party has moved
-        Assert.True(g.View.Current == ClientScreen.Combat || g.Dungeon.Snapshot!.Here == next.Id);
+        await Assert.That(g.View.Current == ClientScreen.Combat || g.Dungeon.Snapshot!.Here == next.Id).IsTrue();
 
         // a key that leads nowhere does nothing
-        Assert.False(g.View.HandleKey(Key.Q));
+        await Assert.That(g.View.HandleKey(Key.Q)).IsFalse();
     }
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task A_level_in_progress_is_picked_up_after_a_reconnect()
     {
         await using var server = await Start();
@@ -280,10 +281,10 @@ public class LiveDungeonTests
         await view2.StartAsync(3, "default", 8);
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal(ClientScreen.Dungeon, view2.Current);
+        await Assert.That(view2.Current).IsEqualTo(ClientScreen.Dungeon);
         var after = dungeon2.Snapshot!;
-        Assert.Equal(before.Here, after.Here);
-        Assert.Equal(before.Map.Rooms.Select(r => r.Id), after.Map.Rooms.Select(r => r.Id));
+        await Assert.That(after.Here).IsEqualTo(before.Here);
+        await Assert.That(after.Map.Rooms.Select(r => r.Id)).IsEqualTo(before.Map.Rooms.Select(r => r.Id));
     }
 
     // ------------------------------------------------------------------------------------------ M3.6: the gate-boss warning
@@ -327,10 +328,10 @@ public class LiveDungeonTests
             store.SaveWorld(player, DungeonSaves.Capture(state, Strong, level));
             return token;
         }
-        throw new Xunit.Sdk.XunitException("no seed brought the party to the boss door");
+        throw new InvalidOperationException("no seed brought the party to the boss door");
     }
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task The_gate_warning_opens_before_a_final_boss_and_enter_starts_the_fight_with_the_boss_twice_on_the_bar()
     {
         var store = new MemorySaveStore();
@@ -338,56 +339,56 @@ public class LiveDungeonTests
         await using var server = await Start(store);
         await using var g = await Open(server, level: 10, token: token);
 
-        Assert.Equal(ClientScreen.Dungeon, g.View.Current);
+        await Assert.That(g.View.Current).IsEqualTo(ClientScreen.Dungeon);
         var boss = g.Dungeon.BuildScreen().Map.Map.Rooms.Single(r => r.Id == "boss");
-        Assert.Equal(RoomVisibility.Seen, boss.Visibility);
-        Assert.True(boss.CanEnter);
-        Assert.Null(g.Dungeon.BuildScreen().Gate);
+        await Assert.That(boss.Visibility).IsEqualTo(RoomVisibility.Seen);
+        await Assert.That(boss.CanEnter).IsTrue();
+        await Assert.That(g.Dungeon.BuildScreen().Gate).IsNull();
 
         g.Dungeon.RoomClicked("boss");
         await g.SettleAsync();
         var gate = g.Dungeon.BuildScreen().Gate;
-        Assert.NotNull(gate);
-        Assert.Equal("Final boss of Mossgrave Barrows", gate!.Eyebrow);
-        Assert.Equal("Hadrec, the Barrow King waits", gate.Title);
-        Assert.Equal(["Twice a turn", "Stunned or Dominated", "5 times a room"], gate.Facts.Select(f => f.Value));
+        await Assert.That(gate).IsNotNull();
+        await Assert.That(gate!.Eyebrow).IsEqualTo("Final boss of Mossgrave Barrows");
+        await Assert.That(gate.Title).IsEqualTo("Hadrec, the Barrow King waits");
+        await Assert.That(gate.Facts.Select(f => f.Value)).IsEqualTo(["Twice a turn", "Stunned or Dominated", "5 times a room"]);
         var snap = g.Dungeon.Snapshot!;
-        Assert.Equal($"{snap.Heroes.Sum(h => h.Hp)} of {snap.Heroes.Sum(h => h.MaxHp)}", gate.PartyHp);
-        Assert.Equal(snap.Heroes.Sum(h => h.Wounds), gate.Wounds);
-        Assert.Equal($"{snap.Pool + snap.FreeSurges} of {snap.PoolMax}", gate.SurgesLeft);
-        Assert.Equal(ClientScreen.Dungeon, g.View.Current);          // still on the map: the warning is an overlay
+        await Assert.That(gate.PartyHp).IsEqualTo($"{snap.Heroes.Sum(h => h.Hp)} of {snap.Heroes.Sum(h => h.MaxHp)}");
+        await Assert.That(gate.Wounds).IsEqualTo(snap.Heroes.Sum(h => h.Wounds));
+        await Assert.That(gate.SurgesLeft).IsEqualTo($"{snap.Pool + snap.FreeSurges} of {snap.PoolMax}");
+        await Assert.That(g.View.Current).IsEqualTo(ClientScreen.Dungeon);          // still on the map: the warning is an overlay
 
         // the control: a Level 3 frame in the Danger state, three Level 1 facts, one primary
         var screen = g.View.DungeonView.Screen!;
         var panel = screen.GetVisualDescendants().OfType<BzGateBoss>().Single();
         var frames = panel.GetVisualDescendants().OfType<BzFrame>().ToList();
-        Assert.Contains(frames, f => f.Level == 3 && f.State == FrameState.Danger);
-        Assert.Equal(3, frames.Count(f => f.Level == 1 && f.Width == 250));
-        Assert.Equal(ButtonKind.Primary, panel.EnterButton.Kind);
-        Assert.Equal(ButtonKind.Secondary, panel.SurgesButton.Kind);
-        Assert.Equal(ButtonKind.Ghost, panel.LeaveButton.Kind);
-        Assert.Single(panel.GetVisualDescendants().OfType<BzButton>(), b => b.Kind == ButtonKind.Primary);
-        Save(g.Window, "gate-boss.png");
+        await Assert.That(frames.Any(f => f.Level == 3 && f.State == FrameState.Danger)).IsTrue();
+        await Assert.That(frames.Count(f => f.Level == 1 && f.Width == 250)).IsEqualTo(3);
+        await Assert.That(panel.EnterButton.Kind).IsEqualTo(ButtonKind.Primary);
+        await Assert.That(panel.SurgesButton.Kind).IsEqualTo(ButtonKind.Secondary);
+        await Assert.That(panel.LeaveButton.Kind).IsEqualTo(ButtonKind.Ghost);
+        await Assert.That(panel.GetVisualDescendants().OfType<BzButton>().Where(b => b.Kind == ButtonKind.Primary)).HasSingleItem();
+        await Save(g.Window, "gate-boss.png");
 
         // Esc closes it without doing anything; the room can be clicked again
-        Assert.True(g.View.HandleKey(Key.Escape));
-        Assert.Null(g.Dungeon.BuildScreen().Gate);
-        Assert.Equal(DungeonPhase.Map.ToString().ToLowerInvariant(), g.Dungeon.Snapshot!.Phase);
+        await Assert.That(g.View.HandleKey(Key.Escape)).IsTrue();
+        await Assert.That(g.Dungeon.BuildScreen().Gate).IsNull();
+        await Assert.That(g.Dungeon.Snapshot!.Phase).IsEqualTo(DungeonPhase.Map.ToString().ToLowerInvariant());
         g.Dungeon.RoomClicked("boss");
         await g.SettleAsync();
-        Assert.NotNull(g.Dungeon.BuildScreen().Gate);
+        await Assert.That(g.Dungeon.BuildScreen().Gate).IsNotNull();
 
         g.Dungeon.GateEnterClicked();
         await g.SettleAsync();
-        Assert.Equal(ClientScreen.Combat, g.View.Current);
+        await Assert.That(g.View.Current).IsEqualTo(ClientScreen.Combat);
         var bar = g.Combat.BuildScreen().Initiative!;
         int creatures = g.Combat.State!.Units.Count(u => u.Alive);
-        Assert.Equal(creatures + 1, bar.Tokens.Count);            // the boss shows twice: it acts twice
-        Assert.Equal(2, g.Combat.State.Units.Where(u => !u.IsHero).Max(u => u.Actions));
-        Save(g.Window, "gate-boss-fight.png");
+        await Assert.That(bar.Tokens.Count).IsEqualTo(creatures + 1);            // the boss shows twice: it acts twice
+        await Assert.That(g.Combat.State.Units.Where(u => !u.IsHero).Max(u => u.Actions)).IsEqualTo(2);
+        await Save(g.Window, "gate-boss-fight.png");
     }
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task The_gate_warning_can_send_the_player_to_the_surge_picker_or_out_of_the_level()
     {
         var store = new MemorySaveStore();
@@ -397,24 +398,24 @@ public class LiveDungeonTests
 
         g.Dungeon.RoomClicked("boss");
         await g.SettleAsync();
-        Assert.NotNull(g.Dungeon.BuildScreen().Gate);
+        await Assert.That(g.Dungeon.BuildScreen().Gate).IsNotNull();
         g.Dungeon.GateSurgesClicked();
         var m = g.Dungeon.BuildScreen();
-        Assert.Null(m.Gate);
-        Assert.NotNull(m.SurgeHeroes);                              // Spend surges first: the picker is open
+        await Assert.That(m.Gate).IsNull();
+        await Assert.That(m.SurgeHeroes).IsNotNull();                              // Spend surges first: the picker is open
 
         g.Dungeon.RoomClicked("boss");
         await g.SettleAsync();
         g.Dungeon.GateLeaveClicked();                               // the first click asks again
-        Assert.True(g.Dungeon.BuildScreen().Gate!.LeaveArmed);
-        Assert.Equal(ClientScreen.Dungeon, g.View.Current);
+        await Assert.That(g.Dungeon.BuildScreen().Gate!.LeaveArmed).IsTrue();
+        await Assert.That(g.View.Current).IsEqualTo(ClientScreen.Dungeon);
         g.Dungeon.GateLeaveClicked();
         await g.SettleAsync();
-        Assert.Equal(ClientScreen.Result, g.View.Current);
-        Assert.Equal("You left the level", g.Dungeon.BuildResult().Title);
+        await Assert.That(g.View.Current).IsEqualTo(ClientScreen.Result);
+        await Assert.That(g.Dungeon.BuildResult().Title).IsEqualTo("You left the level");
     }
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task A_level_boss_is_entered_at_once_without_a_warning()
     {
         var store = new MemorySaveStore();
@@ -424,13 +425,13 @@ public class LiveDungeonTests
 
         g.Dungeon.RoomClicked("boss");
         await g.SettleAsync();
-        Assert.Null(g.Dungeon.BuildScreen().Gate);
-        Assert.Equal(ClientScreen.Combat, g.View.Current);
+        await Assert.That(g.Dungeon.BuildScreen().Gate).IsNull();
+        await Assert.That(g.View.Current).IsEqualTo(ClientScreen.Combat);
     }
 
     // ------------------------------------------------------------------------------------------ M3.7: the level result
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task A_failed_level_shows_the_failed_result_in_the_danger_frame_with_one_primary_and_the_rail()
     {
         await using var server = await Start();
@@ -439,36 +440,36 @@ public class LiveDungeonTests
         g.Dungeon.RoomClicked(g.Dungeon.BuildScreen().Map.Map.Rooms.First(r => r.CanEnter).Id);
         await g.SettleAsync();
         var fight = await LiveCombatTests.PlayAsync(g.Combat, 4, passive: true);      // the heroes do nothing: the party falls
-        Assert.False(fight!.Won);
+        await Assert.That(fight!.Won).IsFalse();
         g.Combat.NewFightClicked();
         await g.SettleAsync();
 
-        Assert.Equal(ClientScreen.Result, g.View.Current);
-        Assert.True(g.Shell.RailVisible);                      // the board keeps the rail beside the result
+        await Assert.That(g.View.Current).IsEqualTo(ClientScreen.Result);
+        await Assert.That(g.Shell.RailVisible).IsTrue();                      // the board keeps the rail beside the result
         var m = g.Dungeon.BuildResult();
-        Assert.Equal(ResultTone.Failed, m.Tone);
-        Assert.Equal("The party fell", m.Title);
-        Assert.Matches(@"^(Guard post|Barracks|Elite lair), The Undercroft level 3 of 5\.$", m.Subtitle);
-        Assert.Equal(["Kept"], m.Rewards.Where(r => r.Big && !r.Label.StartsWith("Essence")).Select(r => r.Label));
-        Assert.StartsWith("Loot from", m.Rewards[0].Label);
-        Assert.Equal(4, m.Heroes.Count);
-        Assert.Contains(m.Heroes, h => h.NewWounds > 0);
-        Assert.Equal("Back to the sandbox", m.PrimaryButton);
-        Assert.Null(m.SecondaryButton);
-        Assert.Contains("Curing", m.NextNote);
-        Assert.Contains("visit fee", m.NextNote);
+        await Assert.That(m.Tone).IsEqualTo(ResultTone.Failed);
+        await Assert.That(m.Title).IsEqualTo("The party fell");
+        await Assert.That(m.Subtitle).Matches(@"^(Guard post|Barracks|Elite lair), The Undercroft level 3 of 5\.$");
+        await Assert.That(m.Rewards.Where(r => r.Big && !r.Label.StartsWith("Essence")).Select(r => r.Label)).IsEqualTo(["Kept"]);
+        await Assert.That(m.Rewards[0].Label).StartsWith("Loot from");
+        await Assert.That(m.Heroes.Count).IsEqualTo(4);
+        await Assert.That(m.Heroes.Any(h => h.NewWounds > 0)).IsTrue();
+        await Assert.That(m.PrimaryButton).IsEqualTo("Back to the sandbox");
+        await Assert.That(m.SecondaryButton).IsNull();
+        await Assert.That(m.NextNote).Contains("Curing");
+        await Assert.That(m.NextNote).Contains("visit fee");
 
         var screen = g.View.ResultView.Screen!;
         var frames = screen.GetVisualDescendants().OfType<BzFrame>().ToList();
-        Assert.Contains(frames, f => f.Level == 3 && f.State == FrameState.Danger && f.Width == 1100);
-        Assert.Equal(2, frames.Count(f => f.Level == 1 && f.Width is 470 or 510));      // Rewards and Wounds panels (kit: Level 1)
-        Assert.Single(screen.GetVisualDescendants().OfType<BzButton>(), b => b.Kind == ButtonKind.Primary);
-        Save(g.Window, "level-failed.png");
+        await Assert.That(frames.Any(f => f.Level == 3 && f.State == FrameState.Danger && f.Width == 1100)).IsTrue();
+        await Assert.That(frames.Count(f => f.Level == 1 && f.Width is 470 or 510)).IsEqualTo(2);      // Rewards and Wounds panels (kit: Level 1)
+        await Assert.That(screen.GetVisualDescendants().OfType<BzButton>().Where(b => b.Kind == ButtonKind.Primary)).HasSingleItem();
+        await Save(g.Window, "level-failed.png");
 
         g.Dungeon.PrimaryClicked();
         await g.SettleAsync();
-        Assert.Equal(ClientScreen.Dungeon, g.View.Current);
-        Assert.True(g.Shell.RailVisible);
+        await Assert.That(g.View.Current).IsEqualTo(ClientScreen.Dungeon);
+        await Assert.That(g.Shell.RailVisible).IsTrue();
     }
 
     private static async Task<(Running Server, Game G)> WinTheBoss(bool finalBoss)
@@ -482,7 +483,7 @@ public class LiveDungeonTests
             if (finalBoss) { g.Dungeon.RoomClicked("boss"); await g.SettleAsync(); g.Dungeon.GateEnterClicked(); }
             else g.Dungeon.RoomClicked("boss");
             await g.SettleAsync();
-            Assert.Equal(ClientScreen.Combat, g.View.Current);
+            await Assert.That(g.View.Current).IsEqualTo(ClientScreen.Combat);
             var result = await LiveCombatTests.PlayAsync(g.Combat, 7 + attempt);
             if (result is { Won: true })
             {
@@ -493,45 +494,45 @@ public class LiveDungeonTests
             await g.DisposeAsync();
             await server.DisposeAsync();
         }
-        throw new Xunit.Sdk.XunitException("the party never beat the boss in 8 tries");
+        throw new InvalidOperationException("the party never beat the boss in 8 tries");
     }
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task A_cleared_level_shows_the_result_with_the_boss_reward_and_goes_on_to_the_next_level()
     {
         var (server, g) = await WinTheBoss(finalBoss: false);
         await using var _s = server;
         await using var _g = g;
 
-        Assert.Equal(ClientScreen.Result, g.View.Current);
+        await Assert.That(g.View.Current).IsEqualTo(ClientScreen.Result);
         var m = g.Dungeon.BuildResult();
-        Assert.Equal(ResultTone.Cleared, m.Tone);
-        Assert.Equal("Level 10 cleared", m.Title);
-        Assert.Equal("Boss defeated. Level 5 of 5.", m.Subtitle);      // the sandbox level 10 sits in the fifth dungeon's... see below
-        Assert.Equal(["Loot gained"], m.Rewards.Where(r => r.Big && !r.Label.StartsWith("Essence")).Select(r => r.Label));
-        Assert.Contains(m.Rewards, r => r.Label == "Boss reward" && r.TipId == "result.boss");
+        await Assert.That(m.Tone).IsEqualTo(ResultTone.Cleared);
+        await Assert.That(m.Title).IsEqualTo("Level 10 cleared");
+        await Assert.That(m.Subtitle).IsEqualTo("Boss defeated. Level 5 of 5.");      // the sandbox level 10 sits in the fifth dungeon's... see below
+        await Assert.That(m.Rewards.Where(r => r.Big && !r.Label.StartsWith("Essence")).Select(r => r.Label)).IsEqualTo(["Loot gained"]);
+        await Assert.That(m.Rewards.Any(r => r.Label == "Boss reward" && r.TipId == "result.boss")).IsTrue();
         var snap = g.Dungeon.Snapshot!;
-        Assert.Equal(Math.Round(snap.Result!.Loot).ToString(), m.Rewards.Single(r => r.Big && !r.Label.StartsWith("Essence")).Value);
-        Assert.Equal(Math.Round(snap.Result.RoomLoot) + Math.Round(snap.Result.BossReward), Math.Round(snap.Result.Loot), 0);
-        Assert.Equal("Back to the sandbox", m.SecondaryButton);
-        Assert.Equal("Next level", m.PrimaryButton);
-        Assert.Equal("The party goes on to level 11.", m.NextText);
+        await Assert.That(m.Rewards.Single(r => r.Big && !r.Label.StartsWith("Essence")).Value).IsEqualTo(Math.Round(snap.Result!.Loot).ToString());
+        await Assert.That(Math.Round(snap.Result.Loot)).IsEqualTo(Math.Round(snap.Result.RoomLoot) + Math.Round(snap.Result.BossReward));
+        await Assert.That(m.SecondaryButton).IsEqualTo("Back to the sandbox");
+        await Assert.That(m.PrimaryButton).IsEqualTo("Next level");
+        await Assert.That(m.NextText).IsEqualTo("The party goes on to level 11.");
 
         var screen = g.View.ResultView.Screen!;
         var frames = screen.GetVisualDescendants().OfType<BzFrame>().ToList();
-        Assert.Contains(frames, f => f.Level == 3 && f.State == FrameState.Normal && f.Width == 1100);
-        Assert.Single(screen.GetVisualDescendants().OfType<BzButton>(), b => b.Kind == ButtonKind.Primary);
-        Assert.Single(screen.GetVisualDescendants().OfType<BzButton>(), b => b.Kind == ButtonKind.Secondary);
-        Save(g.Window, "level-cleared.png");
+        await Assert.That(frames.Any(f => f.Level == 3 && f.State == FrameState.Normal && f.Width == 1100)).IsTrue();
+        await Assert.That(screen.GetVisualDescendants().OfType<BzButton>().Where(b => b.Kind == ButtonKind.Primary)).HasSingleItem();
+        await Assert.That(screen.GetVisualDescendants().OfType<BzButton>().Where(b => b.Kind == ButtonKind.Secondary)).HasSingleItem();
+        await Save(g.Window, "level-cleared.png");
 
         g.Dungeon.PrimaryClicked();       // Next level
         await g.SettleAsync();
-        Assert.Equal(ClientScreen.Dungeon, g.View.Current);
-        Assert.Equal(11, g.Dungeon.Snapshot!.Level);
-        Assert.Equal(0, g.Dungeon.Snapshot.RoomsCleared);
+        await Assert.That(g.View.Current).IsEqualTo(ClientScreen.Dungeon);
+        await Assert.That(g.Dungeon.Snapshot!.Level).IsEqualTo(11);
+        await Assert.That(g.Dungeon.Snapshot.RoomsCleared).IsEqualTo(0);
     }
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task A_cleared_final_boss_level_is_named_after_the_dungeon_and_pays_five_times()
     {
         var (server, g) = await WinTheBoss(finalBoss: true);
@@ -539,24 +540,24 @@ public class LiveDungeonTests
         await using var _g = g;
 
         var m = g.Dungeon.BuildResult();
-        Assert.Equal(ResultTone.Cleared, m.Tone);
-        Assert.Equal("Mossgrave Barrows cleared", m.Title);
-        Assert.StartsWith("Final boss defeated.", m.Subtitle);
-        Assert.Contains(m.Rewards, r => r.Label == "Final boss reward");
-        Assert.Equal("Mossgrave Barrows / Level result", m.Breadcrumb);
-        Assert.Equal("Mossgrave Barrows / Level result", g.Dungeon.BuildResultTopBar().Breadcrumb);
-        Save(g.Window, "level-cleared-final.png");
+        await Assert.That(m.Tone).IsEqualTo(ResultTone.Cleared);
+        await Assert.That(m.Title).IsEqualTo("Mossgrave Barrows cleared");
+        await Assert.That(m.Subtitle).StartsWith("Final boss defeated.");
+        await Assert.That(m.Rewards.Any(r => r.Label == "Final boss reward")).IsTrue();
+        await Assert.That(m.Breadcrumb).IsEqualTo("Mossgrave Barrows / Level result");
+        await Assert.That(g.Dungeon.BuildResultTopBar().Breadcrumb).IsEqualTo("Mossgrave Barrows / Level result");
+        await Save(g.Window, "level-cleared-final.png");
     }
 
-    [Fact]
-    public void A_click_on_a_room_that_is_not_next_door_says_so_and_only_the_shut_boss_door_talks_about_clearing_rooms()
+    [Test]
+    public async Task A_click_on_a_room_that_is_not_next_door_says_so_and_only_the_shut_boss_door_talks_about_clearing_rooms()
     {
         MapRoomDto Room(string id, bool visited, bool enter) => new(id, 0, 0, visited ? "easy" : null, visited ? "visited" : "seen", false, false, enter);
         var rooms = new[] { Room("start", true, false), Room("shut", false, false), Room("far", false, false) };
         var snap = new Ww.Blaze.Protocol.DungeonSnapshot(1, 0, "map", 5, false, new DungeonMapDto(10, 8, rooms, [new MapLinkDto("start", "shut"), new MapLinkDto("a", "far")]), "start",
             20, 20, 0, 0, 0, 3, 6, false, [], null);
-        Assert.Equal("This door will not open yet: clear 3 more rooms.", DungeonPresenter.ClosedNotice(snap, rooms[1]));
-        Assert.Equal("That room is not next to you.", DungeonPresenter.ClosedNotice(snap, rooms[2]));
-        Assert.Equal("That room is not next to you.", DungeonPresenter.ClosedNotice(snap with { BossDoorOpen = true }, rooms[1]));
+        await Assert.That(DungeonPresenter.ClosedNotice(snap, rooms[1])).IsEqualTo("This door will not open yet: clear 3 more rooms.");
+        await Assert.That(DungeonPresenter.ClosedNotice(snap, rooms[2])).IsEqualTo("That room is not next to you.");
+        await Assert.That(DungeonPresenter.ClosedNotice(snap with { BossDoorOpen = true }, rooms[1])).IsEqualTo("That room is not next to you.");
     }
 }

@@ -7,7 +7,7 @@ using Ww.Blaze.Protocol;
 namespace Ww.Blaze.Client.Avalonia.Controls;
 
 /// <summary>One stop of the road to town. <paramref name="Done"/> is a level already won.</summary>
-public sealed record PrologueStop(int Level, string Name, string Voice, bool Now, bool Done);
+public sealed record PrologueStop(int Level, string Name, string Voice, bool Now, bool Done, bool Group = false);
 
 /// <summary>What the prologue screen draws (plan M5.4). The story text is a placeholder until the story is written.</summary>
 public sealed record PrologueModel(int Level, IReadOnlyList<PrologueStop> Stops, string Caption, string Title, string Body, string Rooms, IReadOnlyList<(string Head, string Line, string Detail)> Notes,
@@ -32,19 +32,23 @@ public sealed class BzPrologueScreen : UserControl
             var medal = new Grid
             {
                 Width = 44, Height = 44, HorizontalAlignment = HorizontalAlignment.Center, Opacity = s.Now ? 1 : s.Done ? 0.85 : 0.7,
-                Children = { new BzMedallion { Diameter = 44, IconBrush = CardUi.Res(s.Now ? "GiltInk" : "Ink") }, CardUi.Text(s.Level.ToString(), 20, 24, CardUi.Res(s.Now ? "GiltInk" : "Ink"), FontWeight.Bold, title: true).WithCentered() },
+                Children = { new BzMedallion { Diameter = 44, IconBrush = CardUi.Res(s.Now ? "GiltInk" : "Ink") }, CardUi.Text(s.Group ? (s.Done ? "✓" : "") : s.Level.ToString(), 20, 24, CardUi.Res(s.Now ? "GiltInk" : "Ink"), FontWeight.Bold, title: true).WithCentered() }   // a quest has no number: the order is the player's,
             };
             return new StackPanel
             {
-                Width = 170, Spacing = 4, Opacity = s.Now ? 1 : 0.7,
+                Width = s.Group ? 150 : 170, Spacing = 4, Opacity = s.Now ? 1 : 0.7,
                 Children = { medal, CardUi.Text(s.Name, 13, 15, null, s.Now ? FontWeight.Bold : FontWeight.Normal).WithCentered(), CardUi.Text(s.Voice, 13, 16, CardUi.Res("InkSoft"), style: FontStyle.Italic).WithCentered() },
             };
         }
         var track = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
-        for (var i = 0; i < m.Stops.Count; i++)
+        for (var i = 0; i < m.Stops.Count;)
         {
-            if (i > 0) track.Children.Add(new Border { Width = 40, Height = 1.5, Background = CardUi.Res("InkFaint"), Margin = new Thickness(0, 22, 0, 0), VerticalAlignment = VerticalAlignment.Top });
-            track.Children.Add(Stop(m.Stops[i]));
+            if (i > 0) track.Children.Add(new Border { Width = 40, Height = 1.5, Background = CardUi.Res("InkFaint"), Margin = new Thickness(0, 22 + (m.Stops[i].Group ? 14 : 0), 0, 0), VerticalAlignment = VerticalAlignment.Top });
+            if (!m.Stops[i].Group) { track.Children.Add(Stop(m.Stops[i++])); continue; }
+            // the quests stand side by side in one box, joined to the road once: they can be done in any order
+            var group = new StackPanel { Orientation = Orientation.Horizontal };
+            while (i < m.Stops.Count && m.Stops[i].Group) group.Children.Add(Stop(m.Stops[i++]));
+            track.Children.Add(new BzFrame { Level = 1, Padding = new Thickness(8, 6), Content = new StackPanel { Spacing = 4, Children = { CardUi.Caps("Quests, in any order").WithCentered(), group } } });
         }
         var road = new BzFrame
         {
@@ -165,7 +169,7 @@ public sealed class BzHeroJoinsScreen : UserControl
             },
         };
 
-        Continue = new BzButton { Content = $"Continue to level {s.NextLevel}", Kind = ButtonKind.Primary, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 6, 0, 0), IsEnabled = !m.Busy };
+        Continue = new BzButton { Content = "Go to the town", Kind = ButtonKind.Primary, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 6, 0, 0), IsEnabled = !m.Busy };
         if (actions is not null) Continue.Click += (_, _) => actions.ContinueClicked();
         var text = new StackPanel
         {

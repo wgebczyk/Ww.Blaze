@@ -1,19 +1,19 @@
-using Xunit;
+using TUnit.Core.Executors;
 using Avalonia.Controls;
-using Avalonia.Headless.XUnit;
+using System.Threading.Tasks;
 
 namespace Ww.Blaze.Client.Avalonia.Tests;
 
 public class MainWindowTests
 {
-    [AvaloniaFact]
-    public void Window_opens_with_the_shell_and_the_combat_screen()
+    [Test, TestExecutor<AvaloniaTestExecutor>]
+    public async Task Window_opens_with_the_shell_and_the_combat_screen()
     {
         var window = new MainWindow();
         window.Show();
 
-        Assert.IsType<Ww.Blaze.Client.Avalonia.Controls.BzCombatScreen>(window.Shell.ScreenHost.Content);
-        Assert.Equal(1280, window.MinWidth);
-        Assert.Equal("Blaze", window.Title);
+        await Assert.That(window.Shell.ScreenHost.Content).IsTypeOf<Ww.Blaze.Client.Avalonia.Controls.BzCombatScreen>();
+        await Assert.That(window.MinWidth).IsEqualTo(1280);
+        await Assert.That(window.Title).IsEqualTo("Blaze");
     }
 }

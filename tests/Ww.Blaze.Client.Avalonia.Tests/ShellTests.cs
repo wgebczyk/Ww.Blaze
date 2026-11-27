@@ -1,86 +1,87 @@
+using TUnit.Core.Executors;
+using System.IO;
 using Avalonia.Media.Imaging;
 using Avalonia.Controls.Presenters;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
-using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
 using Ww.Blaze.Client.Avalonia.Controls;
 using Ww.Blaze.Client.Avalonia.Mock;
-using Xunit;
+using System.Threading.Tasks;
 
 namespace Ww.Blaze.Client.Avalonia.Tests;
 
 public class ShellTests
 {
-    private static void Save(Window window, string name)
+    private static async Task Save(Window window, string name)
     {
         var frame = window.CaptureRenderedFrame();
-        Assert.NotNull(frame);
+        await Assert.That(frame).IsNotNull();
         var dir = Path.Combine(AppContext.BaseDirectory, "renders");
         Directory.CreateDirectory(dir);
         frame!.Save(Path.Combine(dir, name), PngBitmapEncoderOptions.Default);
     }
 
-    [AvaloniaFact]
-    public void Rail_shows_four_heroes_with_statuses_and_wounds()
+    [Test, TestExecutor<AvaloniaTestExecutor>]
+    public async Task Rail_shows_four_heroes_with_statuses_and_wounds()
     {
         var window = new MainWindow { Width = 1600, Height = 900 };
         window.Show();
         var tiles = window.GetVisualDescendants().OfType<BzHeroTile>().ToList();
-        Assert.Equal(4, tiles.Count);
-        Assert.Equal(["Brann", "Isolde", "Kess", "Orm"], tiles.Select(t => t.Model.Name));
+        await Assert.That(tiles.Count).IsEqualTo(4);
+        await Assert.That(tiles.Select(t => t.Model.Name)).IsEqualTo(["Brann", "Isolde", "Kess", "Orm"]);
         var chips = window.GetVisualDescendants().OfType<BzStatusChip>().Count(c => c.IsVisible);
-        Assert.Equal(3, chips); // Weakened, Slowed, Marked
+        await Assert.That(chips).IsEqualTo(3); // Weakened, Slowed, Marked
         var pips = tiles.SelectMany(t => t.GetVisualDescendants().OfType<BzPips>()).Select(p => p.Filled).ToList();
-        Assert.Equal([1, 0, 2, 0], pips);
-        Assert.All(tiles, t => Assert.Equal(BzHeroTile.TileWidth, t.Bounds.Width));
-        Save(window, "shell-1600x900.png");
+        await Assert.That(pips).IsEqualTo([1, 0, 2, 0]);
+        foreach (var t in tiles) await Assert.That(t.Bounds.Width).IsEqualTo(BzHeroTile.TileWidth);
+        await Save(window, "shell-1600x900.png");
     }
 
-    [AvaloniaFact]
-    public void Active_hero_gets_the_current_frame()
+    [Test, TestExecutor<AvaloniaTestExecutor>]
+    public async Task Active_hero_gets_the_current_frame()
     {
         var window = new Window { Width = 1600, Height = 900, Content = new AppShell(MockShell.TopBar, MockShell.Rail(activeIndex: 0)) };
         window.Show();
         var frames = window.GetVisualDescendants().OfType<BzFrame>().Where(f => f.Level == 2).ToList();
-        Assert.Equal(FrameState.Current, frames[0].State);
-        Assert.All(frames.Skip(1), f => Assert.Equal(FrameState.Normal, f.State));
-        Save(window, "shell-active.png");
+        await Assert.That(frames[0].State).IsEqualTo(FrameState.Current);
+        foreach (var f in frames.Skip(1)) await Assert.That(f.State).IsEqualTo(FrameState.Normal);
+        await Save(window, "shell-active.png");
     }
 
-    [AvaloniaTheory]
-    [InlineData(1280, 720)]
-    [InlineData(2560, 1440)]
-    [InlineData(1920, 1200)]
-    public void Layout_is_the_same_at_every_window_size(int w, int h)
+    [Test, TestExecutor<AvaloniaTestExecutor>]
+    [Arguments(1280, 720)]
+    [Arguments(2560, 1440)]
+    [Arguments(1920, 1200)]
+    public async Task Layout_is_the_same_at_every_window_size(int w, int h)
     {
         var window = new MainWindow { Width = w, Height = h };
         window.Show();
         // The top bar and the rail keep their real size; only the screen area beside them is scaled, uniformly and centred.
         var rail = window.GetVisualDescendants().OfType<BzPartyRail>().Single();
         var host = window.Shell.ScreenHost;
-        Assert.Equal(AppShell.HostWidth, host.Bounds.Width);
-        Assert.Equal(AppShell.HostHeight, host.Bounds.Height);
-        Assert.Equal(BzPartyRail.RailWidth, rail.Bounds.Width);
+        await Assert.That(host.Bounds.Width).IsEqualTo(AppShell.HostWidth);
+        await Assert.That(host.Bounds.Height).IsEqualTo(AppShell.HostHeight);
+        await Assert.That(rail.Bounds.Width).IsEqualTo(BzPartyRail.RailWidth);
         double areaW = w - BzPartyRail.RailWidth, areaH = h - BzTopBar.BarHeight;
         var scale = Math.Min(areaW / AppShell.HostWidth, areaH / AppShell.HostHeight);
         var topLeft = host.TranslatePoint(new Point(0, 0), window)!.Value;
         var bottomRight = host.TranslatePoint(new Point(host.Bounds.Width, host.Bounds.Height), window)!.Value;
-        Assert.Equal(BzPartyRail.RailWidth + (areaW - AppShell.HostWidth * scale) / 2, topLeft.X, 0);
-        Assert.Equal(BzTopBar.BarHeight + (areaH - AppShell.HostHeight * scale) / 2, topLeft.Y, 0);
-        Assert.Equal(AppShell.HostWidth * scale, bottomRight.X - topLeft.X, 1);
-        Assert.Equal(AppShell.HostHeight * scale, bottomRight.Y - topLeft.Y, 1);
-        Save(window, $"shell-{w}x{h}.png");
+        await Assert.That(topLeft.X).IsEqualTo(BzPartyRail.RailWidth + (areaW - AppShell.HostWidth * scale) / 2);
+        await Assert.That(topLeft.Y).IsEqualTo(BzTopBar.BarHeight + (areaH - AppShell.HostHeight * scale) / 2);
+        await Assert.That(bottomRight.X - topLeft.X).IsEqualTo(AppShell.HostWidth * scale);
+        await Assert.That(bottomRight.Y - topLeft.Y).IsEqualTo(AppShell.HostHeight * scale);
+        await Save(window, $"shell-{w}x{h}.png");
     }
 
-    [AvaloniaFact]
-    public void Top_bar_has_no_journal_button()
+    [Test, TestExecutor<AvaloniaTestExecutor>]
+    public async Task Top_bar_has_no_journal_button()
     {
         var window = new MainWindow { Width = 1600, Height = 900 };
         window.Show();
         var texts = window.GetVisualDescendants().OfType<ContentPresenter>().Select(c => c.Content as string).Where(t => t is not null).ToList();
-        Assert.Contains("Menu", texts);
-        Assert.DoesNotContain("Journal", texts);
+        await Assert.That(texts).Contains("Menu");
+        await Assert.That(texts).DoesNotContain("Journal");
     }
 }

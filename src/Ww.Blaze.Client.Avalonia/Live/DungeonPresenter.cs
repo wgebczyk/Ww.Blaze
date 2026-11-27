@@ -398,7 +398,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
 
         string text = tone switch
         {
-            ResultTone.Cleared => r.NextLevelExists ? $"The party goes on to level {s.Level + 1}." : "That was the last level.",
+            ResultTone.Cleared => s.Level < 5 ? "The party returns to town." : r.NextLevelExists ? $"The party goes on to level {s.Level + 1}." : "That was the last level.",   // the prologue's levels end in the town
             _ => "The party goes home. The Wounds you gained stay until you cure them.",
         };
         string? note = r.PartyWounds > 0

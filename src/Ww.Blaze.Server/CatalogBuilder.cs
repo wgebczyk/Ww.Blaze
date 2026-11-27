@@ -53,7 +53,7 @@ public static class CatalogBuilder
 
         var passiveOwner = HeroClasses.All.SelectMany(a => (a.Passives ?? []).Select(p => (p.Id, Class: a.Id, p.Level))).ToDictionary(x => x.Id);
         var passives = typeof(PassiveIds).GetFields().Where(f => f.IsLiteral).Select(f => (string)f.GetRawConstantValue()!).Distinct().Order(StringComparer.Ordinal)
-            .Select(id => new CatalogEntryDto(id, Title(id), passiveOwner.TryGetValue(id, out var o) ? $"{Title(o.Class)} passive from level {o.Level}." : "Class passive.")).ToList();
+            .Select(id => new CatalogEntryDto(id, ContentIds.PassiveName(id), passiveOwner.TryGetValue(id, out var o) ? $"{Title(o.Class)} passive from level {o.Level}." : "Class passive.")).ToList();
 
         var body = new CatalogDto("", dungeons, creatures, classes, races, statuses, passives);
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(ProtocolJson.Write(body)))).ToLowerInvariant()[..16];

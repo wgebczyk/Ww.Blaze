@@ -1,6 +1,7 @@
+using TUnit.Core.Executors;
+using System.IO;
 using Avalonia.Controls;
 using Avalonia.Headless;
-using Avalonia.Headless.XUnit;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Microsoft.AspNetCore.Builder;
@@ -12,7 +13,7 @@ using Ww.Blaze.Client.Avalonia.Live;
 using Ww.Blaze.Client.Core;
 using Ww.Blaze.Protocol;
 using Ww.Blaze.Server;
-using Xunit;
+using System.Threading.Tasks;
 
 namespace Ww.Blaze.Client.Avalonia.Tests;
 
@@ -24,7 +25,7 @@ public class LiveLevelUpTests
         var app = ServerHost.Build(new ServerOptions { Development = true, ReactionTimeout = TimeSpan.FromSeconds(60) }, ["--urls", "http://127.0.0.1:0"], null);
         await app.StartAsync();
         var http = new Uri(app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First());
-        var ct = TestContext.Current.CancellationToken;
+        var ct = TestContext.Current!.Execution.CancellationToken;
         var c = new GameClient(http, new MemoryTokenStore(null));
         await c.ConnectAsync(ct);
         for (int seed = 1; seed <= 12 && c.Screen != ClientScreen.LevelUp; seed++)
@@ -36,14 +37,14 @@ public class LiveLevelUpTests
             await new HeadlessLevelPlayer(c, new Random(seed)).PlayLevelAsync(7, "default", 10, seed, ct: ct);
             await c.FlushAsync(ct);
         }
-        Assert.Equal(ClientScreen.LevelUp, c.Screen);
+        await Assert.That(c.Screen).IsEqualTo(ClientScreen.LevelUp);
         return (app, c);
     }
 
-    private static void Save(Window window, string name)
+    private static async Task Save(Window window, string name)
     {
         var frame = window.CaptureRenderedFrame();
-        Assert.NotNull(frame);
+        await Assert.That(frame).IsNotNull();
         var dir = Path.Combine(AppContext.BaseDirectory, "renders");
         Directory.CreateDirectory(dir);
         frame!.Save(Path.Combine(dir, name), PngBitmapEncoderOptions.Default);
@@ -54,7 +55,7 @@ public class LiveLevelUpTests
         for (int i = 0; i < 3; i++) { await p.WhenIdleAsync(); Dispatcher.UIThread.RunJobs(); }
     }
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task The_screen_shows_the_hero_at_the_new_level_with_the_upgrade_pick_and_Confirm_leaves()
     {
         var (app, client) = await ReachLevelUp();
@@ -72,32 +73,32 @@ public class LiveLevelUpTests
             Dispatcher.UIThread.RunJobs();
 
             var screen = view.Screen!;
-            Assert.Equal(3, screen.Steppers.Count);
-            Assert.True(screen.Confirm.IsEnabled);
-            Assert.Contains("level 8", screen.Confirm.Content!.ToString());
-            Assert.Contains(client.LevelUp!.Heroes[0].Path, s => s.State == "now");
-            Save(window, "live-level-up.png");
+            await Assert.That(screen.Steppers.Count).IsEqualTo(3);
+            await Assert.That(screen.Confirm.IsEnabled).IsTrue();
+            await Assert.That(screen.Confirm.Content!.ToString()).Contains("level 8");
+            await Assert.That(client.LevelUp!.Heroes[0].Path.Any(s => s.State == "now")).IsTrue();
+            await Save(window, "live-level-up.png");
 
             // an upgrade pick is a command and the snapshot comes back with it picked
             var hero = client.LevelUp.Heroes[0];
             presenter.UpgradePicked(0, hero.Powers.First(p => p.CanUpgrade).Id);
             await Settle(presenter);
-            Assert.False(client.LevelUp!.Heroes[0].UpgradeOpen);
+            await Assert.That(client.LevelUp!.Heroes[0].UpgradeOpen).IsFalse();
 
             // a stepper moves a point and the preview answers; the server then holds Confirm to the free points
             int before = presenter.Preview!.NewMight;
             presenter.AttributeChanged(0, before + 1);
             await Settle(presenter);
-            Assert.False(presenter.BuildModel()!.CanConfirm);          // 10 points where there are 9: one too many
+            await Assert.That(presenter.BuildModel()!.CanConfirm).IsFalse();          // 10 points where there are 9: one too many
 
             presenter.AttributeChanged(0, before);
             await Settle(presenter);
-            Assert.True(presenter.BuildModel()!.CanConfirm);
+            await Assert.That(presenter.BuildModel()!.CanConfirm).IsTrue();
 
             presenter.ConfirmClicked();
             await Settle(presenter);
-            await client.FlushAsync(TestContext.Current.CancellationToken);
-            Assert.Equal(ClientScreen.World, client.Screen);
+            await client.FlushAsync(TestContext.Current!.Execution.CancellationToken);
+            await Assert.That(client.Screen).IsEqualTo(ClientScreen.World);
             window.Close();
         }
         finally { await client.DisposeAsync(); await app.StopAsync(); await app.DisposeAsync(); }

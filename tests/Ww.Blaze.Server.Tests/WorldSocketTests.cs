@@ -1,6 +1,7 @@
+using System.IO;
 using Ww.Blaze.Protocol;
-using Xunit;
 using static Ww.Blaze.Server.Tests.ServerTests;
+using System.Threading.Tasks;
 
 namespace Ww.Blaze.Server.Tests;
 
@@ -11,36 +12,36 @@ public sealed class WorldSocketTests
     {
         var c = await Client.Open(s);
         await c.Hello(token);
-        Assert.Equal("menu", (await c.Expect<Welcome>()).Mode);
+        await Assert.That((await c.Expect<Welcome>()).Mode).IsEqualTo("menu");
         long start = await c.Send(q => new StartSandboxCampaign(q, preset, cleared, loot));
         var world = await c.Expect<WorldSnapshot>();
-        Assert.Equal(start, world.ReplyTo);
+        await Assert.That(world.ReplyTo).IsEqualTo(start);
         return (c, world);
     }
 
-    [Fact]
+    [Test]
     public async Task The_campaign_starts_on_the_world_map_with_five_dungeons_and_the_next_level_open()
     {
         await using var s = await Start();
         var (c, w) = await Open(s, await s.RegisterAsync());
         await using var _ = c;
 
-        Assert.Equal(5, w.HighestCleared);
-        Assert.Equal(6, w.NextLevel);
-        Assert.False(w.Finished);
-        Assert.Equal(100, w.Loot);
-        Assert.Equal(["mossgrave", "foundry", "glasswood", "veilspire", "emberheart"], w.Dungeons.Select(d => d.Id));
-        Assert.Equal(["current", "locked", "locked", "locked", "locked"], w.Dungeons.Select(d => d.State));
-        Assert.Equal(0, w.Dungeons[0].Cleared);
-        Assert.Equal(10, w.Rooms);
-        Assert.Equal(6, w.BossDoorNeeded);
-        Assert.Equal(5, w.PoolOnEntry);          // 5 per hero, one hero
-        Assert.True(w.VisitFee > 0);
-        Assert.False(w.NextIsFinalBoss);
-        Assert.All(w.Heroes, h => Assert.Equal(0, h.Wounds));
+        await Assert.That(w.HighestCleared).IsEqualTo(5);
+        await Assert.That(w.NextLevel).IsEqualTo(6);
+        await Assert.That(w.Finished).IsFalse();
+        await Assert.That(w.Loot).IsEqualTo(100);
+        await Assert.That(w.Dungeons.Select(d => d.Id)).IsEquivalentTo(["mossgrave", "foundry", "glasswood", "veilspire", "emberheart"], CollectionOrdering.Matching);
+        await Assert.That(w.Dungeons.Select(d => d.State)).IsEquivalentTo(["current", "locked", "locked", "locked", "locked"], CollectionOrdering.Matching);
+        await Assert.That(w.Dungeons[0].Cleared).IsEqualTo(0);
+        await Assert.That(w.Rooms).IsEqualTo(10);
+        await Assert.That(w.BossDoorNeeded).IsEqualTo(6);
+        await Assert.That(w.PoolOnEntry).IsEqualTo(5);          // 5 per hero, one hero
+        await Assert.That(w.VisitFee > 0).IsTrue();
+        await Assert.That(w.NextIsFinalBoss).IsFalse();
+        foreach (var h in w.Heroes) await Assert.That(h.Wounds).IsEqualTo(0);
     }
 
-    [Fact]
+    [Test]
     public async Task Only_the_next_level_can_be_entered_and_leaving_it_brings_the_party_back_with_half_the_loot()
     {
         await using var s = await Start();
@@ -49,35 +50,35 @@ public sealed class WorldSocketTests
 
         long wrong = await c.Send(q => new EnterLevelCmd(q, 8));
         var refused = await c.Expect<CommandResult>();
-        Assert.Equal(wrong, refused.ReplyTo);
-        Assert.False(refused.Ok);
-        Assert.Equal("LevelNotAvailable", refused.Refusal);
+        await Assert.That(refused.ReplyTo).IsEqualTo(wrong);
+        await Assert.That(refused.Ok).IsFalse();
+        await Assert.That(refused.Refusal).IsEqualTo("LevelNotAvailable");
 
         await c.Send(q => new EnterLevelCmd(q, 6));
-        Assert.True((await c.Expect<CommandResult>()).Ok);
+        await Assert.That((await c.Expect<CommandResult>()).Ok).IsTrue();
         var map = await c.Expect<DungeonSnapshot>();
-        Assert.Equal(6, map.Level);
-        Assert.Equal("map", map.Phase);
+        await Assert.That(map.Level).IsEqualTo(6);
+        await Assert.That(map.Phase).IsEqualTo("map");
 
         // the world commands are not accepted in a level
         await c.Send(q => new EnterLevelCmd(q, 6));
-        Assert.Equal("WrongMode", (await c.Until<Refused>()).Reason);
+        await Assert.That((await c.Until<Refused>()).Reason).IsEqualTo("WrongMode");
 
         await c.Send(q => new LeaveLevelCmd(q));
-        Assert.True((await c.Expect<CommandResult>()).Ok);
+        await Assert.That((await c.Expect<CommandResult>()).Ok).IsTrue();
         var over = await c.Expect<DungeonSnapshot>();
-        Assert.Equal("result", over.Phase);
-        Assert.Equal("Left", over.Result!.End);
+        await Assert.That(over.Phase).IsEqualTo("result");
+        await Assert.That(over.Result!.End).IsEqualTo("Left");
 
         await c.Send(q => new ContinueCmd(q));
-        Assert.True((await c.Expect<CommandResult>()).Ok);
+        await Assert.That((await c.Expect<CommandResult>()).Ok).IsTrue();
         var back = await c.Expect<WorldSnapshot>();
-        Assert.Equal(5, back.HighestCleared);                       // a level that was left is not cleared
-        Assert.Equal(6, back.NextLevel);
-        Assert.Equal(100 + over.Result.KeptLoot, back.Loot);
+        await Assert.That(back.HighestCleared).IsEqualTo(5);                       // a level that was left is not cleared
+        await Assert.That(back.NextLevel).IsEqualTo(6);
+        await Assert.That(back.Loot).IsEqualTo(100 + over.Result.KeptLoot);
     }
 
-    [Fact]
+    [Test]
     public async Task A_reconnect_finds_the_party_on_the_world_map_and_a_restart_too()
     {
         string file = Path.Combine(Path.GetTempPath(), $"blaze-world-{Guid.NewGuid():N}.db");
@@ -92,10 +93,10 @@ public sealed class WorldSocketTests
 
                 var again = await Client.Open(s);
                 await again.Hello(token);
-                Assert.Equal("world", (await again.Expect<Welcome>()).Mode);
+                await Assert.That((await again.Expect<Welcome>()).Mode).IsEqualTo("world");
                 var w = await again.Expect<WorldSnapshot>();
-                Assert.Equal(["current", "locked", "locked", "locked", "locked"], w.Dungeons.Select(d => d.State));
-                Assert.Equal(4, w.Dungeons[0].Cleared);
+                await Assert.That(w.Dungeons.Select(d => d.State)).IsEquivalentTo(["current", "locked", "locked", "locked", "locked"], CollectionOrdering.Matching);
+                await Assert.That(w.Dungeons[0].Cleared).IsEqualTo(4);
                 await again.DisposeAsync();
             }
 
@@ -104,18 +105,18 @@ public sealed class WorldSocketTests
                 var c = await Client.Open(s);
                 await using var _ = c;
                 await c.Hello(token);
-                Assert.Equal("world", (await c.Expect<Welcome>()).Mode);
+                await Assert.That((await c.Expect<Welcome>()).Mode).IsEqualTo("world");
                 var w = await c.Expect<WorldSnapshot>();
-                Assert.Equal(9, w.HighestCleared);
-                Assert.Equal(10, w.NextLevel);
-                Assert.True(w.NextIsFinalBoss);           // level 10 ends the first dungeon
-                Assert.Equal(50, w.Loot);
+                await Assert.That(w.HighestCleared).IsEqualTo(9);
+                await Assert.That(w.NextLevel).IsEqualTo(10);
+                await Assert.That(w.NextIsFinalBoss).IsTrue();           // level 10 ends the first dungeon
+                await Assert.That(w.Loot).IsEqualTo(50);
             }
         }
         finally { try { File.Delete(file); } catch (IOException) { } }
     }
 
-    [Fact]
+    [Test]
     public async Task The_campaign_command_exists_only_in_development()
     {
         await using var s = await Start(development: false);
@@ -124,7 +125,7 @@ public sealed class WorldSocketTests
         await c.Hello(await s.RegisterAsync());
         await c.Expect<Welcome>();
         await c.Send(q => new StartSandboxCampaign(q, "solo"));
-        Assert.Equal("NotAvailable", (await c.Expect<Refused>()).Reason);
+        await Assert.That((await c.Expect<Refused>()).Reason).IsEqualTo("NotAvailable");
     }
 }
 
@@ -140,7 +141,7 @@ public sealed class TownSocketTests
         return (c, await c.Expect<WorldSnapshot>());
     }
 
-    [Fact]
+    [Test]
     public async Task The_visit_fee_is_paid_on_arrival_and_leaving_goes_back_to_the_world_map()
     {
         await using var s = await Start();
@@ -148,22 +149,22 @@ public sealed class TownSocketTests
         await using var _ = c;
 
         await c.Send(q => new GoToTownCmd(q));
-        Assert.True((await c.Expect<CommandResult>()).Ok);
+        await Assert.That((await c.Expect<CommandResult>()).Ok).IsTrue();
         var town = await c.Expect<TownSnapshot>();
-        Assert.Equal("town", town.Screen);
-        Assert.Equal(w.VisitFee, town.VisitFee);
-        Assert.Equal(town.VisitFee, town.FeePaid);
-        Assert.Equal(500 - town.VisitFee, town.Loot);
-        Assert.Equal(1, town.PartyWounds);
+        await Assert.That(town.Screen).IsEqualTo("town");
+        await Assert.That(town.VisitFee).IsEqualTo(w.VisitFee);
+        await Assert.That(town.FeePaid).IsEqualTo(town.VisitFee);
+        await Assert.That(town.Loot).IsEqualTo(500 - town.VisitFee);
+        await Assert.That(town.PartyWounds).IsEqualTo(1);
 
         await c.Send(q => new LeaveTownCmd(q));
-        Assert.True((await c.Expect<CommandResult>()).Ok);
+        await Assert.That((await c.Expect<CommandResult>()).Ok).IsTrue();
         var back = await c.Expect<WorldSnapshot>();
-        Assert.Equal(town.Loot, back.Loot);                      // no second fee, no refund
-        Assert.Equal(1, back.Heroes.Sum(h => h.Wounds));
+        await Assert.That(back.Loot).IsEqualTo(town.Loot);                      // no second fee, no refund
+        await Assert.That(back.Heroes.Sum(h => h.Wounds)).IsEqualTo(1);
     }
 
-    [Fact]
+    [Test]
     public async Task Curing_in_the_temple_takes_the_Wounds_pays_the_price_and_raises_max_HP()
     {
         await using var s = await Start();
@@ -175,31 +176,31 @@ public sealed class TownSocketTests
         var town = await c.Expect<TownSnapshot>();
 
         await c.Send(q => new OpenTownScreenCmd(q, "temple"));
-        Assert.True((await c.Expect<CommandResult>()).Ok);
+        await Assert.That((await c.Expect<CommandResult>()).Ok).IsTrue();
         var temple = await c.Expect<TownSnapshot>();
-        Assert.Equal("temple", temple.Screen);
-        Assert.Equal(3, temple.PartyWounds);
-        Assert.Equal(3 * temple.CurePrice, temple.CureAllCost);
-        Assert.Equal(2 * temple.CurePrice, temple.Heroes[0].CureCost);
-        Assert.True(temple.Heroes[0].MaxHp < temple.Heroes[0].CuredMaxHp);
-        Assert.Equal(10, temple.WoundPercent);
+        await Assert.That(temple.Screen).IsEqualTo("temple");
+        await Assert.That(temple.PartyWounds).IsEqualTo(3);
+        await Assert.That(temple.CureAllCost).IsEqualTo(3 * temple.CurePrice);
+        await Assert.That(temple.Heroes[0].CureCost).IsEqualTo(2 * temple.CurePrice);
+        await Assert.That(temple.Heroes[0].MaxHp < temple.Heroes[0].CuredMaxHp).IsTrue();
+        await Assert.That(temple.WoundPercent).IsEqualTo(10);
 
         await c.Send(q => new CureCmd(q, 0));
-        Assert.True((await c.Expect<CommandResult>()).Ok);
+        await Assert.That((await c.Expect<CommandResult>()).Ok).IsTrue();
         var one = await c.Expect<TownSnapshot>();
-        Assert.Equal(0, one.Heroes[0].Wounds);
-        Assert.Equal(one.Heroes[0].CuredMaxHp, one.Heroes[0].MaxHp);
-        Assert.Equal(temple.Loot - 2 * temple.CurePrice, one.Loot);
+        await Assert.That(one.Heroes[0].Wounds).IsEqualTo(0);
+        await Assert.That(one.Heroes[0].MaxHp).IsEqualTo(one.Heroes[0].CuredMaxHp);
+        await Assert.That(one.Loot).IsEqualTo(temple.Loot - 2 * temple.CurePrice);
 
         await c.Send(q => new CureCmd(q, 0));
-        Assert.Equal("NothingToCure", (await c.Expect<CommandResult>()).Refusal);
+        await Assert.That((await c.Expect<CommandResult>()).Refusal).IsEqualTo("NothingToCure");
 
         await c.Send(q => new CureCmd(q));
-        Assert.True((await c.Expect<CommandResult>()).Ok);
-        Assert.Equal(0, (await c.Expect<TownSnapshot>()).PartyWounds);
+        await Assert.That((await c.Expect<CommandResult>()).Ok).IsTrue();
+        await Assert.That((await c.Expect<TownSnapshot>()).PartyWounds).IsEqualTo(0);
     }
 
-    [Fact]
+    [Test]
     public async Task A_cure_the_party_cannot_pay_is_refused_and_unbuilt_screens_say_so()
     {
         await using var s = await Start();
@@ -210,19 +211,19 @@ public sealed class TownSocketTests
         await c.Expect<CommandResult>();
         await c.Expect<TownSnapshot>();
         await c.Send(q => new CureCmd(q));
-        Assert.Equal("WrongMode", (await c.Expect<CommandResult>()).Refusal);   // cures are done in the temple only
+        await Assert.That((await c.Expect<CommandResult>()).Refusal).IsEqualTo("WrongMode");   // cures are done in the temple only
 
         await c.Send(q => new OpenTownScreenCmd(q, "market"));
-        Assert.Equal("UnknownScreen", (await c.Expect<CommandResult>()).Refusal);
+        await Assert.That((await c.Expect<CommandResult>()).Refusal).IsEqualTo("UnknownScreen");
 
         await c.Send(q => new OpenTownScreenCmd(q, "temple"));
         await c.Expect<CommandResult>();
         await c.Expect<TownSnapshot>();
         await c.Send(q => new CureCmd(q));
-        Assert.Equal("CannotAfford", (await c.Expect<CommandResult>()).Refusal);
+        await Assert.That((await c.Expect<CommandResult>()).Refusal).IsEqualTo("CannotAfford");
     }
 
-    [Fact]
+    [Test]
     public async Task A_party_standing_in_the_temple_is_found_there_after_a_reconnect()
     {
         await using var s = await Start();
@@ -239,19 +240,19 @@ public sealed class TownSocketTests
         var again = await Client.Open(s);
         await using var _ = again;
         await again.Hello(token);
-        Assert.Equal("temple", (await again.Expect<Welcome>()).Mode);
-        Assert.Equal("temple", (await again.Expect<TownSnapshot>()).Screen);
+        await Assert.That((await again.Expect<Welcome>()).Mode).IsEqualTo("temple");
+        await Assert.That((await again.Expect<TownSnapshot>()).Screen).IsEqualTo("temple");
     }
 
-    [Fact]
+    [Test]
     public async Task Town_commands_are_refused_on_the_wrong_screen()
     {
         await using var s = await Start();
         var (c, _) = await Open(s, 100, [0, 0]);
         await using var _ = c;
         await c.Send(q => new LeaveTownCmd(q));
-        Assert.Equal("WrongMode", (await c.Expect<CommandResult>()).Refusal);
+        await Assert.That((await c.Expect<CommandResult>()).Refusal).IsEqualTo("WrongMode");
         await c.Send(q => new OpenTownScreenCmd(q, "temple"));
-        Assert.Equal("WrongMode", (await c.Expect<CommandResult>()).Refusal);
+        await Assert.That((await c.Expect<CommandResult>()).Refusal).IsEqualTo("WrongMode");
     }
 }

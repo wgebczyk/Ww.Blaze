@@ -108,6 +108,7 @@ public sealed class GenericHero
         {
             Attack(slot.Kind, slot.Configure);
             _powers[^1].PowerId = slot.Id;
+            if (slot.Id is not null) _powers[^1].Named(ContentIds.PowerName(slot.Id));   // shown as "Thunderclap", not as the attack's id ("close-1")
         }
         return this;
     }
@@ -155,6 +156,7 @@ public sealed class GenericHero
         // attacks: the basic one first, then the powers
         var basicSpec = new AttackSpec(_archetype.BasicKind, isBasic: true, _config);
         _basicConfigure?.Invoke(basicSpec);
+        if (ContentIds.BasicAttackName(_archetype.Name) is { } basicName) basicSpec.Named(basicName);
         var specs = new List<AttackSpec> { basicSpec };
         specs.AddRange(_powers);
         var attacks = new List<AttackDefinition>();

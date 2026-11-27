@@ -1,14 +1,15 @@
+using TUnit.Core.Executors;
+using System.IO;
 using Avalonia.Media.Imaging;
 using Avalonia.Controls;
 using Avalonia.Headless;
-using Avalonia.Headless.XUnit;
 using Ww.Blaze.Client.Avalonia.Controls;
 using Ww.Blaze.Client.Avalonia.Models;
 using Ww.Blaze.Content;
 using Ww.Blaze.Rules;
 using ClientKind = Ww.Blaze.Client.Avalonia.Models.RoomKind;
 using RulesKind = Ww.Blaze.Rules.RoomKind;
-using Xunit;
+using System.Threading.Tasks;
 
 namespace Ww.Blaze.Client.Avalonia.Tests;
 
@@ -34,8 +35,8 @@ public class GeneratedLevelTests
         };
     }
 
-    [AvaloniaFact]
-    public void Generated_levels_render_in_the_dungeon_map()
+    [Test, TestExecutor<AvaloniaTestExecutor>]
+    public async Task Generated_levels_render_in_the_dungeon_map()
     {
         var cfg = new DungeonConfig(10, 10) { Rules = new RulesConfig() };
         foreach (int seed in new[] { 1, 2, 3 })
@@ -45,7 +46,7 @@ public class GeneratedLevelTests
             var window = new Window { Width = 800, Height = 796, Content = panel };
             window.Show();
             var frame = window.CaptureRenderedFrame();
-            Assert.NotNull(frame);
+            await Assert.That(frame).IsNotNull();
             var dir = Path.Combine(AppContext.BaseDirectory, "renders");
             Directory.CreateDirectory(dir);
             frame!.Save(Path.Combine(dir, $"generated-level-{seed}.png"), PngBitmapEncoderOptions.Default);

@@ -1,30 +1,31 @@
+using TUnit.Core.Executors;
+using System.IO;
 using Avalonia.Media.Imaging;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
-using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
 using Avalonia.Input;
 using Ww.Blaze.Client.Avalonia.Controls;
 using Ww.Blaze.Client.Avalonia.Mock;
 using Ww.Blaze.Client.Avalonia.Models;
-using Xunit;
+using System.Threading.Tasks;
 
 namespace Ww.Blaze.Client.Avalonia.Tests;
 
 public class DungeonTests
 {
-    private static void Save(Window window, string name)
+    private static async Task Save(Window window, string name)
     {
         var frame = window.CaptureRenderedFrame();
-        Assert.NotNull(frame);
+        await Assert.That(frame).IsNotNull();
         var dir = Path.Combine(AppContext.BaseDirectory, "renders");
         Directory.CreateDirectory(dir);
         frame!.Save(Path.Combine(dir, name), PngBitmapEncoderOptions.Default);
     }
 
-    [AvaloniaFact]
-    public void A_corridor_can_be_clicked_anywhere_on_its_tile_not_only_on_its_lines()
+    [Test, TestExecutor<AvaloniaTestExecutor>]
+    public async Task A_corridor_can_be_clicked_anywhere_on_its_tile_not_only_on_its_lines()
     {
         var state = new DungeonMapState
         {
@@ -43,97 +44,97 @@ public class DungeonTests
                 if (map.RoomAt(new Point(x, y)) is not { Kind: RoomKind.Hall }) continue;
                 if (window.GetInputElementsAt(new Point(x, y)).Any(e => ReferenceEquals(e, map))) hits++; else misses++;
             }
-        Assert.True(hits > 50, $"hits {hits}, misses {misses}");
-        Assert.Equal(0, misses);                                  // every point of the corridor's tile reaches the map
+        await Assert.That(hits > 50).IsTrue().Because($"hits {hits}, misses {misses}");
+        await Assert.That(misses).IsEqualTo(0);                                  // every point of the corridor's tile reaches the map
     }
 
-    [Fact]
-    public void Fog_on_shows_only_visited_rooms_and_their_neighbours_as_unseen()
+    [Test]
+    public async Task Fog_on_shows_only_visited_rooms_and_their_neighbours_as_unseen()
     {
         var m = MockDungeon.Map(fogOn: true);
-        Assert.Contains(m.Rooms, r => r.Visibility == RoomVisibility.Seen);
-        Assert.DoesNotContain(m.Rooms, r => r.Visibility == RoomVisibility.Revealed);
+        await Assert.That(m.Rooms.Any(r => r.Visibility == RoomVisibility.Seen)).IsTrue();
+        await Assert.That(m.Rooms.Any(r => r.Visibility == RoomVisibility.Revealed)).IsFalse();
         // Fog by omission: the boss room and far rooms are not in the list at all.
-        Assert.Null(m.Find("X"));
-        Assert.Null(m.Find("E1"));
-        Assert.Single(m.Rooms, r => r.HasParty);
-        Assert.Equal("B6", m.Rooms.Single(r => r.HasParty).Id);
+        await Assert.That(m.Find("X")).IsNull();
+        await Assert.That(m.Find("E1")).IsNull();
+        await Assert.That(m.Rooms.Where(r => r.HasParty)).HasSingleItem();
+        await Assert.That(m.Rooms.Single(r => r.HasParty).Id).IsEqualTo("B6");
     }
 
-    [Fact]
-    public void Fog_off_shows_every_room_and_marks_unvisited_ones_revealed()
+    [Test]
+    public async Task Fog_off_shows_every_room_and_marks_unvisited_ones_revealed()
     {
         var on = MockDungeon.Map(true);
         var off = MockDungeon.Map(false);
-        Assert.True(off.Rooms.Count > on.Rooms.Count);
-        Assert.NotNull(off.Find("X"));
-        Assert.DoesNotContain(off.Rooms, r => r.Visibility == RoomVisibility.Seen);
-        Assert.Contains(off.Rooms, r => r.Visibility == RoomVisibility.Revealed);
+        await Assert.That(off.Rooms.Count > on.Rooms.Count).IsTrue();
+        await Assert.That(off.Find("X")).IsNotNull();
+        await Assert.That(off.Rooms.Any(r => r.Visibility == RoomVisibility.Seen)).IsFalse();
+        await Assert.That(off.Rooms.Any(r => r.Visibility == RoomVisibility.Revealed)).IsTrue();
     }
 
-    [Fact]
-    public void Only_rules_backed_room_kinds_are_used()
+    [Test]
+    public async Task Only_rules_backed_room_kinds_are_used()
     {
         var kinds = MockDungeon.Map(false).Rooms.Select(r => r.Kind).Distinct().ToHashSet();
-        Assert.Subset(new HashSet<RoomKind> { RoomKind.Hall, RoomKind.Start, RoomKind.Easy, RoomKind.Normal, RoomKind.Hard, RoomKind.Boss }, kinds);
-        Assert.Equal(6, Enum.GetValues<RoomKind>().Length);
+        await Assert.That(kinds).IsSubsetOf(new HashSet<RoomKind> { RoomKind.Hall, RoomKind.Start, RoomKind.Easy, RoomKind.Normal, RoomKind.Hard, RoomKind.Boss });
+        await Assert.That(Enum.GetValues<RoomKind>().Length).IsEqualTo(6);
         var legend = MockDungeon.Screen().Legend;
-        Assert.Equal(5, legend.Count); // start, easy, normal, hard, boss
+        await Assert.That(legend.Count).IsEqualTo(5); // start, easy, normal, hard, boss
     }
 
-    [Fact]
-    public void Links_only_join_rooms_that_are_shown()
+    [Test]
+    public async Task Links_only_join_rooms_that_are_shown()
     {
         foreach (var fog in new[] { true, false })
         {
             var m = MockDungeon.Map(fog);
-            Assert.All(m.Links, l => { Assert.NotNull(m.Find(l.A)); Assert.NotNull(m.Find(l.B)); });
+            foreach (var l in m.Links) { await Assert.That(m.Find(l.A)).IsNotNull(); await Assert.That(m.Find(l.B)).IsNotNull(); }
             // No link from an unseen room to another unseen room.
-            Assert.DoesNotContain(m.Links, l => m.Find(l.A)!.Visibility == RoomVisibility.Seen && m.Find(l.B)!.Visibility == RoomVisibility.Seen);
+            await Assert.That(m.Links.Any(l => m.Find(l.A)!.Visibility == RoomVisibility.Seen && m.Find(l.B)!.Visibility == RoomVisibility.Seen)).IsFalse();
         }
     }
 
-    [AvaloniaFact]
-    public void Dungeon_screen_fits_the_host_and_shows_the_boss_door_progress()
+    [Test, TestExecutor<AvaloniaTestExecutor>]
+    public async Task Dungeon_screen_fits_the_host_and_shows_the_boss_door_progress()
     {
         var shell = new AppShell(MockShell.TopBar, MockShell.Rail());
         var screen = new BzDungeonScreen(MockDungeon.Screen());
         shell.ScreenHost.Content = screen;
         var window = new Window { Width = 1600, Height = 900, Content = shell };
         window.Show();
-        Assert.True(screen.Bounds.Width <= 1312.5 && screen.Bounds.Height <= 836.5, screen.Bounds.ToString());
+        await Assert.That(screen.Bounds.Width <= 1312.5 && screen.Bounds.Height <= 836.5).IsTrue();
         var pips = screen.GetVisualDescendants().OfType<BzPips>().Single();
-        Assert.Equal(6, pips.Total);
-        Assert.Equal(4, pips.Filled);
-        Assert.Equal(ButtonKind.Secondary, screen.SpendButton.Kind);
-        Assert.Equal(ButtonKind.Ghost, screen.LeaveButton.Kind);
-        Save(window, "dungeon-screen.png");
+        await Assert.That(pips.Total).IsEqualTo(6);
+        await Assert.That(pips.Filled).IsEqualTo(4);
+        await Assert.That(screen.SpendButton.Kind).IsEqualTo(ButtonKind.Secondary);
+        await Assert.That(screen.LeaveButton.Kind).IsEqualTo(ButtonKind.Ghost);
+        await Save(window, "dungeon-screen.png");
     }
 
-    [AvaloniaFact]
-    public void Here_panel_uses_the_current_frame()
+    [Test, TestExecutor<AvaloniaTestExecutor>]
+    public async Task Here_panel_uses_the_current_frame()
     {
         var screen = new BzDungeonScreen(MockDungeon.Screen());
         new Window { Width = 1400, Height = 900, Content = screen }.Show();
         var frames = screen.GetVisualDescendants().OfType<BzFrame>().Where(f => f.Level == 2).ToList();
-        Assert.Single(frames, f => f.State == FrameState.Current);
+        await Assert.That(frames.Where(f => f.State == FrameState.Current)).HasSingleItem();
     }
 
-    [AvaloniaFact]
-    public void Map_with_fog_off_renders_to_png()
+    [Test, TestExecutor<AvaloniaTestExecutor>]
+    public async Task Map_with_fog_off_renders_to_png()
     {
         var panel = new BzDungeonMapPanel(MockDungeon.Panel(false));
         var window = new Window { Width = 800, Height = 796, Content = panel };
         window.Show();
-        Save(window, "dungeon-map-fog-off.png");
+        await Save(window, "dungeon-map-fog-off.png");
     }
 
-    [AvaloniaFact]
-    public void Map_with_fog_on_renders_to_png()
+    [Test, TestExecutor<AvaloniaTestExecutor>]
+    public async Task Map_with_fog_on_renders_to_png()
     {
         var panel = new BzDungeonMapPanel(MockDungeon.Panel(true));
         var window = new Window { Width = 800, Height = 796, Content = panel };
         window.Show();
-        Save(window, "dungeon-map-fog-on.png");
+        await Save(window, "dungeon-map-fog-on.png");
     }
 }

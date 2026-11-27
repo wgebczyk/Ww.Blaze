@@ -104,7 +104,8 @@ public sealed class WorldPresenter : IWorldActions, IPrologueActions
         int level = w.NextLevel;
         string[] quests = ["Reopen the temple", "Relight the forge", "Reclaim the party hall"];
         var stops = new List<PrologueStop> { new(1, "Level 1", "Alone", level == 1, level > 1) };
-        for (int p = 0; p < 3; p++) stops.Add(new PrologueStop(p + 2, quests[p], "Quest, any order", false, (w.Unlocked & (1 << p)) != 0));
+        string[] places = ["temple", "forge", "party hall"];
+        for (int p = 0; p < 3; p++) stops.Add(new PrologueStop(p + 2, quests[p], $"Unlocks the {places[p]}", false, (w.Unlocked & (1 << p)) != 0, Group: true));
         stops.Add(new PrologueStop(5, "Level 5", "The road out", level == 5, false));
         bool wounds = (w.Unlocked & 1) != 0;
         string rooms = (level <= 3 ? "Rooms hold single weak creatures. " : "Rooms hold full monsters, as in the rest of the game. ") + $"{w.Rooms} rooms, then a boss" + (level <= 2 ? " with one action only." : level <= 3 ? " with two actions." : " alone.");

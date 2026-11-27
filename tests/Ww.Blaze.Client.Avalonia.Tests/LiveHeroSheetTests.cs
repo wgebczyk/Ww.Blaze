@@ -1,6 +1,7 @@
+using TUnit.Core.Executors;
+using System.IO;
 using Avalonia.Controls;
 using Avalonia.Headless;
-using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
@@ -13,7 +14,7 @@ using Ww.Blaze.Client.Avalonia.Controls;
 using Ww.Blaze.Client.Avalonia.Live;
 using Ww.Blaze.Client.Core;
 using Ww.Blaze.Server;
-using Xunit;
+using System.Threading.Tasks;
 
 namespace Ww.Blaze.Client.Avalonia.Tests;
 
@@ -69,48 +70,48 @@ public class LiveHeroSheetTests
         return game;
     }
 
-    private static void Save(Window window, string name)
+    private static async Task Save(Window window, string name)
     {
         var frame = window.CaptureRenderedFrame();
-        Assert.NotNull(frame);
+        await Assert.That(frame).IsNotNull();
         var dir = Path.Combine(AppContext.BaseDirectory, "renders");
         Directory.CreateDirectory(dir);
         frame!.Save(Path.Combine(dir, name), PngBitmapEncoderOptions.Default);
     }
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task H_opens_the_sheet_on_the_world_map_read_only_and_Esc_closes_it()
     {
         await using var server = await Start();
         await using var g = await Open(server, ["guard:1", "slowed:1"]);
-        Assert.False(g.Shell.OverlayShown);
+        await Assert.That(g.Shell.OverlayShown).IsFalse();
 
-        Assert.True(g.View.HandleKey(Key.H));
+        await Assert.That(g.View.HandleKey(Key.H)).IsTrue();
         await g.SettleAsync();
-        Assert.True(g.Shell.OverlayShown);
+        await Assert.That(g.Shell.OverlayShown).IsTrue();
         var sheet = g.View.SheetView.Sheet;
-        Assert.NotNull(sheet);
-        Assert.Equal(4, g.Shell.Rail.Tiles.Count);                              // the rail picks the hero
-        Assert.True(g.Shell.Rail.Tiles[0].Model.IsActive);
-        Assert.Equal("Close sheet", g.Shell.TopBarControl.MenuButton.Content);
-        Assert.Contains("Hero sheet", g.Shell.TopBarControl.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).First(t => t?.Contains("Hero sheet") == true));
+        await Assert.That(sheet).IsNotNull();
+        await Assert.That(g.Shell.Rail.Tiles.Count).IsEqualTo(4);                              // the rail picks the hero
+        await Assert.That(g.Shell.Rail.Tiles[0].Model.IsActive).IsTrue();
+        await Assert.That(g.Shell.TopBarControl.MenuButton.Content).IsEqualTo("Close sheet");
+        await Assert.That(g.Shell.TopBarControl.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).First(t => t?.Contains("Hero sheet") == true)).Contains("Hero sheet");
         var dto = g.View.Sheet.Sheet!;
-        Assert.Equal(10, dto.Level);
-        Assert.False(dto.CanChangeRunes);
-        Assert.All(sheet!.Buttons, b => Assert.False(b.IsEnabled));             // runes are changed in town only
+        await Assert.That(dto.Level).IsEqualTo(10);
+        await Assert.That(dto.CanChangeRunes).IsFalse();
+        foreach (var b in sheet!.Buttons) await Assert.That(b.IsEnabled).IsFalse();             // runes are changed in town only
         var model = g.View.Sheet.Build();
-        Assert.Equal(3, model.Items.Count(i => i.SocketId?.StartsWith("armor:") == true));
-        Assert.Equal(2, model.Stash.Count);
-        Assert.Contains(model.Numbers, n => n.Label.StartsWith("Armor class"));
-        Assert.Equal(dto.ArmorClass.Total.ToString(), model.Numbers.Single(n => n.Label.StartsWith("Armor class")).Value);
-        Save(g.Window, "live-hero-sheet.png");
+        await Assert.That(model.Items.Count(i => i.SocketId?.StartsWith("armor:") == true)).IsEqualTo(3);
+        await Assert.That(model.Stash.Count).IsEqualTo(2);
+        await Assert.That(model.Numbers.Any(n => n.Label.StartsWith("Armor class"))).IsTrue();
+        await Assert.That(model.Numbers.Single(n => n.Label.StartsWith("Armor class")).Value).IsEqualTo(dto.ArmorClass.Total.ToString());
+        await Save(g.Window, "live-hero-sheet.png");
 
-        Assert.True(g.View.HandleKey(Key.Escape));
+        await Assert.That(g.View.HandleKey(Key.Escape)).IsTrue();
         await g.SettleAsync();
-        Assert.False(g.Shell.OverlayShown);
+        await Assert.That(g.Shell.OverlayShown).IsFalse();
     }
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task In_the_town_the_player_picks_a_socket_puts_a_rune_in_moves_it_and_breaks_it()
     {
         await using var server = await Start();
@@ -120,23 +121,23 @@ public class LiveHeroSheetTests
         g.View.Town.HeroSheetsClicked();
         await g.SettleAsync();
         var p = g.View.Sheet;
-        Assert.True(p.Sheet!.CanChangeRunes);
+        await Assert.That(p.Sheet!.CanChangeRunes).IsTrue();
         double ac = p.Sheet.ArmorClass.Total;
 
         // pick the body armor: Guard fits, Slowed does not
         p.TargetClicked("armor:body");
         await g.SettleAsync();
         var model = p.Build();
-        Assert.True(model.Stash.Single(r => r.Rune.Name.StartsWith("Guard")).Fits);
+        await Assert.That(model.Stash.Single(r => r.Rune.Name.StartsWith("Guard")).Fits).IsTrue();
         var slowed = model.Stash.Single(r => r.Rune.Name.StartsWith("Slowed"));
-        Assert.False(slowed.Fits);
-        Assert.Equal("Armor takes only defense runes.", slowed.WhyNot);
-        Assert.Contains(g.View.SheetView.Sheet!.Buttons, b => b.IsEnabled && "Socket".Equals(b.Content));
+        await Assert.That(slowed.Fits).IsFalse();
+        await Assert.That(slowed.WhyNot).IsEqualTo("Armor takes only defense runes.");
+        await Assert.That(g.View.SheetView.Sheet!.Buttons.Any(b => b.IsEnabled && "Socket".Equals(b.Content))).IsTrue();
 
         p.SocketClicked(model.Stash.Single(r => r.Rune.Name.StartsWith("Guard")).Rune.Serial);
         await g.SettleAsync();
-        Assert.Equal(ac + 1, p.Sheet!.ArmorClass.Total);
-        Assert.Null(p.Notice);
+        await Assert.That(p.Sheet!.ArmorClass.Total).IsEqualTo(ac + 1);
+        await Assert.That(p.Notice).IsNull();
 
         // a power with sockets: Ongoing goes in, Dazed is refused because Slowed holds Status
         string power = p.Sheet.Powers.First(x => x.Sockets >= 2).Id;
@@ -145,34 +146,34 @@ public class LiveHeroSheetTests
         p.SocketClicked(p.Sheet!.Stash.Single(r => r.Rune.Def == "slowed").Rune.Serial);
         await g.SettleAsync();
         var after = p.Build();
-        Assert.Equal("Dazed already fills Status".Replace("Dazed", "Slowed"), after.Stash.Single(r => r.Rune.Name.StartsWith("Dazed")).WhyNot);
-        Assert.Equal(1, after.Powers.Single(x => x.Id == power).Filled);
-        Assert.Equal(2, after.Detail!.Sockets.Count == 0 ? 0 : after.Detail.Sockets.Count(sk => true));   // as many socket rows as the power has
-        Save(g.Window, "live-hero-sheet-town.png");
+        await Assert.That(after.Stash.Single(r => r.Rune.Name.StartsWith("Dazed")).WhyNot).IsEqualTo("Dazed already fills Status".Replace("Dazed", "Slowed"));
+        await Assert.That(after.Powers.Single(x => x.Id == power).Filled).IsEqualTo(1);
+        await Assert.That(after.Detail!.Sockets.Count == 0 ? 0 : after.Detail.Sockets.Count(sk => true)).IsEqualTo(2);   // as many socket rows as the power has
+        await Save(g.Window, "live-hero-sheet-town.png");
 
         // move it to the weapon, then break it
         int serial = p.Sheet.Powers.Single(x => x.Id == power).Runes.Single().Serial;
         p.MoveClicked(serial);
-        Assert.Equal("Pick the socket to move the rune to.", p.Build().MoveHint);
+        await Assert.That(p.Build().MoveHint).IsEqualTo("Pick the socket to move the rune to.");
         p.TargetClicked("weapon");
         await g.SettleAsync();
-        Assert.Null(p.Notice);
-        Assert.Equal(serial, p.Sheet!.Weapon!.Rune!.Serial);
+        await Assert.That(p.Notice).IsNull();
+        await Assert.That(p.Sheet!.Weapon!.Rune!.Serial).IsEqualTo(serial);
 
         p.BreakClicked(serial);
         await g.SettleAsync();
-        Assert.Null(p.Sheet!.Weapon!.Rune);
-        Assert.Equal(102, p.Sheet.Essence);                                       // Slowed tier I: 4 / 2
+        await Assert.That(p.Sheet!.Weapon!.Rune).IsNull();
+        await Assert.That(p.Sheet.Essence).IsEqualTo(102);                                       // Slowed tier I: 4 / 2
 
         // another hero
         p.HeroPicked(2);
         await g.SettleAsync();
-        Assert.Equal(2, p.Sheet!.Hero);
+        await Assert.That(p.Sheet!.Hero).IsEqualTo(2);
         p.CloseClicked();
-        Assert.False(g.Shell.OverlayShown);
+        await Assert.That(g.Shell.OverlayShown).IsFalse();
     }
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task A_refusal_is_shown_as_a_notice_and_changes_nothing()
     {
         await using var server = await Start();
@@ -186,7 +187,7 @@ public class LiveHeroSheetTests
         await g.SettleAsync();
         p.SocketClicked(p.Sheet!.Stash.Single().Rune.Serial);                      // Guard on the weapon: the server says no
         await g.SettleAsync();
-        Assert.Equal("Defense runes fit only armor.", p.Notice);
-        Assert.Single(p.Sheet!.Stash);
+        await Assert.That(p.Notice).IsEqualTo("Defense runes fit only armor.");
+        await Assert.That(p.Sheet!.Stash).HasSingleItem();
     }
 }

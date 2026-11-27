@@ -1,6 +1,6 @@
 using Ww.Blaze.Content;
 using Ww.Blaze.Rules;
-using Xunit;
+using System.Threading.Tasks;
 
 namespace Ww.Blaze.Rules.Tests;
 
@@ -16,8 +16,8 @@ public class LoadoutHeroTests
 
     private static int Damage(AttackDefinition a) => a.Results.First(r => r.Kind == ResultKind.Damage).Value;
 
-    [Fact]
-    public void A_hero_in_his_kit_without_runes_fights_with_the_numbers_of_the_sheet_and_of_the_generic_hero_where_the_weapon_is_plain()
+    [Test]
+    public async Task A_hero_in_his_kit_without_runes_fights_with_the_numbers_of_the_sheet_and_of_the_generic_hero_where_the_weapon_is_plain()
     {
         foreach (var cls in HeroClasses.All)
             foreach (int level in new[] { 1, 5, 6, 10, 14, 19, 24, 30 })
@@ -27,26 +27,26 @@ public class LoadoutHeroTests
                 var hero = Of(l, cls);
                 var sheet = HeroSheets.Compute(l, HeroContext.For(cls, level, Config));
                 string who = $"{cls.Name} {level}";
-                Assert.Equal(generic.Id, hero.Id);
-                Assert.Equal(generic.Name, hero.Name);
-                Assert.Equal(generic.HitPoints, hero.HitPoints);
-                Assert.Equal(generic.Attacks.Count, hero.Attacks.Count);
+                await Assert.That(hero.Id).IsEqualTo(generic.Id);
+                await Assert.That(hero.Name).IsEqualTo(generic.Name);
+                await Assert.That(hero.HitPoints).IsEqualTo(generic.HitPoints);
+                await Assert.That(hero.Attacks.Count).IsEqualTo(generic.Attacks.Count);
 
                 // what the sheet says is what the fight uses
-                Assert.Equal(new Defenses(sheet.ArmorClass.Total, sheet.Fortitude.Total, sheet.Reflex.Total, sheet.Will.Total), hero.Defenses);
+                await Assert.That(hero.Defenses).IsEqualTo(new Defenses(sheet.ArmorClass.Total, sheet.Fortitude.Total, sheet.Reflex.Total, sheet.Will.Total));
                 var basic = hero.Attacks.First(a => a.IsBasic);
-                Assert.True(basic.AttackHit.AttackModifier == sheet.BasicBonus.Total, $"{who}: basic bonus {basic.AttackHit.AttackModifier} against the sheet's {sheet.BasicBonus.Total}");
-                Assert.True(Damage(basic) == sheet.BasicHit.Total, $"{who}: basic hit {Damage(basic)} against the sheet's {sheet.BasicHit.Total}");
+                await Assert.That(basic.AttackHit.AttackModifier == sheet.BasicBonus.Total).IsTrue().Because($"{who}: basic bonus {basic.AttackHit.AttackModifier} against the sheet's {sheet.BasicBonus.Total}");
+                await Assert.That(Damage(basic) == sheet.BasicHit.Total).IsTrue().Because($"{who}: basic hit {Damage(basic)} against the sheet's {sheet.BasicHit.Total}");
 
                 // a plain one-handed weapon or an implement is the generic hero exactly
                 if (l.Weapon!.Type is not (WeaponType.OneHanded or WeaponType.Implement)) continue;
-                Assert.True(generic.Defenses == hero.Defenses, $"{who}: {generic.Defenses} against {hero.Defenses}");
+                await Assert.That(generic.Defenses == hero.Defenses).IsTrue().Because($"{who}: {generic.Defenses} against {hero.Defenses}");
                 for (int i = 0; i < generic.Attacks.Count; i++)
                 {
                     var a = generic.Attacks[i]; var b = hero.Attacks[i];
-                    Assert.True(a.AttackHit == b.AttackHit, $"{who}: attack {a.Id} bonus {a.AttackHit.AttackModifier} against {b.AttackHit.AttackModifier}");
-                    Assert.True(Damage(a) == Damage(b), $"{who}: attack {a.Id} damage {Damage(a)} against {Damage(b)}");
-                    Assert.Equal(a.Results.Count, b.Results.Count);
+                    await Assert.That(a.AttackHit == b.AttackHit).IsTrue().Because($"{who}: attack {a.Id} bonus {a.AttackHit.AttackModifier} against {b.AttackHit.AttackModifier}");
+                    await Assert.That(Damage(a) == Damage(b)).IsTrue().Because($"{who}: attack {a.Id} damage {Damage(a)} against {Damage(b)}");
+                    await Assert.That(b.Results.Count).IsEqualTo(a.Results.Count);
                 }
             }
     }
@@ -62,12 +62,12 @@ public class LoadoutHeroTests
     private static Loadout Socket(Loadout l, HeroContext ctx, Rune rune, SocketTarget target)
     {
         var put = Sockets.Put(l, ctx, rune, target);
-        Assert.True(put.Ok, $"{rune.Def} does not go there: {put.Refusal}");
+        if (!put.Ok) throw new InvalidOperationException($"{rune.Def} does not go there: {put.Refusal}");
         return put.Loadout;
     }
 
-    [Fact]
-    public void A_rune_changes_the_hit_and_the_bonus_of_its_power_by_what_the_sheet_says_and_adds_its_effect()
+    [Test]
+    public async Task A_rune_changes_the_hit_and_the_bonus_of_its_power_by_what_the_sheet_says_and_adds_its_effect()
     {
         var cls = HeroClasses.All.First(c => c.Id == "duelist");
         var (l, ctx, power) = WithPower("duelist", 10);
@@ -79,24 +79,24 @@ public class LoadoutHeroTests
         var slowed = Socket(l, ctx, new Rune(1, "slowed", 1), target);
         var a = Of(slowed, cls).Attacks.First(x => x.PowerId == power.Id);
         var sheet = HeroSheets.Compute(slowed, ctx).Powers.First(p => p.Id == power.Id);
-        Assert.Equal(Damage(before) + (sheet.HitDamage - sheetBefore.HitDamage), Damage(a));
-        Assert.Equal(before.AttackHit.AttackModifier + (sheet.AttackBonus - sheetBefore.AttackBonus), a.AttackHit.AttackModifier);
-        Assert.Contains(a.Results, r => r.Kind == ResultKind.Status && r.DamageKind == "Slowed");
-        Assert.DoesNotContain(before.Results, r => r.Kind == ResultKind.Status && r.DamageKind == "Slowed");
+        await Assert.That(Damage(a)).IsEqualTo(Damage(before) + (sheet.HitDamage - sheetBefore.HitDamage));
+        await Assert.That(a.AttackHit.AttackModifier).IsEqualTo(before.AttackHit.AttackModifier + (sheet.AttackBonus - sheetBefore.AttackBonus));
+        await Assert.That(a.Results.Any(r => r.Kind == ResultKind.Status && r.DamageKind == "Slowed")).IsTrue();
+        await Assert.That(before.Results.Any(r => r.Kind == ResultKind.Status && r.DamageKind == "Slowed")).IsFalse();
 
         // ongoing II: ongoing damage 10, save ends, for a larger price and a bonus change
         var ongoing = Socket(l, ctx, new Rune(1, "ongoing", 2), target);
         a = Of(ongoing, cls).Attacks.First(x => x.PowerId == power.Id);
         sheet = HeroSheets.Compute(ongoing, ctx).Powers.First(p => p.Id == power.Id);
-        Assert.Equal(sheet.HitDamage, Damage(a) - (Damage(before) - sheetBefore.HitDamage));
-        Assert.Equal(before.AttackHit.AttackModifier + (sheet.AttackBonus - sheetBefore.AttackBonus), a.AttackHit.AttackModifier);
-        var og = Assert.Single(a.Results, r => r.Kind == ResultKind.OngoingDamage);
-        Assert.Equal(Runes.Amount(new Rune(1, "ongoing", 2)), og.Value);
-        Assert.Equal("SavingThrow", og.EndOn);
+        await Assert.That(Damage(a) - (Damage(before) - sheetBefore.HitDamage)).IsEqualTo(sheet.HitDamage);
+        await Assert.That(a.AttackHit.AttackModifier).IsEqualTo(before.AttackHit.AttackModifier + (sheet.AttackBonus - sheetBefore.AttackBonus));
+        var og = await Assert.That(a.Results.Where(r => r.Kind == ResultKind.OngoingDamage)).HasSingleItem();
+        await Assert.That(og.Value).IsEqualTo(Runes.Amount(new Rune(1, "ongoing", 2)));
+        await Assert.That(og.EndOn).IsEqualTo("SavingThrow");
     }
 
-    [Fact]
-    public void Movement_healing_a_second_attack_and_a_minor_action_are_in_the_attack()
+    [Test]
+    public async Task Movement_healing_a_second_attack_and_a_minor_action_are_in_the_attack()
     {
         var cls = HeroClasses.All.First(c => c.Id == "duelist");
         var (l, ctx, power) = WithPower("duelist", 10);
@@ -107,53 +107,53 @@ public class LoadoutHeroTests
             return Of(with, cls).Attacks.First(x => x.PowerId == power.Id);
         }
 
-        Assert.Equal(new ForcedMove(ForcedKind.Push, 2), Attack("push", 2).Forced);
-        Assert.Equal(ForcedKind.Pull, Attack("pull", 1).Forced!.Kind);
+        await Assert.That(Attack("push", 2).Forced).IsEqualTo(new ForcedMove(ForcedKind.Push, 2));
+        await Assert.That(Attack("pull", 1).Forced!.Kind).IsEqualTo(ForcedKind.Pull);
         var encounter = ctx.Powers.First(p => p.Usage == AttackUsage.Encounter && Sockets.Capacity(l, p) > 0);
         var healed = Of(Socket(l, ctx, new Rune(1, "heal", 2), SocketTarget.OnPower(encounter.Id)), cls).Attacks.First(x => x.PowerId == encounter.Id);
-        Assert.Contains(healed.AllyEffects!, e => e.Kind == AllyEffectKind.Heal && e.Value == 10);
+        await Assert.That(healed.AllyEffects!.Any(e => e.Kind == AllyEffectKind.Heal && e.Value == 10)).IsTrue();
         var multi = Attack("multi-attack", 1);
-        Assert.Equal(2, multi.Hits);
+        await Assert.That(multi.Hits).IsEqualTo(2);
         var minor = Of(Socket(l, ctx, new Rune(1, "minor-action", 1), SocketTarget.OnPower(encounter.Id)), cls).Attacks.First(x => x.PowerId == encounter.Id);
-        Assert.True(minor.MinorAction);
-        Assert.Equal(5, Damage(minor));                                       // the floor of 5
+        await Assert.That(minor.MinorAction).IsTrue();
+        await Assert.That(Damage(minor)).IsEqualTo(5);                                       // the floor of 5
         var stunned = Of(Socket(l, ctx, new Rune(1, "stunned", 1), SocketTarget.OnPower(encounter.Id)), cls).Attacks.First(x => x.PowerId == encounter.Id);
-        Assert.Contains(stunned.Results, r => r.Kind == ResultKind.Status && r.DamageKind == "Stunned" && r.EndOn == "EndOfNextTurn");
+        await Assert.That(stunned.Results.Any(r => r.Kind == ResultKind.Status && r.DamageKind == "Stunned" && r.EndOn == "EndOfNextTurn")).IsTrue();
     }
 
-    [Fact]
-    public void A_weapon_rune_changes_the_basic_attack()
+    [Test]
+    public async Task A_weapon_rune_changes_the_basic_attack()
     {
         var cls = HeroClasses.All.First(c => c.Id == "duelist");
         var ctx = HeroContext.For("duelist", 10, Config);
         var l = HeroKits.Default("duelist", 10);
         var plain = Of(l, cls).Attacks.First(a => a.IsBasic);
         var with = Of(Socket(l, ctx, new Rune(1, "slowed", 1), SocketTarget.OnWeapon()), cls).Attacks.First(a => a.IsBasic);
-        Assert.Contains(with.Results, r => r.Kind == ResultKind.Status && r.DamageKind == "Slowed");
-        Assert.Equal(Damage(plain) - 1, Damage(with));
+        await Assert.That(with.Results.Any(r => r.Kind == ResultKind.Status && r.DamageKind == "Slowed")).IsTrue();
+        await Assert.That(Damage(with)).IsEqualTo(Damage(plain) - 1);
     }
 
-    [Fact]
-    public void Defense_runes_raise_the_armor_class_the_saves_and_the_damage_reduction()
+    [Test]
+    public async Task Defense_runes_raise_the_armor_class_the_saves_and_the_damage_reduction()
     {
         var cls = HeroClasses.All.First(c => c.Id == "duelist");
         var ctx = HeroContext.For("duelist", 10, Config);
         var l = HeroKits.Default("duelist", 10);
         var plain = Of(l, cls);
-        Assert.Equal(0, plain.Resist);
+        await Assert.That(plain.Resist).IsEqualTo(0);
 
         var guard = Of(Socket(l, ctx, new Rune(1, "guard", 1), SocketTarget.OnArmor(ArmorSlot.Body)), cls);
-        Assert.Equal(plain.Defenses.ArmorClass + 1, guard.Defenses.ArmorClass);
+        await Assert.That(guard.Defenses.ArmorClass).IsEqualTo(plain.Defenses.ArmorClass + 1);
 
         var ward = Of(Socket(l, ctx, new Rune(1, "ward", 1), SocketTarget.OnArmor(ArmorSlot.Helmet)), cls);
-        Assert.Equal((plain.Defenses.Fortitude + 1, plain.Defenses.Reflex + 1, plain.Defenses.Will + 1), (ward.Defenses.Fortitude, ward.Defenses.Reflex, ward.Defenses.Will));
+        await Assert.That((ward.Defenses.Fortitude, ward.Defenses.Reflex, ward.Defenses.Will)).IsEqualTo((plain.Defenses.Fortitude + 1, plain.Defenses.Reflex + 1, plain.Defenses.Will + 1));
 
         var resist = Of(Socket(l, ctx, new Rune(1, "resist", 2), SocketTarget.OnArmor(ArmorSlot.Belt)), cls);
-        Assert.Equal(3, resist.Resist);
+        await Assert.That(resist.Resist).IsEqualTo(3);
     }
 
-    [Fact]
-    public void Attributes_set_the_saves_and_gear_that_does_not_fit_counts_for_nothing()
+    [Test]
+    public async Task Attributes_set_the_saves_and_gear_that_does_not_fit_counts_for_nothing()
     {
         var cls = HeroClasses.All.First(c => c.Id == "duelist");
         var l = HeroKits.Default("duelist", 10);
@@ -162,11 +162,11 @@ public class LoadoutHeroTests
         int pool = Baseline.AttributePool(10);
         var stacked = l with { Attributes = new HeroAttributes(7, 7, pool - 14) };
         var hero = Of(stacked, cls);
-        Assert.Equal(10 + 7, hero.Defenses.Fortitude);
-        Assert.Equal(10 + 7, hero.Defenses.Reflex);
-        Assert.Equal(10 + (pool - 14), hero.Defenses.Will);
-        Assert.True(hero.Defenses.ArmorClass < plain.Defenses.ArmorClass);                       // the heavy armor does not fit a Might of 7
-        Assert.Equal(10, hero.Defenses.ArmorClass);
-        Assert.True(hero.Attacks.First(a => a.IsBasic).AttackHit.AttackModifier < plain.Attacks.First(a => a.IsBasic).AttackHit.AttackModifier);
+        await Assert.That(hero.Defenses.Fortitude).IsEqualTo(10 + 7);
+        await Assert.That(hero.Defenses.Reflex).IsEqualTo(10 + 7);
+        await Assert.That(hero.Defenses.Will).IsEqualTo(10 + (pool - 14));
+        await Assert.That(hero.Defenses.ArmorClass < plain.Defenses.ArmorClass).IsTrue();                       // the heavy armor does not fit a Might of 7
+        await Assert.That(hero.Defenses.ArmorClass).IsEqualTo(10);
+        await Assert.That(hero.Attacks.First(a => a.IsBasic).AttackHit.AttackModifier < plain.Attacks.First(a => a.IsBasic).AttackHit.AttackModifier).IsTrue();
     }
 }

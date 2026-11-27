@@ -1,6 +1,6 @@
 using Ww.Blaze.Content;
 using Ww.Blaze.Rules;
-using Xunit;
+using System.Threading.Tasks;
 
 namespace Ww.Blaze.Rules.Tests;
 
@@ -15,114 +15,114 @@ public class RespecTests
 
     private static Loadout With(CampaignState s, int hero, int might, int agility, int mind) => s.Loadouts![hero] with { Attributes = new HeroAttributes(might, agility, mind) };
 
-    [Fact]
-    public void The_price_is_one_and_a_half_creature_costs_in_whole_loot_and_a_party_of_four_pays_six()
+    [Test]
+    public async Task The_price_is_one_and_a_half_creature_costs_in_whole_loot_and_a_party_of_four_pays_six()
     {
         foreach (int level in new[] { 5, 10, 20, 30 })
         {
             double price = Respec.Price(level);
-            Assert.Equal(Math.Round(1.5 * Baseline.Cost(level), MidpointRounding.AwayFromZero), price);
-            Assert.InRange(4 * price, 6 * Baseline.Cost(level) - 2, 6 * Baseline.Cost(level) + 2);   // a party of four: six creature costs
-            Assert.Equal(price, Math.Floor(price));
-            Assert.Equal(CampaignMachine.RespecFee(level), price);
+            await Assert.That(price).IsEqualTo(Math.Round(1.5 * Baseline.Cost(level), MidpointRounding.AwayFromZero));
+            await Assert.That(4 * price).IsBetween(6 * Baseline.Cost(level) - 2,6 * Baseline.Cost(level) + 2);   // a party of four: six creature costs
+            await Assert.That(Math.Floor(price)).IsEqualTo(price);
+            await Assert.That(price).IsEqualTo(CampaignMachine.RespecFee(level));
         }
     }
 
-    [Fact]
-    public void The_pool_and_the_floor_are_the_only_limits()
+    [Test]
+    public async Task The_pool_and_the_floor_are_the_only_limits()
     {
         int level = 10, pool = Baseline.AttributePool(level), floor = Baseline.AttributeFloor(level);
-        Assert.Null(Respec.WhyNot(level, new HeroAttributes(13, 12, 11)));
-        Assert.Null(Respec.WhyNot(level, new HeroAttributes(floor, floor, pool - 2 * floor)));            // fully stacked
-        Assert.Contains("below", Respec.WhyNot(level, new HeroAttributes(floor - 1, 12, pool - 12 - floor + 1)));
-        Assert.Contains("still to place", Respec.WhyNot(level, new HeroAttributes(12, 12, 11)));
-        Assert.Contains("too many", Respec.WhyNot(level, new HeroAttributes(14, 12, 11)));
+        await Assert.That(Respec.WhyNot(level, new HeroAttributes(13, 12, 11))).IsNull();
+        await Assert.That(Respec.WhyNot(level, new HeroAttributes(floor, floor, pool - 2 * floor))).IsNull();            // fully stacked
+        await Assert.That(Respec.WhyNot(level, new HeroAttributes(floor - 1, 12, pool - 12 - floor + 1))).Contains("below");
+        await Assert.That(Respec.WhyNot(level, new HeroAttributes(12, 12, 11))).Contains("still to place");
+        await Assert.That(Respec.WhyNot(level, new HeroAttributes(14, 12, 11))).Contains("too many");
     }
 
-    [Fact]
-    public void Moved_counts_the_points_that_changed_place()
+    [Test]
+    public async Task Moved_counts_the_points_that_changed_place()
     {
-        Assert.Equal(0, Respec.Moved(new(13, 12, 11), new(13, 12, 11)));
-        Assert.Equal(2, Respec.Moved(new(13, 12, 11), new(11, 12, 13)));
-        Assert.Equal(3, Respec.Moved(new(13, 12, 11), new(16, 10, 10)));
+        await Assert.That(Respec.Moved(new(13, 12, 11), new(13, 12, 11))).IsEqualTo(0);
+        await Assert.That(Respec.Moved(new(13, 12, 11), new(11, 12, 13))).IsEqualTo(2);
+        await Assert.That(Respec.Moved(new(13, 12, 11), new(16, 10, 10))).IsEqualTo(3);
     }
 
-    [Fact]
-    public void A_respec_is_only_made_in_the_party_hall_for_a_known_hero_and_a_real_change()
+    [Test]
+    public async Task A_respec_is_only_made_in_the_party_hall_for_a_known_hero_and_a_real_change()
     {
         var s = Hall();
         var next = With(s, 0, 11, 12, 13);
-        Assert.Equal(CampaignRefusal.WrongMode, CampaignMachine.ApplyRespec(s with { Mode = GameMode.Town }, 0, next, 2, 50).Refusal);
-        Assert.Equal(CampaignRefusal.UnknownHero, CampaignMachine.ApplyRespec(s, 5, next, 2, 50).Refusal);
-        Assert.Equal(CampaignRefusal.NothingToChange, CampaignMachine.ApplyRespec(s, 0, s.Loadouts![0], 0, 50).Refusal);
+        await Assert.That(CampaignMachine.ApplyRespec(s with { Mode = GameMode.Town }, 0, next, 2, 50).Refusal).IsEqualTo(CampaignRefusal.WrongMode);
+        await Assert.That(CampaignMachine.ApplyRespec(s, 5, next, 2, 50).Refusal).IsEqualTo(CampaignRefusal.UnknownHero);
+        await Assert.That(CampaignMachine.ApplyRespec(s, 0, s.Loadouts![0], 0, 50).Refusal).IsEqualTo(CampaignRefusal.NothingToChange);
         var done = CampaignMachine.ApplyRespec(s, 0, next, 2, 50);
-        Assert.True(done.Ok);
-        Assert.True(done.Checkpoint);
-        Assert.Equal(450, done.State.Loot);
-        Assert.Equal(new HeroAttributes(11, 12, 13), done.State.Loadouts![0].Attributes);
-        Assert.Equal(s.Loadouts[1], done.State.Loadouts[1]);
+        await Assert.That(done.Ok).IsTrue();
+        await Assert.That(done.Checkpoint).IsTrue();
+        await Assert.That(done.State.Loot).IsEqualTo(450);
+        await Assert.That(done.State.Loadouts![0].Attributes).IsEqualTo(new HeroAttributes(11, 12, 13));
+        await Assert.That(done.State.Loadouts[1]).IsEqualTo(s.Loadouts[1]);
     }
 
-    [Fact]
-    public void A_party_that_cannot_pay_changes_nothing()
+    [Test]
+    public async Task A_party_that_cannot_pay_changes_nothing()
     {
         var s = Hall(loot: 10);
         var step = CampaignMachine.ApplyRespec(s, 0, With(s, 0, 11, 12, 13), 2, 50);
-        Assert.Equal(CampaignRefusal.CannotAfford, step.Refusal);
-        Assert.Same(s, step.State);
+        await Assert.That(step.Refusal).IsEqualTo(CampaignRefusal.CannotAfford);
+        await Assert.That(step.State).IsSameReferenceAs(s);
     }
 
-    [Fact]
-    public void The_free_undo_pays_for_the_moved_points_once_for_that_hero_and_a_bigger_change_costs_loot()
+    [Test]
+    public async Task The_free_undo_pays_for_the_moved_points_once_for_that_hero_and_a_bigger_change_costs_loot()
     {
         var s = Hall(loot: 100, undo: [3, 3]);
         var bigger = CampaignMachine.ApplyRespec(s, 0, With(s, 0, 9, 12, 15), 4, 50);
-        Assert.Equal(50, bigger.State.Loot);                                                // 4 points: more than the undo
-        Assert.Equal(0, bigger.State.FreeUndo![0]);
+        await Assert.That(bigger.State.Loot).IsEqualTo(50);                                                // 4 points: more than the undo
+        await Assert.That(bigger.State.FreeUndo![0]).IsEqualTo(0);
 
         var free = CampaignMachine.ApplyRespec(s, 0, With(s, 0, 12, 12, 12), 1, 50);
-        Assert.Equal(100, free.State.Loot);
-        Assert.Equal(new[] { 0, 3 }, free.State.FreeUndo!);
-        Assert.Equal(50, CampaignMachine.ApplyRespec(free.State, 0, With(s, 0, 13, 12, 11), 1, 50).State.Loot);   // spent
-        Assert.Equal(100, CampaignMachine.ApplyRespec(free.State, 1, With(s, 1, 12, 12, 12), 1, 50).State.Loot);  // the other hero still has his
+        await Assert.That(free.State.Loot).IsEqualTo(100);
+        await Assert.That(free.State.FreeUndo!).IsEquivalentTo(new[] { 0, 3 }, CollectionOrdering.Matching);
+        await Assert.That(CampaignMachine.ApplyRespec(free.State, 0, With(s, 0, 13, 12, 11), 1, 50).State.Loot).IsEqualTo(50);   // spent
+        await Assert.That(CampaignMachine.ApplyRespec(free.State, 1, With(s, 1, 12, 12, 12), 1, 50).State.Loot).IsEqualTo(100);  // the other hero still has his
     }
 
-    [Fact]
-    public void Entering_a_level_ends_the_free_undo()
+    [Test]
+    public async Task Entering_a_level_ends_the_free_undo()
     {
         var world = Hall(undo: [3, 3]) with { Mode = GameMode.World, Level = 0 };
         var step = CampaignMachine.EnterLevel(world, world.NextLevel);
-        Assert.True(step.Ok);
-        Assert.Null(step.State.FreeUndo);
+        await Assert.That(step.Ok).IsTrue();
+        await Assert.That(step.State.FreeUndo).IsNull();
     }
 
-    [Fact]
-    public void A_balanced_build_stays_balanced_and_a_respecced_one_keeps_its_shape_at_the_next_level()
+    [Test]
+    public async Task A_balanced_build_stays_balanced_and_a_respecced_one_keeps_its_shape_at_the_next_level()
     {
         var cls = HeroClasses.All.First(c => c.Id == "duelist");
         var balanced = HeroKits.Default("duelist", 10);
         var up = HeroKits.ForLevel(balanced, 11);
-        Assert.Equal(HeroKits.Balanced(cls, 11), up.Attributes);
+        await Assert.That(up.Attributes).IsEqualTo(HeroKits.Balanced(cls, 11));
 
         var stacked = balanced with { Attributes = new HeroAttributes(7, 7, Baseline.AttributePool(10) - 14) };
         foreach (int level in new[] { 11, 12, 15, 30 })
         {
             var next = HeroKits.ForLevel(stacked, level);
-            Assert.Equal(Baseline.AttributePool(level), next.Attributes.Sum);
-            Assert.Null(Respec.WhyNot(level, next.Attributes));
-            Assert.Equal(level, next.Level);
+            await Assert.That(next.Attributes.Sum).IsEqualTo(Baseline.AttributePool(level));
+            await Assert.That(Respec.WhyNot(level, next.Attributes)).IsNull();
+            await Assert.That(next.Level).IsEqualTo(level);
         }
-        Assert.True(HeroKits.ForLevel(stacked, 11).Attributes.Mind > HeroKits.ForLevel(stacked, 11).Attributes.Might);   // still the same shape
+        await Assert.That(HeroKits.ForLevel(stacked, 11).Attributes.Mind > HeroKits.ForLevel(stacked, 11).Attributes.Might).IsTrue();   // still the same shape
     }
 
-    [Fact]
-    public void A_level_outcome_adds_its_essence_to_the_campaign()
+    [Test]
+    public async Task A_level_outcome_adds_its_essence_to_the_campaign()
     {
         var s = new CampaignState(GameMode.LevelResult, 5, 100, 20, new int[2], 6);
         var done = CampaignMachine.Continue(s, new LevelOutcome(6, true, 40, new int[2], 33));
-        Assert.True(done.Ok);
-        Assert.Equal(53, done.State.Essence);
-        Assert.Equal(140, done.State.Loot);
-        Assert.Equal(CampaignRefusal.BadOutcome, CampaignMachine.Continue(s, new LevelOutcome(6, true, 40, new int[2], -1)).Refusal);
+        await Assert.That(done.Ok).IsTrue();
+        await Assert.That(done.State.Essence).IsEqualTo(53);
+        await Assert.That(done.State.Loot).IsEqualTo(140);
+        await Assert.That(CampaignMachine.Continue(s, new LevelOutcome(6, true, 40, new int[2], -1)).Refusal).IsEqualTo(CampaignRefusal.BadOutcome);
     }
 }

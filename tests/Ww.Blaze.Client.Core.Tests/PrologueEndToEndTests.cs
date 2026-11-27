@@ -5,14 +5,14 @@ using Microsoft.Extensions.DependencyInjection;
 using Ww.Blaze.Client.Core;
 using Ww.Blaze.Protocol;
 using Ww.Blaze.Server;
-using Xunit;
+using System.Threading.Tasks;
 
 namespace Ww.Blaze.Client.Core.Tests;
 
 /// <summary>M5.4: the prologue over the socket. One hero plays level 1; each completed level levels the party up and a hero joins, until four play level 4; a wipe is a free retry.</summary>
 public sealed class PrologueEndToEndTests
 {
-    [Fact]
+    [Test]
     public async Task The_party_grows_from_one_hero_to_four_over_levels_1_to_4_with_free_retries()
     {
         var app = ServerHost.Build(new ServerOptions { Development = false, ReactionTimeout = TimeSpan.FromSeconds(60) }, ["--urls", "http://127.0.0.1:0"], null);
@@ -20,14 +20,14 @@ public sealed class PrologueEndToEndTests
         try
         {
             var http = new Uri(app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First());
-            var ct = TestContext.Current.CancellationToken;
+            var ct = TestContext.Current!.Execution.CancellationToken;
             await using var c = new GameClient(http, new MemoryTokenStore(null));
             await c.ConnectAsync(ct);
-            Assert.True((await c.CommandAsync(q => new CreateHeroCmd(q, new HeroPickDto("wizard", "elf", "Ally", "Mind", "Mind", "Isolde")), ct)).Ok);
+            await Assert.That((await c.CommandAsync(q => new CreateHeroCmd(q, new HeroPickDto("wizard", "elf", "Ally", "Mind", "Mind", "Isolde")), ct)).Ok).IsTrue();
             await c.FlushAsync(ct);
-            Assert.Equal(ClientScreen.World, c.Screen);
-            Assert.Equal(1, c.World!.NextLevel);
-            Assert.Single(c.World.Heroes);
+            await Assert.That(c.Screen).IsEqualTo(ClientScreen.World);
+            await Assert.That(c.World!.NextLevel).IsEqualTo(1);
+            await Assert.That(c.World.Heroes).HasSingleItem();
 
             var joined = new List<string>();
             // level 1 from the world map, levels 2 to 4 are quests taken from the town in any order (here: forge, temple, party hall)
@@ -35,28 +35,28 @@ public sealed class PrologueEndToEndTests
             for (int level = 1; level <= 4; level++)
             {
                 int size = level == 4 ? 4 : level;
-                bool temple = level >= 4;   // the temple was the second quest: Wounds and loot count from level 3 on
-                if (level == 1) { Assert.Equal(1, c.World!.NextLevel); Assert.Equal(size, c.World.Heroes.Count); Assert.Equal(0, c.World.Loot); }
+                
+                if (level == 1) { await Assert.That(c.World!.NextLevel).IsEqualTo(1); await Assert.That(c.World.Heroes.Count).IsEqualTo(size); await Assert.That(c.World.Loot).IsEqualTo(0); }
                 else
                 {
-                    Assert.Equal(ClientScreen.Town, c.Screen);
-                    Assert.Equal(level, c.Town!.PartyLevel);
-                    Assert.Equal(size, c.Town.Heroes.Count);
-                    Assert.False(c.Town.CanLeave);   // the road out opens with the third quest
-                    Assert.Equal(level - 2, c.Town.Quest!.QuestsDone);
-                    Assert.Equal(level - 2, System.Numerics.BitOperations.PopCount((uint)c.Town.Unlocked));
+                    await Assert.That(c.Screen).IsEqualTo(ClientScreen.Town);
+                    await Assert.That(c.Town!.PartyLevel).IsEqualTo(level);
+                    await Assert.That(c.Town.Heroes.Count).IsEqualTo(size);
+                    await Assert.That(c.Town.CanLeave).IsFalse();   // the road out opens with the third quest
+                    await Assert.That(c.Town.Quest!.QuestsDone).IsEqualTo(level - 2);
+                    await Assert.That(System.Numerics.BitOperations.PopCount((uint)c.Town.Unlocked)).IsEqualTo(level - 2);
                 }
 
                 // a wipe is a free retry (before the temple is open): play the same level again until it is completed
                 bool done = false;
                 for (int attempt = 1; attempt <= 25 && !done; attempt++)
                 {
-                    if (level == 1) Assert.True((await c.CommandAsync(q => new EnterLevelCmd(q, 1), ct)).Ok);
+                    if (level == 1) await Assert.That((await c.CommandAsync(q => new EnterLevelCmd(q, 1), ct)).Ok).IsTrue();
                     else
                     {
                         // the quest of a place that is already open is refused
-                        if (level == 4) Assert.False((await c.CommandAsync(q => new EnterQuestCmd(q, "forge"), ct)).Ok);
-                        Assert.True((await c.CommandAsync(q => new EnterQuestCmd(q, places[level - 2]), ct)).Ok);
+                        if (level == 4) await Assert.That((await c.CommandAsync(q => new EnterQuestCmd(q, "forge"), ct)).Ok).IsFalse();
+                        await Assert.That((await c.CommandAsync(q => new EnterQuestCmd(q, places[level - 2]), ct)).Ok).IsTrue();
                     }
                     await c.FlushAsync(ct);
                     var res = await new HeadlessLevelPlayer(c, new Random(level * 100 + attempt)).PlayLevelAsync(level, "default", 10, level * 100 + attempt, ct: ct);
@@ -64,62 +64,63 @@ public sealed class PrologueEndToEndTests
                     done = res.End == "Completed";
                     if (!done)
                     {
-                        Assert.Equal(level == 1 ? ClientScreen.World : ClientScreen.Town, c.Screen);   // a quest is left from the town
-                        if (level == 1) { Assert.Equal(level, c.World!.NextLevel); Assert.Equal(size, c.World.Heroes.Count); Assert.Equal(0, c.World.Loot); }
-                        else { Assert.Equal(level, c.Town!.PartyLevel); Assert.Equal(size, c.Town.Heroes.Count); if (!temple) Assert.Equal(0, c.Town.Loot); }
+                        await Assert.That(c.Screen).IsEqualTo(level == 1 ? ClientScreen.World : ClientScreen.Town);   // a quest is left from the town
+                        if (level == 1) { await Assert.That(c.World!.NextLevel).IsEqualTo(level); await Assert.That(c.World.Heroes.Count).IsEqualTo(size); }
+                        else { await Assert.That(c.Town!.PartyLevel).IsEqualTo(level); await Assert.That(c.Town.Heroes.Count).IsEqualTo(size); }
                     }
                 }
-                Assert.True(done, $"level {level} was not completed in 25 tries");
-                Assert.Equal(ClientScreen.LevelUp, c.Screen);
-                Assert.Equal(size, c.LevelUp!.Heroes.Count);
-                Assert.True((await c.CommandAsync(q => new LeaveLevelUpCmd(q), ct)).Ok);
+                await Assert.That(done).IsTrue().Because($"level {level} was not completed in 25 tries");
+                await Assert.That(c.Screen).IsEqualTo(ClientScreen.LevelUp);
+                await Assert.That(c.LevelUp!.Heroes.Count).IsEqualTo(size);
+                await Assert.That((await c.CommandAsync(q => new LeaveLevelUpCmd(q), ct)).Ok).IsTrue();
                 await c.FlushAsync(ct);
 
                 if (level <= 3)
                 {
-                    Assert.Equal(ClientScreen.HeroJoins, c.Screen);
+                    await Assert.That(c.Screen).IsEqualTo(ClientScreen.HeroJoins);
                     var hj = c.HeroJoins!;
-                    Assert.Equal(level + 1, hj.NextLevel);
-                    Assert.Equal(level + 1, hj.PartySize);
+                    await Assert.That(hj.NextLevel).IsEqualTo(level + 1);
+                    await Assert.That(hj.PartySize).IsEqualTo(level + 1);
                     joined.Add(hj.ClassId);
-                    Assert.NotEmpty(hj.Powers);
-                    Assert.True(hj.Hero.Hp > 0);
-                    Assert.True((await c.CommandAsync(q => new WelcomeHeroCmd(q), ct)).Ok);
+                    await Assert.That(hj.Powers).IsNotEmpty();
+                    await Assert.That(hj.Hero.Hp > 0).IsTrue();
+                    await Assert.That((await c.CommandAsync(q => new WelcomeHeroCmd(q), ct)).Ok).IsTrue();
                     await c.FlushAsync(ct);
                 }
-                Assert.Equal(ClientScreen.Town, c.Screen);   // every prologue level ends in the town
+                await Assert.That(c.Screen).IsEqualTo(ClientScreen.Town);   // every prologue level ends in the town
                 if (level == 1)
                 {
-                    Assert.Equal(0, System.Numerics.BitOperations.PopCount((uint)c.Town!.Unlocked));
+                    await Assert.That(System.Numerics.BitOperations.PopCount((uint)c.Town!.Unlocked)).IsEqualTo(0);
+                    await Assert.That(c.Town.Loot + c.Town.Essence > 0).IsTrue();   // what the result screen showed is in hand in the town
                     // the stash is open, the forge is not: nothing is made there
-                    Assert.True((await c.CommandAsync(q => new OpenTownScreenCmd(q, "stash"), ct)).Ok);
+                    await Assert.That((await c.CommandAsync(q => new OpenTownScreenCmd(q, "stash"), ct)).Ok).IsTrue();
                     await c.FlushAsync(ct);
                     var forged = await c.CommandAsync(q => new ForgeRuneCmd(q, "ongoing", 1), ct);
-                    Assert.False(forged.Ok);
-                    Assert.Equal("Locked", forged.Refusal);
-                    Assert.True((await c.CommandAsync(q => new OpenTownScreenCmd(q, "town"), ct)).Ok);
+                    await Assert.That(forged.Ok).IsFalse();
+                    await Assert.That(forged.Refusal).IsEqualTo("Locked");
+                    await Assert.That((await c.CommandAsync(q => new OpenTownScreenCmd(q, "town"), ct)).Ok).IsTrue();
                     await c.FlushAsync(ct);
                 }
                 if (level == 2)
                 {
                     // the locked places are refused, the open one is not
-                    Assert.False((await c.CommandAsync(q => new OpenTownScreenCmd(q, "temple"), ct)).Ok);
-                    Assert.False((await c.CommandAsync(q => new LeaveTownCmd(q), ct)).Ok);
-                    Assert.True((await c.CommandAsync(q => new OpenTownScreenCmd(q, "forge"), ct)).Ok);
+                    await Assert.That((await c.CommandAsync(q => new OpenTownScreenCmd(q, "temple"), ct)).Ok).IsFalse();
+                    await Assert.That((await c.CommandAsync(q => new LeaveTownCmd(q), ct)).Ok).IsFalse();
+                    await Assert.That((await c.CommandAsync(q => new OpenTownScreenCmd(q, "forge"), ct)).Ok).IsTrue();
                     await c.FlushAsync(ct);
-                    Assert.True((await c.CommandAsync(q => new OpenTownScreenCmd(q, "town"), ct)).Ok);
+                    await Assert.That((await c.CommandAsync(q => new OpenTownScreenCmd(q, "town"), ct)).Ok).IsTrue();
                     await c.FlushAsync(ct);
                 }
             }
-            Assert.Equal(ClientScreen.Town, c.Screen);
-            Assert.True(c.Town!.CanLeave);
-            Assert.Null(c.Town.Quest);
-            Assert.True((await c.CommandAsync(q => new LeaveTownCmd(q), ct)).Ok);
+            await Assert.That(c.Screen).IsEqualTo(ClientScreen.Town);
+            await Assert.That(c.Town!.CanLeave).IsTrue();
+            await Assert.That(c.Town.Quest).IsNull();
+            await Assert.That((await c.CommandAsync(q => new LeaveTownCmd(q), ct)).Ok).IsTrue();
             await c.FlushAsync(ct);
             // the joiners fill what the party lacks: cloth first, so heavy, then light
-            Assert.Equal(["duelist", "scout", "marshal"], joined);
-            Assert.Equal(5, c.World!.NextLevel);
-            Assert.Equal(4, c.World.Heroes.Count);
+            await Assert.That(joined).IsEquivalentTo(["duelist", "scout", "marshal"], CollectionOrdering.Matching);
+            await Assert.That(c.World!.NextLevel).IsEqualTo(5);
+            await Assert.That(c.World.Heroes.Count).IsEqualTo(4);
         }
         finally { await app.StopAsync(); await app.DisposeAsync(); }
     }

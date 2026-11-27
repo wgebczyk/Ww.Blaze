@@ -48,7 +48,7 @@ public sealed record AffectedDto(int Unit, bool LineOfSight, double HitChance, i
 public sealed record PowerOptionDto(int? Target, Square? Origin, bool Valid, IReadOnlyList<AffectedDto> Affected);
 
 /// <summary>A power of the current hero and whether it can be used now (<paramref name="WhyNot"/> names the refusal when not).</summary>
-public sealed record PowerStateDto(string AttackId, string? PowerId, string Name, string Kind, string Usage, bool Minor, bool Usable, string? WhyNot);
+public sealed record PowerStateDto(string AttackId, string? PowerId, string Name, string Kind, string Usage, bool Minor, bool Usable, string? WhyNot, int Sockets = 0, IReadOnlyList<RuneDto>? Runes = null);
 
 // ---- the catalog: display data generated from Content (architecture 4). Behaviour is never in it.
 

@@ -1,8 +1,9 @@
+using System.IO;
 using Ww.Blaze.Protocol;
 using Ww.Blaze.Server;
-using Xunit;
 using R = Ww.Blaze.Rules;
 using static Ww.Blaze.Server.Tests.ServerTests;
+using System.Threading.Tasks;
 
 namespace Ww.Blaze.Server.Tests;
 
@@ -14,40 +15,40 @@ public sealed class DungeonSocketTests
         var c = await Client.Open(s);
         await c.Hello(token);
         var welcome = await c.Expect<Welcome>();
-        Assert.Equal("menu", welcome.Mode);
+        await Assert.That(welcome.Mode).IsEqualTo("menu");
         long start = await c.Send(q => new StartSandboxLevel(q, level, preset, seed, rooms));
         var map = await c.Expect<DungeonSnapshot>();
-        Assert.Equal(start, map.ReplyTo);
+        await Assert.That(map.ReplyTo).IsEqualTo(start);
         return (c, map);
     }
 
-    [Fact]
+    [Test]
     public async Task A_level_starts_on_the_map_with_only_the_start_and_its_neighbours_in_view()
     {
         await using var s = await Start();
         var (c, map) = await Enter(s, await s.RegisterAsync());
         await using var _ = c;
 
-        Assert.Equal("map", map.Phase);
-        Assert.Equal(1, map.Level);
-        Assert.Equal(5, map.Pool);       // 5 per hero, one hero
-        Assert.Equal(5, map.PoolMax);
-        Assert.Equal(6, map.BossDoorNeeded);
-        Assert.False(map.BossDoorOpen);
-        Assert.Equal(0, map.RoomsCleared);
-        Assert.Single(map.Heroes);
-        Assert.Equal(map.Heroes[0].MaxHp, map.Heroes[0].Hp);
+        await Assert.That(map.Phase).IsEqualTo("map");
+        await Assert.That(map.Level).IsEqualTo(1);
+        await Assert.That(map.Pool).IsEqualTo(5);       // 5 per hero, one hero
+        await Assert.That(map.PoolMax).IsEqualTo(5);
+        await Assert.That(map.BossDoorNeeded).IsEqualTo(6);
+        await Assert.That(map.BossDoorOpen).IsFalse();
+        await Assert.That(map.RoomsCleared).IsEqualTo(0);
+        await Assert.That(map.Heroes).HasSingleItem();
+        await Assert.That(map.Heroes[0].Hp).IsEqualTo(map.Heroes[0].MaxHp);
 
         var start = map.Map.Rooms.Single(r => r.Visibility == "visited");
-        Assert.Equal(map.Here, start.Id);
-        Assert.Equal("start", start.Kind);
-        Assert.True(start.HasParty);
-        Assert.All(map.Map.Rooms.Where(r => r.Visibility == "seen"), r => { Assert.Null(r.Kind); Assert.True(r.CanEnter); Assert.False(r.HasParty); });
-        Assert.NotEmpty(map.Map.Links);
-        Assert.All(map.Map.Links, l => Assert.Contains(start.Id, new[] { l.A, l.B }));   // only links of the visited room
+        await Assert.That(start.Id).IsEqualTo(map.Here);
+        await Assert.That(start.Kind).IsEqualTo("start");
+        await Assert.That(start.HasParty).IsTrue();
+        foreach (var r in map.Map.Rooms.Where(r => r.Visibility == "seen")) { await Assert.That(r.Kind).IsNull(); await Assert.That(r.CanEnter).IsTrue(); await Assert.That(r.HasParty).IsFalse(); }
+        await Assert.That(map.Map.Links).IsNotEmpty();
+        foreach (var l in map.Map.Links) await Assert.That(new[] { l.A, l.B }).Contains(start.Id);   // only links of the visited room
     }
 
-    [Fact]
+    [Test]
     public async Task Walking_into_a_room_starts_a_fight_and_a_lost_fight_ends_the_level_and_goes_back_to_the_menu()
     {
         await using var s = await Start(reactionSeconds: 0.2);
@@ -55,11 +56,11 @@ public sealed class DungeonSocketTests
         await using var _ = c;
 
         var (fight, _) = await c.WalkToFight(map);
-        Assert.Equal(1, fight.Units.Count(u => u.IsHero));
+        await Assert.That(fight.Units.Count(u => u.IsHero)).IsEqualTo(1);
 
         // commands of the map are not accepted during the fight
         await c.Send(q => new LeaveLevelCmd(q));
-        Assert.Equal("WrongMode", (await c.Until<Refused>()).Reason);
+        await Assert.That((await c.Until<Refused>()).Reason).IsEqualTo("WrongMode");
 
         // the hero does nothing; the monsters win
         FightEndedEvent? ended = null;
@@ -67,34 +68,34 @@ public sealed class DungeonSocketTests
         for (int i = 0; i < 4000 && ended is null; i++)
         {
             if (myTurn) { await c.Send(q => new EndTurnCmd(q)); myTurn = false; }
-            var m = await c.Next() ?? throw new Xunit.Sdk.XunitException("closed");
+            var m = await c.Next() ?? throw new InvalidOperationException("closed");
             switch (m)
             {
                 case TurnStartedEvent t when fight.Units[t.Unit].IsHero: myTurn = true; break;
                 case FightEndedEvent f: ended = f; break;
             }
         }
-        Assert.NotNull(ended);
-        Assert.Equal("EnemiesWin", ended!.Outcome);
+        await Assert.That(ended).IsNotNull();
+        await Assert.That(ended!.Outcome).IsEqualTo("EnemiesWin");
 
         // the fight view stays until the player continues; then the level result shows
         await c.Send(q => new ContinueCmd(q));
-        Assert.True((await c.Until<CommandResult>()).Ok);
+        await Assert.That((await c.Until<CommandResult>()).Ok).IsTrue();
         var over = await c.Expect<DungeonSnapshot>();
-        Assert.Equal("result", over.Phase);
-        Assert.Equal("WipedInRoom", over.Result!.End);
-        Assert.Equal(over.Loot / 2, over.Result.KeptLoot);
+        await Assert.That(over.Phase).IsEqualTo("result");
+        await Assert.That(over.Result!.End).IsEqualTo("WipedInRoom");
+        await Assert.That(over.Result.KeptLoot).IsEqualTo(over.Loot / 2);
 
         await c.Send(q => new MoveToRoomCmd(q, map.Map.Rooms[0].Id));
-        Assert.Equal("WrongMode", (await c.Until<Refused>()).Reason);
+        await Assert.That((await c.Until<Refused>()).Reason).IsEqualTo("WrongMode");
 
         await c.Send(q => new ContinueCmd(q));
-        Assert.True((await c.Until<CommandResult>()).Ok);
+        await Assert.That((await c.Until<CommandResult>()).Ok).IsTrue();
         await c.Send(q => new ContinueCmd(q));
-        Assert.Equal("NothingToContinue", (await c.Until<Refused>()).Reason);
+        await Assert.That((await c.Until<Refused>()).Reason).IsEqualTo("NothingToContinue");
     }
 
-    [Fact]
+    [Test]
     public async Task Leave_level_ends_it_with_a_result_and_bad_commands_are_refused_with_a_reason()
     {
         await using var s = await Start();
@@ -103,38 +104,38 @@ public sealed class DungeonSocketTests
 
         await c.Send(q => new MoveToRoomCmd(q, "nowhere"));
         var bad = await c.Until<CommandResult>();
-        Assert.False(bad.Ok);
-        Assert.Equal("UnknownRoom", bad.Refusal);
+        await Assert.That(bad.Ok).IsFalse();
+        await Assert.That(bad.Refusal).IsEqualTo("UnknownRoom");
 
         await c.Send(q => new SpendSurgesCmd(q));    // everybody is at full HP
         var full = await c.Until<CommandResult>();
-        Assert.False(full.Ok);
-        Assert.Equal("FullHp", full.Refusal);
+        await Assert.That(full.Ok).IsFalse();
+        await Assert.That(full.Refusal).IsEqualTo("FullHp");
 
         await c.Send(q => new EnterBossCmd(q));
         var boss = await c.Until<CommandResult>();
-        Assert.False(boss.Ok);
-        Assert.Equal("NotNextDoor", boss.Refusal);
+        await Assert.That(boss.Ok).IsFalse();
+        await Assert.That(boss.Refusal).IsEqualTo("NotNextDoor");
 
         await c.Send(q => new LeaveLevelCmd(q));
-        Assert.True((await c.Until<CommandResult>()).Ok);
+        await Assert.That((await c.Until<CommandResult>()).Ok).IsTrue();
         var over = await c.Expect<DungeonSnapshot>();
-        Assert.Equal("result", over.Phase);
-        Assert.Equal("Left", over.Result!.End);
-        Assert.Equal(0, over.Result.KeptLoot);
-        Assert.Equal("The Undercroft", over.Result.Dungeon);
-        Assert.Equal(1, over.Result.LevelInDungeon);
-        Assert.Equal(5, over.Result.LevelsInDungeon);
-        Assert.True(over.Result.NextLevelExists);
-        Assert.False(over.Result.FinalBoss);
-        Assert.Equal(0, over.Result.PartyWounds);
-        Assert.Equal(3, over.Result.WoundCap);
-        Assert.True(over.Result.VisitFee > 0);
-        Assert.All(over.Heroes, h => Assert.Equal(0, h.NewWounds));
-        Assert.DoesNotContain(over.Map.Rooms, r => r.HasParty);
+        await Assert.That(over.Phase).IsEqualTo("result");
+        await Assert.That(over.Result!.End).IsEqualTo("Left");
+        await Assert.That(over.Result.KeptLoot).IsEqualTo(0);
+        await Assert.That(over.Result.Dungeon).IsEqualTo("The Undercroft");
+        await Assert.That(over.Result.LevelInDungeon).IsEqualTo(1);
+        await Assert.That(over.Result.LevelsInDungeon).IsEqualTo(5);
+        await Assert.That(over.Result.NextLevelExists).IsTrue();
+        await Assert.That(over.Result.FinalBoss).IsFalse();
+        await Assert.That(over.Result.PartyWounds).IsEqualTo(0);
+        await Assert.That(over.Result.WoundCap).IsEqualTo(3);
+        await Assert.That(over.Result.VisitFee > 0).IsTrue();
+        foreach (var h in over.Heroes) await Assert.That(h.NewWounds).IsEqualTo(0);
+        await Assert.That(over.Map.Rooms.Any(r => r.HasParty)).IsFalse();
     }
 
-    [Fact]
+    [Test]
     public async Task Sandbox_level_exists_only_in_development_and_checks_its_input()
     {
         await using (var prod = await Start(development: false))
@@ -143,25 +144,26 @@ public sealed class DungeonSocketTests
             await c.Hello(await prod.RegisterAsync());
             await c.Expect<Welcome>();
             await c.Send(q => new StartSandboxLevel(q, 1, "solo", 1));
-            Assert.Equal("NotAvailable", (await c.Expect<Refused>()).Reason);
+            await Assert.That((await c.Expect<Refused>()).Reason).IsEqualTo("NotAvailable");
         }
         await using var s = await Start();
         await using var d = await Client.Open(s);
         await d.Hello(await s.RegisterAsync());
         await d.Expect<Welcome>();
         await d.Send(q => new StartSandboxLevel(q, 99, "solo", 1));
-        Assert.Equal("BadLevel", (await d.Expect<Refused>()).Reason);
+        await Assert.That((await d.Expect<Refused>()).Reason).IsEqualTo("BadLevel");
         await d.Send(q => new StartSandboxLevel(q, 5, "nope", 1));
-        Assert.Equal("UnknownPreset", (await d.Expect<Refused>()).Reason);
+        await Assert.That((await d.Expect<Refused>()).Reason).IsEqualTo("UnknownPreset");
         await d.Send(q => new StartSandboxLevel(q, 5, "solo", 1, 3));
-        Assert.Equal("BadRooms", (await d.Expect<Refused>()).Reason);
+        await Assert.That((await d.Expect<Refused>()).Reason).IsEqualTo("BadRooms");
     }
 
-    [Fact]
-    public void Undiscovered_rooms_are_never_sent_over_the_wire()
+    [Test]
+    public async Task Undiscovered_rooms_are_never_sent_over_the_wire()
     {
         // A whole level played by the bot: at every decision the JSON on the wire holds only rooms that are visited or next to a visited one.
         int checks = 0;
+        var problems = new List<string>();
         for (long seed = 1; seed <= 6; seed++)
         {
             var state = DungeonSaves.Start(new PartySpec(["fighter", "mage"]), new LevelSpec(6), seed);
@@ -173,19 +175,20 @@ public sealed class DungeonSocketTests
                 var visited = s.Map.Rooms.Where(r => s.IsVisited(r.Id)).Select(r => r.Id).ToHashSet();
                 var allowed = visited.Concat(visited.SelectMany(v => s.Map.Neighbours(v).Select(n => n.Id))).ToHashSet();
 
-                Assert.Equal(allowed.OrderBy(x => x), snap.Map.Rooms.Select(r => r.Id).OrderBy(x => x));
-                foreach (var hidden in all.Except(allowed)) Assert.DoesNotContain($"\"{hidden}\"", json);   // not as a room, not in a link
-                Assert.All(snap.Map.Rooms.Where(r => r.Visibility == "seen"), r => Assert.Null(r.Kind));
-                Assert.All(snap.Map.Links, l => Assert.True(visited.Contains(l.A) || visited.Contains(l.B)));
-                Assert.All(snap.Map.Rooms.Where(r => r.Kind == "boss"), r => Assert.Contains(r.Id, visited));   // the kind "boss" only for a room the party has been in
-                Assert.DoesNotContain("enemies", json, StringComparison.OrdinalIgnoreCase);                      // nothing about a room's monsters
+                if (!snap.Map.Rooms.Select(r => r.Id).OrderBy(x => x).SequenceEqual(allowed.OrderBy(x => x))) problems.Add("the rooms on the wire are not the visited ones and their neighbours");
+                foreach (var hidden in all.Except(allowed)) if (json.Contains($"\"{hidden}\"")) problems.Add($"{hidden} is on the wire");   // not as a room, not in a link
+                foreach (var r in snap.Map.Rooms.Where(r => r.Visibility == "seen")) if (r.Kind is not null) problems.Add($"{r.Id} shows its kind before it is visited");
+                foreach (var l in snap.Map.Links) if (!(visited.Contains(l.A) || visited.Contains(l.B))) problems.Add($"link {l.A}-{l.B} touches no visited room");
+                foreach (var r in snap.Map.Rooms.Where(r => r.Kind == "boss")) if (!visited.Contains(r.Id)) problems.Add($"the boss room {r.Id} is shown unvisited");   // the kind "boss" only for a room the party has been in
+                if (json.Contains("enemies")) problems.Add("the wire says something about a room's monsters");   // nothing about a room's monsters
                 checks++;
             });
         }
-        Assert.True(checks > 30, $"{checks} checks");
+        await Assert.That(problems).IsEmpty();
+        await Assert.That(checks > 30).IsTrue().Because($"{checks} checks");
     }
 
-    [Fact]
+    [Test]
     public async Task Killing_the_server_in_the_middle_of_a_level_resumes_the_map_at_the_last_checkpoint()
     {
         var file = Path.Combine(Path.GetTempPath(), $"blaze-socket-{Guid.NewGuid():N}.db");
@@ -206,21 +209,21 @@ public sealed class DungeonSocketTests
             await using var again = await Client.Open(second);
             await again.Hello(token);
             var welcome = await again.Expect<Welcome>();
-            Assert.Equal("dungeon", welcome.Mode);
+            await Assert.That(welcome.Mode).IsEqualTo("dungeon");
             var resumed = await again.Expect<DungeonSnapshot>();
 
-            Assert.Equal("map", resumed.Phase);
-            Assert.Equal(before.Here, resumed.Here);
-            Assert.Equal(before.Pool, resumed.Pool);
-            Assert.Equal(before.Heroes, resumed.Heroes);
-            Assert.Equal(before.Map.Rooms.Select(r => (r.Id, r.Col, r.Row, r.Kind, r.Visibility)), resumed.Map.Rooms.Select(r => (r.Id, r.Col, r.Row, r.Kind, r.Visibility)));
+            await Assert.That(resumed.Phase).IsEqualTo("map");
+            await Assert.That(resumed.Here).IsEqualTo(before.Here);
+            await Assert.That(resumed.Pool).IsEqualTo(before.Pool);
+            await Assert.That(resumed.Heroes).IsEquivalentTo(before.Heroes, CollectionOrdering.Matching);
+            await Assert.That(resumed.Map.Rooms.Select(r => (r.Id, r.Col, r.Row, r.Kind, r.Visibility))).IsEquivalentTo(before.Map.Rooms.Select(r => (r.Id, r.Col, r.Row, r.Kind, r.Visibility)), CollectionOrdering.Matching);
 
             // and the level goes on: leave it, then the result is stored and the next connect finds the menu
             await again.Send(q => new LeaveLevelCmd(q));
-            Assert.True((await again.Until<CommandResult>()).Ok);
+            await Assert.That((await again.Until<CommandResult>()).Ok).IsTrue();
             await again.Until<DungeonSnapshot>(d => d.Phase == "result");
             await again.Send(q => new ContinueCmd(q));
-            Assert.True((await again.Until<CommandResult>()).Ok);
+            await Assert.That((await again.Until<CommandResult>()).Ok).IsTrue();
         }
         finally
         {
@@ -228,7 +231,7 @@ public sealed class DungeonSocketTests
         }
     }
 
-    [Fact]
+    [Test]
     public async Task A_second_connection_takes_over_the_level_and_sees_the_map()
     {
         await using var s = await Start();
@@ -238,10 +241,10 @@ public sealed class DungeonSocketTests
 
         await using var second = await Client.Open(s);
         await second.Hello(token);
-        Assert.Equal("dungeon", (await second.Expect<Welcome>()).Mode);
+        await Assert.That((await second.Expect<Welcome>()).Mode).IsEqualTo("dungeon");
         var snap = await second.Expect<DungeonSnapshot>();
-        Assert.Equal(map.Here, snap.Here);
-        Assert.Equal(1, snap.Seq - 1);   // sequence numbers restart on a new connection: Welcome was 1
+        await Assert.That(snap.Here).IsEqualTo(map.Here);
+        await Assert.That(snap.Seq - 1).IsEqualTo(1);   // sequence numbers restart on a new connection: Welcome was 1
     }
 
     // ------------------------------------------------------------------------------------------ M3.6: the gate warning
@@ -271,7 +274,7 @@ public sealed class DungeonSocketTests
             store.SaveWorld(player, DungeonSaves.Capture(state, Strong, level));
             return;
         }
-        throw new Xunit.Sdk.XunitException("no seed brought the party to the boss door");
+        throw new InvalidOperationException("no seed brought the party to the boss door");
     }
 
     private static string StepToBoss(R.DungeonState s)
@@ -296,11 +299,11 @@ public sealed class DungeonSocketTests
     {
         var c = await Client.Open(s);
         await c.Hello(token);
-        Assert.Equal("dungeon", (await c.Expect<Welcome>()).Mode);
+        await Assert.That((await c.Expect<Welcome>()).Mode).IsEqualTo("dungeon");
         return (c, await c.Expect<DungeonSnapshot>());
     }
 
-    [Fact]
+    [Test]
     public async Task A_final_boss_needs_the_gate_warning_before_the_party_may_enter()
     {
         var store = new MemorySaveStore();
@@ -310,44 +313,44 @@ public sealed class DungeonSocketTests
         var (c, map) = await ConnectAtBossDoor(s, token);
         await using var _ = c;
 
-        Assert.True(map.FinalBoss);
-        Assert.True(map.BossDoorOpen);
+        await Assert.That(map.FinalBoss).IsTrue();
+        await Assert.That(map.BossDoorOpen).IsTrue();
         var bossRoom = map.Map.Rooms.Single(r => r.Visibility == "seen" && r.Id == "boss");   // seen next door: shown as a "?", no kind
-        Assert.Null(bossRoom.Kind);
-        Assert.True(bossRoom.CanEnter);
+        await Assert.That(bossRoom.Kind).IsNull();
+        await Assert.That(bossRoom.CanEnter).IsTrue();
 
         // walking into the boss room by the room command points at EnterBoss
         await c.Send(q => new MoveToRoomCmd(q, "boss"));
         var viaRoom = await c.Until<CommandResult>();
-        Assert.False(viaRoom.Ok);
-        Assert.Equal("UseEnterBoss", viaRoom.Detail);
+        await Assert.That(viaRoom.Ok).IsFalse();
+        await Assert.That(viaRoom.Detail).IsEqualTo("UseEnterBoss");
 
         // EnterBoss without the warning is refused with BossWarning, and nothing changes
         await c.Send(q => new EnterBossCmd(q));
         var refused = await c.Until<CommandResult>();
-        Assert.False(refused.Ok);
-        Assert.Equal("BossWarning", refused.Refusal);
+        await Assert.That(refused.Ok).IsFalse();
+        await Assert.That(refused.Refusal).IsEqualTo("BossWarning");
 
         // the facts of the warning
         await c.Send(q => new BossWarningQuery(q));
         var w = await c.Until<BossWarningReply>();
-        Assert.Equal("Mossgrave Barrows", w.Dungeon);
-        Assert.Equal("Hadrec, the Barrow King", w.Boss);
-        Assert.Equal(2, w.Actions);
-        Assert.True(w.ImmuneStunned);
-        Assert.True(w.ImmuneDominated);
-        Assert.True(w.SecondAreaAttack);
-        Assert.Equal(5.0, w.RewardFactor);
+        await Assert.That(w.Dungeon).IsEqualTo("Mossgrave Barrows");
+        await Assert.That(w.Boss).IsEqualTo("Hadrec, the Barrow King");
+        await Assert.That(w.Actions).IsEqualTo(2);
+        await Assert.That(w.ImmuneStunned).IsTrue();
+        await Assert.That(w.ImmuneDominated).IsTrue();
+        await Assert.That(w.SecondAreaAttack).IsTrue();
+        await Assert.That(w.RewardFactor).IsEqualTo(5.0);
 
         // confirmed: the fight starts, and the boss makes two attacks a turn
         await c.Send(q => new EnterBossCmd(q, Confirmed: true));
-        Assert.True((await c.Until<CommandResult>()).Ok);
+        await Assert.That((await c.Until<CommandResult>()).Ok).IsTrue();
         var fight = await c.Expect<CombatSnapshot>();
-        Assert.Equal(2, fight.Units.Where(u => !u.IsHero).Max(u => u.Actions));
-        Assert.Equal(1, fight.Units.Where(u => u.IsHero).Max(u => u.Actions));
+        await Assert.That(fight.Units.Where(u => !u.IsHero).Max(u => u.Actions)).IsEqualTo(2);
+        await Assert.That(fight.Units.Where(u => u.IsHero).Max(u => u.Actions)).IsEqualTo(1);
     }
 
-    [Fact]
+    [Test]
     public async Task A_level_boss_is_entered_without_a_warning_and_the_warning_is_not_answered_elsewhere()
     {
         var store = new MemorySaveStore();
@@ -356,17 +359,17 @@ public sealed class DungeonSocketTests
         await using var s = await Start(store: store);
         var (c, map) = await ConnectAtBossDoor(s, token);
         await using var _ = c;
-        Assert.False(map.FinalBoss);
+        await Assert.That(map.FinalBoss).IsFalse();
 
         await c.Send(q => new BossWarningQuery(q));
-        Assert.Equal("NoBossWarning", (await c.Until<Refused>()).Reason);
+        await Assert.That((await c.Until<Refused>()).Reason).IsEqualTo("NoBossWarning");
 
         await c.Send(q => new EnterBossCmd(q));
-        Assert.True((await c.Until<CommandResult>()).Ok);
-        Assert.Equal(2, (await c.Expect<CombatSnapshot>()).Units.Where(u => !u.IsHero).Max(u => u.Actions));
+        await Assert.That((await c.Until<CommandResult>()).Ok).IsTrue();
+        await Assert.That((await c.Expect<CombatSnapshot>()).Units.Where(u => !u.IsHero).Max(u => u.Actions)).IsEqualTo(2);
     }
 
-    [Fact]
+    [Test]
     public async Task The_warning_is_not_answered_far_from_the_boss_or_in_the_menu()
     {
         await using var s = await Start();
@@ -375,14 +378,14 @@ public sealed class DungeonSocketTests
         await c.Hello(token);
         await c.Expect<Welcome>();
         await c.Send(q => new BossWarningQuery(q));
-        Assert.Equal("NoBossWarning", (await c.Until<Refused>()).Reason);       // the menu
+        await Assert.That((await c.Until<Refused>()).Reason).IsEqualTo("NoBossWarning");       // the menu
         await c.Send(q => new StartSandboxLevel(q, 10, "solo", 3, 8, true));
         await c.Expect<DungeonSnapshot>();
         await c.Send(q => new BossWarningQuery(q));
-        Assert.Equal("NoBossWarning", (await c.Until<Refused>()).Reason);       // the start room: the boss is far away
+        await Assert.That((await c.Until<Refused>()).Reason).IsEqualTo("NoBossWarning");       // the start room: the boss is far away
     }
 
-    [Fact]
+    [Test]
     public async Task Levels_ten_fourteen_nineteen_twenty_four_and_thirty_always_end_in_a_final_boss()
     {
         await using var s = await Start();
@@ -393,7 +396,7 @@ public sealed class DungeonSocketTests
         {
             await c.Send(q => new StartSandboxLevel(q, level, "solo", 3, 8));
             var snap = await c.Until<DungeonSnapshot>();
-            Assert.Equal(final, snap.FinalBoss);
+            await Assert.That(snap.FinalBoss).IsEqualTo(final);
         }
     }
 }

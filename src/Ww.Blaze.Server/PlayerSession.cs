@@ -225,7 +225,7 @@ public sealed class PlayerSession
         }
 
         if (Wire.ToEngine(msg) is { } cmd) Apply(cmd, msg.Seq);
-        else if (Wire.Answer(_fight, msg, Next()) is { } reply) Send(reply);
+        else if (Wire.Answer(_fight, msg, Next()) is { } reply) Send(Armory.WithRunes(reply, _campaign, _party));
         else Send(new Refused(Next(), msg.Seq, "UnknownMessage", msg.GetType().Name));
     }
 
@@ -755,8 +755,7 @@ public sealed class PlayerSession
         if (_fight is null && _dungeon is { Phase: R.DungeonPhase.Over } over && _campaign is not null)
         {
             SyncCampaign();
-            bool noMoney = _level?.Prologue == true && _level.PrologueWounds == false;
-            var outcome = new R.LevelOutcome(over.Config.Level, over.Result.End == R.EndState.Completed, noMoney ? 0 : over.KeptLoot, Enumerable.Range(0, over.PartySize).Select(over.Wounds).ToArray(), noMoney ? 0 : over.KeptEssence, over.RoomsCleared);   // the prologue before the temple is open has no money and no Wounds: a wipe is a free retry
+            var outcome = new R.LevelOutcome(over.Config.Level, over.Result.End == R.EndState.Completed, over.KeptLoot, Enumerable.Range(0, over.PartySize).Select(over.Wounds).ToArray(), over.KeptEssence, over.RoomsCleared);   // what the result screen shows is what the party keeps, the prologue too (only Wounds and the visit fee wait for the temple)
             var step = R.CampaignMachine.Continue(_campaign, outcome);
             if (!step.Ok) { Send(new Refused(Next(), seq, "CampaignRefused", step.Refusal.ToString())); return; }
             _campaign = step.State;

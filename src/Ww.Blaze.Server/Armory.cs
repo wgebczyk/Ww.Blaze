@@ -71,6 +71,20 @@ public static class Armory
 
     // ------------------------------------------------------------------ the sheet
 
+    /// <summary>A campaign hero's legal actions carry what each power holds: its sockets and the runes in them (the fight shows them; the numbers already include them).</summary>
+    public static P.ServerMessage WithRunes(P.ServerMessage reply, R.CampaignState? c, PartySpec? party)
+    {
+        if (reply is not P.LegalActionsReply legal || c?.Loadouts is not { } loads || party is null || legal.Actor < 0 || legal.Actor >= loads.Count || legal.Actor >= party.Classes.Length) return reply;
+        var l = loads[legal.Actor];
+        var ctx = R.HeroContext.For(ClassOf(party, legal.Actor), l.Level);
+        var powers = legal.Powers.Select(p =>
+        {
+            if (p.PowerId is not { } id || ctx.Power(id) is not { } info) return p;
+            return p with { Sockets = R.Sockets.Capacity(l, info), Runes = l.PowerRunesOf(id).Select(Rune).ToArray() };
+        }).ToArray();
+        return legal with { Powers = powers };
+    }
+
     private static P.RuneDto Rune(R.Rune r) => new(r.Serial, r.Def, r.Definition.Name, r.Definition.Category.ToString().ToLowerInvariant(), r.Tier, R.Runes.Describe(r), R.Runes.ForgePrice(r), R.Runes.BreakRefund(r));
 
     private static P.SheetNumberDto Number(R.SheetNumber n) => new(n.Name, n.Total, n.Parts.Select(p => new P.PartDto(p.Source, p.Value)).ToArray());
@@ -259,7 +273,7 @@ public static class Armory
             string cls = ClassOf(party, i);
             var ctx = R.HeroContext.For(cls, level);
             var arch = ctx.Archetype;
-            static string Nice(string id) => CatalogBuilder.Title(id.Split('.').Last());
+            static string Nice(string id) => ContentIds.DisplayName(id);
             var events = new List<(int Level, string Text)>();
             foreach (var p in arch.DefaultPowers.Where(p => p.Id is not null && p.Level > 1)) events.Add((p.Level, Nice(p.Id!) + ", attack"));
             events.Add((1, string.Join(", ", arch.DefaultPowers.Where(p => p.Id is not null && p.Level <= 1).Select(p => Nice(p.Id!)).Concat((arch.Passives ?? []).Where(p => p.Level <= 1).Select(p => Nice(p.Id))))));

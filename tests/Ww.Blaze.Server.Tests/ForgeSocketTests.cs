@@ -1,6 +1,6 @@
 using Ww.Blaze.Protocol;
-using Xunit;
 using static Ww.Blaze.Server.Tests.ServerTests;
+using System.Threading.Tasks;
 
 namespace Ww.Blaze.Server.Tests;
 
@@ -21,7 +21,7 @@ public sealed class ForgeSocketTests
     {
         if (screen != "town") { }
         await c.Send(q => new OpenTownScreenCmd(q, screen));
-        Assert.True((await c.Until<CommandResult>()).Ok);
+        await Assert.That((await c.Until<CommandResult>()).Ok).IsTrue();
         return await c.Until<TownSnapshot>();
     }
 
@@ -38,82 +38,82 @@ public sealed class ForgeSocketTests
         return (await c.Until<ForgeReply>(r => r.ReplyTo == seq)).Forge;
     }
 
-    [Fact]
+    [Test]
     public async Task The_forge_and_the_stash_open_from_the_town_and_list_every_rune_with_three_prices()
     {
         await using var s = await Start();
         await using var c = await Open(s, 100, ["slowed:1", "heal:2"]);
-        Assert.Equal("forge", (await ForgeScreen(c)).Screen);
+        await Assert.That((await ForgeScreen(c)).Screen).IsEqualTo("forge");
         var f = await Forge(c);
 
-        Assert.Equal(100, f.Essence);
-        Assert.Equal(2, f.Stash.Count);
-        Assert.Equal(17, f.Catalog.Count);
+        await Assert.That(f.Essence).IsEqualTo(100);
+        await Assert.That(f.Stash.Count).IsEqualTo(2);
+        await Assert.That(f.Catalog.Count).IsEqualTo(17);
         var ongoing = f.Catalog.Single(i => i.Def == "ongoing");
-        Assert.Equal([3 * 4, 3 * 12, 3 * 41], ongoing.Tiers.Select(t => t.Price));
-        Assert.Equal([6, 18, 61], ongoing.Tiers.Select(t => t.Refund));
-        Assert.Equal("damage", ongoing.Category);
-        Assert.False(ongoing.Defense);
-        Assert.True(f.Catalog.Single(i => i.Def == "guard").Defense);
-        Assert.All(f.Catalog, i => Assert.All(i.Tiers, t => Assert.NotEmpty(t.Text)));
+        await Assert.That(ongoing.Tiers.Select(t => t.Price)).IsEquivalentTo([3 * 4, 3 * 12, 3 * 41], CollectionOrdering.Matching);
+        await Assert.That(ongoing.Tiers.Select(t => t.Refund)).IsEquivalentTo([6, 18, 61], CollectionOrdering.Matching);
+        await Assert.That(ongoing.Category).IsEqualTo("damage");
+        await Assert.That(ongoing.Defense).IsFalse();
+        await Assert.That(f.Catalog.Single(i => i.Def == "guard").Defense).IsTrue();
+        foreach (var i in f.Catalog) foreach (var t in i.Tiers) await Assert.That(t.Text).IsNotEmpty();
 
-        Assert.Equal("stash", (await Screen(c, "stash")).Screen);               // from one screen to the next
-        Assert.Equal(2, (await Forge(c)).Stash.Count);
+        await Assert.That((await Screen(c, "stash")).Screen).IsEqualTo("stash");               // from one screen to the next
+        await Assert.That((await Forge(c)).Stash.Count).IsEqualTo(2);
     }
 
-    [Fact]
+    [Test]
     public async Task Forging_spends_essence_and_puts_a_frozen_rune_in_the_stash()
     {
         await using var s = await Start();
         await using var c = await Open(s, 50);
         var town = await ForgeScreen(c);
-        Assert.Equal(50, town.Essence);
+        await Assert.That(town.Essence).IsEqualTo(50);
 
         await c.Send(q => new ForgeRuneCmd(q, "slowed", 2));                       // weight 1, tier II: 12
-        Assert.True((await c.Until<CommandResult>()).Ok);
-        Assert.Equal(38, (await c.Until<TownSnapshot>()).Essence);
+        await Assert.That((await c.Until<CommandResult>()).Ok).IsTrue();
+        await Assert.That((await c.Until<TownSnapshot>()).Essence).IsEqualTo(38);
         var f = await Forge(c);
-        var rune = Assert.Single(f.Stash);
-        Assert.Equal(("slowed", 2), (rune.Def, rune.Tier));
-        Assert.Equal(12, rune.Price);
-        Assert.Equal(6, rune.Refund);
+        var rune = await Assert.That(f.Stash).HasSingleItem();
+        await Assert.That((rune.Def, rune.Tier)).IsEqualTo(("slowed", 2));
+        await Assert.That(rune.Price).IsEqualTo(12);
+        await Assert.That(rune.Refund).IsEqualTo(6);
 
         await c.Send(q => new ForgeRuneCmd(q, "ongoing", 3));                      // 123 essence: more than there is
-        Assert.Equal("NotEnoughEssence", (await c.Until<CommandResult>()).Refusal);
+        await Assert.That((await c.Until<CommandResult>()).Refusal).IsEqualTo("NotEnoughEssence");
         await c.Send(q => new ForgeRuneCmd(q, "nonsense", 1));
-        Assert.Equal("UnknownRune", (await c.Until<CommandResult>()).Refusal);
+        await Assert.That((await c.Until<CommandResult>()).Refusal).IsEqualTo("UnknownRune");
         await c.Send(q => new ForgeRuneCmd(q, "slowed", 4));
-        Assert.Equal("BadTier", (await c.Until<CommandResult>()).Refusal);
-        Assert.Equal(38, (await Forge(c)).Essence);
+        await Assert.That((await c.Until<CommandResult>()).Refusal).IsEqualTo("BadTier");
+        await Assert.That((await Forge(c)).Essence).IsEqualTo(38);
 
         await c.Send(q => new BreakRuneCmd(q, rune.Serial));                        // half comes back
-        Assert.True((await c.Until<CommandResult>()).Ok);
-        Assert.Equal(44, (await c.Until<TownSnapshot>()).Essence);
-        Assert.Empty((await Forge(c)).Stash);
+        await Assert.That((await c.Until<CommandResult>()).Ok).IsTrue();
+        await Assert.That((await c.Until<TownSnapshot>()).Essence).IsEqualTo(44);
+        await Assert.That((await Forge(c)).Stash).IsEmpty();
     }
 
-    [Fact]
+    [Test]
     public async Task A_forged_rune_can_be_socketed_from_the_hero_sheet()
     {
         await using var s = await Start();
         await using var c = await Open(s, 50);
         await ForgeScreen(c);
         await c.Send(q => new ForgeRuneCmd(q, "guard", 1));
-        Assert.True((await c.Until<CommandResult>()).Ok);
+        await Assert.That((await c.Until<CommandResult>()).Ok).IsTrue();
         await c.Until<TownSnapshot>();
         var rune = (await Forge(c)).Stash.Single();
 
         long seq = await c.Send(q => new HeroSheetQuery(q, 0));
         var before = (await c.Until<HeroSheetReply>(r => r.ReplyTo == seq)).Sheet;
         await c.Send(q => new SocketRuneCmd(q, 0, rune.Serial, "armor:body"));
-        Assert.True((await c.Until<CommandResult>()).Ok);
+        await Assert.That((await c.Until<CommandResult>()).Ok).IsTrue();
         seq = await c.Send(q => new HeroSheetQuery(q, 0));
         var after = (await c.Until<HeroSheetReply>(r => r.ReplyTo == seq)).Sheet;
-        Assert.Equal(before.ArmorClass.Total + 1, after.ArmorClass.Total);
-        Assert.Empty((await Forge(c)).Stash);
+        await Assert.That(after.ArmorClass.Total).IsEqualTo(before.ArmorClass.Total + 1);
+        await Assert.That((await Forge(c)).Stash).IsEmpty();
     }
 
-    [Fact]
+    [Test]
     public async Task The_forge_works_on_its_screens_only_and_leaving_town_goes_through_the_square()
     {
         await using var s = await Start();
@@ -122,19 +122,19 @@ public sealed class ForgeSocketTests
         await c.Until<TownSnapshot>();
 
         await c.Send(q => new ForgeQuery(q));
-        Assert.Equal("WrongMode", (await c.Until<Refused>()).Reason);
+        await Assert.That((await c.Until<Refused>()).Reason).IsEqualTo("WrongMode");
         await c.Send(q => new ForgeRuneCmd(q, "slowed", 1));
-        Assert.Equal("WrongMode", (await c.Until<CommandResult>()).Refusal);
+        await Assert.That((await c.Until<CommandResult>()).Refusal).IsEqualTo("WrongMode");
         await c.Send(q => new OpenTownScreenCmd(q, "market"));
-        Assert.Equal("UnknownScreen", (await c.Until<CommandResult>()).Refusal);
+        await Assert.That((await c.Until<CommandResult>()).Refusal).IsEqualTo("UnknownScreen");
 
         await Screen(c, "forge");
         await c.Send(q => new LeaveTownCmd(q));
-        Assert.True((await c.Until<CommandResult>()).Ok);
+        await Assert.That((await c.Until<CommandResult>()).Ok).IsTrue();
         await c.Until<WorldSnapshot>();
     }
 
-    [Fact]
+    [Test]
     public async Task A_forged_rune_survives_a_reconnect_and_the_party_is_found_in_the_stash()
     {
         await using var s = await Start();
@@ -142,17 +142,17 @@ public sealed class ForgeSocketTests
         var c = await Open(s, 50, token: token);
         await ForgeScreen(c, "stash");
         await c.Send(q => new ForgeRuneCmd(q, "slowed", 1));
-        Assert.True((await c.Until<CommandResult>()).Ok);
+        await Assert.That((await c.Until<CommandResult>()).Ok).IsTrue();
         await c.Until<TownSnapshot>();
         await c.DisposeAsync();
 
         var again = await Client.Open(s);
         await using var _ = again;
         await again.Hello(token);
-        Assert.Equal("stash", (await again.Expect<Welcome>()).Mode);
-        Assert.Equal("stash", (await again.Expect<TownSnapshot>()).Screen);
+        await Assert.That((await again.Expect<Welcome>()).Mode).IsEqualTo("stash");
+        await Assert.That((await again.Expect<TownSnapshot>()).Screen).IsEqualTo("stash");
         var f = await Forge(again);
-        Assert.Equal(46, f.Essence);
-        Assert.Single(f.Stash);
+        await Assert.That(f.Essence).IsEqualTo(46);
+        await Assert.That(f.Stash).HasSingleItem();
     }
 }

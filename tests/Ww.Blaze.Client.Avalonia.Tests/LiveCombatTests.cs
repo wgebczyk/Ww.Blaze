@@ -1,8 +1,9 @@
+using TUnit.Core.Executors;
+using System.IO;
 using Avalonia.Media.Imaging;
 using global::Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
-using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.AspNetCore.Builder;
@@ -14,7 +15,7 @@ using Ww.Blaze.Client.Avalonia.Live;
 using Ww.Blaze.Client.Avalonia.Models;
 using Ww.Blaze.Client.Core;
 using Ww.Blaze.Server;
-using Xunit;
+using System.Threading.Tasks;
 
 namespace Ww.Blaze.Client.Avalonia.Tests;
 
@@ -58,10 +59,10 @@ public class LiveCombatTests
         return new Screen(window, view, presenter, client, shell);
     }
 
-    private static void Save(Window window, string name)
+    private static async Task Save(Window window, string name)
     {
         var frame = window.CaptureRenderedFrame();
-        Assert.NotNull(frame);
+        await Assert.That(frame).IsNotNull();
         var dir = Path.Combine(AppContext.BaseDirectory, "renders");
         Directory.CreateDirectory(dir);
         frame!.Save(Path.Combine(dir, name), PngBitmapEncoderOptions.Default);
@@ -105,7 +106,7 @@ public class LiveCombatTests
             {
                 var best = reach.OrderBy(Dist).First();
                 p.TileHovered(best.Col - 1, best.Row - 1);
-                Assert.NotNull(p.BuildGrid().Path);                   // hovering a reachable square shows the planned path
+                await Assert.That(p.BuildGrid().Path).IsNotNull();                   // hovering a reachable square shows the planned path
                 p.TileClicked(best.Col - 1, best.Row - 1);
                 await p.WhenIdleAsync();
                 return;
@@ -146,25 +147,25 @@ public class LiveCombatTests
         return null;
     }
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task The_live_screen_shows_the_fight_from_the_snapshot()
     {
         await using var server = await Start();
         await using var s = await Open(server, 5, "default", 3);
         var m = s.P.BuildScreen();
-        Assert.Equal(18, m.Grid.Columns);
-        Assert.Equal(4, m.Grid.Units.Count(u => u.Side == UnitSide.Hero));
-        Assert.Equal(Ww.Blaze.Server.Sandbox.Foes, m.Grid.Units.Count(u => u.Side == UnitSide.Monster));
-        Assert.Equal(4, s.P.BuildRail().Heroes.Count);
-        Assert.Equal(4, s.P.BuildRail().Heroes.Count(h => h.MaxHp > 0));
-        Assert.NotEmpty(m.Grid.EntryDoors);
-        Assert.Equal(4, m.Grid.EntryDoors.Count);
-        Assert.NotEmpty(m.TurnBar.Powers);
-        Assert.Equal(CombatMode.Idle, s.P.Mode);
-        Save(s.Window, "live-start.png");
+        await Assert.That(m.Grid.Columns).IsEqualTo(18);
+        await Assert.That(m.Grid.Units.Count(u => u.Side == UnitSide.Hero)).IsEqualTo(4);
+        await Assert.That(m.Grid.Units.Count(u => u.Side == UnitSide.Monster)).IsEqualTo(Ww.Blaze.Server.Sandbox.Foes);
+        await Assert.That(s.P.BuildRail().Heroes.Count).IsEqualTo(4);
+        await Assert.That(s.P.BuildRail().Heroes.Count(h => h.MaxHp > 0)).IsEqualTo(4);
+        await Assert.That(m.Grid.EntryDoors).IsNotEmpty();
+        await Assert.That(m.Grid.EntryDoors.Count).IsEqualTo(4);
+        await Assert.That(m.TurnBar.Powers).IsNotEmpty();
+        await Assert.That(s.P.Mode).IsEqualTo(CombatMode.Idle);
+        await Save(s.Window, "live-start.png");
     }
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task Move_and_aim_modes_show_previews_from_the_server_and_a_click_sends_the_command()
     {
         await using var server = await Start();
@@ -173,44 +174,44 @@ public class LiveCombatTests
 
         p.MoveClicked();
         await p.WhenIdleAsync();
-        Assert.Equal(CombatMode.Move, p.Mode);
+        await Assert.That(p.Mode).IsEqualTo(CombatMode.Move);
         var reach = Squares(p.BuildGrid(), CellOverlay.Reach);
-        Assert.NotEmpty(reach);
+        await Assert.That(reach).IsNotEmpty();
         var (c, r) = reach[reach.Count / 2];
         p.TileHovered(c - 1, r - 1);
         var path = p.BuildGrid().Path;
-        Assert.NotNull(path);
-        Assert.Matches(@"\d+ of \d+ move", path!.Chip);
-        Save(s.Window, "live-move.png");
+        await Assert.That(path).IsNotNull();
+        await Assert.That(path!.Chip).Matches(@"\d+ of \d+ move");
+        await Save(s.Window, "live-move.png");
         var before = p.State!.Unit(p.State.Actor!.Value).Pos;
         p.TileClicked(c - 1, r - 1);
         await p.WhenIdleAsync();
-        Assert.Equal(CombatMode.Idle, p.Mode);
-        Assert.Null(p.Notice);
-        Assert.NotEqual(before, p.State!.Unit(p.State.Actor!.Value).Pos);
+        await Assert.That(p.Mode).IsEqualTo(CombatMode.Idle);
+        await Assert.That(p.Notice).IsNull();
+        await Assert.That(p.State!.Unit(p.State.Actor!.Value).Pos).IsNotEqualTo(before);
 
         // a power: Target or PlaceArea, then a panel with Confirm
         foreach (var slot in p.BuildScreen().TurnBar.Powers.Where(x => x.State == PowerSlotState.Available))
         {
             p.PowerClicked(slot.Number);
             await p.WhenIdleAsync();
-            if (p.Mode == CombatMode.Idle) { Assert.NotNull(p.Notice); continue; }
-            Assert.NotNull(p.BuildScreen().Targets);
-            Assert.Contains(p.BuildScreen().TurnBar.Powers, x => x.State == PowerSlotState.Selected);
+            if (p.Mode == CombatMode.Idle) { await Assert.That(p.Notice).IsNotNull(); continue; }
+            await Assert.That(p.BuildScreen().Targets).IsNotNull();
+            await Assert.That(p.BuildScreen().TurnBar.Powers.Any(x => x.State == PowerSlotState.Selected)).IsTrue();
             var aim = Squares(p.BuildGrid(), CellOverlay.Reach);
             if (aim.Count > 0 || p.BuildScreen().Targets is { Rows.Count: > 0 })
             {
                 if (aim.Count > 0) { p.TileClicked(aim[0].Col - 1, aim[0].Row - 1); await p.WhenIdleAsync(); }
-                Assert.NotEmpty(p.BuildScreen().Targets!.Rows);
-                Assert.NotNull(p.BuildGrid().Attack);
-                Save(s.Window, "live-aim.png");
+                await Assert.That(p.BuildScreen().Targets!.Rows).IsNotEmpty();
+                await Assert.That(p.BuildGrid().Attack).IsNotNull();
+                await Save(s.Window, "live-aim.png");
                 break;
             }
             p.CancelClicked();
         }
     }
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task A_refused_command_shows_a_notice_and_changes_nothing()
     {
         await using var server = await Start();
@@ -223,32 +224,32 @@ public class LiveCombatTests
             .First(t => g.Terrain[t.c, t.r] == Terrain.Floor && g.Overlays[t.c, t.r] == CellOverlay.None && g.Units.All(u => (u.Col, u.Row) != (t.c, t.r)));
         s.P.TileClicked(far.c - 1, far.r - 1);
         await s.P.WhenIdleAsync();
-        Assert.Null(s.P.Notice);
-        Assert.Equal(CombatMode.Move, s.P.Mode);
+        await Assert.That(s.P.Notice).IsNull();
+        await Assert.That(s.P.Mode).IsEqualTo(CombatMode.Move);
         s.P.CancelClicked();
-        Assert.Equal(CombatMode.Idle, s.P.Mode);
+        await Assert.That(s.P.Mode).IsEqualTo(CombatMode.Idle);
     }
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task The_party_that_only_ends_its_turns_is_defeated_and_the_result_overlay_offers_a_new_fight()
     {
         await using var server = await Start();
         await using var s = await Open(server, 5, "solo", 7);
         var result = await PlayAsync(s, 1, passive: true);
-        Assert.NotNull(result);
-        Assert.False(result!.Won);
-        Assert.Equal("Defeat", result.Title);
+        await Assert.That(result).IsNotNull();
+        await Assert.That(result!.Won).IsFalse();
+        await Assert.That(result.Title).IsEqualTo("Defeat");
         Dispatcher.UIThread.RunJobs(); s.Window.UpdateLayout();
-        Assert.Single(s.View.GetVisualDescendants().OfType<BzCombatScreen>().Single().GetVisualDescendants().OfType<BzButton>(), b => b.Content as string == "New fight");
-        Save(s.Window, "live-defeat.png");
+        await Assert.That(s.View.GetVisualDescendants().OfType<BzCombatScreen>().Single().GetVisualDescendants().OfType<BzButton>().Where(b => b.Content as string == "New fight")).HasSingleItem();
+        await Save(s.Window, "live-defeat.png");
 
         s.P.NewFightClicked();
         await s.P.WhenIdleAsync();
-        Assert.Null(s.P.BuildScreen().Result);
-        Assert.False(s.P.State!.IsOver);
+        await Assert.That(s.P.BuildScreen().Result).IsNull();
+        await Assert.That(s.P.State!.IsOver).IsFalse();
     }
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task A_party_that_fights_wins_and_the_overlay_says_so()
     {
         await using var server = await Start();
@@ -257,13 +258,13 @@ public class LiveCombatTests
         {
             await using var s = await Open(server, 3, "default", seed);
             var result = await PlayAsync(s, seed);
-            Assert.NotNull(result);
-            if (result!.Won) { wins++; Assert.Equal("Victory", result.Title); Save(s.Window, "live-victory.png"); } else losses++;
+            await Assert.That(result).IsNotNull();
+            if (result!.Won) { wins++; await Assert.That(result.Title).IsEqualTo("Victory"); Save(s.Window, "live-victory.png"); } else losses++;
         }
-        Assert.True(wins >= 1, $"No win in the fights played (losses {losses}).");
+        await Assert.That(wins >= 1).IsTrue().Because($"No win in the fights played (losses {losses}).");
     }
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task A_reaction_prompt_is_answered_with_Use_or_Pass()
     {
         await using var server = await Start();
@@ -278,12 +279,12 @@ public class LiveCombatTests
                 if (m.Result is not null) break;
                 if (m.Reaction is not null)
                 {
-                    Assert.False(s.P.CanAct);                     // the prompt blocks the rest
-                    Assert.NotNull(m.TurnBar.LostTitle);
-                    Save(s.Window, "live-reaction.png");
+                    await Assert.That(s.P.CanAct).IsFalse();                     // the prompt blocks the rest
+                    await Assert.That(m.TurnBar.LostTitle).IsNotNull();
+                    await Save(s.Window, "live-reaction.png");
                     s.P.PassClicked();
                     await s.P.WhenIdleAsync();
-                    Assert.Null(s.P.BuildScreen().Reaction);
+                    await Assert.That(s.P.BuildScreen().Reaction).IsNull();
                     return;
                 }
                 if (!s.P.CanAct) { await s.P.PollAsync(); await Task.Delay(5); continue; }
@@ -293,25 +294,25 @@ public class LiveCombatTests
         Assert.Fail("No reaction prompt came up.");
     }
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task Keys_and_the_aura_toggle_work()
     {
         await using var server = await Start();
         await using var s = await Open(server, 5, "default", 9);
-        Assert.True(s.View.HandleKey(global::Avalonia.Input.Key.M));
+        await Assert.That(s.View.HandleKey(global::Avalonia.Input.Key.M)).IsTrue();
         await s.P.WhenIdleAsync();
-        Assert.Equal(CombatMode.Move, s.P.Mode);
-        Assert.True(s.View.HandleKey(global::Avalonia.Input.Key.Escape));
-        Assert.Equal(CombatMode.Idle, s.P.Mode);
+        await Assert.That(s.P.Mode).IsEqualTo(CombatMode.Move);
+        await Assert.That(s.View.HandleKey(global::Avalonia.Input.Key.Escape)).IsTrue();
+        await Assert.That(s.P.Mode).IsEqualTo(CombatMode.Idle);
 
         s.P.AurasToggled();
         await s.P.WhenIdleAsync();
         var g = s.P.BuildGrid();
-        Assert.True(Squares(g, CellOverlay.AllyAura).Count + Squares(g, CellOverlay.EnemyAura).Count > 0, "The aura toggle shows no aura squares.");
-        Save(s.Window, "live-auras.png");
+        await Assert.That(Squares(g, CellOverlay.AllyAura).Count + Squares(g, CellOverlay.EnemyAura).Count > 0).IsTrue().Because("The aura toggle shows no aura squares.");
+        await Save(s.Window, "live-auras.png");
     }
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task The_whole_screen_fits_the_host_with_the_turn_order_on_top_and_the_turn_bar_at_the_bottom()
     {
         await using var server = await Start();
@@ -322,33 +323,33 @@ public class LiveCombatTests
         var turn = screen.TurnBar;
         var barTop = bar.TranslatePoint(default, screen)!.Value.Y;
         var turnBottom = turn.TranslatePoint(new global::Avalonia.Point(0, turn.Bounds.Height), screen)!.Value.Y;
-        Assert.True(barTop < screen.GridControl.TranslatePoint(default, screen)!.Value.Y, "The turn order is above the field.");
-        Assert.True(turnBottom <= 836 + 0.5, $"The turn bar ends at {turnBottom}, past the 836 px screen host.");
-        Assert.True(turnBottom > screen.GridControl.TranslatePoint(default, screen)!.Value.Y + 500, "The turn bar is under the field.");
+        await Assert.That(barTop < screen.GridControl.TranslatePoint(default, screen)!.Value.Y).IsTrue().Because("The turn order is above the field.");
+        await Assert.That(turnBottom <= 836 + 0.5).IsTrue().Because($"The turn bar ends at {turnBottom}, past the 836 px screen host.");
+        await Assert.That(turnBottom > screen.GridControl.TranslatePoint(default, screen)!.Value.Y + 500).IsTrue().Because("The turn bar is under the field.");
     }
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task The_turn_order_marks_who_acts_and_who_has_acted()
     {
         await using var server = await Start();
         await using var s = await Open(server, 5, "default", 4);
         var init = s.P.BuildScreen().Initiative!;
-        Assert.Equal(4 + Ww.Blaze.Server.Sandbox.Foes, init.Tokens.Count);
-        Assert.Equal(1, init.Tokens.Count(t => t.State == InitiativeState.Acting));
+        await Assert.That(init.Tokens.Count).IsEqualTo(4 + Ww.Blaze.Server.Sandbox.Foes);
+        await Assert.That(init.Tokens.Count(t => t.State == InitiativeState.Acting)).IsEqualTo(1);
         // everyone before the one acting has acted, everyone after waits
         int at = init.Tokens.ToList().FindIndex(t => t.State == InitiativeState.Acting);
-        Assert.All(init.Tokens.Take(at), t => Assert.Equal(InitiativeState.Done, t.State));
-        Assert.All(init.Tokens.Skip(at + 1), t => Assert.Equal(InitiativeState.Waiting, t.State));
-        Assert.Contains(init.Tokens, t => t.IsHero);
-        Assert.Contains(init.Tokens, t => !t.IsHero);
+        foreach (var t in init.Tokens.Take(at)) await Assert.That(t.State).IsEqualTo(InitiativeState.Done);
+        foreach (var t in init.Tokens.Skip(at + 1)) await Assert.That(t.State).IsEqualTo(InitiativeState.Waiting);
+        await Assert.That(init.Tokens.Any(t => t.IsHero)).IsTrue();
+        await Assert.That(init.Tokens.Any(t => !t.IsHero)).IsTrue();
 
         s.P.EndTurnClicked();
         await s.P.WhenIdleAsync();
         var after = s.P.BuildScreen().Initiative!;
-        Assert.Equal(1, after.Tokens.Count(t => t.State == InitiativeState.Acting));
+        await Assert.That(after.Tokens.Count(t => t.State == InitiativeState.Acting)).IsEqualTo(1);
     }
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task Move_is_struck_out_once_the_hero_has_walked_and_attacked()
     {
         await using var server = await Start();
@@ -376,16 +377,16 @@ public class LiveCombatTests
             }
             var turn = p.BuildScreen().TurnBar;
             if (turn.Standard != ActionChipState.Used || p.State!.Actor is null) continue;      // the attack did not land in this seed
-            Assert.Equal(ActionChipState.Used, turn.Move);
-            Assert.False(turn.MoveAvailable);
+            await Assert.That(turn.Move).IsEqualTo(ActionChipState.Used);
+            await Assert.That(turn.MoveAvailable).IsFalse();
             p.MoveClicked(); await p.WhenIdleAsync();
-            Assert.Equal(CombatMode.Idle, p.Mode);                                              // the button does nothing
+            await Assert.That(p.Mode).IsEqualTo(CombatMode.Idle);                                              // the button does nothing
             return;
         }
         Assert.Fail("No seed let the hero walk and attack.");
     }
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task A_click_on_a_turn_bar_button_ends_its_tip()
     {
         await using var server = await Start();
@@ -397,16 +398,16 @@ public class LiveCombatTests
         s.Window.MouseMove(at);
         await Task.Delay(400);
         Dispatcher.UIThread.RunJobs();
-        Assert.NotNull(Ww.Blaze.Client.Avalonia.Interaction.Hover.Current);          // the tip shows while the pointer rests there
+        await Assert.That(Ww.Blaze.Client.Avalonia.Interaction.Hover.Current).IsNotNull();          // the tip shows while the pointer rests there
         s.Window.MouseDown(at, global::Avalonia.Input.MouseButton.Left);
         s.Window.MouseUp(at, global::Avalonia.Input.MouseButton.Left);
         await s.P.WhenIdleAsync();
         await Task.Delay(300);
         Dispatcher.UIThread.RunJobs();
-        Assert.Null(Ww.Blaze.Client.Avalonia.Interaction.Hover.Current);             // and is gone after the click and the screen rebuild
+        await Assert.That(Ww.Blaze.Client.Avalonia.Interaction.Hover.Current).IsNull();             // and is gone after the click and the screen rebuild
     }
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task The_standard_action_can_be_spent_on_a_second_move_shown_as_gold_squares()
     {
         await using var server = await Start();
@@ -418,32 +419,32 @@ public class LiveCombatTests
         p.TileClicked(far.Col - 1, far.Row - 1);
         await p.WhenIdleAsync();
         var before = p.State!.Unit(p.State.Actor!.Value).Pos;
-        Assert.Equal(ActionChipState.Ready, p.BuildScreen().TurnBar.Standard);
+        await Assert.That(p.BuildScreen().TurnBar.Standard).IsEqualTo(ActionChipState.Ready);
 
         // the walk may or may not be used up; ask for the move again, and the gold squares show what the standard action buys
-        Assert.True(p.BuildScreen().TurnBar.MoveAvailable, "the Move button stays on while a dash is possible");
+        await Assert.That(p.BuildScreen().TurnBar.MoveAvailable).IsTrue().Because("the Move button stays on while a dash is possible");
         p.MoveClicked();
         await p.WhenIdleAsync();
-        Assert.Equal(CombatMode.Move, p.Mode);
+        await Assert.That(p.Mode).IsEqualTo(CombatMode.Move);
         var gold = Squares(p.BuildGrid(), CellOverlay.Dash);
-        Assert.NotEmpty(gold);
+        await Assert.That(gold).IsNotEmpty();
         var target = gold.OrderByDescending(t => Math.Abs(t.Col - 1 - before.X) + Math.Abs(t.Row - 1 - before.Y)).First();
         p.TileHovered(target.Col - 1, target.Row - 1);
-        Assert.Contains("Standard", p.BuildGrid().Path!.Chip);
-        Save(s.Window, "live-dash.png");
+        await Assert.That(p.BuildGrid().Path!.Chip).Contains("Standard");
+        await Save(s.Window, "live-dash.png");
         p.TileClicked(target.Col - 1, target.Row - 1);
         await p.WhenIdleAsync();
-        Assert.Null(p.Notice);
-        Assert.NotEqual(before, p.State!.Unit(p.State.Actor!.Value).Pos);
+        await Assert.That(p.Notice).IsNull();
+        await Assert.That(p.State!.Unit(p.State.Actor!.Value).Pos).IsNotEqualTo(before);
         var turn = p.BuildScreen().TurnBar;
-        Assert.Equal(ActionChipState.Used, turn.Standard);                               // the dash cost the standard action
-        Assert.All(turn.Powers, x => Assert.NotEqual(PowerSlotState.Available, x.State));
+        await Assert.That(turn.Standard).IsEqualTo(ActionChipState.Used);                               // the dash cost the standard action
+        foreach (var x in turn.Powers) await Assert.That(x.State).IsNotEqualTo(PowerSlotState.Available);
         p.MoveClicked();                                                                  // a second dash is not on offer
         await p.WhenIdleAsync();
-        if (p.Mode == CombatMode.Move) Assert.Empty(Squares(p.BuildGrid(), CellOverlay.Dash));
+        if (p.Mode == CombatMode.Move) await Assert.That(Squares(p.BuildGrid(), CellOverlay.Dash)).IsEmpty();
     }
 
-    [AvaloniaFact]
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task A_power_slot_only_says_it_cannot_be_used_while_it_cannot()
     {
         await using var server = await Start();
@@ -458,14 +459,13 @@ public class LiveCombatTests
             foreach (var slot in m.TurnBar.Powers)
             {
                 bool hasReason = Ww.Blaze.Client.Avalonia.Text.UiStrings.Detail(slot.HoverId) is not null;
-                Assert.Equal(slot.State != PowerSlotState.Available && slot.State != PowerSlotState.Selected, hasReason);      // no stale "used already" on a usable power
+                await Assert.That(hasReason).IsEqualTo(slot.State != PowerSlotState.Available && slot.State != PowerSlotState.Selected);      // no stale "used already" on a usable power
                 if (hasReason) unusableSeen++;
             }
             if (m.Reaction is not null) { s.P.PassClicked(); await s.P.WhenIdleAsync(); continue; }
             if (!s.P.CanAct) { await s.P.PollAsync(); await Task.Delay(5); continue; }
             await ActAsync(s, rng, passive: false);
         }
-        Assert.True(unusableSeen > 0, "No power was ever unusable in this fight, so the check proved nothing.");
+        await Assert.That(unusableSeen > 0).IsTrue().Because("No power was ever unusable in this fight, so the check proved nothing.");
     }
 }
-

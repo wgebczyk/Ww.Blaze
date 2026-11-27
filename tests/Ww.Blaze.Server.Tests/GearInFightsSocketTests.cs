@@ -1,6 +1,7 @@
+using System.IO;
 using Ww.Blaze.Protocol;
-using Xunit;
 using static Ww.Blaze.Server.Tests.ServerTests;
+using System.Threading.Tasks;
 
 namespace Ww.Blaze.Server.Tests;
 
@@ -26,7 +27,7 @@ public sealed class GearInFightsSocketTests
     private static async Task OkCommand(Client c, Func<long, ClientMessage> make)
     {
         await c.Send(make);
-        Assert.True((await c.Until<CommandResult>()).Ok);
+        await Assert.That((await c.Until<CommandResult>()).Ok).IsTrue();
     }
 
     /// <summary>From the town to the first fight of the next level; the units of the fight.</summary>
@@ -39,7 +40,28 @@ public sealed class GearInFightsSocketTests
         return (await c.WalkToFight(map)).Fight.Units;
     }
 
-    [Fact]
+    [Test]
+    public async Task A_rune_socketed_in_a_power_is_part_of_the_power_in_the_fight_s_legal_actions()
+    {
+        await using var s = await Start();
+        await using var c = await Open(s, ["slowed:1"]);
+        await c.Send(q => new GoToTownCmd(q));
+        await c.Until<TownSnapshot>();
+        var sheet = await Sheet(c, 0);
+        var power = sheet.Powers.First(p => p.Sockets >= 1);
+        await c.Send(q => new SocketRuneCmd(q, 0, sheet.Stash.Single().Rune.Serial, "power:" + power.Id));
+        await Assert.That((await c.Until<CommandResult>()).Ok).IsTrue();
+
+        await FirstFight(c);
+        long seq = await c.Send(q => new LegalActionsQuery(q));
+        var legal = await c.Until<LegalActionsReply>(r => r.ReplyTo == seq);
+        var held = legal.Powers.Single(p => p.PowerId == power.Id);
+        await Assert.That(held.Sockets).IsEqualTo(power.Sockets);
+        await Assert.That((held.Runes!).Single().Def).IsEqualTo("slowed");
+        foreach (var p in legal.Powers.Where(p => p.PowerId is not null && p.PowerId != power.Id)) await Assert.That(p.Runes!).IsEmpty();
+    }
+
+    [Test]
     public async Task A_guard_rune_and_a_respec_made_in_the_town_are_in_the_defenses_of_the_hero_in_the_next_fight()
     {
         await using var s = await Start();
@@ -49,18 +71,18 @@ public sealed class GearInFightsSocketTests
 
         var plain = await Sheet(c, 0);
         await c.Send(q => new SocketRuneCmd(q, 0, plain.Stash.Single().Rune.Serial, "armor:body"));
-        Assert.True((await c.Until<CommandResult>()).Ok);
+        await Assert.That((await c.Until<CommandResult>()).Ok).IsTrue();
         var guarded = await Sheet(c, 0);
-        Assert.Equal(plain.ArmorClass.Total + 1, guarded.ArmorClass.Total);
+        await Assert.That(guarded.ArmorClass.Total).IsEqualTo(plain.ArmorClass.Total + 1);
 
         // a respec that drops the heavy armor
         await c.Send(q => new OpenTownScreenCmd(q, "partyHall"));
         await c.Until<TownSnapshot>();
         await c.Send(q => new RespecCmd(q, 0, 7, 7, plain.Pool - 14));
-        Assert.True((await c.Until<CommandResult>()).Ok);
+        await Assert.That((await c.Until<CommandResult>()).Ok).IsTrue();
         await c.Until<TownSnapshot>();
         var stacked = await Sheet(c, 0);
-        Assert.True(stacked.ArmorClass.Total < guarded.ArmorClass.Total);
+        await Assert.That(stacked.ArmorClass.Total < guarded.ArmorClass.Total).IsTrue();
 
         await c.Send(q => new OpenTownScreenCmd(q, "town"));
         await c.Until<TownSnapshot>();
@@ -69,11 +91,11 @@ public sealed class GearInFightsSocketTests
         var hero1 = units.Single(u => u.IsHero && u.Id == 1);
         var sheet1 = await Sheet(c, 1);
 
-        Assert.Equal((stacked.ArmorClass.Total, stacked.Fortitude.Total, stacked.Reflex.Total, stacked.Will.Total), (hero0.Defenses.ArmorClass, hero0.Defenses.Fortitude, hero0.Defenses.Reflex, hero0.Defenses.Will));
-        Assert.Equal((sheet1.ArmorClass.Total, sheet1.Fortitude.Total, sheet1.Reflex.Total, sheet1.Will.Total), (hero1.Defenses.ArmorClass, hero1.Defenses.Fortitude, hero1.Defenses.Reflex, hero1.Defenses.Will));
+        await Assert.That((hero0.Defenses.ArmorClass, hero0.Defenses.Fortitude, hero0.Defenses.Reflex, hero0.Defenses.Will)).IsEqualTo((stacked.ArmorClass.Total, stacked.Fortitude.Total, stacked.Reflex.Total, stacked.Will.Total));
+        await Assert.That((hero1.Defenses.ArmorClass, hero1.Defenses.Fortitude, hero1.Defenses.Reflex, hero1.Defenses.Will)).IsEqualTo((sheet1.ArmorClass.Total, sheet1.Fortitude.Total, sheet1.Reflex.Total, sheet1.Will.Total));
     }
 
-    [Fact]
+    [Test]
     public async Task A_level_in_progress_comes_back_after_a_restart_with_the_same_gear()
     {
         string file = Path.Combine(Path.GetTempPath(), $"blaze-gear-{Guid.NewGuid():N}.db");
@@ -89,10 +111,10 @@ public sealed class GearInFightsSocketTests
                 await c.Until<TownSnapshot>();
                 var sheet = await Sheet(c, 0);
                 await c.Send(q => new SocketRuneCmd(q, 0, sheet.Stash.Single().Rune.Serial, "armor:body"));
-                Assert.True((await c.Until<CommandResult>()).Ok);
+                await Assert.That((await c.Until<CommandResult>()).Ok).IsTrue();
                 ac = (await Sheet(c, 0)).ArmorClass.Total;
                 var units = await FirstFight(c);
-                Assert.Equal(ac, units.First(u => u.IsHero && u.Id == 0).Defenses.ArmorClass);
+                await Assert.That(units.First(u => u.IsHero && u.Id == 0).Defenses.ArmorClass).IsEqualTo(ac);
             }
 
             await using var second = await Start(saveFile: file);
@@ -102,7 +124,7 @@ public sealed class GearInFightsSocketTests
             await again.Expect<Welcome>();
             var map = await again.Until<DungeonSnapshot>();                              // the level comes back on its map
             var resumed = (await again.WalkToFight(map)).Fight.Units;
-            Assert.Equal(ac, resumed.First(u => u.IsHero && u.Id == 0).Defenses.ArmorClass);
+            await Assert.That(resumed.First(u => u.IsHero && u.Id == 0).Defenses.ArmorClass).IsEqualTo(ac);
         }
         finally
         {

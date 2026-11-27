@@ -475,10 +475,10 @@ public sealed class CombatPresenter : ICombatActions
                 int n = i + 1;
                 var state = _powerSlot?.AttackId == p.AttackId ? PowerSlotState.Selected : p.Usable ? PowerSlotState.Available : PowerSlotState.Used;
                 var cat = _catalog?.Classes.SelectMany(c => c.Powers).FirstOrDefault(c => c.Id == p.AttackId);
-                UiStrings.Set($"live.power.{n}.tip", $"{p.Name}: {cat?.Description ?? p.Kind}");
+                UiStrings.Set($"live.power.{n}.tip", $"{Humanize(p.Name)}: {cat?.Description ?? p.Kind}" + (p.Runes is { Count: > 0 } held ? $" Runes: {string.Join(", ", held.Select(RuneLabel))}." : ""));
                 if (!p.Usable) UiStrings.Set($"live.power.{n}.detail", $"Cannot be used now: {Words(p.WhyNot)}.");
                 else UiStrings.Remove($"live.power.{n}.detail");          // the slot id is reused by every hero and turn: no stale reason
-                powers.Add(new PowerSlotModel(n, p.Kind switch { "Melee" => IconMelee, "Ranged" => IconRanged, "Area" => IconArea, _ => IconClose }, state, 0, 0, $"live.power.{n}", UseCard: true));
+                powers.Add(new PowerSlotModel(n, p.Kind switch { "Melee" => IconMelee, "Ranged" => IconRanged, "Area" => IconArea, _ => IconClose }, state, p.Sockets, p.Runes?.Count ?? 0, $"live.power.{n}", UseCard: true));
             }
         }
         return new TurnBarModel(hero is null ? "?" : Letter(hero), hero is null || st is null ? "#6a5d4b" : Tint(st, hero), move, standard, minor, reaction, powers,
@@ -552,6 +552,8 @@ public sealed class CombatPresenter : ICombatActions
     /// <summary>The unit standing on a drawn grid square (the ring counts as one square), or null.</summary>
     public int? UnitIdAtDrawn(int col, int row) => State is { } st ? st.Units.FirstOrDefault(u => u.Alive && Drawn(u.Pos) == (col, row))?.Id : null;
 
+    private static string RuneLabel(RuneDto r) => $"{r.Name} {new[] { "", "I", "II", "III", "IV", "V", "VI" }[Math.Clamp(r.Tier, 0, 6)]}".Trim();
+
     private static string Humanize(string id)
     {
         var last = id.Split('.').Last().Replace('-', ' ');
@@ -579,7 +581,7 @@ public sealed class CombatPresenter : ICombatActions
         var tier = id.EndsWith(".final", StringComparison.Ordinal) ? CreatureTier.FinalBoss : id.Contains(".boss", StringComparison.Ordinal) ? CreatureTier.LevelBoss : CreatureTier.Regular;
         string role = u.IsHero ? ClassOf(u) : Humanize(id.Contains('.') ? id[(id.IndexOf('.') + 1)..] : id);
         string subtitle = u.IsHero ? $"{role}, level {u.Level}" : $"Level {u.Level}, {role}";
-        var traits = u.Passives.Select(p => new CreatureTrait(Humanize(p), "")).ToList();
+        var traits = u.Passives.Select(p => new CreatureTrait(ReactionName(p), "")).ToList();
         var attacks = u.Attacks.Select(a =>
         {
             var tags = new List<CardTag> { new(Usage(a), a.Usage == "AtWill" ? TagKind.Plain : TagKind.Encounter), new(Shape(a)) };
@@ -629,7 +631,12 @@ public sealed class CombatPresenter : ICombatActions
             effect += a.Text;
         }
         else effect += _catalog?.Classes.SelectMany(c => c.Powers).FirstOrDefault(c => c.Id == p.AttackId)?.Description ?? p.Kind;
-        return new PowerCardModel(name, subtitle, Tint(st, hero), IconFor(p.Kind), chips, stats, effect, [], "", "", "", view, false, wait);
+        // the sockets of the power and the runes in them (campaign heroes)
+        var sockets = new List<SocketModel>();
+        foreach (var r in p.Runes ?? []) sockets.Add(new SocketModel(true, RuneLabel(r), r.Text));
+        while (sockets.Count < p.Sockets) sockets.Add(new SocketModel(false, "Empty", ""));
+        if (p.Runes is { Count: > 0 } held) effect += " " + string.Join(" ", held.Select(r => $"{RuneLabel(r)}: {r.Text}"));   // a socketed rune is part of the power
+        return new PowerCardModel(name, subtitle, Tint(st, hero), IconFor(p.Kind), chips, stats, effect, sockets, "", "", "", view, false, wait);
     }
 
     public CombatGridState BuildGrid()

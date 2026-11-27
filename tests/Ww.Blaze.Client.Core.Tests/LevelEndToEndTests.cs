@@ -1,10 +1,11 @@
+using System.IO;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.DependencyInjection;
 using Ww.Blaze.Client.Core;
 using Ww.Blaze.Server;
-using Xunit;
+using System.Threading.Tasks;
 
 namespace Ww.Blaze.Client.Core.Tests;
 
@@ -25,7 +26,7 @@ public sealed class LevelEndToEndTests
         return new Running { App = app, Http = new Uri(app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First()) };
     }
 
-    [Fact]
+    [Test]
     public async Task A_headless_bot_plays_levels_to_a_result_with_no_refusal_no_gap_and_a_log_for_every_fight()
     {
         var store = new MemorySaveStore();
@@ -35,34 +36,34 @@ public sealed class LevelEndToEndTests
         {
             await using var c = new GameClient(s.Http, new MemoryTokenStore());
             var bot = new HeadlessLevelPlayer(c, new Random((int)seed));
-            var res = await bot.PlayLevelAsync(level: 5, preset: "default", rooms: 8, seed: seed, ct: TestContext.Current.CancellationToken);
+            var res = await bot.PlayLevelAsync(level: 5, preset: "default", rooms: 8, seed: seed, ct: TestContext.Current!.Execution.CancellationToken);
             levels++;
 
-            Assert.Equal(0, res.Refusals);
-            Assert.False(c.Desynced, "a message number was skipped");
-            Assert.Contains(res.End, new[] { "Completed", "WipedInRoom", "WipedAtBoss", "Exhausted", "Left" });
-            Assert.True(res.Fights >= 1);
-            Assert.True(res.FightsWon <= res.Fights);
+            await Assert.That(res.Refusals).IsEqualTo(0);
+            await Assert.That(c.Desynced).IsFalse().Because("a message number was skipped");
+            await Assert.That(new[] { "Completed", "WipedInRoom", "WipedAtBoss", "Exhausted", "Left" }).Contains(res.End);
+            await Assert.That(res.Fights >= 1).IsTrue();
+            await Assert.That(res.FightsWon <= res.Fights).IsTrue();
 
             // everything the server stored for this player: one combat log per fight, the menu mode after the result was left
             var player = store.PlayerOf(c.Token!)!;
-            Assert.Equal(res.Fights, store.CombatLogs(player).Count);
-            Assert.Equal("menu", store.LoadWorld(player)!.Mode);
+            await Assert.That(store.CombatLogs(player).Count).IsEqualTo(res.Fights);
+            await Assert.That(store.LoadWorld(player)!.Mode).IsEqualTo("menu");
             fights += res.Fights;
 
             if (res.End == "Completed")
             {
                 completed++;
-                Assert.True(res.RoomsCleared >= 6);
-                Assert.True(res.KeptLoot > 0);
-                Assert.Equal(res.RoomsCleared + 1, res.FightsWon);                      // every room and the boss were won, nothing else
+                await Assert.That(res.RoomsCleared >= 6).IsTrue();
+                await Assert.That(res.KeptLoot > 0).IsTrue();
+                await Assert.That(res.FightsWon).IsEqualTo(res.RoomsCleared + 1);                      // every room and the boss were won, nothing else
             }
         }
-        Assert.True(completed >= 3, $"the bot cleared only {completed} of {levels} levels");
-        Assert.True(fights >= 20);
+        await Assert.That(completed >= 3).IsTrue().Because($"the bot cleared only {completed} of {levels} levels");
+        await Assert.That(fights >= 20).IsTrue();
     }
 
-    [Fact]
+    [Test]
     public async Task The_bot_meets_the_gate_warning_on_a_final_boss_level_and_goes_through_it()
     {
         await using var s = await Start();
@@ -70,19 +71,19 @@ public sealed class LevelEndToEndTests
         foreach (long seed in new long[] { 11, 12, 13, 14, 15, 16 })
         {
             await using var c = new GameClient(s.Http, new MemoryTokenStore());
-            var res = await new HeadlessLevelPlayer(c, new Random((int)seed)).PlayLevelAsync(level: 10, preset: "default", rooms: 8, seed: seed, ct: TestContext.Current.CancellationToken);
-            Assert.Equal(0, res.Refusals);
+            var res = await new HeadlessLevelPlayer(c, new Random((int)seed)).PlayLevelAsync(level: 10, preset: "default", rooms: 8, seed: seed, ct: TestContext.Current!.Execution.CancellationToken);
+            await Assert.That(res.Refusals).IsEqualTo(0);
             if (res.SawGateWarning)
             {
                 gates++;
-                Assert.True(res.RoomsCleared >= 6);
-                Assert.Contains(res.End, new[] { "Completed", "WipedAtBoss" });     // through the warning, into the boss fight, to its end
+                await Assert.That(res.RoomsCleared >= 6).IsTrue();
+                await Assert.That(new[] { "Completed", "WipedAtBoss" }).Contains(res.End);     // through the warning, into the boss fight, to its end
             }
         }
-        Assert.True(gates >= 1, "no level reached the final boss");
+        await Assert.That(gates >= 1).IsTrue().Because("no level reached the final boss");
     }
 
-    [Fact]
+    [Test]
     public async Task A_server_stopped_and_started_again_in_the_middle_of_a_level_gives_the_bot_its_level_back_and_it_finishes()
     {
         var file = Path.Combine(Path.GetTempPath(), $"blaze-e2e-{Guid.NewGuid():N}.db");
@@ -98,8 +99,8 @@ public sealed class LevelEndToEndTests
                 await using var c = new GameClient(first.Http, tokens);
                 var bot = new HeadlessLevelPlayer(c, new Random(3));
                 // play until three rooms are cleared and the party is on the map, then "kill the server"
-                var early = await bot.PlayLevelAsync(5, "default", 8, 21, beforeStep: g => Task.FromResult(g.Screen == ClientScreen.Dungeon && g.Dungeon!.RoomsCleared >= 3), ct: TestContext.Current.CancellationToken);
-                Assert.Equal("Unfinished", early.End);
+                var early = await bot.PlayLevelAsync(5, "default", 8, 21, beforeStep: g => Task.FromResult(g.Screen == ClientScreen.Dungeon && g.Dungeon!.RoomsCleared >= 3), ct: TestContext.Current!.Execution.CancellationToken);
+                await Assert.That(early.End).IsEqualTo("Unfinished");
                 clearedBefore = c.Dungeon!.RoomsCleared;
                 token = c.Token!;
                 fightsBefore = early.Fights;
@@ -107,12 +108,12 @@ public sealed class LevelEndToEndTests
 
             await using var second = await Start(saveFile: file);
             await using var again = new GameClient(second.Http, new MemoryTokenStore(token));
-            var res = await new HeadlessLevelPlayer(again, new Random(4)).PlayLevelAsync(5, "default", 8, 21, ct: TestContext.Current.CancellationToken);
+            var res = await new HeadlessLevelPlayer(again, new Random(4)).PlayLevelAsync(5, "default", 8, 21, ct: TestContext.Current!.Execution.CancellationToken);
 
-            Assert.Equal(0, res.Refusals);
-            Assert.True(res.RoomsCleared >= clearedBefore || res.End != "Completed", $"cleared {res.RoomsCleared}, had {clearedBefore} before the restart");
-            Assert.Contains(res.End, new[] { "Completed", "WipedInRoom", "WipedAtBoss", "Exhausted", "Left" });
-            Assert.True(fightsBefore >= 3);
+            await Assert.That(res.Refusals).IsEqualTo(0);
+            await Assert.That(res.RoomsCleared >= clearedBefore || res.End != "Completed").IsTrue().Because($"cleared {res.RoomsCleared}, had {clearedBefore} before the restart");
+            await Assert.That(new[] { "Completed", "WipedInRoom", "WipedAtBoss", "Exhausted", "Left" }).Contains(res.End);
+            await Assert.That(fightsBefore >= 3).IsTrue();
             File.Delete(tokenFile);
         }
         finally
