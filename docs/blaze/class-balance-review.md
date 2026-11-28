@@ -581,3 +581,36 @@ Question: a creature next to an enemy used to walk away at full speed. Tried: an
 
 Rule: a single-target attack (Ranged, and Melee with reach) and the line to an Area attack's centre are blocked by an enemy of the attacker standing on the line, not by allies (`--noscreen` gives the earlier walls-only rule). Close attacks are unchanged. Implemented as a creature-aware line check on top of the precomputed wall table (`BattleMap.HasLos(a, b, screen)`); the monster bot and the hero bot plan with it, the previews and the commands refuse with NoLineOfSight.
 `--classes`, 800 fights per room, engagement on in both columns, base party fighter, mage, rogue, fighter. Party win / HP lost, level 5 / 10 / 20: walls only 74 / 74 / 77 and 50 / 51 / 51, enemies block 74 / 75 / 78 and 50 / 50 / 50 (inside the noise). Own win by class at level 10, walls only to enemies block: Duelist 5.3 to 4.2, Scout 5.9 to 4.4, Bard 9.3 to 8.2, Wizard 12.5 to 11.3, Sorcerer 9.3 to 8.3, Cleric 6.2 to 5.4, Berserker 6.2 to 6.0, Marshal 5.5 to 5.0 (the base party gains too, so the class rows move down by about 1); at level 20 the rows move by 0 to 0.8. A small, even effect: it costs ranged heroes and monsters a little and does not change the ranking.
+
+
+### 8.13 Fight length and engagement under scaled movement and range (2026-11-28)
+
+Question: after speed -1, range x0.7, every second diagonal step costing 2 and the engaged -4 (roadmap step 10), do fights drag and does the engagement rule (8.11) still hold? Current defaults against the old rules (`--speedshift 0 --diagonalextra 0 --rangescale 1 --engagepenalty 0`).
+
+**Fight length** (`--probe`, 300 fights per row, average rounds, range over levels 5, 10, 15 and 20):
+
+| Enemies | old rules | current defaults | speed 4, range 10 |
+|---|---|---|---|
+| 1 monster | 2.6 to 3.0 | 2.9 to 3.4 | 3.5 to 4.0 |
+| 2 monsters | 3.9 to 4.8 | 4.1 to 5.0 | 4.3 to 5.3 |
+| 3 monsters | 8.5 to 10.6 | 8.3 to 10.2 | 10.6 to 12.7 |
+| 4 monsters | 7.7 to 10.0 | 8.3 to 10.5 | 8.8 to 11.3 |
+| boss room | 3.7 to 7.5 | 3.9 to 7.7 | 4.1 to 7.7 |
+
+- The defaults add 0.3 to 0.4 rounds in the short fights and nothing from 3 monsters up; win rates stay inside the noise (3 monsters at level 15: 92 % against 87 %).
+- Speed 4 with range 10 adds 1 to 2 rounds and lowers the 3-monster win rate to 86 to 87 % at levels 5 and 10 and 68 % at level 15, the weak cell of roadmap step 10b. Range 0.6 keeps the defaults' fight length and has the best 3-monster win rates (97 to 99 % at levels 10 to 20).
+- Monsters that cannot reach heroes were not measured (the sim has no counter); fight length shows no sign of stalls.
+
+**Engagement** (`--classes`, base party fighter, mage, rogue, fighter, 800 fights per room, party win / HP lost at levels 5 / 10 / 20):
+
+| Rule | win / HP lost |
+|---|---|
+| no engagement (`--noengage`) | 72/52, 71/52, 73/53 |
+| decided rule, no penalty | 74/50, 75/50, 77/50 |
+| + ranged and area -4 (the default) | 75/50, 76/50, 78/49 |
+| only heroes hold monsters (`--heroesfree`) | 75/50, 76/50, 74/51 |
+
+- The decided rule (both sides hold, stop on entry) still gains 3 to 4 points of win rate and 2 to 3 of HP lost with the shorter movement.
+- The -4 adds about 1 point to the party. By class it costs Scout about 1.6 (own win +6.2 to +4.6 at level 10) and Sorcerer about 1 (+14.3 to +13.4 at level 20); Wizard, Cleric and Bard do not move. Kept as the default.
+- Marshal (+17.1 against +20.2 when only heroes hold) and Assassin (+9.6 against +12.2) at level 20 still lose when monsters hold them too, as in 8.11; Marshal stays the top class at level 20 in every variant.
+- No change to the defaults follows from these numbers.

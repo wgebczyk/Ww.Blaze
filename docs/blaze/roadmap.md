@@ -166,8 +166,8 @@ to the Duelist page, races.md and rules.md.
     (fighter / rogue / mage) differ by a few points only; the diagonal cost is within noise (1 to 2 points); range 0.6 gives the highest and steadiest
     win and dungeon numbers (90 to 97 % at every level and speed); speed 5 with range 0.6 to 0.8 is safe at all levels; speed 4 with range 1 or 0.8 is
     the weak cell (level 15: win 69 %, dungeon 81 %, mages +17; level 20: dungeon 81 to 84 %), so speed 4 needs range 0.6. Current defaults (speed 5, range 0.7,
-    diagonal 1 every second) sit between the 0.8 and 0.6 rows: win 75 to 79 %, dungeon 89 to 96 %. **Not measured:** fight length in rounds, monsters that
-    cannot reach heroes, and the engagement recheck (class-balance-review.md 8.11, step 9). **Still to do:** those checks, deciding the numbers (10c: the
+    diagonal 1 every second) sit between the 0.8 and 0.6 rows: win 75 to 79 %, dungeon 89 to 96 %. **Fight length and engagement measured 2026-11-28** (class-balance-review.md 8.13): fights are 0.3 to 0.4 rounds longer in the short ones and unchanged from 3 monsters up; speed 4 with range 10 adds 1 to 2 rounds and drops the 3-monster win rate to 68 % at level 15; the decided engagement rule still gains 3 to 4 points of win rate. **Not measured:** monsters that
+    cannot reach heroes (the sim has no counter). **Still to do:** that check, deciding the numbers (10c: the
     defaults look fine, then `rules.md` 3.x, the race table and class docs that quote a range, field size if rooms are too large) and the client check 10d.
 
 Critical path: steps 2 and 3.
