@@ -211,6 +211,9 @@ public static class Wire
             p.Options.Select(o => new P.PowerOptionDto(o.Target, o.Origin is { } og ? Sq(og) : null, o.Valid,
                 o.Affected.Select(a => new P.AffectedDto(a.Unit, a.LineOfSight, a.HitChance, a.DamageMin, a.DamageMax, a.Ongoing, a.Statuses)).ToArray())).ToArray());
 
+    public static P.ApproachPreviewReply Approach(R.ApproachPreview a, long seq, long replyTo) =>
+        new(seq, replyTo, a.AttackId, Sq(a.At), a.Range, a.InRange, a.Short, a.Budget, a.Tiles.Select(t => new P.MoveTileDto(Sq(t.Pos), t.Cost, t.From is { } f ? Sq(f) : null, t.CanStop)).ToArray());
+
     public static P.LegalActionsReply Legal(R.LegalActions l, long seq, long replyTo) =>
         new(seq, replyTo, l.Actor, l.SpeedLeft, l.CanMove,
             l.Powers.Select(p => new P.PowerStateDto(p.AttackId, p.PowerId, p.Name, p.Kind.ToString(), p.Usage.ToString(), p.Minor, p.Usable, p.WhyNot == R.Refusal.None ? null : p.WhyNot.ToString())).ToArray(),
@@ -223,6 +226,7 @@ public static class Wire
     {
         P.PreviewMoveQuery q => e.PreviewMove(q.ShiftForPower, q.Dash) is { } m ? MovePreview(m, seq, q.Seq) : new P.Refused(seq, q.Seq, "NotAHeroTurn"),
         P.PreviewPowerQuery q => e.PreviewPower(q.AttackId, q.Mastery) is { } p ? PowerPreview(p, seq, q.Seq) : new P.Refused(seq, q.Seq, "UnknownPower", q.AttackId),
+        P.PreviewApproachQuery q => e.PreviewApproach(q.AttackId, new R.Pos(q.At.X, q.At.Y)) is { } a ? Approach(a, seq, q.Seq) : new P.Refused(seq, q.Seq, "NoApproach", q.AttackId),
         P.LegalActionsQuery q => e.GetLegalActions() is { } l ? Legal(l, seq, q.Seq) : new P.Refused(seq, q.Seq, "NotAHeroTurn"),
         P.AuraZonesQuery q => Zones(e.GetAuraZones(), seq, q.Seq),
         _ => null

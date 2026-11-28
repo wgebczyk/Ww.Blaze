@@ -154,6 +154,35 @@ public sealed partial class Encounter
         return new PowerPreview(attack.Id, attack.PowerId, name, why == Refusal.None, why, reach, radius, mastery, options);
     }
 
+    /// <summary>
+    /// Where the current hero can walk, with the speed left, to use a power on <paramref name="at"/> (a creature's square for a single attack, the aimed square for an area power):
+    /// the squares he may stop on that are in range of it with a line of sight. <see cref="ApproachPreview.InRange"/> when he can already do it where he stands. Null for a power with no aim (burst, blast) or an unknown one.
+    /// <see cref="ApproachPreview.Short"/> says how many squares of range are missing from the best square he can reach when there is none.
+    /// </summary>
+    public ApproachPreview? PreviewApproach(string attackId, Pos at)
+    {
+        var c = CurrentActor;
+        if (c is null || FindAttack(c, attackId) is not { } attack) return null;
+        bool single = attack.Kind is AttackKind.Melee or AttackKind.Ranged;
+        if (!single && attack.Kind != AttackKind.Area) return null;
+        int range = attack.Kind == AttackKind.Melee ? c.Def.Reach : attack.Range ?? 0;
+        var screen = Screen(c);
+        bool Fits(Pos from) => from.DistanceTo(at) <= range && _map.HasLos(from, at, screen);
+
+        var move = PreviewMove();
+        int budget = move?.Budget ?? 0;
+        var tiles = new List<MoveTile>();
+        int best = int.MaxValue;
+        foreach (var t in move?.Tiles ?? [])
+        {
+            if (!t.CanStop) continue;
+            best = Math.Min(best, Math.Max(0, t.Pos.DistanceTo(at) - range));
+            if (Fits(t.Pos)) tiles.Add(t);
+        }
+        bool inRange = Fits(c.Pos);
+        return new ApproachPreview(attack.Id, at, range, inRange, inRange || tiles.Count > 0 ? 0 : best == int.MaxValue ? Math.Max(0, c.Pos.DistanceTo(at) - range) : best, budget, tiles);
+    }
+
     /// <summary>The squares each aura on the field reaches and who stands in them. The aura's reach is a number of squares in every direction; walls do not stop it.</summary>
     public IReadOnlyList<AuraZone> GetAuraZones()
     {

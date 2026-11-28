@@ -35,6 +35,10 @@ public sealed record PowerOption(int? Target, Pos? Origin, bool Valid, IReadOnly
 /// <paramref name="Shape"/>: single, burst, blast or area.</summary>
 public sealed record PowerPreview(string AttackId, string? PowerId, string Shape, bool Usable, Refusal WhyNot, int Range, int? Radius, bool Mastery, IReadOnlyList<PowerOption> Options);
 
+/// <summary>The answer to <c>PreviewApproach</c>: the squares the hero can walk to (with their cost) from which the power reaches the aimed square. <paramref name="InRange"/>: he can use it where he stands.
+/// <paramref name="Short"/>: squares of range still missing from the best square he can reach (0 when there is a square, or he is in range).</summary>
+public sealed record ApproachPreview(string AttackId, Pos At, int Range, bool InRange, int Short, int Budget, IReadOnlyList<MoveTile> Tiles);
+
 /// <summary>A power of the current hero and whether it can be used right now.</summary>
 public sealed record PowerState(string AttackId, string? PowerId, string Name, AttackKind Kind, AttackUsage Usage, bool Minor, bool Usable, Refusal WhyNot);
 

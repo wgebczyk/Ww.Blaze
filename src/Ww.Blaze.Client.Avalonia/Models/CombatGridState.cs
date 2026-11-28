@@ -18,6 +18,10 @@ public enum CellOverlay
     EnemyAura = 16,
     /// <summary>Squares only a dash reaches: the standard action is spent on a second move (gold).</summary>
     Dash = 32,
+    /// <summary>Squares the hero can walk to and use the aimed power on what the pointer rests on (green; the number is the walking cost).</summary>
+    Approach = 64,
+    /// <summary>The square the hero would walk to by default, or the one chosen: it stands out among the green squares.</summary>
+    ApproachBest = 128,
 }
 
 public enum UnitSide { Hero, Monster }
@@ -27,6 +31,12 @@ public sealed record GridUnit(int Col, int Row, UnitSide Side, string Letter, st
 
 /// <summary>A planned move: the squares walked (without the start), the destination chip and the start square.</summary>
 public sealed record GridPath(int StartCol, int StartRow, IReadOnlyList<(int Col, int Row)> Steps, string Chip);
+
+/// <summary>How the aim line reads: black, the power can be used from where the hero stands; red, it cannot be used this turn; green then black, walk along the green part to the split square, then use it.</summary>
+public enum AimLineKind { Black, Red, GreenThenBlack }
+
+/// <summary>The line from the hero to the aimed-at square. <paramref name="SplitCol"/> and <paramref name="SplitRow"/> are where green turns black (GreenThenBlack only).</summary>
+public sealed record AimLine(int FromCol, int FromRow, int ToCol, int ToRow, AimLineKind Kind, int SplitCol = 0, int SplitRow = 0);
 
 /// <summary>An attack being aimed: the attacker and target squares, the area (burst) square and the chips (hit chance, no line of sight).</summary>
 public sealed record AttackPreview(int FromCol, int FromRow, int ToCol, int ToRow, int BurstCol, int BurstRow, int BurstSize, string HitChance, int NoLosCol, int NoLosRow, string NoLosText);
@@ -63,6 +73,8 @@ public sealed class CombatGridState
     public List<GridUnit> Units { get; } = [];
     public GridPath? Path { get; set; }
     public AttackPreview? Attack { get; set; }
+    /// <summary>The line from the acting hero to what the pointer rests on while a power is aimed.</summary>
+    public AimLine? Aim { get; set; }
 
     /// <summary>True for squares that block movement and line of sight.</summary>
     public bool Blocks(int col, int row) =>

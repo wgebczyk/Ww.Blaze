@@ -38,6 +38,17 @@ public sealed class CombatPresenter : ICombatActions
     private PowerPreviewReply? _power;
     private PowerStateDto? _powerSlot;
     private PowerOptionDto? _aimed;
+    private ApproachPreviewReply? _approach;    // where the hero can walk to reach the aimed-at square, asked when the pointer rests on something out of range or out of sight
+    private ApproachPreviewReply? _farSel;      // the out-of-reach target the player clicked: Confirm then walks to _farStand and uses the power
+    private Square? _farStand;
+    private MovePreviewReply? _approachMove;    // the plain reach, to draw the walk to a green square
+
+    /// <summary>The approach to show: the clicked one, else the one for the square under the pointer.</summary>
+    private ApproachPreviewReply? ShownApproach() => _farSel ?? (_approach is { InRange: false } a && _hover is { } h && a.At == new Square(h.X, h.Y) ? a : null);
+
+    /// <summary>Where to stand by default: the cheapest square to walk to, the one nearest the target among equals.</summary>
+    private static Square? BestTile(ApproachPreviewReply ap) =>
+        ap.Tiles.Where(t => t.Cost > 0).OrderBy(t => t.Cost).ThenBy(t => Math.Max(Math.Abs(t.Pos.X - ap.At.X), Math.Abs(t.Pos.Y - ap.At.Y))).Select(t => (Square?)t.Pos).FirstOrDefault();
     private IReadOnlyList<AuraZoneDto>? _auras;
     private bool _showAuras;
     private (int X, int Y)? _hover;
@@ -182,8 +193,9 @@ public sealed class CombatPresenter : ICombatActions
             if (await _client.RequestAsync(q => new PreviewPowerQuery(q, slot.AttackId)) is not PowerPreviewReply preview) return;
             if (!preview.Usable) { Notice = $"{slot.Name} cannot be used now ({Words(preview.WhyNot)})."; return; }
             var options = preview.Options.Where(o => o.Valid).ToList();
-            if (options.Count == 0) { Notice = $"{slot.Name}: nothing to aim at from here."; return; }
-            _power = preview; _powerSlot = slot; _move = null;
+            // a single or area power with nothing in reach is still aimed: the pointer then shows where to walk to use it
+            if (options.Count == 0 && preview.Shape is not ("single" or "area")) { Notice = $"{slot.Name}: nothing to aim at from here."; return; }
+            _power = preview; _powerSlot = slot; _move = null; _approach = null; _farSel = null; _farStand = null;
             _aimed = options.Count == 1 && options[0] is { Target: null, Origin: null } ? options[0] : null;      // a burst has nothing to aim: go straight to the panel
             Mode = options.Any(o => o.Origin is not null) ? CombatMode.PlaceArea : CombatMode.Target;
         });
@@ -195,7 +207,41 @@ public sealed class CombatPresenter : ICombatActions
         if (_hover == h) return;
         _hover = h;
         GridChanged?.Invoke();
+        AskApproach();
     }
+
+    /// <summary>The square the pointer rests on, when it is a creature (single powers) or any square (area powers) that the power cannot be aimed at from here: ask where the hero could walk to use it.</summary>
+    private void AskApproach()
+    {
+        if (_approach is not null && (_hover is not { } hv || _approach.At != new Square(hv.X, hv.Y))) { _approach = null; TargetsChanged?.Invoke(); }
+        if (_hover is not { } h || _power is null || _powerSlot is null || Mode is not (CombatMode.Target or CombatMode.PlaceArea) || State is not { } st) return;
+        var sq = new Square(h.X, h.Y);
+        if (_approach?.At == sq) return;
+        if (_power.Shape == "single")
+        {
+            var unit = st.Units.FirstOrDefault(u => u.Alive && u.Pos == sq && !u.IsHero);   // only heroes act here, so a foe is a creature
+            if (unit is null || _power.Options.Any(o => o.Valid && o.Target == unit.Id)) return;
+        }
+        else if (_power.Shape != "area" || _power.Options.Any(o => o.Valid && o.Origin == sq) || !IsFloor(st, sq)) return;
+        string attack = _powerSlot.AttackId;
+        _ = AskApproachAsync(attack, sq);
+    }
+
+    private bool IsFloor(CombatState st, Square sq) => sq.X >= 0 && sq.Y >= 0 && sq.X < st.Map.Size && sq.Y < st.Map.Size && st.Map.Rows[sq.Y][sq.X] is not '#';
+
+    private async Task AskApproachAsync(string attack, Square sq)
+    {
+        if (await _client.RequestAsync(q => new PreviewApproachQuery(q, attack, sq)) is not ApproachPreviewReply reply) return;
+        if (reply.Tiles.Count > 0) _approachMove = await _client.RequestAsync(q => new PreviewMoveQuery(q)) as MovePreviewReply;   // the walking paths to draw
+        if (_hover is not { } h || new Square(h.X, h.Y) != sq || _powerSlot?.AttackId != attack) return;   // the pointer or the power moved on meanwhile
+        _approach = reply;
+        TargetsChanged?.Invoke();
+    }
+
+    /// <summary>The panel text and the grid changed because of what the pointer rests on (not the fight): refresh them in place.</summary>
+    public event Action? TargetsChanged;
+
+    public TargetsModel? BuildTargetsModel() => BuildTargets();
 
     public void TileClicked(int col, int row)
     {
@@ -208,17 +254,51 @@ public sealed class CombatPresenter : ICombatActions
                 else if (PathIn(_dash, sq) is { } dashPath) _ = Command(q => new MoveCmd(q, dashPath, null, true));       // past the plain reach: the standard action pays for it
                 break;
             case CombatMode.Target when _power is not null:
+                if (ClickedFar(sq)) break;
                 var unit = st.Units.FirstOrDefault(u => u.Alive && u.Pos == sq);
-                if (unit is not null && _power.Options.FirstOrDefault(o => o.Valid && o.Target == unit.Id) is { } t) { _aimed = t; Changed?.Invoke(); }
+                if (unit is not null && _power.Options.FirstOrDefault(o => o.Valid && o.Target == unit.Id) is { } t) { _aimed = t; _farSel = null; Changed?.Invoke(); }
                 break;
             case CombatMode.PlaceArea when _power is not null:
-                if (_power.Options.FirstOrDefault(o => o.Valid && o.Origin == sq) is { } a) { _aimed = a; Changed?.Invoke(); }
+                if (ClickedFar(sq)) break;
+                if (_power.Options.FirstOrDefault(o => o.Valid && o.Origin == sq) is { } a) { _aimed = a; _farSel = null; Changed?.Invoke(); }
                 break;
         }
     }
 
+    /// <summary>A click on something out of reach picks it (Confirm then walks and uses the power); a click on a green square of the picked one chooses where to stand.</summary>
+    private bool ClickedFar(Square sq)
+    {
+        if (_farSel is { } sel && sel.Tiles.Any(t => t.Cost > 0 && t.Pos == sq)) { _farStand = sq; TargetsChanged?.Invoke(); return true; }
+        if (_approach is { InRange: false, Tiles.Count: > 0 } ap && ap.At == sq && BestTile(ap) is { } best)
+        {
+            _farSel = ap; _farStand = best; _aimed = null;
+            Changed?.Invoke();
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>Confirm on an out-of-reach target: walk to the chosen square, then use the power from there.</summary>
+    private void ConfirmFar()
+    {
+        if (!CanAct || _powerSlot is null || _power is null || _farSel is not { } ap || _farStand is not { } stand || State is not { } st) return;
+        string id = _powerSlot.AttackId;
+        int? unit = _power.Shape == "single" ? st.Units.FirstOrDefault(u => u.Alive && u.Pos == ap.At)?.Id : null;
+        Square? origin = _power.Shape == "area" ? ap.At : null;
+        _ = Run(async () =>
+        {
+            Notice = null;
+            if (await _client.RequestAsync(q => new PreviewMoveQuery(q)) is not MovePreviewReply move || PathIn(move, stand) is not { } path) Notice = "That square can no longer be reached.";
+            else if (!(await _client.CommandAsync(q => new MoveCmd(q, path))).Ok) Notice = "The move was not allowed.";
+            else if (await _client.CommandAsync(q => new UsePowerCmd(q, id, unit, origin)) is { Ok: false } used) Notice = $"Moved, but the power was not allowed: {Words(used.Refusal)}.";
+            _farSel = null; _farStand = null; _approach = null; _aimed = null; _move = null; _power = null; _powerSlot = null; Mode = CombatMode.Idle;
+            await Sync();
+        });
+    }
+
     public void ConfirmClicked()
     {
+        if (_farSel is not null) { ConfirmFar(); return; }
         if (!CanAct || _powerSlot is null || _aimed is not { Valid: true } o) return;
         string id = _powerSlot.AttackId;
         _ = Command(q => new UsePowerCmd(q, id, o.Target, o.Origin));
@@ -226,6 +306,7 @@ public sealed class CombatPresenter : ICombatActions
 
     public void CancelClicked()
     {
+        if (_farSel is not null) { _farSel = null; _farStand = null; Changed?.Invoke(); return; }       // back to choosing, power still selected
         if (_aimed is not null && _power?.Options.Any(x => x.Target is not null || x.Origin is not null) == true) _aimed = null;     // back to choosing, power still selected
         else { Mode = CombatMode.Idle; _aimed = null; _move = null; _power = null; _powerSlot = null; }
         Changed?.Invoke();
@@ -274,7 +355,7 @@ public sealed class CombatPresenter : ICombatActions
         Notice = null;
         var result = await _client.CommandAsync(make);
         if (!result.Ok) Notice = $"Not allowed: {Words(result.Refusal)}{(result.Detail is null ? "" : " (" + result.Detail + ")")}.";
-        _aimed = null; _move = null; _power = null; _powerSlot = null; Mode = CombatMode.Idle;
+        _farSel = null; _farStand = null; _aimed = null; _move = null; _power = null; _powerSlot = null; Mode = CombatMode.Idle;
         await Sync();
     });
 
@@ -538,10 +619,26 @@ public sealed class CombatPresenter : ICombatActions
     private TargetsModel? BuildTargets()
     {
         if (State is not { } st || Mode is CombatMode.Idle or CombatMode.Move || _power is null) return null;
-        if (_aimed is null) return new TargetsModel(Mode == CombatMode.PlaceArea ? "Choose where to aim" : "Choose a target", [], false);
+        if (_aimed is null)
+        {
+            string heading = Mode == CombatMode.PlaceArea ? "Choose where to aim" : "Choose a target";
+            if (ShownApproach() is { } ap)
+            {
+                var unit = st.Units.FirstOrDefault(u => u.Alive && u.Pos == ap.At);
+                string name = unit is null ? "That square" : NameOf(st, unit.Id);
+                string power = _powerSlot?.Name ?? "it";
+                if (_farSel is not null && _farStand is { } stand && ap.Tiles.FirstOrDefault(t => t.Pos == stand) is { } at)
+                    return new TargetsModel("Walk, then use", [new TargetRowModel(name, $"Move {at.Cost} of {ap.Budget}, then use it. Click another green square to stand there.", true)], true, $"Move and use {power}");
+                string text = ap.Tiles.Count > 0
+                    ? $"Not usable from here (range {ap.Range}). Click to walk and use it: the nearest square costs {ap.Tiles.Where(t => t.Cost > 0).Min(t => t.Cost)} of your {ap.Budget} move."
+                    : $"Out of reach this turn: {ap.Short} more square{(ap.Short == 1 ? "" : "s")} than your {ap.Budget} move covers (range {ap.Range}).";
+                return new TargetsModel(heading, [new TargetRowModel(name, text, false)], false, $"Use {power}");
+            }
+            return new TargetsModel(heading, [], false, $"Use {_powerSlot?.Name ?? "power"}");
+        }
         var rows = _aimed.Affected.Select(a => new TargetRowModel(NameOf(st, a.Unit),
             a.LineOfSight ? $"{(int)Math.Round(a.HitChance * 100)}% to hit, {(a.DamageMin == a.DamageMax ? a.DamageMin.ToString() : a.DamageMin + "-" + a.DamageMax)} damage" : "no line of sight", a.LineOfSight)).ToArray();
-        return new TargetsModel(_power.Shape == "single" ? "Target" : "Targets in the area", rows, _aimed.Valid && _aimed.Affected.Any(a => a.LineOfSight));
+        return new TargetsModel(_power.Shape == "single" ? "Target" : "Targets in the area", rows, _aimed.Valid && _aimed.Affected.Any(a => a.LineOfSight), $"Use {_powerSlot?.Name ?? "power"}");
     }
 
     // ------------------------------------------------------------------------------------------------ the grid
@@ -711,9 +808,31 @@ public sealed class CombatPresenter : ICombatActions
         }
     }
 
+    /// <summary>The line to a square the power cannot reach from here: red when no walk helps, otherwise green along the straight line up to the first square the hero may stop on to use it (the cheapest one when the line crosses none), black after it.</summary>
+    private AimLine ApproachLine(ApproachPreviewReply ap, Square hero, Square? stand)
+    {
+        var (fc, fr) = Drawn(hero); var (tc, tr) = Drawn(ap.At);
+        if (stand is null) return new AimLine(fc, fr, tc, tr, AimLineKind.Red);
+        var (sc, sr) = Drawn(stand.Value);
+        return new AimLine(fc, fr, tc, tr, AimLineKind.GreenThenBlack, sc, sr);
+    }
+
     private void AimOverlays(CombatGridState g, CombatState st, UnitState actor)
     {
         var p = _power!;
+        var shownApproach = ShownApproach();
+        if (shownApproach is { Tiles.Count: > 0 } ap)
+        {
+            var stand = _farSel is not null ? _farStand : BestTile(ap);   // the nearest square stands out, or the one the player chose
+            foreach (var t in ap.Tiles)
+            {
+                if (t.Cost == 0) continue;
+                var (c, r) = Drawn(t.Pos);
+                g.Overlays[c, r] |= CellOverlay.Approach;
+                if (t.Pos == stand) g.Overlays[c, r] |= CellOverlay.ApproachBest;
+                g.Labels[c, r] = t.Cost.ToString();
+            }
+        }
         var shown = _aimed ?? (_hover is { } h ? p.Options.FirstOrDefault(o => o.Valid && (o.Origin == new Square(h.X, h.Y) || (o.Target is { } t && st.Unit(t).Pos == new Square(h.X, h.Y)))) : null);
 
         // what can be aimed at: targets get the area colour, origins the reach colour
@@ -722,7 +841,26 @@ public sealed class CombatPresenter : ICombatActions
             if (o.Target is { } t) { var (c, r) = Drawn(st.Unit(t).Pos); g.Overlays[c, r] |= CellOverlay.Reach; }
             else if (o.Origin is { } og) { var (c, r) = Drawn(og); g.Overlays[c, r] |= CellOverlay.Reach; }
         }
-        if (shown is null) return;
+        if (shown is null)
+        {
+            if (shownApproach is { } ap2)
+            {
+                var standSq = _farSel is not null ? _farStand : BestTile(ap2);
+                if (standSq is { } ss && _approachMove is { } mv && PathIn(mv, ss) is { } way)
+                {
+                    // the walk as the move preview draws it, then a straight line from where the hero stops to the target
+                    var tiles = mv.Tiles.ToDictionary(t => t.Pos);
+                    var start = Drawn(actor.Pos);
+                    var steps = new List<(int, int)>();
+                    foreach (var p2 in way) { var (c, r) = Drawn(p2); steps.Add((c, r)); g.StepNumbers[c, r] = tiles[p2].Cost; }
+                    g.Path = new GridPath(start.Item1, start.Item2, steps, $"{tiles[ss].Cost} of {mv.Budget} move");
+                    var (sc, sr) = Drawn(ss); var (tc, tr) = Drawn(ap2.At);
+                    g.Aim = new AimLine(sc, sr, tc, tr, AimLineKind.Black);
+                }
+                else g.Aim = ApproachLine(ap2, actor.Pos, standSq);
+            }
+            return;
+        }
 
         var center = shown.Origin ?? (shown.Target is { } tg ? st.Unit(tg).Pos : actor.Pos);
         int radius = p.Shape is "burst" or "area" ? p.Radius ?? p.Range : 0;
@@ -741,6 +879,7 @@ public sealed class CombatPresenter : ICombatActions
             else { g.Overlays[c, r] |= CellOverlay.NoLos; if (noLos == "") { noLos = "no LOS"; noLosAt = (c, r); } }
         }
         var from = Drawn(actor.Pos); var to = Drawn(center);
-        g.Attack = new AttackPreview(from.Item1, from.Item2, to.Item1, to.Item2, to.Item1, to.Item2, radius > 0 ? radius * 2 + 1 : p.Shape == "single" ? 1 : 0, hit, noLosAt.Item1, noLosAt.Item2, noLos);
+        g.Aim = new AimLine(from.Item1, from.Item2, to.Item1, to.Item2, AimLineKind.Black);   // usable from where the hero stands
+        g.Attack =new AttackPreview(from.Item1, from.Item2, to.Item1, to.Item2, to.Item1, to.Item2, radius > 0 ? radius * 2 + 1 : p.Shape == "single" ? 1 : 0, hit, noLosAt.Item1, noLosAt.Item2, noLos);
     }
 }

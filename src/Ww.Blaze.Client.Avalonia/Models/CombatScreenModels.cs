@@ -28,7 +28,7 @@ public sealed record TurnBarModel(
 public sealed record TargetRowModel(string Name, string Text, bool HasLineOfSight);
 
 /// <summary>The targeting panel: the creatures in the aimed area with hit chance, or "no line of sight"; Cancel and Confirm.</summary>
-public sealed record TargetsModel(string Heading, IReadOnlyList<TargetRowModel> Rows, bool CanConfirm = true);
+public sealed record TargetsModel(string Heading, IReadOnlyList<TargetRowModel> Rows, bool CanConfirm = true, string ConfirmText = "Confirm");
 
 public enum LogTone { Hit, Miss, Hurt, Note, Good }
 

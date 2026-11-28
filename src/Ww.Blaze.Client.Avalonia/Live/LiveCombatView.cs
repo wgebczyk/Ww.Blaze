@@ -24,6 +24,7 @@ public sealed class LiveCombatView : ContentControl
         Focusable = true;
         presenter.Changed += Rebuild;
         presenter.GridChanged += () => { if (_screen is not null) _screen.GridControl.State = presenter.BuildGrid(); };
+        presenter.TargetsChanged += () => { if (_screen is null) return; _screen.SetTargets(presenter.BuildTargetsModel()); _screen.GridControl.State = presenter.BuildGrid(); };
         _unitCards = new Interaction.CardHover((id, view, wait, pinned) => presenter.CreatureCard(id, view, wait) is { } m ? new BzCreatureCard(m with { Pinned = pinned }) : null);
         _powerCards = new Interaction.CardHover((slot, view, wait, pinned) => presenter.PowerCard(slot, view, wait) is { } m ? new BzPowerCard(m with { Pinned = pinned }) : null);
         _poll.Tick += (_, _) => _ = presenter.PollAsync();

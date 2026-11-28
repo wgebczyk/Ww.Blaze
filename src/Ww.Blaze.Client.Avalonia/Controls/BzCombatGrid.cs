@@ -130,6 +130,7 @@ public class BzCombatGrid : Control
 
         DrawDoors(ctx, s, T, k);
         if (s.Attack is { } a) DrawAttack(ctx, a, T, k);
+        if (s.Aim is { } aim) DrawAim(ctx, aim, T, k);
         if (s.Path is { } p) DrawPath(ctx, p, T, k);
         foreach (var u in s.Units) DrawUnit(ctx, u, T, k);
     }
@@ -219,6 +220,12 @@ public class BzCombatGrid : Control
 
         if (ov.HasFlag(CellOverlay.Reach)) { Fill(Color.FromArgb(46, 47, 74, 122)); Edge(Color.FromArgb(120, 47, 74, 122)); }
         if (ov.HasFlag(CellOverlay.Dash)) { Fill(Color.FromArgb(46, 168, 128, 31)); Edge(Color.FromArgb(130, 168, 128, 31)); }
+        if (ov.HasFlag(CellOverlay.Approach)) { Fill(Color.FromArgb(70, 63, 140, 90)); Edge(Color.FromArgb(190, 63, 140, 90)); }
+        if (ov.HasFlag(CellOverlay.ApproachBest))
+        {
+            Fill(Color.FromArgb(110, 63, 140, 90));
+            ctx.DrawRectangle(null, new Pen(new SolidColorBrush(Color.FromRgb(36, 96, 58)), 2.5), new Rect(box.X + 1.5, box.Y + 1.5, box.Width - 3, box.Height - 3));
+        }
         if (ov.HasFlag(CellOverlay.Area)) Fill(Color.FromArgb(51, 158, 42, 31));
         if (ov.HasFlag(CellOverlay.AllyAura)) { Fill(Color.FromArgb(46, 63, 107, 78)); Edge(Color.FromArgb(130, 63, 107, 78)); }
         if (ov.HasFlag(CellOverlay.NoLos)) Hatch(ctx, box, Color.FromArgb(153, 158, 42, 31));
@@ -321,13 +328,32 @@ public class BzCombatGrid : Control
         var burst = new Rect((a.BurstCol - a.BurstSize / 2) * T, (a.BurstRow - a.BurstSize / 2) * T, side, side);
         var rule = Math.Max(1.2, 1.5 * k);
         if (a.BurstSize > 0) ctx.DrawRectangle(null, new Pen(new SolidColorBrush(Ember), rule, new DashStyle([6 / 1.5, 4 / 1.5], 0)), burst);
-        var dots = new Pen(new SolidColorBrush(Red), rule, new DashStyle([2 / 1.5, 4 / 1.5], 0), PenLineCap.Round);
-        ctx.DrawLine(dots, Center(a.FromCol, a.FromRow, T), Center(a.ToCol, a.ToRow, T));
         var target = Center(a.ToCol, a.ToRow, T);
         if (!string.IsNullOrEmpty(a.HitChance))
             DrawLabel(ctx, a.HitChance.EndsWith('%') ? a.HitChance + " to hit" : a.HitChance, new Point(target.X + 18 * k, target.Y - 28 * k), Verdigris, 80, k);
         if (!string.IsNullOrEmpty(a.NoLosText))
             DrawLabel(ctx, a.NoLosText == "no LOS" ? "no line of sight" : a.NoLosText, new Point(a.NoLosCol * T + 2 * k, a.NoLosRow * T + 4 * k), Color.Parse("#6d604c"), 108, k);
+    }
+
+    /// <summary>The aim line: black when the power can be used from here, red when it cannot be this turn, green up to the first square the hero can use it from and black after it.</summary>
+    private void DrawAim(DrawingContext ctx, AimLine a, double T, double k)
+    {
+        k *= 1.5;
+        double w = Math.Max(2, 2.2 * k);
+        var from = Center(a.FromCol, a.FromRow, T);
+        var to = Center(a.ToCol, a.ToRow, T);
+        Pen LinePen(Color c) => new(new SolidColorBrush(c), w, lineCap: PenLineCap.Round);
+        var black = Color.Parse("#1b1510");
+        switch (a.Kind)
+        {
+            case AimLineKind.Red: ctx.DrawLine(LinePen(Red), from, to); break;
+            case AimLineKind.Black: ctx.DrawLine(LinePen(black), from, to); break;
+            default:
+                var split = Center(a.SplitCol, a.SplitRow, T);
+                ctx.DrawLine(LinePen(black), split, to);
+                ctx.DrawLine(LinePen(Verdigris), from, split);
+                break;
+        }
     }
 
     /// <summary>The tile without its grid line strip (left and top, 1 px): where floor content is drawn.</summary>

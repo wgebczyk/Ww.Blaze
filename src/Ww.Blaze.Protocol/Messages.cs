@@ -49,6 +49,7 @@ public readonly record struct Square(int X, int Y);
 [JsonDerivedType(typeof(DeclineCmd), "decline")]
 [JsonDerivedType(typeof(PreviewMoveQuery), "previewMove")]
 [JsonDerivedType(typeof(PreviewPowerQuery), "previewPower")]
+[JsonDerivedType(typeof(PreviewApproachQuery), "previewApproach")]
 [JsonDerivedType(typeof(LegalActionsQuery), "legalActions")]
 [JsonDerivedType(typeof(AuraZonesQuery), "auraZones")]
 [JsonDerivedType(typeof(BossWarningQuery), "bossWarning")]
@@ -172,6 +173,8 @@ public sealed record DeclineCmd(long Seq) : ClientMessage(Seq);
 /// <summary><paramref name="Dash"/>: where the hero could walk if it also spent the standard action on a second move (the squares past the plain reach are the dash).</summary>
 public sealed record PreviewMoveQuery(long Seq, string? ShiftForPower = null, bool Dash = false) : ClientMessage(Seq);
 public sealed record PreviewPowerQuery(long Seq, string AttackId, bool Mastery = false) : ClientMessage(Seq);
+/// <summary>Where the hero can walk to use a power on the square <paramref name="At"/> (single and area powers). Answered with an <see cref="ApproachPreviewReply"/>.</summary>
+public sealed record PreviewApproachQuery(long Seq, string AttackId, Square At) : ClientMessage(Seq);
 public sealed record LegalActionsQuery(long Seq) : ClientMessage(Seq);
 public sealed record AuraZonesQuery(long Seq) : ClientMessage(Seq);
 
@@ -230,6 +233,7 @@ public sealed record BossWarningQuery(long Seq) : ClientMessage(Seq);
 [JsonDerivedType(typeof(Refused), "refused")]
 [JsonDerivedType(typeof(MovePreviewReply), "movePreview")]
 [JsonDerivedType(typeof(PowerPreviewReply), "powerPreview")]
+[JsonDerivedType(typeof(ApproachPreviewReply), "approachPreview")]
 [JsonDerivedType(typeof(LegalActionsReply), "legalActionsReply")]
 [JsonDerivedType(typeof(AuraZonesReply), "auraZonesReply")]
 [JsonDerivedType(typeof(BossWarningReply), "bossWarningReply")]
@@ -276,6 +280,8 @@ public sealed record Refused(long Seq, long ReplyTo, string Reason, string? Deta
 public sealed record MovePreviewReply(long Seq, long ReplyTo, int Actor, int Budget, IReadOnlyList<MoveTileDto> Tiles) : ServerMessage(Seq);
 public sealed record PowerPreviewReply(long Seq, long ReplyTo, string AttackId, string? PowerId, string Shape, bool Usable, string? WhyNot, int Range, int? Radius, bool Mastery,
     IReadOnlyList<PowerOptionDto> Options) : ServerMessage(Seq);
+/// <summary>The squares (with their walking cost) the hero can stop on to use the power on <paramref name="At"/>; <paramref name="InRange"/> when he needs none; <paramref name="Short"/> the range missing from the best reachable square when there is none.</summary>
+public sealed record ApproachPreviewReply(long Seq, long ReplyTo, string AttackId, Square At, int Range, bool InRange, int Short, int Budget, IReadOnlyList<MoveTileDto> Tiles) : ServerMessage(Seq);
 public sealed record LegalActionsReply(long Seq, long ReplyTo, int Actor, int SpeedLeft, bool CanMove, IReadOnlyList<PowerStateDto> Powers, bool CanSurge, string? SurgeWhyNot,
     bool MasteryReady, bool CanDash = false) : ServerMessage(Seq);
 public sealed record AuraZonesReply(long Seq, long ReplyTo, IReadOnlyList<AuraZoneDto> Zones) : ServerMessage(Seq);

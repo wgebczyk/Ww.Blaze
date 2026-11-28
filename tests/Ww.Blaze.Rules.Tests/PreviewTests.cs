@@ -156,6 +156,33 @@ public class PreviewTests
     }
 
     [Test]
+    public async Task Approach_lists_the_squares_the_hero_can_walk_to_and_still_use_a_ranged_power()
+    {
+        var rows = Enumerable.Repeat(new string('.', 16), 16).ToArray();
+        var hero = Def("hero", 15, 6, Atk("bow", AttackKind.Ranged, 10, 12, range: 6, basic: true));
+        var e = Fight(rows, hero, new Pos(0, 3), (15, new Pos(8, 3)), (15, new Pos(15, 3)));
+        int speed = e.PreviewMove()!.Budget;
+
+        // in range already: nothing to walk
+        var near = e.PreviewApproach("bow", new Pos(5, 3))!;
+        await Assert.That(near.InRange).IsTrue();
+
+        // 8 squares away with range 6: any square within 6 of it, that the walk reaches
+        var far = e.PreviewApproach("bow", new Pos(8, 3))!;
+        await Assert.That(far.InRange).IsFalse();
+        await Assert.That(far.Range).IsEqualTo(6);
+        await Assert.That(far.Tiles.Count > 0).IsTrue();
+        await Assert.That(far.Tiles.All(t => t.Pos.DistanceTo(new Pos(8, 3)) <= 6 && t.Cost <= speed && t.CanStop)).IsTrue();
+        await Assert.That(far.Tiles.Min(t => t.Cost)).IsEqualTo(2);       // (2,3) is the nearest square in range
+
+        // 15 squares away: even the whole walk is short; the answer says by how many squares
+        var beyond = e.PreviewApproach("bow", new Pos(15, 3))!;
+        await Assert.That(beyond.Tiles).IsEmpty();
+        await Assert.That(beyond.Short).IsEqualTo(15 - 6 - speed);
+        await Assert.That(e.PreviewApproach("nope", new Pos(8, 3))).IsNull();
+    }
+
+    [Test]
     public async Task An_enemy_on_the_line_blocks_a_ranged_attack_but_an_ally_does_not()
     {
         var bow = Atk("bow", AttackKind.Ranged, 10, 12, range: 8, basic: true);

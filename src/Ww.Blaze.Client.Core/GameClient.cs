@@ -264,6 +264,7 @@ public sealed class GameClient : IAsyncDisposable
                 if (!Complete(f.ReplyTo, f)) Unsolicited?.Invoke(f);
                 break;
             case MovePreviewReply x: Complete(x.ReplyTo, x); break;
+            case ApproachPreviewReply x: Complete(x.ReplyTo, x); break;
             case PowerPreviewReply x: Complete(x.ReplyTo, x); break;
             case LegalActionsReply x: Complete(x.ReplyTo, x); break;
             case AuraZonesReply x: Complete(x.ReplyTo, x); break;

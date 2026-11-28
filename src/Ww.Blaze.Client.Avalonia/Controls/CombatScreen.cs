@@ -38,7 +38,7 @@ public sealed class BzTargetsPanel : UserControl
         }
 
         var cancel = new BzButton { Content = "Cancel", Kind = ButtonKind.Ghost };
-        var confirm = new BzButton { Content = "Confirm", Kind = ButtonKind.Primary, IsEnabled = m.CanConfirm };
+        var confirm = new BzButton { Content = m.ConfirmText, Kind = ButtonKind.Primary, IsEnabled = m.CanConfirm };
         if (actions is not null) { cancel.Click += (_, _) => actions.CancelClicked(); confirm.Click += (_, _) => actions.ConfirmClicked(); }
         var buttons = new StackPanel
         {
@@ -314,7 +314,8 @@ public sealed class BzCombatScreen : UserControl
 
         var right = new StackPanel { Spacing = 10 };
         if (m.Notice is not null) right.Children.Add(new TextBlock { Text = m.Notice, FontSize = 15, Foreground = ShellRes.Brush("Rubric"), TextWrapping = TextWrapping.Wrap, Width = 470 });
-        if (m.Targets is not null) right.Children.Add(new BzTargetsPanel(m.Targets, actions));
+        _right = right;
+        if (m.Targets is not null) right.Children.Add(_targets = new BzTargetsPanel(m.Targets, actions));
         right.Children.Add(new BzCombatLog(m.Log));
         right.Children.Add(new BzMapKey());
 
@@ -368,6 +369,18 @@ public sealed class BzCombatScreen : UserControl
     public BzTurnBar TurnBar { get; }
     public BzInitiativeBar? Initiative { get; }
     public BzCombatGrid GridControl { get; }
+
+    private readonly StackPanel _right;
+    private BzTargetsPanel? _targets;
+
+    /// <summary>Swaps the targets panel in place (the pointer resting on something out of reach changes its text without rebuilding the screen, which would reset the hover under the pointer). Does nothing when the screen has no panel.</summary>
+    public void SetTargets(TargetsModel? m)
+    {
+        if (_targets is null || m is null) return;
+        var i = _right.Children.IndexOf(_targets);
+        if (i < 0) return;
+        _right.Children[i] = _targets = new BzTargetsPanel(m, Actions);
+    }
 
     private static Control SideLabel(string text, double x, double y, string colour)
     {
