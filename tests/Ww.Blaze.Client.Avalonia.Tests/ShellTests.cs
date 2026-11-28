@@ -30,11 +30,11 @@ public class ShellTests
         window.Show();
         var tiles = window.GetVisualDescendants().OfType<BzHeroTile>().ToList();
         await Assert.That(tiles.Count).IsEqualTo(4);
-        await Assert.That(tiles.Select(t => t.Model.Name)).IsEqualTo(["Brann", "Isolde", "Kess", "Orm"]);
+        await Assert.That(tiles.Select(t => t.Model.Name)).IsEquivalentTo(["Brann", "Isolde", "Kess", "Orm"], CollectionOrdering.Matching);
         var chips = window.GetVisualDescendants().OfType<BzStatusChip>().Count(c => c.IsVisible);
         await Assert.That(chips).IsEqualTo(3); // Weakened, Slowed, Marked
         var pips = tiles.SelectMany(t => t.GetVisualDescendants().OfType<BzPips>()).Select(p => p.Filled).ToList();
-        await Assert.That(pips).IsEqualTo([1, 0, 2, 0]);
+        await Assert.That(pips).IsEquivalentTo([1, 0, 2, 0], CollectionOrdering.Matching);
         foreach (var t in tiles) await Assert.That(t.Bounds.Width).IsEqualTo(BzHeroTile.TileWidth);
         await Save(window, "shell-1600x900.png");
     }
@@ -68,10 +68,10 @@ public class ShellTests
         var scale = Math.Min(areaW / AppShell.HostWidth, areaH / AppShell.HostHeight);
         var topLeft = host.TranslatePoint(new Point(0, 0), window)!.Value;
         var bottomRight = host.TranslatePoint(new Point(host.Bounds.Width, host.Bounds.Height), window)!.Value;
-        await Assert.That(topLeft.X).IsEqualTo(BzPartyRail.RailWidth + (areaW - AppShell.HostWidth * scale) / 2);
-        await Assert.That(topLeft.Y).IsEqualTo(BzTopBar.BarHeight + (areaH - AppShell.HostHeight * scale) / 2);
-        await Assert.That(bottomRight.X - topLeft.X).IsEqualTo(AppShell.HostWidth * scale);
-        await Assert.That(bottomRight.Y - topLeft.Y).IsEqualTo(AppShell.HostHeight * scale);
+        await Assert.That(topLeft.X).IsEqualTo(BzPartyRail.RailWidth + (areaW - AppShell.HostWidth * scale) / 2).Within(1);   // layout snaps to whole pixels
+        await Assert.That(topLeft.Y).IsEqualTo(BzTopBar.BarHeight + (areaH - AppShell.HostHeight * scale) / 2).Within(1);   // layout snaps to whole pixels
+        await Assert.That(bottomRight.X - topLeft.X).IsEqualTo(AppShell.HostWidth * scale).Within(1);   // layout snaps to whole pixels
+        await Assert.That(bottomRight.Y - topLeft.Y).IsEqualTo(AppShell.HostHeight * scale).Within(1);   // layout snaps to whole pixels
         await Save(window, $"shell-{w}x{h}.png");
     }
 

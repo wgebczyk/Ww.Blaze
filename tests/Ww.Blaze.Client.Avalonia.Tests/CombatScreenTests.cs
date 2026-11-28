@@ -57,8 +57,8 @@ public class CombatScreenTests
         var panel = new BzTargetsPanel(MockCombatScreen.Targets);
         var window = new Window { Width = 600, Height = 300, Content = panel };
         window.Show();
-        var rows = panel.GetVisualDescendants().OfType<BzFrame>().Where(f => f.Level == 1).ToList();
-        await Assert.That(rows.Select(r => r.State)).IsEqualTo([FrameState.Normal, FrameState.Locked]);
+        var chips = panel.GetVisualDescendants().OfType<BzTargetChip>().ToList();   // one small chip per creature in the area
+        await Assert.That(chips.Select(c => c.Seen)).IsEquivalentTo([true, false], CollectionOrdering.Matching);   // the one without a line of sight is dashed and dim
     }
 
     [Test, TestExecutor<AvaloniaTestExecutor>]

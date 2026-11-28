@@ -161,7 +161,7 @@ public class LiveWorldTests
         await Assert.That(forge).IsNotNull();
         await Assert.That(g.View.Town.BuildTopBar().Breadcrumb).IsEqualTo("World map / Town / Forge");
         var m = g.View.Forge.BuildModel()!;
-        await Assert.That(m.Groups.Select(x => x.Caption).Take(4)).IsEqualTo(["Damage", "Status", "Movement", "Healing"]);
+        await Assert.That(m.Groups.Select(x => x.Caption).Take(4)).IsEquivalentTo(["Damage", "Status", "Movement", "Healing"], CollectionOrdering.Matching);
         await Assert.That(m.Tier).IsEqualTo(2);
         await Assert.That(m.Stash).HasSingleItem();
         await Assert.That(forge!.BreakButtons.Count).IsEqualTo(1);
@@ -193,7 +193,7 @@ public class LiveWorldTests
         // the defense tab lists the defense runes
         g.View.Forge.TabPicked(1);
         await g.SettleAsync();
-        await Assert.That(g.View.Forge.BuildModel()!.Groups.Select(x => x.Caption)).IsEqualTo(["Guard", "Ward", "Resist"]);
+        await Assert.That(g.View.Forge.BuildModel()!.Groups.Select(x => x.Caption)).IsEquivalentTo(["Guard", "Ward", "Resist"], CollectionOrdering.Matching);
 
         // breaking gives half back
         g.View.Forge.BreakClicked(g.View.Forge.Forge!.Stash[0].Serial);
@@ -286,7 +286,7 @@ public class LiveWorldTests
         await Assert.That(g.View.Town.Snapshot.Loot).IsEqualTo(loot - g.View.Town.Snapshot!.RespecPrice);
         var after = g.View.Hall.BuildModel()!;
         await Assert.That(g.View.TownView.PartyHall!.Confirm.IsEnabled).IsFalse();    // loaded again, nothing moved
-        await Assert.That(after.Attributes.Select(a => a.Value)).IsEqualTo(m.Attributes.Select(a => a.Value));
+        await Assert.That(after.Attributes.Select(a => a.Value)).IsEquivalentTo(m.Attributes.Select(a => a.Value), CollectionOrdering.Matching);
 
         // another hero's tab, then back to the square: the drafts are forgotten
         g.View.Hall.HeroPicked(1);

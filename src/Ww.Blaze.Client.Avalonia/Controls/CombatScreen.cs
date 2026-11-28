@@ -28,6 +28,8 @@ public sealed class BzTargetChip : Control
     private readonly string _short;
     private readonly bool _seen;
     private readonly bool _more;
+    /// <summary>The creature can be seen from the origin (false: dashed and dim, no line of sight).</summary>
+    public bool Seen => _seen;
 
     /// <param name="more">The chip is the "+N" that stands for creatures that do not fit: no token.</param>
     public BzTargetChip(string value, bool seen, string tip, bool more = false)

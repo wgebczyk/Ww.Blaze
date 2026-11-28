@@ -284,7 +284,7 @@ public class LiveDungeonTests
         await Assert.That(view2.Current).IsEqualTo(ClientScreen.Dungeon);
         var after = dungeon2.Snapshot!;
         await Assert.That(after.Here).IsEqualTo(before.Here);
-        await Assert.That(after.Map.Rooms.Select(r => r.Id)).IsEqualTo(before.Map.Rooms.Select(r => r.Id));
+        await Assert.That(after.Map.Rooms.Select(r => r.Id)).IsEquivalentTo(before.Map.Rooms.Select(r => r.Id), CollectionOrdering.Matching);
     }
 
     // ------------------------------------------------------------------------------------------ M3.6: the gate-boss warning
@@ -351,7 +351,7 @@ public class LiveDungeonTests
         await Assert.That(gate).IsNotNull();
         await Assert.That(gate!.Eyebrow).IsEqualTo("Final boss of Mossgrave Barrows");
         await Assert.That(gate.Title).IsEqualTo("Hadrec, the Barrow King waits");
-        await Assert.That(gate.Facts.Select(f => f.Value)).IsEqualTo(["Twice a turn", "Stunned or Dominated", "5 times a room"]);
+        await Assert.That(gate.Facts.Select(f => f.Value)).IsEquivalentTo(["Twice a turn", "Stunned or Dominated", "5 times a room"], CollectionOrdering.Matching);
         var snap = g.Dungeon.Snapshot!;
         await Assert.That(gate.PartyHp).IsEqualTo($"{snap.Heroes.Sum(h => h.Hp)} of {snap.Heroes.Sum(h => h.MaxHp)}");
         await Assert.That(gate.Wounds).IsEqualTo(snap.Heroes.Sum(h => h.Wounds));
@@ -450,7 +450,7 @@ public class LiveDungeonTests
         await Assert.That(m.Tone).IsEqualTo(ResultTone.Failed);
         await Assert.That(m.Title).IsEqualTo("The party fell");
         await Assert.That(m.Subtitle).Matches(@"^(Guard post|Barracks|Elite lair), The Undercroft level 3 of 5\.$");
-        await Assert.That(m.Rewards.Where(r => r.Big && !r.Label.StartsWith("Essence")).Select(r => r.Label)).IsEqualTo(["Kept"]);
+        await Assert.That(m.Rewards.Where(r => r.Big && !r.Label.StartsWith("Essence")).Select(r => r.Label)).IsEquivalentTo(["Kept"], CollectionOrdering.Matching);
         await Assert.That(m.Rewards[0].Label).StartsWith("Loot from");
         await Assert.That(m.Heroes.Count).IsEqualTo(4);
         await Assert.That(m.Heroes.Any(h => h.NewWounds > 0)).IsTrue();
@@ -509,7 +509,7 @@ public class LiveDungeonTests
         await Assert.That(m.Tone).IsEqualTo(ResultTone.Cleared);
         await Assert.That(m.Title).IsEqualTo("Level 10 cleared");
         await Assert.That(m.Subtitle).IsEqualTo("Boss defeated. Level 5 of 5.");      // the sandbox level 10 sits in the fifth dungeon's... see below
-        await Assert.That(m.Rewards.Where(r => r.Big && !r.Label.StartsWith("Essence")).Select(r => r.Label)).IsEqualTo(["Loot gained"]);
+        await Assert.That(m.Rewards.Where(r => r.Big && !r.Label.StartsWith("Essence")).Select(r => r.Label)).IsEquivalentTo(["Loot gained"], CollectionOrdering.Matching);
         await Assert.That(m.Rewards.Any(r => r.Label == "Boss reward" && r.TipId == "result.boss")).IsTrue();
         var snap = g.Dungeon.Snapshot!;
         await Assert.That(m.Rewards.Single(r => r.Big && !r.Label.StartsWith("Essence")).Value).IsEqualTo(Math.Round(snap.Result!.Loot).ToString());

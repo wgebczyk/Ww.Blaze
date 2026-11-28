@@ -111,7 +111,10 @@ public class LiveCreateHeroTests
         await Assert.That(c.Numbers.Will).IsEqualTo(15);
 
         var box = g.View.CreateView.Screen!.NameBox;
-        await Assert.That(g.View.CreateView.Screen.Recruit.IsEnabled).IsFalse();   // no name yet
+        await Assert.That(box.Text).IsNotEmpty();                                   // picking the race suggested a name (M5.7), so every step is done
+        await Assert.That(g.View.CreateView.Screen.Recruit.IsEnabled).IsTrue();
+        box.Text = "";
+        await Assert.That(g.View.CreateView.Screen.Recruit.IsEnabled).IsFalse();   // no name: Recruit waits
         box.Text = "Isolde";
         await Assert.That(g.View.CreateView.Screen.Recruit.IsEnabled).IsTrue();
         await Assert.That(g.View.CreateView.Screen.Recruit.Content!.ToString()).Contains("Isolde");

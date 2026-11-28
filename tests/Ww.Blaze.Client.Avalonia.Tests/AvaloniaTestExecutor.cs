@@ -12,6 +12,10 @@ public sealed class AvaloniaTestExecutor : ITestExecutor
 {
     private static readonly HeadlessUnitTestSession Session = HeadlessUnitTestSession.StartNew(typeof(TestAppBuilder));
 
-    public ValueTask ExecuteTest(TestContext context, Func<ValueTask> action) =>
-        new(Session.Dispatch(async () => await action(), context.Execution.CancellationToken));
+    public async ValueTask ExecuteTest(TestContext context, Func<ValueTask> action)
+    {
+        // The lambda returns Task<int> on purpose: that picks the overload of Dispatch that waits for the async test to finish and hands its exception back.
+        // With a plain async lambda the call returned at the test's first real await and a failing test passed.
+        await Session.Dispatch(async () => { await action(); return 0; }, context.Execution.CancellationToken);
+    }
 }
