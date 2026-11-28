@@ -170,4 +170,26 @@ to the Duelist page, races.md and rules.md.
     cannot reach heroes (the sim has no counter). **Still to do:** that check, deciding the numbers (10c: the
     defaults look fine, then `rules.md` 3.x, the race table and class docs that quote a range, field size if rooms are too large) and the client check 10d.
 
+11. **Critical hits and flanking** (decided 2026-11-28, rules.md 2). A natural 20 doubles the damage of the hit (before Weakened and resist;
+    ongoing damage and statuses unchanged): `RulesConfig.CritMultiplier`, default 2, `--crit`. A Melee attack next to its target with an
+    ally of the attacker on the exact opposite square gets +2 to the roll: `RulesConfig.FlankBonus`, default 2, `--flank` (the roll shows a
+    "flanking" part, the preview's hit chance includes it). Tests in `PreviewTests.cs`; the golden-file scenario pins both off.
+    **Measured 2026-11-28** with `--classes` (400 runs, base party win) and `--dungeon` (300 runs, rush clear 6, completed levels, heroes
+    downed per run) at levels 5, 10, 15 and 20, for the earlier rules / crit only / flank only / both (noise is 1 to 2 points):
+
+    | Level | Fight win % | Dungeon done % | Heroes downed per run |
+    |---|---|---|---|
+    | 5 | 75 / 77 / 75 / 77 | 94 / 92 / 94 / 92 | 2.1 / 2.3 / 2.1 / 2.3 |
+    | 10 | 76 / 76 / 76 / 77 | 96 / 94 / 97 / 94 | 1.8 / 2.0 / 1.7 / 2.0 |
+    | 15 | 77 / 77 / 77 / 78 | 94 / 93 / 94 / 93 | 1.8 / 1.9 / 1.7 / 1.9 |
+    | 20 | 79 / 80 / 78 / 79 | 91 / 91 / 92 / 91 | 1.4 / 1.4 / 1.3 / 1.4 |
+
+    Crits move fight win by 0 to +2 points and completed dungeon levels by 0 to -2 points (levels 5 to 15; none at 20): both sides crit, so
+    they add variance without helping either side, and a party that must survive many rooms pays a little for it (heroes downed +0.1 to
+    +0.2, HP at the boss 95 to 93 % at level 5). Flanking shows no effect (flank-only equals the earlier rules within a point): the bot never
+    moves to flank and fights rarely give it by accident, so the sim only says it breaks nothing. **Not measured / still to do:** a bot that
+    flanks on purpose (to see what flanking is worth, and whether monsters that flank heroes are a problem), a look at the crit dip in
+    playtests, and the client check (the events carry the "critical" and "flanking" parts; whether the log tip lists them is unchecked, and the attack card
+    does not show flanking before the roll).
+
 Critical path: steps 2 and 3.
