@@ -216,7 +216,7 @@ public static class Wire
 
     public static P.LegalActionsReply Legal(R.LegalActions l, long seq, long replyTo) =>
         new(seq, replyTo, l.Actor, l.SpeedLeft, l.CanMove,
-            l.Powers.Select(p => new P.PowerStateDto(p.AttackId, p.PowerId, p.Name, p.Kind.ToString(), p.Usage.ToString(), p.Minor, p.Usable, p.WhyNot == R.Refusal.None ? null : p.WhyNot.ToString())).ToArray(),
+            l.Powers.Select(p => new P.PowerStateDto(p.AttackId, p.PowerId, p.Name, p.Kind.ToString(), p.Usage.ToString(), p.Minor, p.Usable, p.WhyNot == R.Refusal.None ? null : p.WhyNot.ToString(), Verb: ContentIds.PowerVerb(p.PowerId, p.Kind.ToString()))).ToArray(),
             l.CanSurge, l.SurgeWhyNot == R.Refusal.None ? null : l.SurgeWhyNot.ToString(), l.MasteryReady, l.CanDash);
 
     public static P.AuraZonesReply Zones(IReadOnlyList<R.AuraZone> zones, long seq, long replyTo) => new(seq, replyTo, zones.Select(Zone).ToArray());

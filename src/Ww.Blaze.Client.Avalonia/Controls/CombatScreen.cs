@@ -2,6 +2,7 @@ using Avalonia.Controls.Documents;
 using Avalonia.Input;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -20,36 +21,83 @@ internal static class PanelText
     };
 }
 
-/// <summary>The targeting panel: a Current Level 2 frame with the creatures in the area, Cancel, and Confirm as the one primary.</summary>
+/// <summary>A creature in the aimed area as a small fixed-size chip: its grid token and a short value (hit chance, a dash without a line of sight, or the walking cost of an out-of-reach target). The rest is in the hover text.</summary>
+public sealed class BzTargetChip : Control
+{
+    public const double ChipWidth = 92, ChipHeight = 36;
+    private readonly string _short;
+    private readonly bool _seen;
+    private readonly bool _more;
+
+    /// <param name="more">The chip is the "+N" that stands for creatures that do not fit: no token.</param>
+    public BzTargetChip(string value, bool seen, string tip, bool more = false)
+    {
+        _short = value; _seen = seen; _more = more;
+        Width = ChipWidth; Height = ChipHeight;
+        ToolTip.SetTip(this, tip);
+    }
+
+    public override void Render(DrawingContext ctx)
+    {
+        var paper = this.ColorOf("Paper"); var ink = this.ColorOf("Ink");
+        var box = new Rect(0.75, 0.75, ChipWidth - 1.5, ChipHeight - 1.5);
+        ctx.DrawRectangle(new SolidColorBrush(_seen ? Color.Parse("#efe3c6") : Color.Parse("#ddd3bd")),
+            _seen ? new Pen(new SolidColorBrush(ink, 0.55), 1) : new Pen(new SolidColorBrush(this.ColorOf("InkFaint")), 1, new DashStyle([3, 2], 0)), box);
+        var family = Application.Current!.FindResource("BzBodyFont") as FontFamily ?? FontFamily.Default;
+        double x = 8;
+        if (!_more)
+        {
+            using (ctx.PushOpacity(_seen ? 1 : 0.55)) InitiativeBadge.Draw(ctx, false, new Point(6, 5), 26, paper, ink, this.ColorOf("Rubric"));
+            x = 38;
+        }
+        var f = new FormattedText(_short, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(family, FontStyle.Normal, FontWeight.Bold), 16,
+            new SolidColorBrush(_seen ? this.ColorOf("Verdigris") : Color.Parse("#8a7b63")));
+        ctx.DrawText(f, new Point(x + (ChipWidth - x - 8 - f.Width) / 2, (ChipHeight - f.Height) / 2));
+    }
+}
+
+/// <summary>The targeting panel: a Current Level 2 frame with a row of target chips, Cancel, and Confirm as the one primary. It never changes height: a hovered target brings and takes away chips, and the log under the panel must not move with them.
+/// What a chip says in full (damage, why it is out of reach) is in its hover text.</summary>
 public sealed class BzTargetsPanel : UserControl
 {
+    public const double PanelHeight = 162;
+    private const int MaxChips = 4;
+
     public BzTargetsPanel(TargetsModel m, ICombatActions? actions = null)
     {
         Width = 470;
-        var rows = new StackPanel { Spacing = 6, Margin = new Thickness(0, 6, 0, 10) };
-        foreach (var t in m.Rows)
-        {
-            var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-            g.Children.Add(new TextBlock { Text = t.Name, FontSize = 16, FontWeight = FontWeight.Bold, Foreground = ShellRes.Brush(t.HasLineOfSight ? "Parchment" : "Dim") });
-            var right = new TextBlock { Text = t.Text, FontSize = 14, FontWeight = FontWeight.Bold, Foreground = ShellRes.Brush(t.HasLineOfSight ? "Green" : "Dim"), VerticalAlignment = VerticalAlignment.Center };
-            Grid.SetColumn(right, 1);
-            g.Children.Add(right);
-            rows.Children.Add(new BzFrame { Level = 1, State = t.HasLineOfSight ? FrameState.Normal : FrameState.Locked, Padding = new Thickness(12, 5), Content = g }); // fills the panel: a fixed width would overflow now that every frame reserves its outset
-        }
+        Height = PanelHeight;
+        string extra = string.IsNullOrEmpty(m.Note) ? "" : "\n" + m.Note;
+        var chips = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Height = BzTargetChip.ChipHeight, Margin = new Thickness(0, 8, 0, 10) };
+        var shown = m.Rows.Count > MaxChips ? m.Rows.Take(MaxChips - 1).ToList() : m.Rows.ToList();
+        foreach (var t in shown) chips.Children.Add(new BzTargetChip(t.Short.Length > 0 ? t.Short : "·", t.HasLineOfSight, $"{t.Name}: {t.Text}{extra}"));
+        if (m.Rows.Count > shown.Count)
+            chips.Children.Add(new BzTargetChip($"+{m.Rows.Count - shown.Count}", true, string.Join("\n", m.Rows.Skip(shown.Count).Select(t => $"{t.Name}: {t.Text}")), more: true));
+        if (m.Rows.Count == 0) chips.Children.Add(new TextBlock { Text = m.Note ?? "Point at a target.", FontSize = 14, FontStyle = FontStyle.Italic, Foreground = ShellRes.Brush("Dim"), VerticalAlignment = VerticalAlignment.Center });
 
         var cancel = new BzButton { Content = "Cancel", Kind = ButtonKind.Ghost };
         var confirm = new BzButton { Content = m.ConfirmText, Kind = ButtonKind.Primary, IsEnabled = m.CanConfirm };
         if (actions is not null) { cancel.Click += (_, _) => actions.CancelClicked(); confirm.Click += (_, _) => actions.ConfirmClicked(); }
         var buttons = new StackPanel
         {
-            Orientation = Orientation.Horizontal, Spacing = 12, HorizontalAlignment = HorizontalAlignment.Right,
+            Orientation = Orientation.Horizontal, Spacing = 12, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center,
             Children = { cancel, confirm },
         };
+        // the explanation sits beside the buttons: up to three small lines, the rest of the row
+        var note = new TextBlock
+        {
+            Text = m.Rows.Count == 0 ? "" : m.Note ?? "", FontSize = 12.5, LineHeight = 15, MaxLines = 3, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis,
+            Foreground = ShellRes.Brush("InkSoft"), FontStyle = FontStyle.Italic, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0),
+        };
+        var bottom = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Height = 48 };
+        bottom.Children.Add(note);
+        Grid.SetColumn(buttons, 1);
+        bottom.Children.Add(buttons);
 
         Content = new BzFrame
         {
             Level = 2, State = FrameState.Current, Padding = new Thickness(16, 12),
-            Content = new StackPanel { Children = { PanelText.Caps(m.Heading, "Rubric"), rows, buttons } },
+            Content = new StackPanel { Children = { PanelText.Caps(m.Heading, "Rubric"), chips, bottom } },
         };
     }
 }
@@ -99,10 +147,19 @@ public sealed class BzCombatLog : UserControl
             rows.Children.Add(row);
         }
 
+        // The log takes the height the column leaves it and never more: the header stays, the rows scroll and keep the newest in view, so a long log cannot push the column around.
+        var scroll = new ScrollViewer
+        {
+            Content = rows, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+        };
+        scroll.ScrollChanged += (_, e) => { if (e.ExtentDelta.Y != 0 || e.ViewportDelta.Y != 0) scroll.ScrollToEnd(); };
+        scroll.AttachedToVisualTree += (_, _) => global::Avalonia.Threading.Dispatcher.UIThread.Post(scroll.ScrollToEnd);
+        var body = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Children = { title, scroll } };
+        Grid.SetRow(scroll, 1);
         Content = new BzFrame
         {
             Level = 2, Padding = new Thickness(16, 12),
-            Content = new StackPanel { Children = { title, rows } },
+            Content = body,
         };
     }
 
@@ -312,12 +369,18 @@ public sealed class BzCombatScreen : UserControl
             Content = new Border { Width = 770, Height = 626, Background = Brushes.Transparent, Child = field },
         };
 
-        var right = new StackPanel { Spacing = 10 };
+        // the right column is as tall as the grid frame and its parts do not resize each other: notice, the targets panel (fixed height), the log (the rest, scrolling) and the map key
+        var right = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto"), RowSpacing = 10, Width = 470 };
+        gridFrame.PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) right.Height = gridFrame.Bounds.Height; };
         if (m.Notice is not null) right.Children.Add(new TextBlock { Text = m.Notice, FontSize = 15, Foreground = ShellRes.Brush("Rubric"), TextWrapping = TextWrapping.Wrap, Width = 470 });
         _right = right;
-        if (m.Targets is not null) right.Children.Add(_targets = new BzTargetsPanel(m.Targets, actions));
-        right.Children.Add(new BzCombatLog(m.Log));
-        right.Children.Add(new BzMapKey());
+        if (m.Targets is not null) { _targets = new BzTargetsPanel(m.Targets, actions); Grid.SetRow(_targets, 1); right.Children.Add(_targets); }
+        var log = new BzCombatLog(m.Log);
+        Grid.SetRow(log, 2);
+        right.Children.Add(log);
+        var key = new BzMapKey();
+        Grid.SetRow(key, 3);
+        right.Children.Add(key);
 
         var cols = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18, VerticalAlignment = VerticalAlignment.Top, Children = { gridFrame, right } };
         var body = new StackPanel { Margin = new Thickness(20, 0), Spacing = 6 };
@@ -370,7 +433,7 @@ public sealed class BzCombatScreen : UserControl
     public BzInitiativeBar? Initiative { get; }
     public BzCombatGrid GridControl { get; }
 
-    private readonly StackPanel _right;
+    private readonly Grid _right;
     private BzTargetsPanel? _targets;
 
     /// <summary>Swaps the targets panel in place (the pointer resting on something out of reach changes its text without rebuilding the screen, which would reset the hover under the pointer). Does nothing when the screen has no panel.</summary>
@@ -379,7 +442,9 @@ public sealed class BzCombatScreen : UserControl
         if (_targets is null || m is null) return;
         var i = _right.Children.IndexOf(_targets);
         if (i < 0) return;
-        _right.Children[i] = _targets = new BzTargetsPanel(m, Actions);
+        var fresh = new BzTargetsPanel(m, Actions);
+        Grid.SetRow(fresh, 1);
+        _right.Children[i] = _targets = fresh;
     }
 
     private static Control SideLabel(string text, double x, double y, string colour)

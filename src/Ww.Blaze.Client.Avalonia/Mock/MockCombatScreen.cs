@@ -42,9 +42,9 @@ public static class MockCombatScreen
 
     public static TargetsModel Targets { get; } = new("Targets in the area",
     [
-        new TargetRowModel("Cinder Brute", "75% to hit", true),
-        new TargetRowModel("Cinder Acolyte", "no line of sight", false),
-    ]);
+        new TargetRowModel("Cinder Brute", "75% to hit", true, "75%"),
+        new TargetRowModel("Cinder Acolyte", "no line of sight", false, "—"),
+    ], true, "Cast", "Hover a creature for its hit chance and damage.");
 
     public static CombatLogModel Log { get; } = new(2,
     [

@@ -47,8 +47,8 @@ public sealed record AffectedDto(int Unit, bool LineOfSight, double HitChance, i
 /// <summary>One way to aim a power: a target, an origin (blast corner or area centre) or neither (burst).</summary>
 public sealed record PowerOptionDto(int? Target, Square? Origin, bool Valid, IReadOnlyList<AffectedDto> Affected);
 
-/// <summary>A power of the current hero and whether it can be used now (<paramref name="WhyNot"/> names the refusal when not).</summary>
-public sealed record PowerStateDto(string AttackId, string? PowerId, string Name, string Kind, string Usage, bool Minor, bool Usable, string? WhyNot, int Sockets = 0, IReadOnlyList<RuneDto>? Runes = null);
+/// <summary>A power of the current hero and whether it can be used now (<paramref name="WhyNot"/> names the refusal when not). <paramref name="Verb"/> is the one word its Confirm button shows ("Cast", "Smite").</summary>
+public sealed record PowerStateDto(string AttackId, string? PowerId, string Name, string Kind, string Usage, bool Minor, bool Usable, string? WhyNot, int Sockets = 0, IReadOnlyList<RuneDto>? Runes = null, string? Verb = null);
 
 // ---- the catalog: display data generated from Content (architecture 4). Behaviour is never in it.
 

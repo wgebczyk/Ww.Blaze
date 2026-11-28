@@ -25,10 +25,12 @@ public sealed record TurnBarModel(
     string? LostText = null,
     bool MoveAvailable = true);
 
-public sealed record TargetRowModel(string Name, string Text, bool HasLineOfSight);
+/// <summary>One creature in the aimed area as a small chip: its token and a short <paramref name="Short"/> (hit chance, or a dash without a line of sight). <paramref name="Name"/> and <paramref name="Text"/> are the hover text.</summary>
+public sealed record TargetRowModel(string Name, string Text, bool HasLineOfSight, string Short = "");
 
 /// <summary>The targeting panel: the creatures in the aimed area with hit chance, or "no line of sight"; Cancel and Confirm.</summary>
-public sealed record TargetsModel(string Heading, IReadOnlyList<TargetRowModel> Rows, bool CanConfirm = true, string ConfirmText = "Confirm");
+/// <paramref name="Note"/> is the line or two of explanation under the chips (damage of the one target, why it is out of reach).
+public sealed record TargetsModel(string Heading, IReadOnlyList<TargetRowModel> Rows, bool CanConfirm = true, string ConfirmText = "Confirm", string? Note = null);
 
 public enum LogTone { Hit, Miss, Hurt, Note, Good }
 

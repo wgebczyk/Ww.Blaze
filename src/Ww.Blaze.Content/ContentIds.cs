@@ -45,6 +45,26 @@ public static class ContentIds
     /// <summary>The display name of a class power from its id: <c>wizard.binding-mist</c> is "Binding Mist".</summary>
     public static string PowerName(string powerId) => DisplayName(powerId);
 
+    /// <summary>The one short word the Confirm button shows for a power ("Cast", "Smite", "Bless"): what the player does with it. A first proposal for each class power; the rest fall back to the kind of attack.</summary>
+    private static readonly IReadOnlyDictionary<string, string> PowerVerbs = new Dictionary<string, string>
+    {
+        ["duelist.marking-strike"] = "Mark", ["duelist.pommel-bash"] = "Bash", ["duelist.shield-bash"] = "Bash", ["duelist.pinning-thrust"] = "Pin", ["duelist.crippling-blow"] = "Cripple", ["duelist.iron-counter"] = "Counter",
+        ["berserker.reckless-swing"] = "Swing", ["berserker.whirlwind"] = "Whirl", ["berserker.bloodthirst"] = "Strike", ["berserker.hammering-blow"] = "Hammer", ["berserker.annihilating-blow"] = "Smash", ["berserker.bloody-cleave"] = "Cleave",
+        ["marshal.directing-strike"] = "Direct", ["marshal.battle-cry"] = "Rally", ["marshal.coordinated-strike"] = "Lead", ["marshal.focus-fire"] = "Focus", ["marshal.banner-of-victory"] = "Inspire", ["marshal.decisive-command"] = "Order",
+        ["assassin.hamstring-cut"] = "Cut", ["assassin.bleeding-strike"] = "Stab", ["assassin.vanishing-strike"] = "Vanish", ["assassin.twin-fangs"] = "Stab", ["assassin.silent-kill"] = "Kill", ["assassin.lethal-garrote"] = "Garrote",
+        ["scout.snaring-shot"] = "Snare", ["scout.scatter-shot"] = "Scatter", ["scout.skirmish-shot"] = "Shot", ["scout.blinding-shot"] = "Blind", ["scout.storm-of-arrows"] = "Volley", ["scout.crippling-volley"] = "Volley",
+        ["bard.inspiring-strike"] = "Inspire", ["bard.dissonant-chord"] = "Strum", ["bard.mocking-verse"] = "Mock", ["bard.crescendo"] = "Play", ["bard.dominating-aria"] = "Sing", ["bard.finale"] = "Sing",
+        ["wizard.thunderclap"] = "Blast", ["wizard.binding-mist"] = "Bind", ["wizard.gravity-well"] = "Pull", ["wizard.withering-wave"] = "Wither", ["wizard.reality-warp"] = "Warp", ["wizard.singularity"] = "Cast",
+        ["sorcerer.searing-bolt"] = "Sear", ["sorcerer.smoldering-bolt"] = "Burn", ["sorcerer.frost-lance"] = "Freeze", ["sorcerer.immolate"] = "Burn", ["sorcerer.twin-bolts"] = "Blast", ["sorcerer.disintegrate"] = "Blast",
+        ["cleric.radiant-rebuke"] = "Rebuke", ["cleric.healing-smite"] = "Smite", ["cleric.radiant-burst"] = "Burst", ["cleric.shielding-prayer"] = "Bless", ["cleric.mass-renewal"] = "Heal", ["cleric.sanctuary"] = "Ward",
+    };
+
+    /// <summary>The Confirm word of a power: its own verb when it has one, else by kind (basic attack "Attack", Melee "Strike", Ranged "Shoot", Close "Blast", Area "Cast").</summary>
+    public static string PowerVerb(string? powerId, string kind) =>
+        powerId is null ? "Attack"
+        : PowerVerbs.TryGetValue(powerId, out var verb) ? verb
+        : kind switch { "Melee" => "Strike", "Ranged" => "Shoot", "Close" => "Blast", "Area" => "Cast", _ => "Use" };
+
     /// <summary>The display name of a class passive from its id: <c>duelists-poise</c> is "Duelist's Poise".</summary>
     public static string PassiveName(string passiveId) => DisplayName(passiveId);
 

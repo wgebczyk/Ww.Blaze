@@ -616,6 +616,9 @@ public sealed class CombatPresenter : ICombatActions
         return won ? new FightResultModel(true, "Victory", $"The party wins in round {st.Round}.", button) : new FightResultModel(false, "Defeat", st.Outcome == "Draw" ? "Nobody is left standing." : $"The party falls in round {st.Round}.", button);
     }
 
+    /// <summary>The Confirm word of the selected power ("Cast", "Smite"), from the server.</summary>
+    private string Verb() => _powerSlot?.Verb is { Length: > 0 } v ? v : "Use";
+
     private TargetsModel? BuildTargets()
     {
         if (State is not { } st || Mode is CombatMode.Idle or CombatMode.Move || _power is null) return null;
@@ -626,19 +629,21 @@ public sealed class CombatPresenter : ICombatActions
             {
                 var unit = st.Units.FirstOrDefault(u => u.Alive && u.Pos == ap.At);
                 string name = unit is null ? "That square" : NameOf(st, unit.Id);
-                string power = _powerSlot?.Name ?? "it";
+                string verb = Verb();
                 if (_farSel is not null && _farStand is { } stand && ap.Tiles.FirstOrDefault(t => t.Pos == stand) is { } at)
-                    return new TargetsModel("Walk, then use", [new TargetRowModel(name, $"Move {at.Cost} of {ap.Budget}, then use it. Click another green square to stand there.", true)], true, $"Move and use {power}");
+                    return new TargetsModel("Walk, then use", [new TargetRowModel(name, "Out of reach from here", true, at.Cost.ToString())], true, $"Move and {verb.ToLowerInvariant()}", $"Move {at.Cost} of {ap.Budget}, then {verb.ToLowerInvariant()}. Click another green square to stand elsewhere.");
                 string text = ap.Tiles.Count > 0
-                    ? $"Not usable from here (range {ap.Range}). Click to walk and use it: the nearest square costs {ap.Tiles.Where(t => t.Cost > 0).Min(t => t.Cost)} of your {ap.Budget} move."
-                    : $"Out of reach this turn: {ap.Short} more square{(ap.Short == 1 ? "" : "s")} than your {ap.Budget} move covers (range {ap.Range}).";
-                return new TargetsModel(heading, [new TargetRowModel(name, text, false)], false, $"Use {power}");
+                    ? $"Range {ap.Range}. Click to walk: the nearest square costs {ap.Tiles.Where(t => t.Cost > 0).Min(t => t.Cost)} of your {ap.Budget} move."
+                    : $"{ap.Short} more square{(ap.Short == 1 ? "" : "s")} than your {ap.Budget} move covers (range {ap.Range}).";
+                return new TargetsModel(ap.Tiles.Count > 0 ? $"Out of reach: click to walk {ap.Tiles.Where(t => t.Cost > 0).Min(t => t.Cost)} and use" : "Out of reach this turn", [new TargetRowModel(name, "Out of reach from here", false, ap.Tiles.Count > 0 ? ap.Tiles.Where(t => t.Cost > 0).Min(t => t.Cost).ToString() : "—")], false, verb, text);
             }
-            return new TargetsModel(heading, [], false, $"Use {_powerSlot?.Name ?? "power"}");
+            return new TargetsModel(heading, [], false, Verb());
         }
         var rows = _aimed.Affected.Select(a => new TargetRowModel(NameOf(st, a.Unit),
-            a.LineOfSight ? $"{(int)Math.Round(a.HitChance * 100)}% to hit, {(a.DamageMin == a.DamageMax ? a.DamageMin.ToString() : a.DamageMin + "-" + a.DamageMax)} damage" : "no line of sight", a.LineOfSight)).ToArray();
-        return new TargetsModel(_power.Shape == "single" ? "Target" : "Targets in the area", rows, _aimed.Valid && _aimed.Affected.Any(a => a.LineOfSight), $"Use {_powerSlot?.Name ?? "power"}");
+            a.LineOfSight ? $"{(int)Math.Round(a.HitChance * 100)}% to hit, {(a.DamageMin == a.DamageMax ? a.DamageMin.ToString() : a.DamageMin + "-" + a.DamageMax)} damage" : "no line of sight", a.LineOfSight,
+            a.LineOfSight ? $"{(int)Math.Round(a.HitChance * 100)}%" : "—")).ToArray();
+        string note = rows.Length == 1 ? $"{rows[0].Name}: {rows[0].Text}" : rows.Length == 0 ? "Nobody in the area." : "Hover a creature for its hit chance and damage.";
+        return new TargetsModel(_power.Shape == "single" ? "Target" : "Targets in the area", rows, _aimed.Valid && _aimed.Affected.Any(a => a.LineOfSight), Verb(), note);
     }
 
     // ------------------------------------------------------------------------------------------------ the grid

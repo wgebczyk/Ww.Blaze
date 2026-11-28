@@ -15,7 +15,7 @@ public sealed class BzActionChip : Control
 {
     private static readonly Dictionary<ActionKind, Geometry> Icons = new()
     {
-        [ActionKind.Move] = Geometry.Parse("M12 3 V21 M3 12 H21 M12 3 L9 6 M12 3 L15 6 M12 21 L9 18 M12 21 L15 18 M3 12 L6 9 M3 12 L6 15 M21 12 L18 9 M21 12 L18 15"),   // Parchment kit: four arrows
+        [ActionKind.Move] = Geometry.Parse("M6.45 8.2 C8.8 8.2 9.7 11.0 9.2 13.8 C8.9 16.2 8.2 17.2 8.2 19.2 C8.2 21.0 7.4 21.7 6.45 21.7 C5.5 21.7 4.7 21.0 4.7 19.2 C4.7 17.2 4.0 16.2 3.7 13.8 C3.2 11.0 4.1 8.2 6.45 8.2 Z M4.3 7.1 h.01 M6.45 6.3 h.01 M8.6 7.1 h.01 M17.05 2.2 C19.4 2.2 20.3 5.0 19.8 7.8 C19.5 10.2 18.8 11.2 18.8 13.2 C18.8 15.0 18.0 15.7 17.05 15.7 C16.1 15.7 15.3 15.0 15.3 13.2 C15.3 11.2 14.6 10.2 14.3 7.8 C13.8 5.0 14.7 2.2 17.05 2.2 Z M14.9 1.1 h.01 M17.05 0.3 h.01 M19.2 1.1 h.01"),   // two footprints
         [ActionKind.Standard] = Geometry.Parse("M20 4 L10 14 M15 4 H20 V9 M7 11 L13 17 M9 15 L5 19 M3.5 20.5 L5 19"),
         [ActionKind.Minor] = Geometry.Parse("M12 3 L20 12 L12 21 L4 12 Z"),
         [ActionKind.Reaction] = Geometry.Parse("M9 6 L4 11 L9 16 M4 11 H14 C17.5 11 20 13.5 20 17"),
@@ -227,7 +227,7 @@ public sealed class BzTurnBar : UserControl
             InitiativeBadge.Draw(ctx, true, default, 44, this.ColorOf("Paper"), this.ColorOf("Ink"), this.ColorOf("Rubric"), tint, letter, acting: true);
     }
 
-    private const string MoveIcon = "M8 3 H14 V12 C14 13.5 18 14.5 19 16.5 V19 H5 V15 L8 13.5 Z";   // a boot: the Move button walks (the chip beside it only says whether the move is still there)
+    private const string MoveIcon = "M6.45 8.2 C8.8 8.2 9.7 11.0 9.2 13.8 C8.9 16.2 8.2 17.2 8.2 19.2 C8.2 21.0 7.4 21.7 6.45 21.7 C5.5 21.7 4.7 21.0 4.7 19.2 C4.7 17.2 4.0 16.2 3.7 13.8 C3.2 11.0 4.1 8.2 6.45 8.2 Z M4.3 7.1 h.01 M6.45 6.3 h.01 M8.6 7.1 h.01 M17.05 2.2 C19.4 2.2 20.3 5.0 19.8 7.8 C19.5 10.2 18.8 11.2 18.8 13.2 C18.8 15.0 18.0 15.7 17.05 15.7 C16.1 15.7 15.3 15.0 15.3 13.2 C15.3 11.2 14.6 10.2 14.3 7.8 C13.8 5.0 14.7 2.2 17.05 2.2 Z M14.9 1.1 h.01 M17.05 0.3 h.01 M19.2 1.1 h.01";   // two footprints: the Move button walks (the chip beside it only says whether the move is still there)
     private const string EndIcon = "M7 3 H17 M7 21 H17 M8 3 V7 L12 12 L16 7 V3 M8 21 V17 L12 12 L16 17 V21";
 
     public BzTurnBar(TurnBarModel m, ICombatActions? actions = null)
