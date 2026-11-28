@@ -162,13 +162,14 @@ public class LiveWorldTests
         await Assert.That(g.View.Town.BuildTopBar().Breadcrumb).IsEqualTo("World map / Town / Forge");
         var m = g.View.Forge.BuildModel()!;
         await Assert.That(m.Groups.Select(x => x.Caption).Take(4)).IsEquivalentTo(["Damage", "Status", "Movement", "Healing"], CollectionOrdering.Matching);
-        await Assert.That(m.Tier).IsEqualTo(2);
+        await Assert.That(m.Tier).IsEqualTo(1);                       // the forge opens on tier I
         await Assert.That(m.Stash).HasSingleItem();
         await Assert.That(forge!.BreakButtons.Count).IsEqualTo(1);
         await Assert.That(m.Have).IsEqualTo("20");
 
         // Ongoing II costs 36: not enough, and the tip says how much is missing
         g.View.Forge.ItemPicked("ongoing");
+        g.View.Forge.TierPicked(2);
         await g.SettleAsync();
         m = g.View.Forge.BuildModel()!;
         await Assert.That(m.SelectedName).IsEqualTo("Ongoing II");

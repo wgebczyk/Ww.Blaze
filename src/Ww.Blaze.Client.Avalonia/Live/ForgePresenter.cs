@@ -22,7 +22,7 @@ public sealed class ForgePresenter : IForgeActions
     private bool _loading;
     private bool _failed;
     private int _tab;
-    private int _tier = 2;
+    private int _tier = 1;
     private string? _def;
 
     public ForgePresenter(GameClient client, TownPresenter town)
@@ -47,7 +47,7 @@ public sealed class ForgePresenter : IForgeActions
     /// <summary>The forge is not showing any more: the choices are forgotten.</summary>
     public void Reset()
     {
-        Forge = null; Notice = null; _loading = false; _failed = false; _tab = 0; _tier = 2; _def = null;
+        Forge = null; Notice = null; _loading = false; _failed = false; _tab = 0; _tier = 1; _def = null;
     }
 
     public void EnsureLoaded()
