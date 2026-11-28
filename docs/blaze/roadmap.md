@@ -160,8 +160,14 @@ to the Duelist page, races.md and rules.md.
     1 means a diagonal costs 2; 1.5 is not possible). It applies to walking, power shifts and the bot's walking distances through `BattleMap`
     (`MoveCosts`, `MoveField`, `StepCost`, `PathTo`, `DistanceField` take a `diagonal` argument); with it above 0 the empty field walks on the
     same square graph as rooms (enemies then block it too). Ranges, reach and burst sizes stay Chebyshev; the engaged one-square step stays 1.
-    The hero sheet and the creation numbers show the speed with `SpeedShift`, and `races.md` says so. **Still to do after the other work:**
-    the measurement 10b (speed 6 / 5 / 4, range 10 / 8 / 6, diagonal 0 / 1), deciding the numbers and then setting the defaults (10c, with
-    `rules.md` and the race speeds), a possible "every second diagonal costs 2" rule if a whole extra point is too hard, and the client check 10d.
+    The hero sheet and the creation numbers show the speed with `SpeedShift`, and `races.md` says so. **Measurement 10b done 2026-11-28:**
+    `--classes` (400 runs) and `--dungeon` (300 runs, rush clear 6) at levels 5, 10, 15 and 20 for speed shift 0 / -1 / -2 x range scale 1 / 0.8 / 0.6
+    x diagonal extra 0 / 1 (every second diagonal), 18 cells. Results: base party win 72 to 80 %, HP lost 48 to 56 %; class-family gains
+    (fighter / rogue / mage) differ by a few points only; the diagonal cost is within noise (1 to 2 points); range 0.6 gives the highest and steadiest
+    win and dungeon numbers (90 to 97 % at every level and speed); speed 5 with range 0.6 to 0.8 is safe at all levels; speed 4 with range 1 or 0.8 is
+    the weak cell (level 15: win 69 %, dungeon 81 %, mages +17; level 20: dungeon 81 to 84 %), so speed 4 needs range 0.6. Current defaults (speed 5, range 0.7,
+    diagonal 1 every second) sit between the 0.8 and 0.6 rows: win 75 to 79 %, dungeon 89 to 96 %. **Not measured:** fight length in rounds, monsters that
+    cannot reach heroes, and the engagement recheck (class-balance-review.md 8.11, step 9). **Still to do:** those checks, deciding the numbers (10c: the
+    defaults look fine, then `rules.md` 3.x, the race table and class docs that quote a range, field size if rooms are too large) and the client check 10d.
 
 Critical path: steps 2 and 3.
