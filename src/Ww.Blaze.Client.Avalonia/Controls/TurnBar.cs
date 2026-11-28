@@ -9,13 +9,20 @@ using Ww.Blaze.Client.Avalonia.Models;
 
 namespace Ww.Blaze.Client.Avalonia.Controls;
 
+/// <summary>The Move icon: a right foot, tilted 20 degrees to the right: the outline is stroked, the three toes (all the same size) are filled.</summary>
+internal static class FootIcon
+{
+    public const string Outline = "M7.74 21.94 C6.33 21.43 5.90 19.99 6.54 18.53 C7.45 16.30 7.95 14.36 8.04 12.05 C8.21 9.56 9.47 7.25 12.94 7.66 C16.15 8.19 18.31 10.46 17.04 12.77 C16.01 14.74 12.75 14.61 11.49 16.92 C10.91 18.20 11.11 19.13 10.70 20.25 C10.19 21.66 9.06 22.42 7.74 21.94 Z";
+    public const string Toes = "M16.70 6.26 A1.35 1.65 20 1 0 19.23 7.18 A1.35 1.65 20 1 0 16.70 6.26 Z M13.97 4.10 A1.35 1.65 20 1 0 16.51 5.02 A1.35 1.65 20 1 0 13.97 4.10 Z M10.60 3.72 A1.35 1.65 20 1 0 13.13 4.64 A1.35 1.65 20 1 0 10.60 3.72 Z";
+}
+
 /// <summary>Action indicator of the turn bar (kit "Turn bar"): an icon and a small-caps word. A ready action is underlined in its
 /// colour (ink; reaction lapis), a used one is struck out in faint ink; a Minor with no minor power is dim.</summary>
 public sealed class BzActionChip : Control
 {
     private static readonly Dictionary<ActionKind, Geometry> Icons = new()
     {
-        [ActionKind.Move] = Geometry.Parse("M6.45 8.2 C8.8 8.2 9.7 11.0 9.2 13.8 C8.9 16.2 8.2 17.2 8.2 19.2 C8.2 21.0 7.4 21.7 6.45 21.7 C5.5 21.7 4.7 21.0 4.7 19.2 C4.7 17.2 4.0 16.2 3.7 13.8 C3.2 11.0 4.1 8.2 6.45 8.2 Z M4.3 7.1 h.01 M6.45 6.3 h.01 M8.6 7.1 h.01 M17.05 2.2 C19.4 2.2 20.3 5.0 19.8 7.8 C19.5 10.2 18.8 11.2 18.8 13.2 C18.8 15.0 18.0 15.7 17.05 15.7 C16.1 15.7 15.3 15.0 15.3 13.2 C15.3 11.2 14.6 10.2 14.3 7.8 C13.8 5.0 14.7 2.2 17.05 2.2 Z M14.9 1.1 h.01 M17.05 0.3 h.01 M19.2 1.1 h.01"),   // two footprints
+        [ActionKind.Move] = Geometry.Parse(FootIcon.Outline),   // a right foot: the toes are filled (FootIcon.Toes)
         [ActionKind.Standard] = Geometry.Parse("M20 4 L10 14 M15 4 H20 V9 M7 11 L13 17 M9 15 L5 19 M3.5 20.5 L5 19"),
         [ActionKind.Minor] = Geometry.Parse("M12 3 L20 12 L12 21 L4 12 Z"),
         [ActionKind.Reaction] = Geometry.Parse("M9 6 L4 11 L9 16 M4 11 H14 C17.5 11 20 13.5 20 17"),
@@ -31,6 +38,8 @@ public sealed class BzActionChip : Control
     public ActionKind Kind { get; }
     public ActionChipState State { get; }
 
+    private static readonly Geometry FootToes = Geometry.Parse(FootIcon.Toes);
+
     private const double CellWidth = 26, CellHeight = 22, IconSize = 16;
 
     protected override Size MeasureOverride(Size available) => new(CellWidth, CellHeight);
@@ -45,7 +54,10 @@ public sealed class BzActionChip : Control
         var w = Bounds.Width; var h = Bounds.Height;
         var left = (w - IconSize) / 2; var top = (h - 2 - IconSize) / 2;
         using (ctx.PushTransform(Matrix.CreateScale(IconSize / 24.0, IconSize / 24.0) * Matrix.CreateTranslation(left, top)))
+        {
             ctx.DrawGeometry(null, new Pen(new SolidColorBrush(colour), 1.8 * 24 / IconSize, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), Icons[Kind]);
+            if (Kind == ActionKind.Move) ctx.DrawGeometry(new SolidColorBrush(colour), null, FootToes);
+        }
         if (State == ActionChipState.Used)
             ctx.DrawLine(new Pen(new SolidColorBrush(colour), 1.5), new Point(left - 1, top + IconSize + 1), new Point(left + IconSize + 1, top - 1));   // struck out
         if (ready)
@@ -57,15 +69,17 @@ public sealed class BzActionChip : Control
 public sealed class BzIconButton : Control
 {
     private readonly Geometry _icon;
+    private readonly Geometry? _fill;   // a part of the icon drawn filled (the toes of the foot)
     private readonly string? _number;
     private readonly PowerSlotState _state;
     private readonly int _sockets, _filled;
     private readonly bool _outlined;
 
     public BzIconButton(string iconPath, string hoverId, PowerSlotState state = PowerSlotState.Available, int? number = null,
-        int sockets = 0, int filled = 0, bool outlined = false)
+        int sockets = 0, int filled = 0, bool outlined = false, string? fillPath = null)
     {
         _icon = Geometry.Parse(iconPath);
+        _fill = fillPath is null ? null : Geometry.Parse(fillPath);
         _state = state;
         _number = number?.ToString();
         _sockets = sockets;
@@ -135,7 +149,10 @@ public sealed class BzIconButton : Control
         var iconColour = selected ? this.ColorOf("GiltInk") : used ? Color.Parse("#8a7b63") : ink;
         var dy = _sockets > 0 ? -4 : 0;
         using (ctx.PushTransform(Matrix.CreateScale(28 / 24.0, 28 / 24.0) * Matrix.CreateTranslation(15, 15 + dy)))
+        {
             ctx.DrawGeometry(null, new Pen(new SolidColorBrush(iconColour), 1.8, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), _icon);
+            if (_fill is not null) ctx.DrawGeometry(new SolidColorBrush(iconColour), null, _fill);
+        }
 
         if (_number is not null)
         {
@@ -227,7 +244,7 @@ public sealed class BzTurnBar : UserControl
             InitiativeBadge.Draw(ctx, true, default, 44, this.ColorOf("Paper"), this.ColorOf("Ink"), this.ColorOf("Rubric"), tint, letter, acting: true);
     }
 
-    private const string MoveIcon = "M6.45 8.2 C8.8 8.2 9.7 11.0 9.2 13.8 C8.9 16.2 8.2 17.2 8.2 19.2 C8.2 21.0 7.4 21.7 6.45 21.7 C5.5 21.7 4.7 21.0 4.7 19.2 C4.7 17.2 4.0 16.2 3.7 13.8 C3.2 11.0 4.1 8.2 6.45 8.2 Z M4.3 7.1 h.01 M6.45 6.3 h.01 M8.6 7.1 h.01 M17.05 2.2 C19.4 2.2 20.3 5.0 19.8 7.8 C19.5 10.2 18.8 11.2 18.8 13.2 C18.8 15.0 18.0 15.7 17.05 15.7 C16.1 15.7 15.3 15.0 15.3 13.2 C15.3 11.2 14.6 10.2 14.3 7.8 C13.8 5.0 14.7 2.2 17.05 2.2 Z M14.9 1.1 h.01 M17.05 0.3 h.01 M19.2 1.1 h.01";   // two footprints: the Move button walks (the chip beside it only says whether the move is still there)
+    private const string MoveIcon = FootIcon.Outline;   // a right foot turned 20 degrees: the Move button walks (the indicator beside it only says whether the move is still there)
     private const string EndIcon = "M7 3 H17 M7 21 H17 M8 3 V7 L12 12 L16 7 V3 M8 21 V17 L12 12 L16 17 V21";
 
     public BzTurnBar(TurnBarModel m, ICombatActions? actions = null)
@@ -246,7 +263,7 @@ public sealed class BzTurnBar : UserControl
         row.Children.Add(hero);
         row.Children.Add(chips);
         row.Children.Add(Divider());
-        var moveButton = new BzIconButton(MoveIcon, "turn.movebutton", m.MoveAvailable ? PowerSlotState.Available : PowerSlotState.Used);
+        var moveButton = new BzIconButton(MoveIcon, "turn.movebutton", m.MoveAvailable ? PowerSlotState.Available : PowerSlotState.Used, fillPath: FootIcon.Toes);
         if (actions is not null) moveButton.Clicked += actions.MoveClicked;
         row.Children.Add(moveButton);
         row.Children.Add(Divider());
