@@ -25,20 +25,15 @@ public sealed class BzActionChip : Control
     {
         Kind = kind;
         State = state;
-        Height = 44;
         Hover.SetTip(this, "turn." + kind.ToString().ToLowerInvariant());
     }
 
     public ActionKind Kind { get; }
     public ActionChipState State { get; }
 
-    private FormattedText Label(Color c)
-    {
-        var family = Application.Current!.FindResource("BzTitleFont") as FontFamily ?? FontFamily.Default;
-        return new FormattedText(Kind.ToString(), CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(family, FontStyle.Normal, FontWeight.Bold), 15, new SolidColorBrush(c));
-    }
+    private const double CellWidth = 26, CellHeight = 22, IconSize = 16;
 
-    protected override Size MeasureOverride(Size available) => new(8 + 20 + 6 + Label(Colors.Black).Width + 8, 44);
+    protected override Size MeasureOverride(Size available) => new(CellWidth, CellHeight);
 
     public override void Render(DrawingContext ctx)
     {
@@ -47,17 +42,14 @@ public sealed class BzActionChip : Control
         var ink = this.ColorOf("Ink");
         var accent = reaction ? this.ColorOf("Lapis") : ink;
         var colour = ready ? accent : Color.Parse(State == ActionChipState.Used ? "#8a7b63" : "#a89a80");
-        var label = Label(ready ? ink : colour);
-        var h = Bounds.Height;
-        using (ctx.PushTransform(Matrix.CreateScale(20 / 24.0, 20 / 24.0) * Matrix.CreateTranslation(8, (h - 20) / 2)))
-            ctx.DrawGeometry(null, new Pen(new SolidColorBrush(colour), 1.8 * 24 / 20, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), Icons[Kind]);
-        var x = 8 + 20 + 6;
-        var y = (h - label.Height) / 2;
-        ctx.DrawText(label, new Point(x, y));
+        var w = Bounds.Width; var h = Bounds.Height;
+        var left = (w - IconSize) / 2; var top = (h - 2 - IconSize) / 2;
+        using (ctx.PushTransform(Matrix.CreateScale(IconSize / 24.0, IconSize / 24.0) * Matrix.CreateTranslation(left, top)))
+            ctx.DrawGeometry(null, new Pen(new SolidColorBrush(colour), 1.8 * 24 / IconSize, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), Icons[Kind]);
         if (State == ActionChipState.Used)
-            ctx.DrawLine(new Pen(new SolidColorBrush(colour), 1.5), new Point(x, h / 2 + 1), new Point(x + label.Width, h / 2 + 1));
+            ctx.DrawLine(new Pen(new SolidColorBrush(colour), 1.5), new Point(left - 1, top + IconSize + 1), new Point(left + IconSize + 1, top - 1));   // struck out
         if (ready)
-            ctx.DrawRectangle(new SolidColorBrush(accent), null, new Rect(0, h - 2, Bounds.Width, 2));
+            ctx.DrawRectangle(new SolidColorBrush(accent), null, new Rect(2, h - 2, w - 4, 2));
     }
 }
 
@@ -245,11 +237,10 @@ public sealed class BzTurnBar : UserControl
 
         var hero = new HeroToken(m.HeroLetter, Pigments.For(m.HeroTint)) { VerticalAlignment = VerticalAlignment.Center };
 
-        var chips = new StackPanel
-        {
-            Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center,
-            Children = { new BzActionChip(ActionKind.Move, m.Move), new BzActionChip(ActionKind.Standard, m.Standard), new BzActionChip(ActionKind.Minor, m.Minor), new BzActionChip(ActionKind.Reaction, m.Reaction) },
-        };
+        // the four action indicators: icons only, two by two (the name and rule are in the hover tip)
+        var chips = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto"), RowDefinitions = new RowDefinitions("Auto,Auto"), ColumnSpacing = 6, RowSpacing = 4, VerticalAlignment = VerticalAlignment.Center };
+        var chipList = new[] { new BzActionChip(ActionKind.Move, m.Move), new BzActionChip(ActionKind.Standard, m.Standard), new BzActionChip(ActionKind.Minor, m.Minor), new BzActionChip(ActionKind.Reaction, m.Reaction) };
+        for (var i = 0; i < chipList.Length; i++) { Grid.SetColumn(chipList[i], i % 2); Grid.SetRow(chipList[i], i / 2); chips.Children.Add(chipList[i]); }
 
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, VerticalAlignment = VerticalAlignment.Center };
         row.Children.Add(hero);
