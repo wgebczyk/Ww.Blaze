@@ -58,6 +58,7 @@ public sealed class CombatPresenter : ICombatActions
         _client = client;
         _seeds = seed is { } s ? new Random(s) : new Random();
         client.Player.Played += OnPlayed;
+        client.Player.History += OnPlayed;   // what happened before the fight's first snapshot goes to the log too
         client.Player.Reset += _ => { _log.Clear(); Mode = CombatMode.Idle; _aimed = null; };
     }
 

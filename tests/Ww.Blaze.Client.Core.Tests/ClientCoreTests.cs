@@ -202,6 +202,19 @@ public sealed class ClientCoreTests
     }
 
     [Test]
+    public async Task A_new_fights_opening_events_reach_the_log_after_the_reset_and_do_not_change_the_state()
+    {
+        var player = new EventPlayer();
+        var seen = new List<string>();
+        player.Reset += _ => seen.Add("reset");
+        player.History += (e, _) => seen.Add("history " + e.GetType().Name);
+        player.Played += (e, _) => seen.Add("played " + e.GetType().Name);
+        player.Enqueue(new CombatSnapshot(1, 0, new MapDto(2, ["..", ".#"], 3, []), "west", 1, [], [], null, null, null, null, null, [], null, [new TurnStartedEvent(0, 1, 1)]));
+        player.Pump();
+        await Assert.That(seen).IsEquivalentTo(["reset", "history TurnStartedEvent"]);
+    }
+
+    [Test]
     public async Task The_token_file_round_trips_and_a_missing_file_is_no_token()
     {
         string dir = Path.Combine(Path.GetTempPath(), "blaze-token-" + Guid.NewGuid().ToString("N"));

@@ -246,7 +246,7 @@ public sealed class PlayerSession
         DropEverything();
         _fight = fight;
         _generation++;
-        SendSnapshot(s.Seq);
+        SendSnapshot(s.Seq, opening: true);
         ArmTimeout();
     }
 
@@ -722,7 +722,7 @@ public sealed class PlayerSession
         {
             _fight = d.Fight;
             _generation++;
-            SendSnapshot(0);
+            SendSnapshot(0, opening: true);
             ArmTimeout();
         }
         else Send(Wire.Dungeon(d, Next(), 0));
@@ -791,10 +791,12 @@ public sealed class PlayerSession
     }
 
     /// <summary>The snapshot is the whole state, so the events that made it need not be sent: only those after it.</summary>
-    private void SendSnapshot(long replyTo)
+    /// <param name="opening">A new fight: the events that ran before the first snapshot (the monsters who act before the first hero) go along for the client's log only; the snapshot already includes their effects.</param>
+    private void SendSnapshot(long replyTo, bool opening = false)
     {
         var snap = Wire.Snapshot(_fight!, Next(), replyTo);
         _sentEvents = _fight!.Events.Count;
+        if (opening && _sentEvents > 0) snap = snap with { Opening = _fight.Events.Select(e => (ServerMessage)Wire.Event(e, 0)).ToArray() };
         Send(snap);
     }
 

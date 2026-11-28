@@ -24,6 +24,9 @@ public sealed class EventPlayer
     /// <summary>Called when a snapshot replaced the state (a new fight, a reconnect).</summary>
     public event Action<CombatState>? Reset;
 
+    /// <summary>Called after <see cref="Reset"/> for each event that happened before a new fight's first snapshot (the monsters' opening turns). The state already includes them: only a log should read them.</summary>
+    public event Action<EventMessage, CombatState>? History;
+
     public int Waiting { get { lock (_gate) return _queue.Count; } }
 
     public void Enqueue(ServerMessage m)
@@ -48,6 +51,8 @@ public sealed class EventPlayer
             case CombatSnapshot s:
                 State = CombatState.From(s);
                 Reset?.Invoke(State);
+                if (s.Opening is { } opening)
+                    foreach (var o in opening.OfType<EventMessage>()) History?.Invoke(o, State);
                 break;
             case EventMessage e when State is { } st:
                 Playing?.Invoke(e, st);

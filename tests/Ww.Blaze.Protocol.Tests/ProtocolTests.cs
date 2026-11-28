@@ -35,7 +35,7 @@ public class ProtocolTests
             [new PowerOptionDto(null, A, true, [new AffectedDto(4, true, 0.55, 5, 9, 3, ["Slowed"])]), new PowerOptionDto(3, null, false, [])]),
         new LegalActionsReply(6, 7, 0, 4, true, [new PowerStateDto("x", null, "X", "Melee", "AtWill", false, false, "PowerUsed")], true, null, false),
         new AuraZonesReply(7, 8, [new AuraZoneDto(0, "Rally", "Ally", 2, [A, B], [1])]),
-        new CombatSnapshot(8, 0, new MapDto(2, ["..", ".#"], 3, [new DoorDto("west", 6, 4)]), "west", 2, [Unit], [0], 0, new TurnDto(0, 3, false, true, true, false), Prompt, 3, null, []),
+        new CombatSnapshot(8, 0, new MapDto(2, ["..", ".#"], 3, [new DoorDto("west", 6, 4)]), "west", 2, [Unit], [0], 0, new TurnDto(0, 3, false, true, true, false), Prompt, 3, null, [], null, [new TurnStartedEvent(1, 1, 1)]),
         new WorldSnapshot(32, 20, 9, 10, false, 120, 0, [new WorldDungeonDto("mossgrave", "Mossgrave Barrows", "A flooded barrow.", 6, 10, "current", 4)], [new HeroWoundsDto(0, "duelist", "Duelist", 1, 48)], 10, 6, 20, 54, 18, true),
         new RespecPreviewReply(40, 36, new RespecPreviewDto(0, "Duelist", "duelist", 10, 36, 7, 12, 13, 11, 11, 12, 13, ["Heavy pair · Fortitude", "Heavy pair · Reflex", "Off pair · Will"], true, null, 2, 3, true, 0, 900, true,
             [new RespecChangeDto("Armor Class", 24, 24)], [new GearProblemDto("armor body", "AttributeTooLow", "Might 11, needs 12.")], [new GearProblemDto("armor body", "AttributeTooLow", "Might 11, needs 12.")])),

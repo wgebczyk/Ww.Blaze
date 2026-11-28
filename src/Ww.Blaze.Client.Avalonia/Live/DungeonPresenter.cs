@@ -291,7 +291,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
 
         var here = s.Map.Rooms.FirstOrDefault(r => r.HasParty) ?? s.Map.Rooms.FirstOrDefault(r => r.Id == s.Here);
         var hereKind = here?.Kind ?? "start";
-        string title = UiStrings.Get($"room.{hereKind}.name");
+        string title = UiStrings.Get($"room.{(hereKind == "corridor" ? "hall" : hereKind)}.name");
         string text = hereKind == "start" ? "The stairs up. Leave from here or from any room, and keep half the loot." : here?.Cleared == true ? "This room is cleared." : "The party stands here.";
 
         var surges = new SurgePoolModel(s.Pool, s.PoolMax, s.FreeSurges > 0 ? $"{s.FreeSurges} free surge from the last fight, used first." : "About 2 surges per fight.");
