@@ -84,9 +84,9 @@ public sealed class TownPresenter : ITownActions
 
     // ------------------------------------------------------------------------------------------------ clicks
 
-    public void TempleClicked() => Do(q => new OpenTownScreenCmd(q, InTemple ? "town" : "temple"));
-    public void ForgeTileClicked() => Do(q => new OpenTownScreenCmd(q, Snapshot is { Screen: "forge" } ? "town" : "forge"));
-    public void StashTileClicked() => Do(q => new OpenTownScreenCmd(q, Snapshot is { Screen: "stash" } ? "town" : "stash"));
+    public void TempleClicked() { _quest = -1; Do(q => new OpenTownScreenCmd(q, InTemple ? "town" : "temple")); }
+    public void ForgeTileClicked() { _quest = -1; Do(q => new OpenTownScreenCmd(q, Snapshot is { Screen: "forge" } ? "town" : "forge")); }
+    public void StashTileClicked() { _quest = -1; Do(q => new OpenTownScreenCmd(q, Snapshot is { Screen: "stash" } ? "town" : "stash")); }
 
     /// <summary>The hero sheet's Open forge: the forge, unless it is already open.</summary>
     public void OpenForgeFromSheet()
@@ -95,7 +95,7 @@ public sealed class TownPresenter : ITownActions
         Do(q => new OpenTownScreenCmd(q, "forge"));
     }
 
-    public void PartyHallClicked() => Do(q => new OpenTownScreenCmd(q, InPartyHall ? "town" : "partyHall"));
+    public void PartyHallClicked() { _quest = -1; Do(q => new OpenTownScreenCmd(q, InPartyHall ? "town" : "partyHall")); }
     public void LeaveTownClicked() => Do(q => new LeaveTownCmd(q));
 
     // ------------------------------------------------------------------------------------------------ prologue quests (dungeon-runs.md 10)

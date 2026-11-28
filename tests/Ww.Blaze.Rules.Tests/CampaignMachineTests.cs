@@ -267,8 +267,16 @@ public class CampaignMachineTests
         await Assert.That(broke.State.Loot).IsEqualTo(0);
 
         var back = CampaignMachine.LeaveTown(town.State);
-        await Assert.That(back.State.VisitFeePaid).IsFalse();
+        await Assert.That(back.State.VisitFeePaid).IsTrue();   // paid once between two dungeon runs
         await Assert.That(back.State.Loot).IsEqualTo(70);   // no second charge, no refund
+
+        var again = CampaignMachine.EnterTown(back.State, 30);   // back before the next run: free
+        await Assert.That(again.Ok).IsTrue();
+        await Assert.That(again.State.Loot).IsEqualTo(70);
+
+        var next = CampaignMachine.EnterLevel(back.State, 10);   // a dungeon run makes the next visit cost again
+        await Assert.That(next.Ok).IsTrue();
+        await Assert.That(next.State.VisitFeePaid).IsFalse();
         await Assert.That(CampaignMachine.EnterTown(s, -1).Refusal).IsEqualTo(CampaignRefusal.BadOutcome);
     }
 

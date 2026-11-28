@@ -206,6 +206,9 @@ public class LiveWorldTests
         await g.SettleAsync();
         await Assert.That(g.View.Town.BuildTopBar().Breadcrumb).IsEqualTo("World map / Town / Stash");
         await Assert.That(g.View.TownView.Forge).IsNotNull();
+        var tiles = g.View.TownView.Forge!.Nav.Tiles;
+        await Assert.That(tiles.Where(t => t.State == FrameState.Current).Count()).IsEqualTo(1);
+        await Assert.That(tiles[3].State).IsEqualTo(FrameState.Current);
         g.View.Town.StashTileClicked();
         await g.SettleAsync();
         await Assert.That(g.View.TownView.Hub).IsNotNull();
@@ -307,6 +310,16 @@ public class LiveWorldTests
         await Assert.That(hub.Nav.Leave.IsEnabled).IsFalse();
         await Assert.That(hub.Begin).IsNull();
         await Save(g.Window, "live-town-prologue.png");
+
+        // a selected quest is forgotten on opening another place: only the Stash tile is lit
+        g.View.Town.QuestClicked(1);
+        await g.SettleAsync();
+        g.View.Town.StashTileClicked();
+        await g.SettleAsync();
+        await Assert.That(g.View.Town.QuestSelected(1)).IsFalse();
+        await Assert.That(g.View.TownView.Forge!.Nav.Tiles.Where(t => t.State == FrameState.Current).Count()).IsEqualTo(1);
+        g.View.Town.StashTileClicked();
+        await g.SettleAsync();
 
         // from the stash (open) the forge is not: the stash shows no forge, and a locked tile still brings the briefing
         g.View.Town.StashTileClicked();

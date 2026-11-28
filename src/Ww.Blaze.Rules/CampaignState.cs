@@ -111,7 +111,7 @@ public static class CampaignMachine
         IsLegal(s.Mode, to) ? new(next with { Mode = to }, CampaignRefusal.None, checkpoint) : Refuse(s, CampaignRefusal.WrongMode);
 
     /// <summary>The world map to the main menu (also from the town).</summary>
-    public static CampaignStep OpenMenu(CampaignState s) => Go(s, GameMode.Menu, s with { VisitFeePaid = false });
+    public static CampaignStep OpenMenu(CampaignState s) => Go(s, GameMode.Menu, s);
 
     /// <summary>The main menu back to the world map (Continue or New game).</summary>
     public static CampaignStep CloseMenu(CampaignState s) => Go(s, GameMode.World, s);
@@ -121,7 +121,7 @@ public static class CampaignMachine
     {
         if (s.Mode != GameMode.World) return Refuse(s, CampaignRefusal.WrongMode);
         if (!s.CanEnter(level)) return Refuse(s, CampaignRefusal.LevelNotAvailable);
-        return Go(s, GameMode.Dungeon, s with { Level = level, FreeUndo = null });   // entering a level ends the free undo
+        return Go(s, GameMode.Dungeon, s with { Level = level, FreeUndo = null, VisitFeePaid = false });   // entering a level ends the free undo; the next town visit pays its fee again
     }
 
     /// <summary>Town to a prologue quest (levels 2 to 4, in any order): the quest is the place it unlocks. Only a place still locked, only while the prologue goes on. The quest is played at the level the party has reached, so its size and strength follow the heroes, not the place.</summary>
@@ -189,13 +189,13 @@ public static class CampaignMachine
     {
         if (s.Mode != GameMode.World) return Refuse(s, CampaignRefusal.WrongMode);   // the town is also reached from the prologue's screens, but through their own moves
         if (fee < 0) return Refuse(s, CampaignRefusal.BadOutcome);
-        double paid = Math.Min(fee, s.Loot);
+        double paid = s.VisitFeePaid ? 0 : Math.Min(fee, s.Loot);   // one fee between two dungeon runs: coming back to the town before the next run is free
         return Go(s, GameMode.Town, s with { Loot = s.Loot - paid, VisitFeePaid = true }, checkpoint: true);
     }
 
-    /// <summary>Town to the world map.</summary>
+    /// <summary>Town to the world map. The fee stays paid until the next dungeon level starts.</summary>
     public static CampaignStep LeaveTown(CampaignState s) =>
-        s.Mode == GameMode.Town && s.QuestsOpen ? Refuse(s, CampaignRefusal.QuestsOpen) : Go(s, GameMode.World, s with { VisitFeePaid = false }, checkpoint: true);
+        s.Mode == GameMode.Town && s.QuestsOpen ? Refuse(s, CampaignRefusal.QuestsOpen) : Go(s, GameMode.World, s, checkpoint: true);
 
     /// <summary>The price of curing one Wound: the factor times the level-typical creature cost (boss-and-town.md 3, factor 0.5), rounded to whole loot.</summary>
     public static double CureFee(int level, double factor = 0.5) => Math.Max(1, Math.Round(factor * Baseline.Cost(Math.Max(1, level)), MidpointRounding.AwayFromZero));   // whole loot, so rows and totals add up on screen

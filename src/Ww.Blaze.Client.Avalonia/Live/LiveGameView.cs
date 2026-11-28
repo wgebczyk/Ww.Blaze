@@ -109,6 +109,10 @@ public sealed class LiveGameView : ContentControl
     /// <summary>Connects and shows the main menu: normal play (the sandbox start below is for development).</summary>
     public async Task StartMenuAsync()
     {
+        // the menu goes up before connecting: the server's saved screen arrives first and would flash by until Continue is on screen
+        _menuView.Current = true;
+        _createView.Current = false;
+        Content = _menuView;
         await _combat.StartAsync(5, "default", sandbox: false);        // connects, loads the catalog; a world on the server is picked up but not shown yet
         await _client.FlushAsync();
         await ShowMenuAsync();

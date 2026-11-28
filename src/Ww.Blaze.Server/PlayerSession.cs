@@ -408,7 +408,7 @@ public sealed class PlayerSession
             {
                 double fee = c.WoundsCount ? R.CampaignMachine.VisitFee(Math.Min(c.NextLevel, R.CampaignState.LastLevel)) : 0;   // no fee before the temple is open (the prologue)
                 step = R.CampaignMachine.EnterTown(c, fee);
-                if (step.Ok) _feePaid = c.Loot - step.State.Loot;
+                if (step.Ok && c.Loot > step.State.Loot) _feePaid = c.Loot - step.State.Loot;   // a free re-entry keeps the amount paid on the first arrival
                 break;
             }
             case LeaveTownCmd:

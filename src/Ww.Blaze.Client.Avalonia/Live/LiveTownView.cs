@@ -43,7 +43,7 @@ public sealed class LiveTownView : ContentControl
         {
             _forge.EnsureLoaded();
             if (_forge.BuildModel() is { } model) { Forge = new BzForge(model, _forge, _presenter.Snapshot!.Screen == "stash" ? 3 : 1); Content = Forge; }
-            else Content = new global::Avalonia.Controls.Border();   // the list is on its way
+            else if (Content is null) Content = new global::Avalonia.Controls.Border();   // the list is on its way: the screen before stays up until it arrives, one swap and no blank frame
         }
         else if (_presenter.InTemple) { Temple = new BzTemple(_presenter.BuildTemple(), _presenter); Content = Temple; }
         else { Hub = new BzTown(_presenter.BuildHub(), _presenter); Content = Hub; }
