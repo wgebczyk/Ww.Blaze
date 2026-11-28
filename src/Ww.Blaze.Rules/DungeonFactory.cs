@@ -111,21 +111,37 @@ public static class DungeonFactory
         return m with { HitPoints = Math.Max(1, (int)Math.Round(m.HitPoints * f)), Cost = Math.Max(1, (int)Math.Round(m.Cost * f)), Attacks = attacks };
     }
 
+    /// <summary>The creature's name (M5.7): the dungeon's name for the role from names.md plus " L{level}" (clients strip the level); the generic role word where the level has no dungeon name.</summary>
+    private static string MonsterName(int level, int template, string generic)
+    {
+        try { if (ContentNames.Monsters.TryGetValue(ContentIds.MonsterId(level, template), out var n)) return $"{n} L{level}"; }
+        catch (ArgumentOutOfRangeException) { }
+        return $"{generic} L{level}";
+    }
+
+    /// <summary>The boss of the dungeon level (names.md); the last level of a dungeon has the final boss. Generic outside levels 1 to 30.</summary>
+    private static string BossName(DungeonConfig cfg, int bossLevel)
+    {
+        try { if (ContentNames.Bosses.TryGetValue(ContentIds.BossId(cfg.Level, ContentIds.HasFinalBoss(cfg.Level)), out var b)) return $"{b.Name} L{bossLevel}"; }
+        catch (ArgumentOutOfRangeException) { }
+        return $"Boss L{bossLevel}";
+    }
+
     public static CreatureDefinition Monster(RulesConfig rules, int level, int template) => template switch
     {
-        4 => GenericCreature.AtLevel(level, rules).Named($"Fort-spitter L{level}").Basic()
+        4 => GenericCreature.AtLevel(level, rules).Named(MonsterName(level, 4, "Fort-spitter")).Basic()
                 .Attack(AttackKind.Close, a => a.Blast(3).Versus(Defense.Fortitude).WithOngoing()).Build(),
-        5 => GenericCreature.AtLevel(level, rules).Named($"Will-caster L{level}").Basic(AttackKind.Ranged)
+        5 => GenericCreature.AtLevel(level, rules).Named(MonsterName(level, 5, "Will-caster")).Basic(AttackKind.Ranged)
                 .Attack(AttackKind.Area, a => a.Area(radius: 1, within: 10).Versus(Defense.Will)).Build(),
-        6 => GenericCreature.AtLevel(level, rules).Named($"Fort-caster L{level}").Basic(AttackKind.Ranged)
+        6 => GenericCreature.AtLevel(level, rules).Named(MonsterName(level, 6, "Fort-caster")).Basic(AttackKind.Ranged)
                 .Attack(AttackKind.Area, a => a.Area(radius: 1, within: 10).Versus(Defense.Fortitude)).Build(),
-        7 => GenericCreature.AtLevel(level, rules).Named($"Reflex-caster L{level}").Basic(AttackKind.Ranged)
+        7 => GenericCreature.AtLevel(level, rules).Named(MonsterName(level, 7, "Reflex-caster")).Basic(AttackKind.Ranged)
                 .Attack(AttackKind.Area, a => a.Area(radius: 1, within: 10).Versus(Defense.Reflex)).Build(),
-        0 => GenericCreature.AtLevel(level, rules).Named($"Brute L{level}").Basic().Build(),
-        1 => GenericCreature.AtLevel(level, rules).Named($"Archer L{level}").Basic(AttackKind.Ranged).Build(),
-        2 => GenericCreature.AtLevel(level, rules).Named($"Spitter L{level}").Basic()
+        0 => GenericCreature.AtLevel(level, rules).Named(MonsterName(level, 0, "Brute")).Basic().Build(),
+        1 => GenericCreature.AtLevel(level, rules).Named(MonsterName(level, 1, "Archer")).Basic(AttackKind.Ranged).Build(),
+        2 => GenericCreature.AtLevel(level, rules).Named(MonsterName(level, 2, "Spitter")).Basic()
                 .Attack(AttackKind.Close, a => a.Blast(3).WithOngoing()).Build(),
-        _ => GenericCreature.AtLevel(level, rules).Named($"Caster L{level}").Basic(AttackKind.Ranged)
+        _ => GenericCreature.AtLevel(level, rules).Named(MonsterName(level, 3, "Caster")).Basic(AttackKind.Ranged)
                 .Attack(AttackKind.Area, a => a.Area(radius: 1, within: 10)).Build()
     };
 
@@ -150,7 +166,7 @@ public static class DungeonFactory
     private static Room Boss(DungeonConfig cfg, int partySize)
     {
         int bossLevel = Math.Clamp(cfg.Level + (cfg.BossLevelOffset >= 0 ? cfg.BossLevelOffset : Baseline.BossLevelOffset(cfg.Level)), Baseline.MinLevel, Baseline.MaxCreatureLevel);
-        var boss = GenericCreature.AtLevel(bossLevel, cfg.Rules).Named($"Boss L{bossLevel}").Basic()
+        var boss = GenericCreature.AtLevel(bossLevel, cfg.Rules).Named(BossName(cfg, bossLevel)).Basic()
             .Attack(AttackKind.Close, a => { if (cfg.BossBurstAtWill) a.Burst(2).AtWill().WithOngoing(); else a.Burst(2).WithOngoing(); }).Build();
         boss = boss with { HitPoints = Math.Max(1, (int)Math.Round(boss.HitPoints * cfg.BossHpFactor * cfg.BossRoomHpFactor * (cfg.BossLevelOffset < 0 ? Baseline.BossHpStep(cfg.Level) : 1.0))), Cost = boss.Cost + 3, Actions = cfg.BossActions, SaveAtStart = cfg.BossSaveAtStart, ImmuneDominated = cfg.BossImmuneDominated };
 

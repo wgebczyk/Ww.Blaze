@@ -93,7 +93,9 @@ public sealed class CreateHeroPresenter : INewHeroActions
         var race = _options?.Races.FirstOrDefault(r => r.Id == id);
         if (race is null) return;
         var rp = _state.RacePoint == race.First || _state.RacePoint == race.Second ? _state.RacePoint : race.First;
-        Update(_state with { Race = id, RacePoint = rp });
+        // an empty or suggested name is replaced by a suggestion of the race (names.md 4); a typed name stays
+        string name = _state.Name.Trim().Length == 0 || HeroNamePool.IsSuggestion(_state.Name) ? HeroNamePool.Suggest(id, null) : _state.Name;
+        Update(_state with { Race = id, RacePoint = rp, Name = name });
     }
 
     public void AuraPicked(string side) => Update(_state with { Aura = side });

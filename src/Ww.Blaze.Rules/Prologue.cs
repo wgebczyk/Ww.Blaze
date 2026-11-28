@@ -46,7 +46,7 @@ public static class Prologue
 
     /// <summary>
     /// The heroes who join after levels 1, 2 and 3, in a fixed order (decision D9). The class fills what the party lacks (decision D18): the armor family with the fewest heroes, in the order heavy, cloth, light,
-    /// and inside the family the first class the party does not have yet. The races and names are fixed placeholders until the names pass (M5.7).
+    /// and inside the family the first class the party does not have yet. The races are fixed; the names come from the pool in names.md 4 (M5.7).
     /// </summary>
     public static (string Class, string Race, string Name) Joiner(IReadOnlyList<string> partyClasses, int joinIndex)
     {
@@ -60,7 +60,7 @@ public static class Prologue
         var family = families.OrderBy(f => Count(f.Classes)).First();
         string cls = family.Classes.FirstOrDefault(c => !partyClasses.Any(p => p.Split(':')[0] == c)) ?? family.Classes[0];
         string[] races = ["dwarf", "elf", "human"];
-        string[] names = ["Brann", "Kess", "Orm"];
+        string[] names = ["Brunna", "Aelindra", "Corwin"];   // one per race from the pool in names.md 4
         return (cls, races[joinIndex % races.Length], names[joinIndex % names.Length]);
     }
 }

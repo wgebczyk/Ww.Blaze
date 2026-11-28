@@ -274,8 +274,8 @@ public class ProtocolTests
         var boss = R.DungeonFactory.BossRoom(cfg, 2).Enemies;
         var fight = R.Encounter.Create(3, new R.FightSetup(heroes, boss.Concat([R.DungeonFactory.Monster(rules, 10, 0)]).ToArray(), rules));
         var units = Wire.Snapshot(fight, 1).Units;
-        await Assert.That(units.Single(u => u.Name.StartsWith("Boss")).Actions).IsEqualTo(2);
-        foreach (var u in units.Where(u => !u.Name.StartsWith("Boss"))) await Assert.That(u.Actions).IsEqualTo(1);
+        await Assert.That(units.Single(u => u.Name.StartsWith("Hadrec")).Actions).IsEqualTo(2);
+        foreach (var u in units.Where(u => !u.Name.StartsWith("Hadrec"))) await Assert.That(u.Actions).IsEqualTo(1);
         await Assert.That(ProtocolJson.ReadServer(ProtocolJson.Write(Wire.Snapshot(fight, 1))) is CombatSnapshot s ? s.Units.Max(u => u.Actions) : 0).IsEqualTo(2);
     }
 }

@@ -363,7 +363,7 @@ detail panel with the one primary (Forge), price = weight × essence of a fair f
 | M5.4 | Prologue and a hero joins | built 2026-11-27 (canvas 1795781729-923f; user play pending, see P53 and D18) |
 | M5.5 | Epilogue (placeholder) | built 2026-11-27 (canvas 1795781729-923f; user play pending, see P54 and D14) |
 | M5.6 | Convert grid, turn bar, map, cards to Illuminated | first pass 2026-11-27 from the Parchment kit canvas (see P55); user play pending |
-| M5.7 | Content pass: names and art | todo |
+| M5.7 | Content pass: names and art | names done 2026-11-28 (P57); art, tokens and the asset manifest (R3 to R9) still todo, no art exists yet |
 | M5.8 | Options, journal, full log view | todo |
 | M5.9 | Packaging and deployment | todo |
 
