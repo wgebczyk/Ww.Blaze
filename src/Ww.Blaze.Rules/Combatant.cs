@@ -268,7 +268,17 @@ public sealed class Combatant
     {
         int aura = c.Attacker.AttackBonus(c), buff = c.Attacker.BuffValue(AllyEffectKind.AttackBonus);
         int fromOthers = c.Attacker.Config.AttackCap is { } cap ? Math.Min(aura, 0) + Math.Min(cap, Math.Max(aura, 0) + buff) : aura + buff;
-        return c.Attack.AttackHit.AttackModifier + fromOthers + Passives.Attack(c) - (c.Attacker.HasStatus(Status.Blinded) ? Statuses.BlindedPenalty : 0) - c.Attacker.MarkPenaltyAgainst(c.Target) - (engage ? c.Attacker.EngagedPenalty(c.Attack) : 0);
+        return c.Attack.AttackHit.AttackModifier + fromOthers + Passives.Attack(c) - (c.Attacker.HasStatus(Status.Blinded) ? Statuses.BlindedPenalty : 0) - c.Attacker.MarkPenaltyAgainst(c.Target) - (engage ? c.Attacker.EngagedPenalty(c.Attack) : 0) + c.Attacker.FlankBonus(c.Target, c.Attack);
+    }
+
+    /// <summary>Flanking: the bonus of a Melee attack made next to <paramref name="target"/> while an ally of this creature stands on the exact opposite side of it.</summary>
+    public int FlankBonus(Combatant target, AttackDefinition a)
+    {
+        if (Config.FlankBonus == 0 || a.Kind != AttackKind.Melee || Pos.DistanceTo(target.Pos) != 1) return 0;
+        var opposite = new Pos(2 * target.Pos.X - Pos.X, 2 * target.Pos.Y - Pos.Y);
+        foreach (var f in Field)
+            if (f != this && f.Alive && f.IsHero == IsHero && !f.LosesTurn && f.Pos == opposite) return Config.FlankBonus;
+        return 0;
     }
 
     /// <summary>Engagement experiment: does this creature hold its adjacent enemies in place? (all | melee basic attack | listed classes)</summary>

@@ -679,6 +679,11 @@ public sealed partial class Encounter
                 int hitDamage = r.Value + extra;
                 var parts = _recording ? new List<Part> { new("hit", r.Value) } : null;
                 if (extra != 0) parts?.Add(new Part("package", extra));
+                if (roll == 20 && self.Config.CritMultiplier > 1)   // a natural 20: the hit's damage is multiplied (rolled before Weakened and resist)
+                {
+                    parts?.Add(new Part("critical", hitDamage * (self.Config.CritMultiplier - 1)));
+                    hitDamage *= self.Config.CritMultiplier;
+                }
                 if (self.HasStatus(Status.Weakened)) { parts?.Add(new Part(nameof(Status.Weakened), hitDamage / 2 - hitDamage)); hitDamage /= 2; }
                 int dmg = Math.Max(0, hitDamage - target.DamageReduction);
                 int hpBefore = target.Hp;

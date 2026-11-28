@@ -18,6 +18,8 @@ simulator, not a settled rule. Levels run **1–30**.
 |---|---|
 | Defenses | Armor Class (AC), Fortitude (Fort), Reflex (Ref), Will |
 | Attack bonus | added to a d20 roll; a hit needs d20 + bonus ≥ target defense (natural 20 hits, natural 1 misses) |
+| Critical hit | a natural 20 (always a hit) doubles the damage of the hit, before Weakened and resist; ongoing damage and statuses are not changed (decided 2026-11-28, `--crit`, not measured yet; earlier: the natural 20 only hit) |
+| Flanking | a Melee attack made next to its target while an ally of the attacker stands on the exact opposite square of the target gets +2 to the attack roll (decided 2026-11-28, `--flank`, not measured yet; shown as "flanking" in the roll's parts) |
 | Bonuses from others | an attack or defense bonus given by another creature (an aura such as Rally, an ally power such as Battle Cry): ally powers of the same kind do not stack, the highest applies; an aura adds to a power's bonus; a hero's own passives add to both. No cap (decided 2026-11-18: a cap of +2 to +4 changed no result, class-balance-review.md 8.4) |
 | Basic attack | at-will melee attack against AC; every creature and hero has one |
 | Usage | *at-will* or *encounter* (once per fight) |

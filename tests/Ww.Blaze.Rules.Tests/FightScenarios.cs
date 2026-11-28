@@ -22,7 +22,7 @@ public static class FightScenarios
     {
         var pick = new Rng(unchecked(n * 7919L + 17));
         int level = Levels[pick.Next(Levels.Length)];
-        var rules = new RulesConfig { Engage = "none", EnemiesScreen = false, EngagePenalty = 0, DiagonalExtra = 0, SpeedShift = 0, RangeScale = 1 };   // the golden file was recorded before engagement (rules.md 2.0); the engine's other rules are what it proves
+        var rules = new RulesConfig { Engage = "none", EnemiesScreen = false, EngagePenalty = 0, DiagonalExtra = 0, SpeedShift = 0, RangeScale = 1, CritMultiplier = 1, FlankBonus = 0 };   // the golden file was recorded before engagement (rules.md 2.0); the engine's other rules are what it proves
         switch (n % 7)
         {
             case 1: rules.WindMode = "minor"; break;

@@ -209,6 +209,52 @@ public class PreviewTests
     }
 
     [Test]
+    public async Task A_natural_20_multiplies_the_damage_of_the_hit_and_nothing_else_does()
+    {
+        var hero = Def("hero", 15, 6, Atk("sword", AttackKind.Melee, 4, 9, basic: true));
+        foreach (int mult in new[] { 2, 1 })
+        {
+            int crits = 0, plain = 0;
+            for (int seed = 1; seed <= 300; seed++)
+            {
+                var rules = new RulesConfig { CritMultiplier = mult, DiagonalExtra = 0, SpeedShift = 0, RangeScale = 1 };
+                var e = Encounter.Create(seed, new FightSetup([hero], [Def("foe", 20, 6)], rules, Layout: new FightLayout(BattleMap.FromRows(Open8), [new Pos(3, 3)], [new Pos(4, 3)])));
+                e.RecordEvents = true;
+                var r = e.Apply(new UsePowerCommand("sword", 1));
+                await Assert.That(r.Refusal).IsEqualTo(Refusal.None);
+                var roll = r.Events.OfType<AttackRolled>().Single();
+                if (!roll.Hit) continue;
+                var parts = r.Events.OfType<DamageDealt>().First().Parts;
+                if (roll.D20 == 20) { crits++; await Assert.That(parts.Sum(p => p.Value)).IsEqualTo(9 * mult); }
+                else { plain++; await Assert.That(parts.Sum(p => p.Value)).IsEqualTo(9); }
+            }
+            await Assert.That(crits > 0).IsTrue();
+            await Assert.That(plain > 0).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task Flanking_adds_to_a_melee_attack_when_an_ally_stands_on_the_opposite_side()
+    {
+        var sword = Atk("sword", AttackKind.Melee, 4, 9, basic: true);
+        var hero = Def("hero", 15, 6, sword);
+        var ally = Def("ally", 15, 6, sword);
+        var foe = Def("foe", 20, 6);
+
+        double Chance(RulesConfig rules, Pos allyAt)
+        {
+            var e = Encounter.Create(1, new FightSetup([hero, ally], [foe], rules, Layout: new FightLayout(BattleMap.FromRows(Open8), [new Pos(3, 3), allyAt], [new Pos(4, 3)])));
+            while (e.CurrentActor!.Index != 0) e.Apply(new EndTurnCommand());
+            return e.PreviewPower("sword")!.Options.Single().Affected[0].HitChance;
+        }
+
+        var on = new RulesConfig { DiagonalExtra = 0, SpeedShift = 0, RangeScale = 1 };
+        await Assert.That(Chance(on, new Pos(5, 3))).IsEqualTo(0.35);                                      // +4 against AC 20 is 25 %: flanked +6 is 35 %
+        await Assert.That(Chance(on, new Pos(5, 4))).IsEqualTo(0.25);                                      // not on the opposite square
+        await Assert.That(Chance(new RulesConfig { DiagonalExtra = 0, SpeedShift = 0, RangeScale = 1, FlankBonus = 0 }, new Pos(5, 3))).IsEqualTo(0.25);   // the rule off
+    }
+
+    [Test]
     public async Task A_melee_attack_lists_only_what_is_within_reach()
     {
         var hero = Def("hero", 15, 6, Atk("sword", AttackKind.Melee, 4, 9, basic: true));

@@ -86,6 +86,12 @@ public sealed class RulesConfig
     /// <summary>Attack roll penalty for a Ranged or Area attack made next to an enemy that holds (<c>--engagepenalty</c>); 0 = none. With <c>Engage</c> none every adjacent enemy counts.</summary>
     public int EngagePenalty { get; set; } = 4;   // decided 2026-11-27 (roadmap step 9): -4; a -2 test showed no effect, -4 is not measured yet
 
+    // ---- critical hits and flanking (decided 2026-11-28); not measured yet
+    /// <summary>What a natural 20 does to the hit's damage (<c>--crit</c>): 2 = doubled (decided); 1 = nothing (the earlier rule). Ongoing damage and statuses are not changed.</summary>
+    public int CritMultiplier { get; set; } = 2;
+    /// <summary>Attack roll bonus of a Melee attack made next to its target while an ally of the attacker stands on the opposite side of the target (<c>--flank</c>); 0 = none.</summary>
+    public int FlankBonus { get; set; } = 2;
+
     // ---- scaled movement and range (roadmap step 10); the defaults are decided (2026-11-28) but not measured yet
     /// <summary>Added to every creature's speed (<c>--speedshift</c>, for example -1 for 5 squares); a creature keeps its speed adjustments and is never below 0.</summary>
     public int SpeedShift { get; set; } = -1;   // decided 2026-11-28: one square slower; not measured yet (roadmap step 10b)

@@ -48,6 +48,8 @@ const string Usage = """
       --diagonalevery <n> only every n-th diagonal step of a turn pays it (default 2; 1 = every diagonal)
       --rangescale <x>  multiplier on Ranged range and Area placing distance (default 1; roadmap step 10)
       --engagepenalty <n> (default 4) experiment: a Ranged or Area attack made next to an enemy that holds rolls n lower (with --engage none: any adjacent enemy)
+      --crit <n>        (default 2) damage multiplier of a natural 20 on the hit's damage; 1 = no effect (the earlier rule)
+      --flank <n>       (default 2) attack bonus of a Melee attack next to its target with an ally on the opposite side of it; 0 = none
       --engagestop      (the default) walking onto a square next to a holding enemy ends the move (rooms map)
       --onereaction     a creature has one reaction per round in all (decided 2026-11-20, the default); --perpowerreaction gives every reaction power its own limit (the earlier rule)
       --wind <m>        heroes may spend a pool surge during a fight (decided 2026-11-20: standard, the default): off (the earlier rule) | minor (a minor action) | standard (costs the turn); --windat <x> HP fraction (default 0.35), --windrevive also revives a downed adjacent ally
@@ -252,6 +254,8 @@ try
             case "--nostop": rules.EngageStop = false; break;
             case "--heroesfree": rules.EngageHeroes = false; break;
             case "--engagepenalty": rules.EngagePenalty = int.Parse(Next()); break;
+            case "--crit": rules.CritMultiplier = int.Parse(Next()); break;
+            case "--flank": rules.FlankBonus = int.Parse(Next()); break;
             case "--speedshift": rules.SpeedShift = int.Parse(Next()); break;
             case "--diagonalextra": rules.DiagonalExtra = int.Parse(Next()); break;
             case "--diagonalevery": rules.DiagonalEvery = int.Parse(Next()); break;
