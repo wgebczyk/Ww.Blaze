@@ -58,6 +58,9 @@ public sealed class CombatGridState
         StepNumbers = new int[columns, rows];
     }
 
+    /// <summary>Identifies the room for the look of its floor: the same seed always draws the same tiles.</summary>
+    public int Seed { get; set; }
+
     public int Columns { get; }
     public int Rows { get; }
     public Terrain[,] Terrain { get; }

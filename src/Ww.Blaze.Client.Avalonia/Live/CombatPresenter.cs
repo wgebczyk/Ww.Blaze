@@ -743,12 +743,23 @@ public sealed class CombatPresenter : ICombatActions
         return new PowerCardModel(name, subtitle, Tint(st, hero), IconFor(p.Kind), chips, stats, effect, sockets, "", "", "", view, false, wait);
     }
 
+    /// <summary>A number that stays the same for the same room (its layout and its walls and rubble), on every run: it seeds the look of the floor tiles.</summary>
+    private static int RoomSeed(Ww.Blaze.Protocol.MapDto map)
+    {
+        unchecked
+        {
+            int h = 17 + map.LayoutId * 31;
+            foreach (var row in map.Rows) foreach (var ch in row) h = h * 31 + ch;
+            return h;
+        }
+    }
+
     public CombatGridState BuildGrid()
     {
         if (State is not { } st) return new CombatGridState(18, 18);
         var map = st.Map;
         int n = map.Size, d = n + 2;
-        var g = new CombatGridState(d, d);
+        var g = new CombatGridState(d, d) { Seed = RoomSeed(map) };
         for (int r = 0; r < d; r++)
             for (int c = 0; c < d; c++)
                 g.Terrain[c, r] = g.IsPlayable(c, r) ? map.Rows[r - 1][c - 1] switch { '#' => Terrain.Wall, 'r' => Terrain.Rubble, _ => Terrain.Floor } : Terrain.Wall;

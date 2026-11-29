@@ -102,7 +102,7 @@ public class BzCombatGrid : Control
     // -- colours of the board ----------------------------------------------------------------------------------------
 
     // Parchment kit: the room is vellum, walls are hatched in ink, overlays are pigments.
-    private static readonly Color FloorBg = Color.Parse("#ece0c0");
+    private static readonly Color FloorBg = Color.Parse("#f1e6cb");
     private static readonly Color FloorLine = Color.FromArgb(36, 43, 33, 24);
     private static readonly Color WallBg = Color.Parse("#cdbb93");
     private static readonly Color RubbleBg = Color.FromArgb(26, 90, 62, 30);
@@ -144,6 +144,7 @@ public class BzCombatGrid : Control
         if (State is not { } s) return;
         var T = TileSize;
         var k = T / 48.0;
+        if (!ReferenceEquals(_looksFor, s)) { _looks = TileLooks.Roll(s); _looksFor = s; }
         _exitTiles = ExitBlocks(s).Select(e => e.Tile).ToHashSet();
         using var ground = ctx.PushTransform(GroundM());
         ctx.DrawRectangle(new SolidColorBrush(FloorBg), null, new Rect(0, 0, s.Columns * T, s.Rows * T));
@@ -186,6 +187,8 @@ public class BzCombatGrid : Control
 
     // -- standing things: walls, pillars and tokens in one pass, north to south, so what is further south hides what is behind it -----
 
+    private TileLooks.Look[,]? _looks;
+    private CombatGridState? _looksFor;
     private HashSet<(int, int)> _exitTiles = [];
     /// <summary>A wall, or one of the decorative wall tiles outside an exit (so a wall and its continuation join without a seam).</summary>
     private bool Wall(CombatGridState s, int c, int r) => IsWall(s, c, r) || _exitTiles.Contains((c, r));
@@ -335,14 +338,11 @@ public class BzCombatGrid : Control
         if (t is Terrain.Wall or Terrain.Pillar) return;   // standing things: DrawStanding
         var box = ContentBox(c, r, T);
 
-        if (t == Terrain.Rubble)
-        {
-            ctx.DrawRectangle(new SolidColorBrush(RubbleBg), null, box);
-        }
+        if (t == Terrain.Rubble) ctx.DrawRectangle(new SolidColorBrush(RubbleBg), null, box);
+        if (t is Terrain.Floor or Terrain.Rubble && _looks is not null)
+            TileLooks.Draw(ctx, s, _looks[c, r], t == Terrain.Rubble, c, r, new Point(c * T, r * T), T, box);
 
         DrawOverlay(ctx, ov, box, k);
-
-        if (t == Terrain.Rubble) DrawStones(ctx, box, c, r, k);
 
         if (s.Labels[c, r] is { } label)
         {
