@@ -10,7 +10,7 @@ public enum TagKind { Plain, Encounter, Boss, AllyAura, EnemyAura }
 public sealed record CardTag(string Text, TagKind Kind = TagKind.Plain);
 
 /// <summary>An attack or power row on a creature card: icon path (24 px grid), name, tags and text.</summary>
-public sealed record CreatureAbility(string Name, IReadOnlyList<CardTag> Tags, string Text, string IconPath, bool Accent);
+public sealed record CreatureAbility(string Name, IReadOnlyList<CardTag> Tags, string Text, string IconPath, bool Accent, Controls.PowerIconEntry? Icon = null);
 
 public sealed record CreatureTrait(string Name, string Value);
 
@@ -56,7 +56,8 @@ public sealed record PowerCardModel(
     string Gained,
     CardView View = CardView.Expanded,
     bool Pinned = false,
-    double Wait = 0.6);
+    double Wait = 0.6,
+    Controls.PowerIconEntry? Icon = null);
 
 /// <summary>A pinned card folded to a strip in the tray beside the grid.</summary>
 public sealed record CardStripModel(string Name, string Level, int Hp, double HpFraction, string Edge, string Background);

@@ -161,6 +161,7 @@ public class LiveCombatTests
         await Assert.That(m.Grid.EntryDoors).IsNotEmpty();
         await Assert.That(m.Grid.EntryDoors.Count).IsEqualTo(4);
         await Assert.That(m.TurnBar.Powers).IsNotEmpty();
+        await Assert.That(m.TurnBar.Powers.All(p => p.Icon is not null)).IsTrue();   // every hero power has its icon of the design
         await Assert.That(s.P.Mode).IsEqualTo(CombatMode.Idle);
         await Save(s.Window, "live-start.png");
     }

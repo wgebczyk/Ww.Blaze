@@ -30,7 +30,7 @@ internal static class TileLooks
             for (var c = 0; c < s.Columns; c++)
             {
                 var t = s.Terrain[c, r];
-                if (t is not (Terrain.Floor or Terrain.Rubble)) continue;
+                if (t is not (Terrain.Floor or Terrain.Rubble or Terrain.Door)) continue;   // an exit is a floor tile like any other
                 var rng = Mix(s.Seed, c, r, 1);
                 var rubble = t == Terrain.Rubble;
                 var weights = rubble ? RubbleWeights : FloorWeights;
@@ -46,8 +46,15 @@ internal static class TileLooks
         return looks;
     }
 
+    /// <summary>The look of a floor tile outside the field (the corridor beyond an exit), from the same seed and its own coordinates.</summary>
+    public static Look RollOutside(CombatGridState s, int c, int r)
+    {
+        var rng = Mix(s.Seed, c, r, 1);
+        return new Look(Pick(rng, FloorWeights), rng.Next(4));
+    }
+
     private static bool Same(Look[,] looks, CombatGridState s, int c, int r, int mark) =>
-        c >= 0 && r >= 0 && s.Terrain[c, r] == Terrain.Floor && looks[c, r].Mark == mark;
+        c >= 0 && r >= 0 && s.Terrain[c, r] is Terrain.Floor or Terrain.Door && looks[c, r].Mark == mark;
 
     private static int Pick(Random rng, int[] weights)
     {

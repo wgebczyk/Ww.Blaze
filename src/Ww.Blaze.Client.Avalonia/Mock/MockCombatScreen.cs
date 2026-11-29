@@ -37,7 +37,7 @@ public static class MockCombatScreen
             TurnBarCase.Dazed => new("I", "#6fb0d6", ready, ready, na, ready, powers, true, 14),
             TurnBarCase.Down => new("I", "#6fb0d6", used, used, na, used, powers, true, 14, "Down", "Isolde is at 0 HP. She stays down for this fight and needs a surge afterwards."),
             _ => new("I", "#6fb0d6", ready, ready, na, ready, powers, true, 14),
-        }) with { Hero = new HeroBarModel("Isolde", "Wizard · level 10 · your turn", 41, 55, 0, 7) };
+        }) with { Hero = new HeroBarModel("Isolde", "Wizard · level 10", 41, 55, 0, 7) };
     }
 
     public static TargetsModel Targets { get; } = new("Targets in the area",

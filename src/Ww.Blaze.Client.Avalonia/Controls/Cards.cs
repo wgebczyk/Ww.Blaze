@@ -230,7 +230,8 @@ public sealed class BzCreatureCard : UserControl
     /// <summary>An attack or power: its icon in ink, the name in Alegreya SC, chips, and the text.</summary>
     private static Control AbilityRow(CreatureAbility a)
     {
-        var icon = CardUi.Icon(a.IconPath, 24, CardUi.Res(a.Accent ? "Umber" : "Ink"), 1.8);
+        // a hero's power shows its tile of the icon design (frame, glyph, badges); anything else the plain icon
+        Control icon = a.Icon is { } entry ? new BzPowerTile(entry, 40) : CardUi.Icon(a.IconPath, 24, CardUi.Res(a.Accent ? "Umber" : "Ink"), 1.8);
         icon.VerticalAlignment = VerticalAlignment.Top;
         var head = new WrapPanel { Orientation = Orientation.Horizontal, ItemSpacing = 8, LineSpacing = 2 };
         head.Children.Add(new TextBlock { Text = a.Name, FontSize = 16, LineHeight = 22, FontWeight = FontWeight.Bold, FontFamily = (FontFamily)Application.Current!.FindResource("BzTitleFont")!, VerticalAlignment = VerticalAlignment.Center });
@@ -303,10 +304,11 @@ public sealed class BzPowerCard : UserControl
         var titles = new StackPanel
         {
             VerticalAlignment = VerticalAlignment.Center,
-            Children = { CardUi.Text(m.Name, 21, 24, null, FontWeight.Bold, title: true), CardUi.Text(m.Subtitle, 14, 18, CardUi.Res("InkSoft"), style: FontStyle.Italic) },
+            Children = { CardUi.Text(m.Name, 21, 24, null, FontWeight.Bold, title: true, wrap: true), CardUi.Text(m.Subtitle, 14, 18, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true) },
         };
         var header = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 9 };
-        header.Children.Add(icon);
+        // a power of the icon design shows its tile (frame, glyph, badges) in place of the medal
+        header.Children.Add(m.Icon is { } entry ? new BzPowerTile(entry) { VerticalAlignment = VerticalAlignment.Center } : icon);
         header.Children.Add(CardUi.Place(titles, 1));
         header.Children.Add(CardUi.Place(CardUi.Pin(m.Pinned), 2));
 
@@ -360,7 +362,8 @@ public sealed class BzPowerCard : UserControl
         // the archetype band: 4 px of the class colour along the top edge inside the frame (Parchment kit "Cards")
         var band = new Border { Height = 4, Background = tint, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(5, 5, 5, 0), IsHitTestVisible = false };
         var framed = new BzFrame { Level = 2, State = m.Pinned ? FrameState.Current : FrameState.Normal, Padding = new Thickness(11, 13, 11, 9), Content = body };
-        Content = new Grid { Children = { framed, band } };
+        // a power with an icon of the Try 4 design carries its identity in the icon: no coloured band over the frame
+        Content = m.Icon is null ? new Grid { Children = { framed, band } } : framed;
     }
 
     public PowerCardModel Model { get; }

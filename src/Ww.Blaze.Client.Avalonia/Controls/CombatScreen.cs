@@ -343,15 +343,21 @@ public sealed class BzRoomShade : Control
     private static readonly Color Ink = Color.Parse("#24170c");
     private const double Strength = 0.55;
 
-    public Rect Hole { get; private set; }
+    public IReadOnlyList<Rect> Holes { get; private set; } = [];
     public double Sigma { get; private set; } = 14;
+    /// <summary>Corner radius of the shade's edge at the room's own edge (px); frames further out are rounder, the ones further in a little less round.</summary>
+    public double CornerRadius { get; set; } = 40;
+
+    private double _drawnRadius;
 
     public BzRoomShade() => IsHitTestVisible = false;
 
-    public void Set(Rect hole, double sigma)
+    /// <summary>The areas the shade keeps clear (the room and what sticks out of it at the exits), already widened by the clear gap.</summary>
+    public void Set(IReadOnlyList<Rect> holes, double sigma)
     {
-        if (hole == Hole && sigma == Sigma) return;
-        Hole = hole;
+        if (holes.SequenceEqual(Holes) && sigma == Sigma && CornerRadius == _drawnRadius) return;
+        _drawnRadius = CornerRadius;
+        Holes = holes;
         Sigma = sigma;
         InvalidateVisual();
     }
@@ -366,8 +372,9 @@ public sealed class BzRoomShade : Control
 
     public override void Render(DrawingContext ctx)
     {
-        if (Hole.Width <= 0 || Hole.Height <= 0 || Sigma <= 0) return;
+        if (Holes.Count == 0 || Sigma <= 0) return;
         var all = new Rect(Bounds.Size);
+        var outer = new RectangleGeometry(all);
         double prev = 0;
         for (var i = 0; i < Steps; i++)
         {
@@ -376,21 +383,23 @@ public sealed class BzRoomShade : Control
             double a = 1 - (1 - wanted) / (1 - prev);
             prev = wanted;
             if (a <= 0.001) continue;
-            var inner = Hole.Inflate(e);
-            if (inner.Width <= 0 || inner.Height <= 0) { ctx.DrawRectangle(new SolidColorBrush(Ink, a), null, all); continue; }
-            ctx.DrawGeometry(new SolidColorBrush(Ink, a), null, Frame(all, inner, Math.Max(0, e)));
+            Geometry? inside = null;
+            foreach (var hole in Holes)
+            {
+                var inner = hole.Inflate(e);
+                if (inner.Width <= 0 || inner.Height <= 0) continue;
+                var g = Rounded(inner, Math.Max(0, CornerRadius + e));   // rounder the further out, so the corners stay round across the fade
+                inside = inside is null ? g : new CombinedGeometry(GeometryCombineMode.Union, inside, g);
+            }
+            ctx.DrawGeometry(new SolidColorBrush(Ink, a), null, inside is null ? outer : new CombinedGeometry(GeometryCombineMode.Exclude, outer, inside));
         }
     }
 
-    /// <summary>The area of <paramref name="outer"/> outside <paramref name="inner"/> (whose corners are rounded by <paramref name="radius"/>).</summary>
-    private static StreamGeometry Frame(Rect outer, Rect inner, double r)
+    /// <summary>A rectangle with rounded corners.</summary>
+    private static StreamGeometry Rounded(Rect inner, double r)
     {
         var g = new StreamGeometry();
         using var gc = g.Open();
-        gc.SetFillRule(FillRule.EvenOdd);
-        gc.BeginFigure(outer.TopLeft, true);
-        gc.LineTo(outer.TopRight); gc.LineTo(outer.BottomRight); gc.LineTo(outer.BottomLeft);
-        gc.EndFigure(true);
         r = Math.Min(r, Math.Min(inner.Width, inner.Height) / 2);
         var sz = new Size(r, r);
         gc.BeginFigure(new Point(inner.Left + r, inner.Top), true);
@@ -677,12 +686,14 @@ public sealed class BzCombatScreen : UserControl
         Canvas.SetTop(grid, gy);
         _shade.Width = size.Width; _shade.Height = size.Height;
         // half a tile of plain floor-colour outside the wall, then the shade fades in (the board's blur is a quarter of a tile; a bit wider here)
-        // (the decorative wall tiles outside the exits count as part of the room)
-        double tile = grid.TileSize, e = BzRoomShade.FadeReach * tile * 0.4;
-        var x = grid.ExitReach;
-        double hl = gx - (x.Left * tile + e), ht = gy - (x.Top * tile + e);
-        double hr = gx + d.Width + x.Right * tile + e, hb = gy + d.Height + x.Bottom * tile + e;
-        _shade.Set(new Rect(hl, ht, hr - hl, hb - ht), tile * 0.4);
+        // the room and what sticks out of it at each exit, each kept clear for a fifth of a tile, then the shade fades in
+        double tile = grid.TileSize, gap = tile * (BzRoomShade.FadeReach * 0.4 - 0.2);
+        // one straight-edged rectangle: the room together with everything that sticks out of it at the exits
+        var reach = new Rect(gx, gy, d.Width, d.Height);
+        foreach (var x in grid.ExitBounds()) reach = reach.Union(new Rect(x.X + gx, x.Y + gy, x.Width, x.Height));
+        var holes = new List<Rect> { reach.Inflate(gap) };
+        _shade.CornerRadius = tile * 2;   // the corners of the one rectangle are rounded
+        _shade.Set(holes, tile * 0.4);
     }
 
     /// <summary>The free area the map shows in: between the party panel and the dock, below the strip and above the turn bar.</summary>

@@ -12,6 +12,8 @@ public static class Sandbox
         ["default"] = ["duelist:dwarf:ally", "assassin:elf:enemy", "sorcerer:elf:ally", "cleric:dwarf:ally"],
         ["duo"] = ["duelist:dwarf:ally", "cleric:elf:ally"],
         ["solo"] = ["duelist"],
+        // a fixed scene to check melee reach: the Assassin with two creatures side by side above him, one straight in front and one diagonal (see Create)
+        ["diagonal"] = ["assassin:elf:ally"],
     };
 
     public const int Foes = 3;
@@ -24,7 +26,13 @@ public static class Sandbox
         var rules = new RulesConfig();
         var heroes = DungeonFactory.Party(rules, level, classes, Distribution.Balanced).Select(b => b.Definition).ToArray();
         var foes = Enumerable.Range(0, Foes).Select(i => DungeonFactory.Monster(rules, level, i % 4)).ToArray();
-        var fight = Encounter.Create(roomSeed, new FightSetup(heroes, foes, rules, null, new SurgeBudget { Left = 3 }, null, entry));
+        FightLayout? layout = null;
+        if (preset == "diagonal")
+        {
+            foes = foes.Take(2).ToArray();
+            layout = new FightLayout(BattleMap.FromRows(Enumerable.Repeat("............", 12).ToArray()), [new Pos(5, 6)], [new Pos(5, 5), new Pos(6, 5)]);
+        }
+        var fight = Encounter.Create(roomSeed, new FightSetup(heroes, foes, rules, null, new SurgeBudget { Left = 3 }, layout, entry));
         fight.RecordEvents = true;
         fight.HeroReactions = HeroReactionMode.Ask;
         return (fight, null);

@@ -130,7 +130,7 @@ public sealed class BattleMap
     public bool HasLos(Pos a, Pos b, bool[]? screen)
     {
         if (!HasLos(a, b)) return false;
-        if (screen is null || a == b) return true;
+        if (screen is null || a == b || a.DistanceTo(b) == 1) return true;   // neighbours (diagonals too) have no square between them
         int steps = Math.Max(Math.Abs(a.X - b.X), Math.Abs(a.Y - b.Y)) * 4;
         for (int i = 1; i < steps; i++)
         {
@@ -147,6 +147,7 @@ public sealed class BattleMap
     {
         if (ia == ib) return true;
         var (a, b) = (At(ia), At(ib));
+        if (a.DistanceTo(b) == 1) return true;   // neighbours (diagonals too) have no square between them: the ray's corner point must not count the square beside the diagonal
         int steps = Math.Max(Math.Abs(a.X - b.X), Math.Abs(a.Y - b.Y)) * 4;
         for (int i = 1; i < steps; i++)
         {

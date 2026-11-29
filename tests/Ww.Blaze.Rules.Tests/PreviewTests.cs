@@ -426,9 +426,11 @@ public class PreviewTests
                         await Assert.That(tile).IsNotNull();
                             await Assert.That(tile!.CanStop).IsTrue();
                             int cost = Enumerable.Range(0, m.Path.Count).Sum(i => e.Map.StepCost(i == 0 ? hero.Pos : m.Path[i - 1], m.Path[i])!.Value);
-                        await Assert.That(tile.Cost).IsEqualTo(cost);                       // the cheapest way costs what the bot's way costs
+                        // a hero next to an enemy is held: his steps cost 1 whatever the square (flat), so the step costs below only apply when he starts free
+                        bool free = !e.Combatants.Any(f => f.Alive && f.IsHero != hero.IsHero && hero.Pos.DistanceTo(f.Pos) <= 1);
+                        if (free) await Assert.That(tile.Cost).IsEqualTo(cost);                       // the cheapest way costs what the bot's way costs
                             var viaPreview = preview.PathTo(end)!;
-                        await Assert.That(viaPreview.Count == 0 ? 0 : Enumerable.Range(0, viaPreview.Count).Sum(i => e.Map.StepCost(i == 0 ? hero.Pos : viaPreview[i - 1], viaPreview[i])!.Value)).IsEqualTo(cost);
+                        if (free) await Assert.That(viaPreview.Count == 0 ? 0 : Enumerable.Range(0, viaPreview.Count).Sum(i => e.Map.StepCost(i == 0 ? hero.Pos : viaPreview[i - 1], viaPreview[i])!.Value)).IsEqualTo(cost);
                             moves++;
                         break;
                     }
@@ -461,5 +463,43 @@ public class PreviewTests
             }
         }
         await Assert.That(moves > 100 && attacks > 100).IsTrue().Because($"{moves} moves, {attacks} attacks");
+    }
+
+    // ------------------------------------------------------------------ a scene to check diagonal melee
+
+    /// <summary>
+    /// The Assassin at (3,4) with two creatures side by side above him: one at (3,3) straight in front of him and one at (4,3) diagonally. The field is open and the foes stand still.
+    /// Diagonal melee has reach 1 like any other direction, and no extra cost: both targets are valid for the basic attack and both are in range where he stands.
+    /// </summary>
+    [Test]
+    public async Task The_assassin_can_hit_the_creature_in_front_and_the_one_diagonal_to_it()
+    {
+        var assassin = GenericHero.AtLevel(5, new RulesConfig()).As(HeroClasses.Assassin).Balanced().DefaultPowers().Build().Definition;
+        var basic = assassin.Attacks.First(a => a.IsBasic);
+        var e = Fight(Open8, assassin, new Pos(3, 4), (15, new Pos(3, 3)), (15, new Pos(4, 3)));
+        var p = e.PreviewPower(basic.Id)!;
+
+        await Assert.That(p.Usable).IsTrue();
+        await Assert.That(p.Options.Count).IsEqualTo(2);
+        await Assert.That(p.Options.All(o => o.Valid)).IsTrue();                       // in front and diagonal alike
+        await Assert.That(e.PreviewApproach(basic.Id, new Pos(3, 3))!.InRange).IsTrue();
+        await Assert.That(e.PreviewApproach(basic.Id, new Pos(4, 3))!.InRange).IsTrue();
+    }
+
+    /// <summary>
+    /// The scene of the report: the Assassin at (4,3) with a creature right beside him at (5,3) and one above that at (5,2), diagonal to him. The creature beside him must not screen the diagonal one:
+    /// the ray between neighbours has no square to pass through.
+    /// </summary>
+    [Test]
+    public async Task A_creature_beside_the_hero_does_not_screen_the_diagonal_one_above_it()
+    {
+        var assassin = GenericHero.AtLevel(5, new RulesConfig()).As(HeroClasses.Assassin).Balanced().DefaultPowers().Build().Definition;
+        var basic = assassin.Attacks.First(a => a.IsBasic);
+        var e = Fight(Open8, assassin, new Pos(4, 3), (15, new Pos(5, 3)), (15, new Pos(5, 2)));
+        var p = e.PreviewPower(basic.Id)!;
+
+        await Assert.That(p.Options.Count).IsEqualTo(2);
+        await Assert.That(p.Options.All(o => o.Valid)).IsTrue();
+        await Assert.That(e.PreviewApproach(basic.Id, new Pos(5, 2))!.InRange).IsTrue();
     }
 }

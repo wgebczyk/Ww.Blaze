@@ -8,7 +8,7 @@ public enum ActionKind { Move, Standard, Minor, Reaction }
 public enum PowerSlotState { Available, Selected, Used }
 
 /// <summary>A power slot 1-4 of the turn bar: the icon path (24 px grid), state and rune sockets (filled = socketed).</summary>
-public sealed record PowerSlotModel(int Number, string IconPath, PowerSlotState State, int Sockets, int SocketsFilled, string HoverId, bool UseCard = false, string? Label = null);
+public sealed record PowerSlotModel(int Number, string IconPath, PowerSlotState State, int Sockets, int SocketsFilled, string HoverId, bool UseCard = false, string? Label = null, Controls.PowerIconEntry? Icon = null);
 
 /// <summary>The hero whose turn it is, as the Room layout's bottom bar names them: name, a line (class, level), HP, Wounds and the move left (null: none shown).</summary>
 public sealed record HeroBarModel(string Name, string Line, int Hp, int MaxHp, int Wounds, int? MoveLeft);

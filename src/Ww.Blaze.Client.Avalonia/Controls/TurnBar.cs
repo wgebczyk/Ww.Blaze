@@ -74,10 +74,12 @@ public sealed class BzIconButton : Control
     private readonly PowerSlotState _state;
     private readonly int _sockets, _filled;
     private readonly bool _outlined;
+    private readonly PowerIconEntry? _entry;   // the power's icon of the design (frame, glyph, badges); null draws the plain icon path
 
     public BzIconButton(string iconPath, string hoverId, PowerSlotState state = PowerSlotState.Available, int? number = null,
-        int sockets = 0, int filled = 0, bool outlined = false, string? fillPath = null)
+        int sockets = 0, int filled = 0, bool outlined = false, string? fillPath = null, PowerIconEntry? entry = null)
     {
+        _entry = entry;
         _icon = Geometry.Parse(iconPath);
         _fill = fillPath is null ? null : Geometry.Parse(fillPath);
         _state = state;
@@ -112,7 +114,7 @@ public sealed class BzIconButton : Control
         if (e.InitialPressMouseButton == MouseButton.Left && _state != PowerSlotState.Used && new Rect(Bounds.Size).Contains(e.GetPosition(this))) Clicked?.Invoke();
     }
 
-    protected override Size MeasureOverride(Size available) => _outlined ? new Size(EndWidth, 42) : new Size(58, 58);
+    protected override Size MeasureOverride(Size available) => _outlined ? new Size(EndWidth, 42) : _entry is not null ? new Size(58 + PowerIcons.BadgeOverhang, 58 + PowerIcons.BadgeOverhang) : new Size(58, 58);
 
     private const double EndWidth = 128;
 
@@ -141,7 +143,17 @@ public sealed class BzIconButton : Control
 
         // Power slot: a Level 1 paper square, Current (gilt rule and glow) when selected, faded when used.
         if (selected)
-            ctx.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, w, h), 0, 0, new BoxShadows(new BoxShadow { Blur = 8, Color = Color.FromArgb(0x80, 0xc9, 0x96, 0x28) }));
+            ctx.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, _entry is null ? w : 58, _entry is null ? h : 58), _entry is null ? 0 : 9, _entry is null ? 0 : 9, new BoxShadows(new BoxShadow { Blur = 8, Color = Color.FromArgb(0x80, 0xc9, 0x96, 0x28) }));
+        if (_entry is not null)
+        {
+            // the design's icon: frame by how often, glyph, badges; the hotkey stays top left, the rune pips move bottom left
+            PowerIcons.Draw(ctx, new Rect(0, 0, 58, 58), _entry, selected ? PowerIconState.Selected : used ? PowerIconState.Used : PowerIconState.Normal);
+            if (_number is not null)
+                ctx.DrawText(new FormattedText(_number, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(family, FontStyle.Normal, FontWeight.Bold), 11,
+                    new SolidColorBrush(used ? Color.Parse("#8a7b63") : this.ColorOf("InkSoft"))), new Point(7, 5));
+            for (var i = 0; i < _sockets; i++) DrawPip(ctx, new Point(11 + i * 10, 58 - 11), i < _filled);
+            return;
+        }
         ctx.DrawRectangle(new SolidColorBrush(Color.Parse(used ? "#ddd3bd" : "#efe3c6")), null, new Rect(0, 0, w, h));
         ctx.DrawRectangle(null, used ? new Pen(new SolidColorBrush(this.ColorOf("InkFaint")), 1, new DashStyle([3, 2], 0))
             : selected ? new Pen(new SolidColorBrush(this.ColorOf("Gilt")), 1.5) : new Pen(new SolidColorBrush(ink, 0.55), 1), new Rect(0.5, 0.5, w - 1, h - 1));
@@ -162,20 +174,20 @@ public sealed class BzIconButton : Control
         }
 
         // Rune sockets: 7 px diamonds bottom right, lapis, solid when socketed.
-        for (var i = 0; i < _sockets; i++)
+        for (var i = 0; i < _sockets; i++) DrawPip(ctx, new Point(w - 5 - 3.5 - (_sockets - 1 - i) * 10, h - 4 - 3.5), i < _filled);
+    }
+
+    private void DrawPip(DrawingContext ctx, Point c, bool filled)
+    {
+        var g = new StreamGeometry();
+        using (var gc = g.Open())
         {
-            var cx = w - 5 - 3.5 - (_sockets - 1 - i) * 10;
-            var cy = h - 4 - 3.5;
-            var g = new StreamGeometry();
-            using (var gc = g.Open())
-            {
-                gc.BeginFigure(new Point(cx, cy - 4.5), true);
-                gc.LineTo(new Point(cx + 4.5, cy)); gc.LineTo(new Point(cx, cy + 4.5)); gc.LineTo(new Point(cx - 4.5, cy));
-                gc.EndFigure(true);
-            }
-            var lapis = this.ColorOf("Lapis");
-            ctx.DrawGeometry(i < _filled ? new SolidColorBrush(lapis) : null, new Pen(new SolidColorBrush(lapis), 1), g);
+            gc.BeginFigure(new Point(c.X, c.Y - 4.5), true);
+            gc.LineTo(new Point(c.X + 4.5, c.Y)); gc.LineTo(new Point(c.X, c.Y + 4.5)); gc.LineTo(new Point(c.X - 4.5, c.Y));
+            gc.EndFigure(true);
         }
+        var lapis = this.ColorOf("Lapis");
+        ctx.DrawGeometry(filled ? new SolidColorBrush(lapis) : null, new Pen(new SolidColorBrush(lapis), 1), g);
     }
 }
 
@@ -270,7 +282,7 @@ public sealed class BzTurnBar : UserControl
         row.Children.Add(Divider());
         foreach (var p in m.Powers)
         {
-            var b = new BzIconButton(p.IconPath, p.HoverId, p.State, p.Number, p.Sockets, p.SocketsFilled);
+            var b = new BzIconButton(p.IconPath, p.HoverId, p.State, p.Number, p.Sockets, p.SocketsFilled, entry: p.Icon);
             if (actions is not null) { int n = p.Number; b.Clicked += () => actions.PowerClicked(n); }
             if (p.UseCard)
             {
@@ -381,7 +393,7 @@ public sealed class BzTurnBar : UserControl
         var powers = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         foreach (var p in m.Powers)
         {
-            var b = new BzIconButton(p.IconPath, p.HoverId, p.State, p.Number, p.Sockets, p.SocketsFilled) { HorizontalAlignment = HorizontalAlignment.Center };
+            var b = new BzIconButton(p.IconPath, p.HoverId, p.State, p.Number, p.Sockets, p.SocketsFilled, entry: p.Icon) { HorizontalAlignment = HorizontalAlignment.Center };
             if (actions is not null) { int n = p.Number; b.Clicked += () => actions.PowerClicked(n); }
             if (p.UseCard)
             {
@@ -401,7 +413,7 @@ public sealed class BzTurnBar : UserControl
         var right = new StackPanel
         {
             Spacing = 10, Width = 190, VerticalAlignment = VerticalAlignment.Center,
-            Children = { surge, end, new TextBlock { Text = "E ends the turn", FontSize = 12, FontStyle = FontStyle.Italic, Foreground = ShellRes.Brush("Dim"), HorizontalAlignment = HorizontalAlignment.Center } },
+            Children = { surge, end },
         };
 
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Children = { hero, Divider(), middle, Divider(), right } };

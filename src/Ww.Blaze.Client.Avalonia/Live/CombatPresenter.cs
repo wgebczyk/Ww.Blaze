@@ -560,12 +560,12 @@ public sealed class CombatPresenter : ICombatActions
                 UiStrings.Set($"live.power.{n}.tip", $"{Humanize(p.Name)}: {hero?.Attacks?.FirstOrDefault(x => x.Id == p.AttackId)?.Text ?? cat?.Description ?? p.Kind}" + (p.Runes is { Count: > 0 } held ? $" Runes: {string.Join(", ", held.Select(RuneLabel))}." : ""));
                 if (!p.Usable) UiStrings.Set($"live.power.{n}.detail", $"Cannot be used now: {Words(p.WhyNot)}.");
                 else UiStrings.Remove($"live.power.{n}.detail");          // the slot id is reused by every hero and turn: no stale reason
-                powers.Add(new PowerSlotModel(n, p.Kind switch { "Melee" => IconMelee, "Ranged" => IconRanged, "Area" => IconArea, _ => IconClose }, state, p.Sockets, p.Runes?.Count ?? 0, $"live.power.{n}", UseCard: true, Label: Humanize(p.Name)));
+                powers.Add(new PowerSlotModel(n, p.Kind switch { "Melee" => IconMelee, "Ranged" => IconRanged, "Area" => IconArea, _ => IconClose }, state, p.Sockets, p.Runes?.Count ?? 0, $"live.power.{n}", UseCard: true, Label: Humanize(p.Name), Icon: Controls.PowerIcons.Find(p.AttackId, p.Name)));
             }
         }
         return new TurnBarModel(hero is null ? "?" : Letter(hero), hero is null || st is null ? "#6a5d4b" : Tint(st, hero), move, standard, minor, reaction, powers,
             _legal?.CanSurge == true, st?.SurgesLeft ?? 0, lostTitle, lostText, _legal is null || MoveButtonOn(),
-            hero is null ? null : new HeroBarModel(ShortName(hero), $"{ClassOf(hero)} · level {hero.Level} · your turn", hero.Hp, hero.MaxHp, 0, _legal?.SpeedLeft));
+            hero is null ? null : new HeroBarModel(ShortName(hero), $"{ClassOf(hero)} · level {hero.Level}", hero.Hp, hero.MaxHp, 0, _legal?.SpeedLeft));
     }
 
     /// <summary>The Move action is spent: no speed left, or the hero has walked and then used the standard action (the turn bar strikes Move out and the button is off).</summary>
@@ -691,7 +691,7 @@ public sealed class CombatPresenter : ICombatActions
             var tags = new List<CardTag> { new(Usage(a), a.Usage == "AtWill" ? TagKind.Plain : TagKind.Encounter), new(Shape(a)) };
             if (a.Minor) tags.Add(new CardTag("Minor"));
             string text = $"{(a.AttackBonus >= 0 ? "+" : "−")}{Math.Abs(a.AttackBonus)} vs {Defence(a.Defense)}" + (a.Damage > 0 ? $", {a.Damage} damage" : "");
-            return new CreatureAbility(Humanize(a.Name), tags, text, IconFor(a.Kind), a.Usage != "AtWill");
+            return new CreatureAbility(Humanize(a.Name), tags, text, IconFor(a.Kind), a.Usage != "AtWill", u.IsHero ? Controls.PowerIcons.Find(a.Id, a.PowerId, a.Name) : null);
         }).ToList();
 
         // what its basic attack would roll against each hero's base defense (d20, a 20 always hits and a 1 always misses)
@@ -740,7 +740,7 @@ public sealed class CombatPresenter : ICombatActions
         foreach (var r in p.Runes ?? []) sockets.Add(new SocketModel(true, RuneLabel(r), r.Text));
         while (sockets.Count < p.Sockets) sockets.Add(new SocketModel(false, "Empty", ""));
         if (p.Runes is { Count: > 0 } held) effect += " " + string.Join(" ", held.Select(r => $"{RuneLabel(r)}: {r.Text}"));   // a socketed rune is part of the power
-        return new PowerCardModel(name, subtitle, Tint(st, hero), IconFor(p.Kind), chips, stats, effect, sockets, "", "", "", view, false, wait);
+        return new PowerCardModel(name, subtitle, Tint(st, hero), IconFor(p.Kind), chips, stats, effect, sockets, "", "", "", view, false, wait, Controls.PowerIcons.Find(p.AttackId, p.Name));
     }
 
     /// <summary>A number that stays the same for the same room (its layout and its walls and rubble), on every run: it seeds the look of the floor tiles.</summary>

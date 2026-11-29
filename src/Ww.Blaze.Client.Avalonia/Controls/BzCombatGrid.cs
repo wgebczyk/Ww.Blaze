@@ -163,13 +163,34 @@ public class BzCombatGrid : Control
             ctx.DrawLine(linePen, new Point(c * T, r * T + 0.5), new Point((c + 1) * T, r * T + 0.5));
             ctx.DrawLine(linePen, new Point((c + 1) * T + 0.5, r * T), new Point((c + 1) * T + 0.5, (r + 1) * T));
             ctx.DrawLine(linePen, new Point(c * T, (r + 1) * T + 0.5), new Point((c + 1) * T, (r + 1) * T + 0.5));
+            TileLooks.Draw(ctx, s, TileLooks.RollOutside(s, c, r), false, c, r, new Point(c * T, r * T), T, ContentBox(c, r, T));
         }
 
         for (var r = 0; r < s.Rows; r++)
             for (var c = 0; c < s.Columns; c++)
                 DrawCell(ctx, s, c, r, T, k);
 
-        ctx.DrawRectangle(null, new Pen(new SolidColorBrush(Text), 1.5), new Rect(0.75, 0.75, s.Columns * T - 1.5, s.Rows * T - 1.5));
+        // the outline of the field, left open across the exits
+        var outline = new Pen(new SolidColorBrush(Text), 1.5);
+        double W = s.Columns * T, H = s.Rows * T;
+        void Edge(bool horizontal, double at, int count, Func<int, bool> door, double length)
+        {
+            for (int i = 0, start = -1; i <= count; i++)
+            {
+                bool open = i == count || door(i);
+                if (!open && start < 0) start = i;
+                if (open && start >= 0)
+                {
+                    var a = start * T - (start == 0 ? 0.75 : 0); var b = i * T + (i == count ? 0.75 : 0);
+                    if (horizontal) ctx.DrawLine(outline, new Point(a, at), new Point(b, at)); else ctx.DrawLine(outline, new Point(at, a), new Point(at, b));
+                    start = -1;
+                }
+            }
+        }
+        Edge(true, 0.75, s.Columns, c => s.Terrain[c, 0] == Terrain.Door, W);
+        Edge(true, H - 0.75, s.Columns, c => s.Terrain[c, s.Rows - 1] == Terrain.Door, W);
+        Edge(false, 0.75, s.Rows, r => s.Terrain[0, r] == Terrain.Door, H);
+        Edge(false, W - 0.75, s.Rows, r => s.Terrain[s.Columns - 1, r] == Terrain.Door, H);
 
         DrawDoors(ctx, s, T, k);
         // flat things on the floor first, then everything that stands north to south, then labels over the lot
@@ -244,20 +265,25 @@ public class BzCombatGrid : Control
             }
     }
 
-    /// <summary>How many tiles the decorative exit walls reach beyond each side of the grid (0 or 1): left, top, right, bottom.</summary>
-    public Thickness ExitReach
+    /// <summary>The area each exit takes outside the field (its corridor floor and the two wall tiles beside it, lifted tops included), in the coordinates of this control, one rectangle per exit.</summary>
+    public IReadOnlyList<Rect> ExitBounds()
     {
-        get
+        var list = new List<Rect>();
+        if (State is not { } s) return list;
+        double T = TileSize, h = T * Cos, W = s.Columns * T;
+        bool Door(int c, int r) => c >= 0 && r >= 0 && c < s.Columns && r < s.Rows && s.Terrain[c, r] == Terrain.Door;
+        // runs of doors along each side: the run's tiles plus one wall tile at each end
+        for (var c = 0; c < s.Columns; c++)
         {
-            if (State is not { } s) return default;
-            double l = 0, t = 0, r = 0, b = 0;
-            foreach (var (tile, _) in ExitBlocks(s))
-            {
-                if (tile.c < 0) l = 1; else if (tile.c >= s.Columns) r = 1;
-                if (tile.r < 0) t = 1; else if (tile.r >= s.Rows) b = 1;
-            }
-            return new Thickness(l, t, r, b);
+            if (Door(c, 0) && !Door(c - 1, 0)) { int e = c; while (Door(e + 1, 0)) e++; list.Add(new Rect((c - 1) * T, -h, (e - c + 3) * T, h + Headroom)); }
+            if (Door(c, s.Rows - 1) && !Door(c - 1, s.Rows - 1)) { int e = c; while (Door(e + 1, s.Rows - 1)) e++; list.Add(new Rect((c - 1) * T, Headroom + s.Rows * h - Headroom, (e - c + 3) * T, h + Headroom)); }
         }
+        for (var r = 0; r < s.Rows; r++)
+        {
+            if (Door(0, r) && !Door(0, r - 1)) { int e = r; while (Door(0, e + 1)) e++; list.Add(new Rect(-T, Headroom + (r - 1) * h - Headroom, T, (e - r + 3) * h + Headroom)); }
+            if (Door(s.Columns - 1, r) && !Door(s.Columns - 1, r - 1)) { int e = r; while (Door(s.Columns - 1, e + 1)) e++; list.Add(new Rect(W, Headroom + (r - 1) * h - Headroom, T, (e - r + 3) * h + Headroom)); }
+        }
+        return list;
     }
 
     /// <summary>A wall tile outside an exit, continuing the room's wall: hatched top lifted by the wall height, the face below it when the tile south of it is open, and a rim on every edge but the one joining the room's wall.</summary>
@@ -270,16 +296,16 @@ public class BzCombatGrid : Control
             var face = new Rect(tile.X, tile.Bottom, tile.Width, L);
             ctx.DrawRectangle(Face, null, face);
             ctx.DrawLine(new Pen(new SolidColorBrush(Text), 1.8), face.BottomLeft, face.BottomRight);
-            ctx.DrawLine(new Pen(new SolidColorBrush(Text), 1.4), face.TopLeft, face.BottomLeft);
-            ctx.DrawLine(new Pen(new SolidColorBrush(Text), 1.4), face.TopRight, face.BottomRight);
+            if (inward != (-1, 0)) ctx.DrawLine(new Pen(new SolidColorBrush(Text), 1.4), face.TopLeft, face.BottomLeft);     // no edge where the face joins the room's wall
+            if (inward != (1, 0)) ctx.DrawLine(new Pen(new SolidColorBrush(Text), 1.4), face.TopRight, face.BottomRight);
         }
         ctx.DrawRectangle(new SolidColorBrush(WallBg), null, tile);
         using (ctx.PushGeometryClip(RoundedRectGeometry(tile, 0))) HatchInk(ctx, tile);
         var rim = new Pen(new SolidColorBrush(Text), 1.6);
         if (inward != (0, 1)) ctx.DrawLine(rim, tile.BottomLeft, tile.BottomRight);
         if (inward != (0, -1)) ctx.DrawLine(rim, tile.TopLeft, tile.TopRight);
-        if (inward != (1, 0)) ctx.DrawLine(rim, tile.TopLeft, tile.BottomLeft);
-        if (inward != (-1, 0)) ctx.DrawLine(rim, tile.TopRight, tile.BottomRight);
+        if (inward != (-1, 0)) ctx.DrawLine(rim, tile.TopLeft, tile.BottomLeft);     // the edge that joins the room's wall has no rim
+        if (inward != (1, 0)) ctx.DrawLine(rim, tile.TopRight, tile.BottomRight);
     }
 
     private static readonly LinearGradientBrush Face = new()
@@ -331,7 +357,12 @@ public class BzCombatGrid : Control
     {
         var t = s.Terrain[c, r];
         var ov = s.Overlays[c, r];
-        if (t == Terrain.Door) return; // doors are drawn on top of the ring
+        if (t == Terrain.Door)
+        {
+            // an exit is a floor tile: it gets a mark like the rest of the floor
+            if (_looks is not null) TileLooks.Draw(ctx, s, _looks[c, r], false, c, r, new Point(c * T, r * T), T, ContentBox(c, r, T));
+            return;
+        }
         // The grid line of a tile is its own 1 px strip on the left and top edge. Floor content (overlays, rubble, pillars, labels)
         // lives in the rest of the tile and never touches the line; walls and the ring span the whole tile, strip included, so
         // neighbouring walls merge into one hatched mass.
