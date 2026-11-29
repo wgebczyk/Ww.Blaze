@@ -677,7 +677,12 @@ public sealed class BzCombatScreen : UserControl
         Canvas.SetTop(grid, gy);
         _shade.Width = size.Width; _shade.Height = size.Height;
         // half a tile of plain floor-colour outside the wall, then the shade fades in (the board's blur is a quarter of a tile; a bit wider here)
-        _shade.Set(new Rect(gx, gy, d.Width, d.Height).Inflate(grid.TileSize * 0.5 + BzRoomShade.FadeReach * grid.TileSize * 0.4), grid.TileSize * 0.4);
+        // (the decorative wall tiles outside the exits count as part of the room)
+        double tile = grid.TileSize, e = BzRoomShade.FadeReach * tile * 0.4;
+        var x = grid.ExitReach;
+        double hl = gx - (x.Left * tile + e), ht = gy - (x.Top * tile + e);
+        double hr = gx + d.Width + x.Right * tile + e, hb = gy + d.Height + x.Bottom * tile + e;
+        _shade.Set(new Rect(hl, ht, hr - hl, hb - ht), tile * 0.4);
     }
 
     /// <summary>The free area the map shows in: between the party panel and the dock, below the strip and above the turn bar.</summary>
