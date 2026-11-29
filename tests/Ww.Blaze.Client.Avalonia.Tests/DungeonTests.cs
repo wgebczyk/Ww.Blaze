@@ -98,12 +98,13 @@ public class DungeonTests
     public async Task Dungeon_screen_fits_the_host_and_shows_the_boss_door_progress()
     {
         var shell = new AppShell(MockShell.TopBar, MockShell.Rail());
-        var screen = new BzDungeonScreen(MockDungeon.Screen());
+        shell.SetImmersive(true);
+        var screen = new BzDungeonScreen(MockDungeon.Screen(), null, MockCombatScreen.Rail(), shell.RequestMenu);
         shell.ScreenHost.Content = screen;
         var window = new Window { Width = 1600, Height = 900, Content = shell };
         window.Show();
-        await Assert.That(screen.Bounds.Width <= 1312.5 && screen.Bounds.Height <= 836.5).IsTrue();
-        var pips = screen.GetVisualDescendants().OfType<BzPips>().Single();
+        await Assert.That(screen.Bounds.Width <= 1600.5 && screen.Bounds.Height <= 900.5).IsTrue();
+        var pips = screen.GetVisualDescendants().OfType<BzPips>().Single(p => p.Total == 6);
         await Assert.That(pips.Total).IsEqualTo(6);
         await Assert.That(pips.Filled).IsEqualTo(4);
         await Assert.That(screen.SpendButton.Kind).IsEqualTo(ButtonKind.Secondary);
@@ -112,12 +113,17 @@ public class DungeonTests
     }
 
     [Test, TestExecutor<AvaloniaTestExecutor>]
-    public async Task Here_panel_uses_the_current_frame()
+    public async Task Level_map_starts_centred_on_the_party_and_pans_and_zooms()
     {
-        var screen = new BzDungeonScreen(MockDungeon.Screen());
-        new Window { Width = 1400, Height = 900, Content = screen }.Show();
-        var frames = screen.GetVisualDescendants().OfType<BzFrame>().Where(f => f.Level == 2).ToList();
-        await Assert.That(frames.Where(f => f.State == FrameState.Current)).HasSingleItem();
+        var screen = new BzDungeonScreen(MockDungeon.Screen(), null, MockCombatScreen.Rail());
+        new Window { Width = 1600, Height = 900, Content = screen }.Show();
+        var party = screen.View.PartyRoom!;
+        await Assert.That(screen.View.Focus).IsEqualTo(LevelView.CentreOf(party));
+        screen.ZoomBy(1.15);
+        await Assert.That(screen.View.Zoom > 1).IsTrue();
+        screen.View.Focus = new global::Avalonia.Point(0, 0);
+        screen.Recenter();
+        await Assert.That(screen.View.Focus).IsEqualTo(LevelView.CentreOf(party));
     }
 
     [Test, TestExecutor<AvaloniaTestExecutor>]

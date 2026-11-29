@@ -69,8 +69,8 @@ public partial class MainWindow : Window
                 ? new AppShell(MockShell.TopBar, MockShell.Rail())
                 : new AppShell(MockCombatScreen.TopBar, MockCombatScreen.Rail());
             // Without a server the M1 mock screens show: Combat by default, Dungeon with --screen=dungeon.
-            Shell.SetImmersive(!dungeon);
-            Shell.ScreenHost.Content = dungeon ? new BzDungeonScreen(MockDungeon.Screen()) : new BzCombatScreen(MockCombatScreen.Screen(), null, MockCombatScreen.Rail(), Shell.RequestMenu);
+            Shell.SetImmersive(true);
+            Shell.ScreenHost.Content = dungeon ? new BzDungeonScreen(MockDungeon.Screen(), null, MockCombatScreen.Rail(), Shell.RequestMenu) : new BzCombatScreen(MockCombatScreen.Screen(), null, MockCombatScreen.Rail(), Shell.RequestMenu);
         }
         Content = Shell;
     }

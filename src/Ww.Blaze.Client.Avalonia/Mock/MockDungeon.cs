@@ -80,5 +80,6 @@ public static class MockDungeon
             new("Elite lair", "hard fight"),
             new("Boss room", "ends the level; door after 6 rooms"),
         ],
-        "Leave now and keep half the loot: 42 of 85.");
+        "Leave now and keep half the loot: 42 of 85.",
+        LevelLabel: "Level 5 of 5", Subtitle: "Cinder Vault · final boss level", Loot: 85, Essence: 6);
 }

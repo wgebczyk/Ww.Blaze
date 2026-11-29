@@ -73,4 +73,8 @@ public sealed record DungeonScreenModel(
     IReadOnlyList<SurgeHeroModel>? SurgeHeroes = null,
     bool LeaveArmed = false,
     string? Notice = null,
-    GateBossModel? Gate = null);
+    GateBossModel? Gate = null,
+    string? LevelLabel = null,
+    string? Subtitle = null,
+    int Loot = 0,
+    int Essence = 0);

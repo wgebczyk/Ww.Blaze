@@ -183,6 +183,41 @@ public class PreviewTests
     }
 
     [Test]
+    public async Task Approach_works_for_melee_area_burst_and_blast_powers_too()
+    {
+        var rows = Enumerable.Repeat(new string('.', 16), 16).ToArray();
+        var hero = Def("hero", 15, 6,
+            Atk("sword", AttackKind.Melee, 10, 8, basic: true),
+            Atk("bomb", AttackKind.Area, 10, 6, range: 4, radius: 1, usage: AttackUsage.Encounter),
+            Atk("burst", AttackKind.Close, 10, 7, range: 2, shape: CloseShape.Burst, usage: AttackUsage.Encounter),
+            Atk("wave", AttackKind.Close, 10, 6, range: 3, shape: CloseShape.Blast, usage: AttackUsage.Encounter));
+        var e = Fight(rows, hero, new Pos(0, 3), (15, new Pos(6, 3)));
+        var foe = new Pos(6, 3);
+
+        // each is out of reach from (0,3) but within the walk (speed 6), and every square offered is one the power works from
+        var melee = e.PreviewApproach("sword", foe)!;
+        await Assert.That(melee.InRange).IsFalse();
+        await Assert.That(melee.Tiles.Count > 0 && melee.Tiles.All(t => t.Pos.DistanceTo(foe) <= 1)).IsTrue();
+
+        var area = e.PreviewApproach("bomb", foe)!;
+        await Assert.That(area.InRange).IsFalse();
+        await Assert.That(area.Tiles.Count > 0 && area.Tiles.All(t => t.Pos.DistanceTo(foe) <= 4)).IsTrue();
+
+        var burst = e.PreviewApproach("burst", foe)!;
+        await Assert.That(burst.InRange).IsFalse();
+        await Assert.That(burst.Range).IsEqualTo(2);
+        await Assert.That(burst.Tiles.Count > 0 && burst.Tiles.All(t => t.Pos.DistanceTo(foe) <= 2)).IsTrue();
+
+        var blast = e.PreviewApproach("wave", foe)!;
+        await Assert.That(blast.InRange).IsFalse();
+        await Assert.That(blast.Tiles.Count > 0 && blast.Tiles.All(t => t.Pos.DistanceTo(foe) <= 3 && t.Pos != foe)).IsTrue();
+        await Assert.That(blast.Tiles.Min(t => t.Cost)).IsEqualTo(3);       // (3,3) is the nearest square that is 3 away
+
+        // already inside the blast: nothing to walk
+        await Assert.That(e.PreviewApproach("wave", new Pos(2, 3))!.InRange).IsTrue();
+    }
+
+    [Test]
     public async Task An_enemy_on_the_line_blocks_a_ranged_attack_but_an_ally_does_not()
     {
         var bow = Atk("bow", AttackKind.Ranged, 10, 12, range: 8, basic: true);

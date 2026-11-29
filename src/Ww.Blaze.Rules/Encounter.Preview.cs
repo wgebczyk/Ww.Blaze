@@ -156,7 +156,7 @@ public sealed partial class Encounter
 
     /// <summary>
     /// Where the current hero can walk, with the speed left, to use a power on <paramref name="at"/> (a creature's square for a single attack, the aimed square for an area power):
-    /// the squares he may stop on that are in range of it with a line of sight. <see cref="ApproachPreview.InRange"/> when he can already do it where he stands. Null for a power with no aim (burst, blast) or an unknown one.
+    /// the squares he may stop on that are in range of it with a line of sight. <see cref="ApproachPreview.InRange"/> when he can already do it where he stands. Close powers (burst, blast) are asked about a creature's square: it must be inside the burst, or within the blast's size, from where he stops. Null for an unknown power.
     /// <see cref="ApproachPreview.Short"/> says how many squares of range are missing from the best square he can reach when there is none.
     /// </summary>
     public ApproachPreview? PreviewApproach(string attackId, Pos at)
@@ -164,10 +164,13 @@ public sealed partial class Encounter
         var c = CurrentActor;
         if (c is null || FindAttack(c, attackId) is not { } attack) return null;
         bool single = attack.Kind is AttackKind.Melee or AttackKind.Ranged;
-        if (!single && attack.Kind != AttackKind.Area) return null;
+        bool close = attack.Kind == AttackKind.Close;      // a burst round the hero or a blast beside him: the creature must be inside it from where he stands
+        if (!single && !close && attack.Kind != AttackKind.Area) return null;
         int range = attack.Kind == AttackKind.Melee ? c.Def.Reach : attack.Range ?? 0;
+        bool blast = close && attack.CloseAttackKind != CloseShape.Burst;
         var screen = Screen(c);
-        bool Fits(Pos from) => from.DistanceTo(at) <= range && _map.HasLos(from, at, screen);
+        // a blast starts next to the hero, so a creature on his own square or beyond its size is out of it
+        bool Fits(Pos from) => from.DistanceTo(at) <= range && (!blast || from != at) && _map.HasLos(from, at, screen);
 
         var move = PreviewMove();
         int budget = move?.Budget ?? 0;

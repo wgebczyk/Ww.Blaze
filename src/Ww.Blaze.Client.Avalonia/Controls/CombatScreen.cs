@@ -349,7 +349,8 @@ public sealed class BzRoomShade : Control
     private const double Reach = 2.6;   // the fade spans this many sigmas either side of the room's edge
     public const double FadeReach = Reach;
     private static readonly Color Ink = Color.Parse("#24170c");
-    private const double Strength = 0.55;
+    /// <summary>How dark the shade gets far from the clear patch: the room board 0.55, the level board (its Shadow tweak) 0.45.</summary>
+    public double Strength { get; set; } = 0.55;
 
     public IReadOnlyList<Rect> Holes { get; private set; } = [];
     public double Sigma { get; private set; } = 14;
@@ -485,7 +486,7 @@ public sealed class BzCombatScreen : UserControl
 {
     /// <summary>The size the controls were designed for (the board: 1600 × 900); below it they shrink so they never cover the whole map.</summary>
     public const double DesignWidth = 1500, DesignHeight = 860;
-    public const double DockWidth = 360, BarHeight = 172, StripBottom = 84;
+    public const double DockWidth = BzDock.Width, BarHeight = 172, StripBottom = 84;
     private const double PartyLeft = 18, PartyWidth = BzPartyPanel.PanelWidth;
 
     private readonly Grid _root = new() { Background = new SolidColorBrush(Color.Parse("#e8dbbb")) };
@@ -578,77 +579,12 @@ public sealed class BzCombatScreen : UserControl
         return wrap;
     }
 
-    /// <summary>The right dock (board P2Room: 360 wide, top to bottom): a header with the game mark and Menu, the room name and where it is, then the combat log filling the rest, and a hint line under it.</summary>
+    /// <summary>The right dock (board P2Room): the shared dock with the room name and where it is, the combat log as its body and a hint line under it.</summary>
     private static Control Dock(CombatScreenModel m, Action? menu)
     {
-        var title = (FontFamily)Application.Current!.FindResource("BzTitleFont")!;
-        var menuIcon = new global::Avalonia.Controls.Shapes.Path
-        {
-            Data = Geometry.Parse("M4 7 H20 M4 12 H20 M4 17 H20"), Stroke = ShellRes.Brush("Ink"), StrokeThickness = 1.8, StrokeLineCap = PenLineCap.Round,
-            Width = 16, Height = 16, Stretch = Stretch.Uniform, VerticalAlignment = VerticalAlignment.Center,
-        };
-        var menuButton = new BzButton
-        {
-            Kind = ButtonKind.Ghost, Size = ButtonSize.Small, VerticalAlignment = VerticalAlignment.Center,
-            Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { menuIcon, new TextBlock { Text = "Menu", FontFamily = title, FontWeight = FontWeight.Bold, FontSize = 15, VerticalAlignment = VerticalAlignment.Center, TextDecorations = TextDecorations.Underline } } },
-        };
-        if (menu is not null) menuButton.Click += (_, _) => menu();
-        var mark = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        mark.Children.Add(new TextBlock { Text = "Blaze", FontFamily = title, FontWeight = FontWeight.Bold, FontSize = 26, LineHeight = 30, Foreground = ShellRes.Brush("Rubric"), VerticalAlignment = VerticalAlignment.Center });
-        Grid.SetColumn(menuButton, 1);
-        mark.Children.Add(menuButton);
-        var room = new StackPanel();
-        room.Children.Add(new TextBlock { Text = m.RoomLabel, FontFamily = title, FontWeight = FontWeight.Bold, FontSize = 19, LineHeight = 22, Foreground = ShellRes.Brush("Ink") });
-        if (m.RoomSubtitle is { } sub) room.Children.Add(new TextBlock { Text = sub, Classes = { "voice" }, FontSize = 13, LineHeight = 16 });
-        var head = new StackPanel
-        {
-            Spacing = 10, Margin = new Thickness(0, 0, 0, 0),
-            Children = { mark, room },
-        };
-        // the header's closing rule: ink, a light edge under it, then the soft rule (board: border-bottom + 0 1px #efe3c6, 0 2px rule)
-        var header = new StackPanel
-        {
-            Children =
-            {
-                new Border { Padding = new Thickness(18, 14, 18, 12), Child = head },
-                new Border { Height = 1, Background = ShellRes.Brush("Ink") },
-                new Border { Height = 1, Background = new SolidColorBrush(Color.Parse("#efe3c6")) },
-                new Border { Height = 1, Background = ShellRes.Brush("Rule") },
-            },
-        };
-
-        var log = new BzCombatLog(m.Log, DockWidth - 36, framed: false, hint: "hover a row · hold for steps") { Margin = new Thickness(18, 12, 18, 0) };
-        var footer = new Border
-        {
-            Padding = new Thickness(18, 8, 18, 12), BorderBrush = ShellRes.Brush("Rule"), BorderThickness = new Thickness(0, 1, 0, 0),
-            Child = new TextBlock { Text = "Newest at the bottom · scroll up for earlier rounds", Classes = { "tip-detail" }, FontSize = 13, LineHeight = 16 },
-        };
-
-        var col = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto") };
-        Grid.SetRow(log, 1);
-        Grid.SetRow(footer, 2);
-        col.Children.Add(header); col.Children.Add(log); col.Children.Add(footer);
-        return new Border
-        {
-            Width = DockWidth, VerticalAlignment = VerticalAlignment.Stretch,
-            // board: ".bz-table.linen aside" washes the dock with rgba(150,126,92,.35) to .15 top to bottom over the linen (#cbb894), so it is tan, not paper
-            Background = new LinearGradientBrush
-            {
-                StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
-                GradientStops = { new GradientStop(Color.Parse("#b8a480"), 0), new GradientStop(Color.Parse("#c3af8a"), 1) },
-            },
-            BorderBrush = ShellRes.Brush("Ink"), BorderThickness = new Thickness(1, 0, 0, 0),
-            BoxShadow = BoxShadows.Parse("-6 0 18 0 #593C2814"),
-            Child = new Grid
-            {
-                Children =
-                {
-                    new Border { IsHitTestVisible = false, Background = LinenTable.LoadNoise(), Opacity = 0.5 },
-                    new Border { IsHitTestVisible = false, BoxShadow = BoxShadows.Parse("inset 0 0 40 0 #40783E1E") },   // the paper's darkened edge, over the patches
-                    col,
-                },
-            },
-        };
+        var log = new BzCombatLog(m.Log, BzDock.Width - 36, framed: false, hint: "hover a row · hold for steps") { Margin = new Thickness(18, 12, 18, 0) };
+        var footer = BzDock.Footer(new TextBlock { Text = "Newest at the bottom · scroll up for earlier rounds", Classes = { "tip-detail" }, FontSize = 13, LineHeight = 16 }, new Thickness(18, 8, 18, 12));
+        return BzDock.Create(menu, m.RoomLabel, m.RoomSubtitle, null, log, footer);
     }
 
     public CombatScreenModel Model { get; }

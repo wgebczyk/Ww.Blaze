@@ -193,8 +193,8 @@ public sealed class CombatPresenter : ICombatActions
             if (await _client.RequestAsync(q => new PreviewPowerQuery(q, slot.AttackId)) is not PowerPreviewReply preview) return;
             if (!preview.Usable) { Notice = $"{slot.Name} cannot be used now ({Words(preview.WhyNot)})."; return; }
             var options = preview.Options.Where(o => o.Valid).ToList();
-            // a single or area power with nothing in reach is still aimed: the pointer then shows where to walk to use it
-            if (options.Count == 0 && preview.Shape is not ("single" or "area")) { Notice = $"{slot.Name}: nothing to aim at from here."; return; }
+            // a single, area, burst or blast power with nothing in reach is still aimed: the pointer then shows where to walk to use it
+            if (options.Count == 0 && preview.Shape is not ("single" or "area" or "burst" or "blast")) { Notice = $"{slot.Name}: nothing to aim at from here."; return; }
             _power = preview; _powerSlot = slot; _move = null; _approach = null; _farSel = null; _farStand = null;
             _aimed = options.Count == 1 && options[0] is { Target: null, Origin: null } ? options[0] : null;      // a burst has nothing to aim: go straight to the panel
             Mode = options.Any(o => o.Origin is not null) ? CombatMode.PlaceArea : CombatMode.Target;
@@ -221,6 +221,12 @@ public sealed class CombatPresenter : ICombatActions
         {
             var unit = st.Units.FirstOrDefault(u => u.Alive && u.Pos == sq && !u.IsHero);   // only heroes act here, so a foe is a creature
             if (unit is null || _power.Options.Any(o => o.Valid && o.Target == unit.Id)) return;
+        }
+        else if (_power.Shape is "burst" or "blast")
+        {
+            // a close power: a creature that no valid burst or blast already takes in can be walked up to
+            var unit = st.Units.FirstOrDefault(u => u.Alive && u.Pos == sq && !u.IsHero);
+            if (unit is null || _power.Options.Any(o => o.Valid && o.Affected.Any(a => a.Unit == unit.Id && a.LineOfSight))) return;
         }
         else if (_power.Shape != "area" || _power.Options.Any(o => o.Valid && o.Origin == sq) || !IsFloor(st, sq)) return;
         string attack = _powerSlot.AttackId;
@@ -290,10 +296,24 @@ public sealed class CombatPresenter : ICombatActions
             Notice = null;
             if (await _client.RequestAsync(q => new PreviewMoveQuery(q)) is not MovePreviewReply move || PathIn(move, stand) is not { } path) Notice = "That square can no longer be reached.";
             else if (!(await _client.CommandAsync(q => new MoveCmd(q, path))).Ok) Notice = "The move was not allowed.";
-            else if (await _client.CommandAsync(q => new UsePowerCmd(q, id, unit, origin)) is { Ok: false } used) Notice = $"Moved, but the power was not allowed: {Words(used.Refusal)}.";
+            else if (await FarUse(id, unit, origin, ap.At) is { Ok: false } used) Notice = $"Moved, but the power was not allowed: {Words(used.Refusal)}.";
             _farSel = null; _farStand = null; _approach = null; _aimed = null; _move = null; _power = null; _powerSlot = null; Mode = CombatMode.Idle;
             await Sync();
         });
+    }
+
+    /// <summary>Uses the power after the walk. A burst needs no aim; a blast needs the square it starts from, found now that the hero has moved: the one that takes in the creature walked up to and the most creatures besides.</summary>
+    private async Task<CommandResult> FarUse(string id, int? unit, Square? origin, Square at)
+    {
+        if (_power?.Shape == "blast" && State is { } st && st.Units.FirstOrDefault(u => u.Alive && u.Pos == at) is { } target
+            && await _client.RequestAsync(q => new PreviewPowerQuery(q, id)) is PowerPreviewReply now)
+        {
+            var best = now.Options.Where(o => o.Valid && o.Affected.Any(a => a.Unit == target.Id && a.LineOfSight))
+                .OrderByDescending(o => o.Affected.Count(a => a.LineOfSight)).FirstOrDefault();
+            if (best is null) return new CommandResult(0, 0, false, "NoTarget");
+            origin = best.Origin;
+        }
+        return await _client.CommandAsync(q => new UsePowerCmd(q, id, unit, origin));
     }
 
     public void ConfirmClicked()

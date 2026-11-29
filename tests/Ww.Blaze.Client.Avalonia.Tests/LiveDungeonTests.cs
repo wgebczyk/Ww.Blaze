@@ -111,7 +111,7 @@ public class LiveDungeonTests
 
         // the screen on the window is the Dungeon screen with the map control
         await Assert.That(g.View.DungeonView.Screen).IsNotNull();
-        await Assert.That(g.View.DungeonView.Screen!.GetVisualDescendants().Any(v => v is BzDungeonMap)).IsTrue();
+        await Assert.That(g.View.DungeonView.Screen!.GetVisualDescendants().Any(v => v is BzLevelMap)).IsTrue();
         await Save(g.Window, "live-dungeon-start.png");
     }
 
@@ -469,7 +469,7 @@ public class LiveDungeonTests
         g.Dungeon.PrimaryClicked();
         await g.SettleAsync();
         await Assert.That(g.View.Current).IsEqualTo(ClientScreen.Dungeon);
-        await Assert.That(g.Shell.RailVisible).IsTrue();
+        await Assert.That(g.View.DungeonView.Screen!.GetVisualDescendants().OfType<BzPartyPanel>().Count()).IsEqualTo(1);   // the level screen carries its own party panel; the shell's rail is hidden for it
     }
 
     private static async Task<(Running Server, Game G)> WinTheBoss(bool finalBoss)

@@ -168,7 +168,7 @@ public sealed class LiveGameView : ContentControl
         _dungeon.Campaign = _dungeon.Campaign || screen is ClientScreen.World or ClientScreen.Town or ClientScreen.LevelUp or ClientScreen.HeroJoins or ClientScreen.Epilogue;
         _townView.Current = screen == ClientScreen.Town;
         _worldView.Current = screen == ClientScreen.World;
-        _shell.SetImmersive(screen == ClientScreen.Combat);
+        _shell.SetImmersive(screen is ClientScreen.Combat or ClientScreen.Dungeon);
         _shell.SetRailVisible(screen is not (ClientScreen.LevelUp or ClientScreen.HeroJoins or ClientScreen.Epilogue));
         _shell.DefaultRailPick = screen is ClientScreen.World or ClientScreen.Town ? hero => Sheet.Open(hero) : null;   // a rail tile opens that hero's sheet
         switch (screen)
