@@ -818,9 +818,10 @@ public sealed class CombatPresenter : ICombatActions
     private AimLine ApproachLine(ApproachPreviewReply ap, Square hero, Square? stand)
     {
         var (fc, fr) = Drawn(hero); var (tc, tr) = Drawn(ap.At);
-        if (stand is null) return new AimLine(fc, fr, tc, tr, AimLineKind.Red);
+        var arc = _powerSlot is { Kind: "Ranged" or "Area" };
+        if (stand is null) return new AimLine(fc, fr, tc, tr, AimLineKind.Red, Arc: arc);
         var (sc, sr) = Drawn(stand.Value);
-        return new AimLine(fc, fr, tc, tr, AimLineKind.GreenThenBlack, sc, sr);
+        return new AimLine(fc, fr, tc, tr, AimLineKind.GreenThenBlack, sc, sr, arc);
     }
 
     private void AimOverlays(CombatGridState g, CombatState st, UnitState actor)
@@ -861,7 +862,7 @@ public sealed class CombatPresenter : ICombatActions
                     foreach (var p2 in way) { var (c, r) = Drawn(p2); steps.Add((c, r)); g.StepNumbers[c, r] = tiles[p2].Cost; }
                     g.Path = new GridPath(start.Item1, start.Item2, steps, $"{tiles[ss].Cost} of {mv.Budget} move");
                     var (sc, sr) = Drawn(ss); var (tc, tr) = Drawn(ap2.At);
-                    g.Aim = new AimLine(sc, sr, tc, tr, AimLineKind.Black);
+                    g.Aim = new AimLine(sc, sr, tc, tr, AimLineKind.Black, Arc: _powerSlot is { Kind: "Ranged" or "Area" });
                 }
                 else g.Aim = ApproachLine(ap2, actor.Pos, standSq);
             }
@@ -885,7 +886,7 @@ public sealed class CombatPresenter : ICombatActions
             else { g.Overlays[c, r] |= CellOverlay.NoLos; if (noLos == "") { noLos = "no LOS"; noLosAt = (c, r); } }
         }
         var from = Drawn(actor.Pos); var to = Drawn(center);
-        g.Aim = new AimLine(from.Item1, from.Item2, to.Item1, to.Item2, AimLineKind.Black);   // usable from where the hero stands
+        g.Aim = new AimLine(from.Item1, from.Item2, to.Item1, to.Item2, AimLineKind.Black, Arc: _powerSlot is { Kind: "Ranged" or "Area" });   // usable from where the hero stands
         g.Attack =new AttackPreview(from.Item1, from.Item2, to.Item1, to.Item2, to.Item1, to.Item2, radius > 0 ? radius * 2 + 1 : p.Shape == "single" ? 1 : 0, hit, noLosAt.Item1, noLosAt.Item2, noLos);
     }
 }

@@ -436,15 +436,51 @@ public class BzCombatGrid : Control
         var black = Color.Parse("#1b1510");
         switch (a.Kind)
         {
-            case AimLineKind.Red: ctx.DrawLine(LinePen(Red), from, to); break;
-            case AimLineKind.Black: ctx.DrawLine(LinePen(black), from, to); break;
+            case AimLineKind.Red: DrawStroke(ctx, LinePen(Red), from, to, 0, 1, a.Arc, T); break;
+            case AimLineKind.Black: DrawStroke(ctx, LinePen(black), from, to, 0, 1, a.Arc, T); break;
             default:
                 var split = Center(a.SplitCol, a.SplitRow, T);
-                ctx.DrawLine(LinePen(black), split, to);
-                ctx.DrawLine(LinePen(Verdigris), from, split);
+                var len = Math.Max(1e-6, Math.Sqrt(Math.Pow(to.X - from.X, 2) + Math.Pow(to.Y - from.Y, 2)));
+                var ts = Math.Clamp(Math.Sqrt(Math.Pow(split.X - from.X, 2) + Math.Pow(split.Y - from.Y, 2)) / len, 0, 1);
+                DrawStroke(ctx, LinePen(black), from, to, ts, 1, a.Arc, T);
+                DrawStroke(ctx, LinePen(Verdigris), from, to, 0, ts, a.Arc, T);
                 break;
         }
     }
+
+    /// <summary>The part [t0, t1] of the line from to to. A straight line, or for a distance attack a volley: a parabola that rises on screen by a quarter of its length
+    /// (at least 0.7 tile). A shot that runs up or down the screen would hide its own arc, so it also bows sideways, more the more vertical it is.</summary>
+    private void DrawStroke(DrawingContext ctx, Pen pen, Point from, Point to, double t0, double t1, bool arc, double T)
+    {
+        if (t1 <= t0) return;
+        if (!arc) { ctx.DrawLine(pen, Lerp(from, to, t0), Lerp(from, to, t1)); return; }
+        // the line of attack itself stays visible, dotted, so a wall or pillar in the way explains a blocked shot
+        var dim = pen.Brush is ISolidColorBrush sb ? new SolidColorBrush(sb.Color, 0.45) : pen.Brush;
+        var dotted = new Pen(dim, Math.Max(1.2, pen.Thickness * 0.6), new DashStyle([1.0, 2.5], 0), PenLineCap.Round);
+        ctx.DrawLine(dotted, Lerp(from, to, t0), Lerp(from, to, t1));
+        double cos = Math.Max(0.2, Cos);
+        double sx = to.X - from.X, sy = (to.Y - from.Y) * cos;   // the chord as seen on screen
+        double len = Math.Sqrt(sx * sx + sy * sy);
+        if (len < 1e-6) return;
+        double lift = Math.Min(Math.Max(0.6 * T, 0.12 * len), 1.6 * T);
+        double vertical = Math.Abs(sy) / len;   // 0 across the screen, 1 straight up or down
+        double bow = lift * 0.8 * vertical * vertical;
+        double side = sx >= 0 ? 1 : -1;
+        // quadratic Bezier whose peak is offset by (bow, -lift) on screen; the control point is twice that, back in ground units
+        var ctrl = new Point((from.X + to.X) / 2 + side * 2 * bow, (from.Y + to.Y) / 2 - 2 * lift / cos);
+        Point At(double t) => new((1 - t) * (1 - t) * from.X + 2 * (1 - t) * t * ctrl.X + t * t * to.X, (1 - t) * (1 - t) * from.Y + 2 * (1 - t) * t * ctrl.Y + t * t * to.Y);
+        var g = new StreamGeometry();
+        using (var gc = g.Open())
+        {
+            gc.BeginFigure(At(t0), false);
+            const int steps = 24;
+            for (var i = 1; i <= steps; i++) gc.LineTo(At(t0 + (t1 - t0) * i / steps));
+            gc.EndFigure(false);
+        }
+        ctx.DrawGeometry(null, pen, g);
+    }
+
+    private static Point Lerp(Point a, Point b, double t) => new(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t);
 
     /// <summary>The tile without its grid line strip (left and top, 1 px): where floor content is drawn.</summary>
     private static Rect ContentBox(int c, int r, double T) => new(c * T + 1, r * T + 1, T - 1, T - 1);

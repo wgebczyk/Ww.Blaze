@@ -125,6 +125,43 @@ public sealed class CardHover : IDisposable
         Canvas.SetLeft(card, x);
         Canvas.SetTop(card, y);
         layer.Children.Add(card);
+        MakeMovable(card, layer);
+    }
+
+    /// <summary>How much of a dragged pinned card must stay inside the window (px of its width, and of its height from the top edge).</summary>
+    private const double KeepWidth = 80, KeepHeight = 48;
+
+    /// <summary>A pinned card can be dragged by its body (left button); it can't be pushed out of the window, so its header always stays reachable.</summary>
+    private static void MakeMovable(Control card, Panel layer)
+    {
+        Point? from = null;
+        (double X, double Y) start = default;
+        card.Cursor = new Cursor(StandardCursorType.SizeAll);
+        card.PointerPressed += (_, e) =>
+        {
+            if (e.Handled || !e.GetCurrentPoint(card).Properties.IsLeftButtonPressed) return;
+            from = e.GetPosition(layer);
+            start = (Canvas.GetLeft(card), Canvas.GetTop(card));
+            e.Pointer.Capture(card);
+            e.Handled = true;
+        };
+        card.PointerMoved += (_, e) =>
+        {
+            if (from is not { } f) return;
+            var at = e.GetPosition(layer);
+            double w = card.Bounds.Width, h = card.Bounds.Height;
+            double x = start.X + at.X - f.X, y = start.Y + at.Y - f.Y;
+            Canvas.SetLeft(card, Math.Clamp(x, Math.Min(0, KeepWidth - w), Math.Max(0, layer.Bounds.Width - Math.Min(KeepWidth, w))));
+            Canvas.SetTop(card, Math.Clamp(y, 0, Math.Max(0, layer.Bounds.Height - Math.Min(KeepHeight, h))));
+            e.Handled = true;
+        };
+        card.PointerReleased += (_, e) =>
+        {
+            if (from is null) return;
+            from = null;
+            e.Pointer.Capture(null);
+            e.Handled = true;
+        };
     }
 
     private static bool OnPin(Control card, object? source)

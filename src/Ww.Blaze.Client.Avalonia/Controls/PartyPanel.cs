@@ -8,7 +8,7 @@ using Ww.Blaze.Client.Avalonia.Models;
 namespace Ww.Blaze.Client.Avalonia.Controls;
 
 /// <summary>
-/// The party on the Room combat screen (board P2Room, "Party"): one paper panel, 240 px wide, with a header and a row per hero, thin diamond rules between them and a thread down the chips.
+/// The party on the Room combat screen (board P2Room, "Party"): one paper panel, 240 px wide, with a header and a row per hero, and thin diamond rules between them.
 /// A row is the hero's letter chip (the one acting solid lapis with a gilt glow and a gilt arrow at the left), name with Wound pips, class and HP numbers, a thin HP bar and the statuses.
 /// </summary>
 public sealed class BzPartyPanel : UserControl
@@ -34,13 +34,12 @@ public sealed class BzPartyPanel : UserControl
             rows.Children.Add(Row(m.Heroes[i]));
         }
 
-        var thread = new Border { Width = 1.5, Background = B("#2b2118"), Opacity = .55, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(23, 48, 0, 24) };
         Content = new Border
         {
             Background = B("#efe3c6"), BorderBrush = B("#2b2118"), BorderThickness = new Thickness(0, 1),
             Padding = new Thickness(20, 16, 18, 18),
             BoxShadow = BoxShadows.Parse("inset 0 3 0 -2 #efe3c6, inset 0 -3 0 -2 #efe3c6, inset 0 0 40 0 #40783E1E, 0 6 18 0 #593C2814"),
-            Child = new Grid { Children = { thread, rows } },
+            Child = rows,
         };
     }
 
@@ -61,16 +60,19 @@ public sealed class BzPartyPanel : UserControl
     private static Control Chip(HeroTileModel h)
     {
         var letter = h.Name.Length > 0 ? char.ToUpperInvariant(h.Name[0]).ToString() : "?";
+        var tint = Pigments.For(h.PortraitColour);
         var inner = new Border
         {
             Width = 46, Height = 46, CornerRadius = new CornerRadius(9), BorderThickness = new Thickness(h.IsActive ? 1.2 : 1.5),
-            Background = B(h.IsActive ? "#2f4a7a" : "#efe3c6"), BorderBrush = B(h.IsActive ? "#2b2118" : h.PortraitColour),
-            BoxShadow = BoxShadows.Parse(h.IsActive ? "inset 0 0 0 3 #2f4a7a, inset 0 0 0 4 #efe3c6" : "inset 0 0 0 3 #efe3c6, inset 0 0 0 4 #2b211830"),
+            // the same pigment and look as the hero's token on the board: solid tint when acting, paper with a tinted rim otherwise
+            Background = h.IsActive ? new SolidColorBrush(tint) : B("#efe3c6"),
+            BorderBrush = h.IsActive ? B("#2b2118") : new SolidColorBrush(Color.FromArgb(153, tint.R, tint.G, tint.B)),
+            BoxShadow = BoxShadows.Parse(h.IsActive ? "inset 0 0 0 3 #00000000, inset 0 0 0 4 #efe3c6" : "none"),
             Opacity = h.IsDown ? .5 : 1,
             Child = new TextBlock
             {
                 Text = letter, FontFamily = Title, FontWeight = FontWeight.Bold, FontSize = 23, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-                Foreground = B(h.IsActive ? "#f7ecd2" : "#5a4a38"),
+                Foreground = B(h.IsActive ? "#2b2118" : "#5a4a38"),   // dark ink on the solid tint, as on the board token
             },
         };
         return new Border

@@ -36,7 +36,7 @@ public sealed record GridPath(int StartCol, int StartRow, IReadOnlyList<(int Col
 public enum AimLineKind { Black, Red, GreenThenBlack }
 
 /// <summary>The line from the hero to the aimed-at square. <paramref name="SplitCol"/> and <paramref name="SplitRow"/> are where green turns black (GreenThenBlack only).</summary>
-public sealed record AimLine(int FromCol, int FromRow, int ToCol, int ToRow, AimLineKind Kind, int SplitCol = 0, int SplitRow = 0);
+public sealed record AimLine(int FromCol, int FromRow, int ToCol, int ToRow, AimLineKind Kind, int SplitCol = 0, int SplitRow = 0, bool Arc = false);
 
 /// <summary>An attack being aimed: the attacker and target squares, the area (burst) square and the chips (hit chance, no line of sight).</summary>
 public sealed record AttackPreview(int FromCol, int FromRow, int ToCol, int ToRow, int BurstCol, int BurstRow, int BurstSize, string HitChance, int NoLosCol, int NoLosRow, string NoLosText);

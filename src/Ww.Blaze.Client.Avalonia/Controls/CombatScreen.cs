@@ -7,6 +7,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Ww.Blaze.Client.Avalonia.Interaction;
 using Ww.Blaze.Client.Avalonia.Models;
 
@@ -333,17 +334,134 @@ public sealed class BzReactionPrompt : UserControl
     }
 }
 
+/// <summary>The dark shade round the room (board P2Room: everything outside the room in #24170c at 55 %, blurred): darkest far from the room, fading out across its edge. Drawn as stacked frames, each a little further out.</summary>
+public sealed class BzRoomShade : Control
+{
+    private const int Steps = 28;
+    private const double Reach = 2.6;   // the fade spans this many sigmas either side of the room's edge
+    public const double FadeReach = Reach;
+    private static readonly Color Ink = Color.Parse("#24170c");
+    private const double Strength = 0.55;
+
+    public Rect Hole { get; private set; }
+    public double Sigma { get; private set; } = 14;
+
+    public BzRoomShade() => IsHitTestVisible = false;
+
+    public void Set(Rect hole, double sigma)
+    {
+        if (hole == Hole && sigma == Sigma) return;
+        Hole = hole;
+        Sigma = sigma;
+        InvalidateVisual();
+    }
+
+    private static double Phi(double x)
+    {
+        // normal CDF (Abramowitz-Stegun 7.1.26 for erf)
+        double z = Math.Abs(x) / Math.Sqrt(2), t = 1 / (1 + 0.3275911 * z);
+        double erf = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.Exp(-z * z);
+        return 0.5 * (1 + (x < 0 ? -erf : erf));
+    }
+
+    public override void Render(DrawingContext ctx)
+    {
+        if (Hole.Width <= 0 || Hole.Height <= 0 || Sigma <= 0) return;
+        var all = new Rect(Bounds.Size);
+        double prev = 0;
+        for (var i = 0; i < Steps; i++)
+        {
+            double e = (-1 + 2.0 * i / (Steps - 1)) * Reach * Sigma;          // how far this frame's edge is from the room's (outside is positive)
+            double wanted = Strength * Phi(e / Sigma);   // darkness reached just past this edge
+            double a = 1 - (1 - wanted) / (1 - prev);
+            prev = wanted;
+            if (a <= 0.001) continue;
+            var inner = Hole.Inflate(e);
+            if (inner.Width <= 0 || inner.Height <= 0) { ctx.DrawRectangle(new SolidColorBrush(Ink, a), null, all); continue; }
+            ctx.DrawGeometry(new SolidColorBrush(Ink, a), null, Frame(all, inner, Math.Max(0, e)));
+        }
+    }
+
+    /// <summary>The area of <paramref name="outer"/> outside <paramref name="inner"/> (whose corners are rounded by <paramref name="radius"/>).</summary>
+    private static StreamGeometry Frame(Rect outer, Rect inner, double r)
+    {
+        var g = new StreamGeometry();
+        using var gc = g.Open();
+        gc.SetFillRule(FillRule.EvenOdd);
+        gc.BeginFigure(outer.TopLeft, true);
+        gc.LineTo(outer.TopRight); gc.LineTo(outer.BottomRight); gc.LineTo(outer.BottomLeft);
+        gc.EndFigure(true);
+        r = Math.Min(r, Math.Min(inner.Width, inner.Height) / 2);
+        var sz = new Size(r, r);
+        gc.BeginFigure(new Point(inner.Left + r, inner.Top), true);
+        gc.LineTo(new Point(inner.Right - r, inner.Top));
+        if (r > 0) gc.ArcTo(new Point(inner.Right, inner.Top + r), sz, 0, false, SweepDirection.Clockwise);
+        gc.LineTo(new Point(inner.Right, inner.Bottom - r));
+        if (r > 0) gc.ArcTo(new Point(inner.Right - r, inner.Bottom), sz, 0, false, SweepDirection.Clockwise);
+        gc.LineTo(new Point(inner.Left + r, inner.Bottom));
+        if (r > 0) gc.ArcTo(new Point(inner.Left, inner.Bottom - r), sz, 0, false, SweepDirection.Clockwise);
+        gc.LineTo(new Point(inner.Left, inner.Top + r));
+        if (r > 0) gc.ArcTo(new Point(inner.Left + r, inner.Top), sz, 0, false, SweepDirection.Clockwise);
+        gc.EndFigure(true);
+        return g;
+    }
+}
+
+/// <summary>A small 34 px square icon-only button over the map (zoom in, zoom out, centre): paper with a 1.5 px ink outline, tinted on hover.</summary>
+public sealed class BzMapButton : Control
+{
+    private const double Size = 34;
+    private readonly Geometry _icon;
+    private readonly Action _click;
+
+    public BzMapButton(string iconPath, string tip, Action click)
+    {
+        _icon = Geometry.Parse(iconPath);
+        _click = click;
+        Cursor = new Cursor(StandardCursorType.Hand);
+        ToolTip.SetTip(this, tip);
+    }
+
+    protected override Size MeasureOverride(Size available) => new(Size, Size);
+
+    protected override void OnPointerEntered(PointerEventArgs e) { base.OnPointerEntered(e); InvalidateVisual(); }
+    protected override void OnPointerExited(PointerEventArgs e) { base.OnPointerExited(e); InvalidateVisual(); }
+
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        base.OnPointerPressed(e);
+        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) e.Handled = true;
+    }
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        base.OnPointerReleased(e);
+        if (e.InitialPressMouseButton == MouseButton.Left && new Rect(Bounds.Size).Contains(e.GetPosition(this))) _click();
+    }
+
+    public override void Render(DrawingContext ctx)
+    {
+        var box = new Rect(0.75, 0.75, Size - 1.5, Size - 1.5);
+        ctx.DrawRectangle(new SolidColorBrush(Color.Parse(IsPointerOver ? "#e3d3ae" : "#efe3c6"), 0.92), new Pen(this.Brush("Ink"), 1.5), box, 3, 3);
+        const double icon = 18;
+        using (ctx.PushTransform(Matrix.CreateScale(icon / 24, icon / 24) * Matrix.CreateTranslation((Size - icon) / 2, (Size - icon) / 2)))
+            ctx.DrawGeometry(null, new Pen(this.Brush("Ink"), 1.8 * 24 / icon, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), _icon);
+    }
+}
+
 /// <summary>Where the player has panned the combat map, kept by the live view so a rebuilt screen (every change rebuilds it) keeps the map where it was. Offsets from the centred position, in px.</summary>
 public sealed class MapPan
 {
     public double X, Y;
+    /// <summary>Zoom of the map on top of the size that fits the window (the + and - buttons).</summary>
+    public double Zoom = 1;
     public void Reset() { X = 0; Y = 0; }
 }
 
 /// <summary>
 /// The Combat screen in the Try 2 "Room" layout (design boards P2Room and P2Targeting), made to follow the window: the map is the central element and fills all of it, and the controls float over it
 /// at a fixed size (1x, or the player's UI scale of 1.5x or 2x, never more than the window can hold): the turn order strip at the top, the party at the top left, the targeting prompt above the
-/// turn bar, the turn bar at the bottom and the combat log docked at the right, full height. The map can be panned (Ctrl and the left button, or the middle button, dragged; C centres it again)
+/// turn bar, the turn bar at the bottom and the combat log docked at the right, full height. The map can be panned (the left button dragged outside the room grid, where the cursor is a hand; or Ctrl and the left button, or the middle button, anywhere; limited, with a rubber band; C centres it again)
 /// and the controls cover whatever of it lies under them. The shell hides its top bar and rail for it (<see cref="AppShell.SetImmersive"/>).
 /// </summary>
 public sealed class BzCombatScreen : UserControl
@@ -357,6 +475,7 @@ public sealed class BzCombatScreen : UserControl
     private readonly Canvas _holder = new() { Background = Brushes.Transparent, ClipToBounds = true };
     private readonly List<(LayoutTransformControl Wrap, Thickness Margin)> _scaled = [];
     private readonly MapPan _pan;
+    private readonly BzRoomShade _shade = new();
     private double _scale = 1;
     private BzTargetsPanel? _targets;
     private LayoutTransformControl? _targetsWrap;
@@ -379,6 +498,7 @@ public sealed class BzCombatScreen : UserControl
             grid.SquareHovered += sq => actions.TileHovered(sq is { } s ? s.Col - 1 : -1, sq is { } t ? t.Row - 1 : -1);
         }
         GridControl = grid;
+        _holder.Children.Add(_shade);   // under the grid: the room floor covers the part of it that would reach in
         _holder.Children.Add(grid);
         _holder.AddHandler(PointerPressedEvent, PanStart, RoutingStrategies.Tunnel);
         _holder.AddHandler(PointerMovedEvent, PanMove, RoutingStrategies.Tunnel);
@@ -393,6 +513,7 @@ public sealed class BzCombatScreen : UserControl
                 HorizontalAlignment.Center, VerticalAlignment.Top, new Thickness(0, 88, DockWidth, 0));
         if (rail is not null) Float(new BzPartyPanel(rail), HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(PartyLeft, 150, 0, 0));
         Float(TurnBar, HorizontalAlignment.Center, VerticalAlignment.Bottom, new Thickness(0, 0, DockWidth, 0));
+        Float(MapButtons(), HorizontalAlignment.Right, VerticalAlignment.Top, new Thickness(0, StripBottom + 8, DockWidth + 14, 0));
         if (m.Targets is not null) { _targets = new BzTargetsPanel(m.Targets, actions); PlaceTargets(_targets); }
         Float(Dock(m, menu), HorizontalAlignment.Right, VerticalAlignment.Stretch, default);
 
@@ -490,6 +611,31 @@ public sealed class BzCombatScreen : UserControl
         _targetsWrap.Child = _targets = new BzTargetsPanel(m, Actions);
     }
 
+    /// <summary>Small zoom in, zoom out and centre buttons over the bottom left corner of the map.</summary>
+    private StackPanel MapButtons()
+    {
+        return new StackPanel
+        {
+            Orientation = Orientation.Vertical, Spacing = 6,
+            Children =
+            {
+                new BzMapButton("M12 5 V19 M5 12 H19", "Zoom in", () => ZoomBy(ZoomStep)),
+                new BzMapButton("M5 12 H19", "Zoom out", () => ZoomBy(1 / ZoomStep)),
+                new BzMapButton("M12 3 V8 M12 16 V21 M3 12 H8 M16 12 H21 M12 9.5 A2.5 2.5 0 1 0 12.01 9.5", "Centre the map (C)", Recenter),
+            },
+        };
+    }
+
+    /// <summary>Zoom range on top of the fitted size, and the tile size it may produce (px): small enough to still read, large enough to still fit a good part of the room.</summary>
+    private const double ZoomStep = 1.1;
+    private const double MinZoom = 0.7, MaxZoom = 1.8, MinTile = 24, MaxTile = 96;
+
+    private void ZoomBy(double factor)
+    {
+        _pan.Zoom = Math.Clamp(_pan.Zoom * factor, MinZoom, MaxZoom);
+        Layout(_root.Bounds.Size);
+    }
+
     /// <summary>Puts the map back in the middle of the free space (key C).</summary>
     public void Recenter()
     {
@@ -514,36 +660,86 @@ public sealed class BzCombatScreen : UserControl
         double cos = Math.Cos(grid.Tilt * Math.PI / 180), sin = Math.Sin(grid.Tilt * Math.PI / 180);
         int cols = grid.State?.Columns ?? 18, rows = grid.State?.Rows ?? 18;
         grid.TileSize = Math.Clamp(Math.Floor(Math.Min((right - left - 20) / cols, (bottom - top - 20) / (rows * cos + 0.45 * sin))), 32, 64);
+        grid.TileSize = Math.Clamp(Math.Round(grid.TileSize * _pan.Zoom), MinTile, MaxTile);
         grid.Measure(Size.Infinity);
         var d = grid.DesiredSize;
 
-        // keep some of the map in view whatever the pan: its middle stays inside the window
-        double cx = Math.Clamp((left + right) / 2 + _pan.X, 0, size.Width), cy = Math.Clamp((top + bottom) / 2 + _pan.Y, 0, size.Height);
-        _pan.X = cx - (left + right) / 2; _pan.Y = cy - (top + bottom) / 2;
-        Canvas.SetLeft(grid, Math.Round(cx - d.Width / 2));
-        Canvas.SetTop(grid, Math.Round(cy - d.Height / 2));
+        // limit the pan so a good part of the map stays in view (while dragging or bouncing back the pan may overshoot the limit)
+        var (minX, maxX, minY, maxY) = PanLimits(size);
+        if (_dragFrom is null && _bounce is null)
+        {
+            _pan.X = Math.Clamp(_pan.X, minX, maxX);
+            _pan.Y = Math.Clamp(_pan.Y, minY, maxY);
+        }
+        double cx = (left + right) / 2 + _pan.X, cy = (top + bottom) / 2 + _pan.Y;
+        double gx = Math.Round(cx - d.Width / 2), gy = Math.Round(cy - d.Height / 2);
+        Canvas.SetLeft(grid, gx);
+        Canvas.SetTop(grid, gy);
+        _shade.Width = size.Width; _shade.Height = size.Height;
+        // half a tile of plain floor-colour outside the wall, then the shade fades in (the board's blur is a quarter of a tile; a bit wider here)
+        _shade.Set(new Rect(gx, gy, d.Width, d.Height).Inflate(grid.TileSize * 0.5 + BzRoomShade.FadeReach * grid.TileSize * 0.4), grid.TileSize * 0.4);
     }
 
-    // -- panning: Ctrl and the left button, or the middle button, dragged on the map -------------------------------------------------
+    /// <summary>The free area the map shows in: between the party panel and the dock, below the strip and above the turn bar.</summary>
+    private (double Left, double Top, double Right, double Bottom) FreeArea(Size size) =>
+        ((PartyLeft + PartyWidth) * _scale, StripBottom * _scale, size.Width - DockWidth * _scale, size.Height - BarHeight * _scale);
+
+    /// <summary>The range of the pan: the map may leave the free area until only <see cref="KeepVisible"/> of its width and height is still inside it.</summary>
+    private (double MinX, double MaxX, double MinY, double MaxY) PanLimits(Size size)
+    {
+        var (l, t, r, b) = FreeArea(size);
+        var d = GridControl.DesiredSize;
+        double keepW = Math.Min(d.Width * KeepVisible, (r - l) / 2), keepH = Math.Min(d.Height * KeepVisible, (b - t) / 2);
+        // map centre = free centre + pan; its edge must stay at least keep inside the free area
+        double rx = (r - l) / 2 + d.Width / 2 - keepW, ry = (b - t) / 2 + d.Height / 2 - keepH;
+        return (-rx, rx, -ry, ry);
+    }
+
+    /// <summary>The part of the map (of its width and of its height) that must stay in the free area however far it is panned.</summary>
+    private const double KeepVisible = 0.4;
+    private const double RubberReach = 160;
+
+    /// <summary>Soft limit: inside the range the value is as is; past it the map follows the pointer less and less (never more than <see cref="RubberReach"/> px past).</summary>
+    private static double Rubber(double v, double min, double max)
+    {
+        double over = v < min ? min - v : v > max ? v - max : 0;
+        if (over == 0) return v;
+        double soft = RubberReach * (1 - 1 / (over * 0.6 / RubberReach + 1));
+        return v < min ? min - soft : max + soft;
+    }
+
+    // -- panning: the left button dragged outside the room grid (hand cursor), or Ctrl and the left button or the middle button anywhere on the map ------
+
+    private DispatcherTimer? _bounce;
+
+    private bool OutsideGrid(PointerEventArgs e) => GridControl.SquareAt(e.GetPosition(GridControl)) is null;
 
     private void PanStart(object? sender, PointerPressedEventArgs e)
     {
         var p = e.GetCurrentPoint(_holder);
-        bool ctrlLeft = p.Properties.IsLeftButtonPressed && e.KeyModifiers.HasFlag(KeyModifiers.Control);
-        if (!ctrlLeft && !p.Properties.IsMiddleButtonPressed) return;
+        bool left = p.Properties.IsLeftButtonPressed;
+        bool grab = (left && (e.KeyModifiers.HasFlag(KeyModifiers.Control) || OutsideGrid(e))) || p.Properties.IsMiddleButtonPressed;
+        if (!grab) return;
+        StopBounce();
         _dragFrom = p.Position;
         _panFrom = (_pan.X, _pan.Y);
         e.Pointer.Capture(_holder);
-        _holder.Cursor = new Cursor(StandardCursorType.SizeAll);
+        SetCursor(Hand);
         e.Handled = true;
     }
 
     private void PanMove(object? sender, PointerEventArgs e)
     {
-        if (_dragFrom is not { } from) return;
+        if (_dragFrom is not { } from)
+        {
+            // not dragging: the hand shows where a drag pans the map (anywhere but the squares)
+            SetCursor(OutsideGrid(e) ? Hand : null);
+            return;
+        }
         var at = e.GetPosition(_holder);
-        _pan.X = _panFrom.X + at.X - from.X;
-        _pan.Y = _panFrom.Y + at.Y - from.Y;
+        var (minX, maxX, minY, maxY) = PanLimits(_root.Bounds.Size);
+        _pan.X = Rubber(_panFrom.X + at.X - from.X, minX, maxX);
+        _pan.Y = Rubber(_panFrom.Y + at.Y - from.Y, minY, maxY);
         Layout(_root.Bounds.Size);
         e.Handled = true;
     }
@@ -553,7 +749,49 @@ public sealed class BzCombatScreen : UserControl
         if (_dragFrom is null) return;
         _dragFrom = null;
         e.Pointer.Capture(null);
-        _holder.Cursor = null;
+        SetCursor(OutsideGrid(e) ? Hand : null);
         e.Handled = true;
+        StartBounce();
+    }
+
+    private static readonly Cursor Hand = new(StandardCursorType.Hand);
+
+    private void SetCursor(Cursor? c)
+    {
+        _holder.Cursor = c;
+        GridControl.Cursor = c;   // the grid would otherwise show the arrow over its own squares
+    }
+
+    /// <summary>Released past a limit: the map eases back to the limit.</summary>
+    private void StartBounce()
+    {
+        var (minX, maxX, minY, maxY) = PanLimits(_root.Bounds.Size);
+        double tx = Math.Clamp(_pan.X, minX, maxX), ty = Math.Clamp(_pan.Y, minY, maxY);
+        if (tx == _pan.X && ty == _pan.Y) return;
+        double fx = _pan.X, fy = _pan.Y;
+        var started = DateTime.UtcNow;
+        const double ms = 320;
+        _bounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
+        _bounce.Tick += (_, _) =>
+        {
+            double t = Math.Min(1, (DateTime.UtcNow - started).TotalMilliseconds / ms), k = 1 - Math.Pow(1 - t, 3);   // ease out
+            _pan.X = fx + (tx - fx) * k;
+            _pan.Y = fy + (ty - fy) * k;
+            if (t >= 1) StopBounce();
+            Layout(_root.Bounds.Size);
+        };
+        _bounce.Start();
+    }
+
+    private void StopBounce()
+    {
+        _bounce?.Stop();
+        _bounce = null;
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        StopBounce();
+        base.OnDetachedFromVisualTree(e);
     }
 }
