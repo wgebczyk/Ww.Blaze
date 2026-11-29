@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Layout;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Ww.Blaze.Client.Avalonia.Controls;
@@ -16,6 +17,7 @@ public sealed class LiveCombatView : ContentControl
     private readonly AppShell _shell;
     private BzCombatScreen? _screen;
     private bool _attached;
+    private readonly MapPan _pan = new();
     private readonly DispatcherTimer _poll = new() { Interval = TimeSpan.FromMilliseconds(150) };
 
     public LiveCombatView(CombatPresenter presenter, AppShell shell)
@@ -23,6 +25,7 @@ public sealed class LiveCombatView : ContentControl
         _presenter = presenter;
         _shell = shell;
         Focusable = true;
+        HorizontalContentAlignment = HorizontalAlignment.Stretch; VerticalContentAlignment = VerticalAlignment.Stretch;
         presenter.Changed += Rebuild;
         presenter.GridChanged += () => { if (_screen is not null) _screen.GridControl.State = presenter.BuildGrid(); };
         presenter.TargetsChanged += () => { if (_screen is null) return; _screen.SetTargets(presenter.BuildTargetsModel()); _screen.GridControl.State = presenter.BuildGrid(); };
@@ -45,7 +48,7 @@ public sealed class LiveCombatView : ContentControl
         _powerCards.Clear();
         _unitCards.Refresh();
         _powerCards.Refresh();
-        _screen = new BzCombatScreen(_presenter.BuildScreen(), _presenter, _presenter.BuildRail(), _shell.RequestMenu);
+        _screen = new BzCombatScreen(_presenter.BuildScreen(), _presenter, _presenter.BuildRail(), _shell.RequestMenu, _pan);
         // the creature or hero under the pointer shows its card; the power slot under it shows the power
         var grid = _screen.GridControl;
         grid.SquareHovered += sq =>
@@ -73,6 +76,7 @@ public sealed class LiveCombatView : ContentControl
             case Key.M: _presenter.MoveClicked(); return true;
             case Key.E: _presenter.EndTurnClicked(); return true;
             case Key.A: _presenter.AurasToggled(); return true;
+            case Key.C: _screen?.Recenter(); return true;
             case Key.Enter: _presenter.ConfirmClicked(); return true;
             case Key.Escape: _presenter.CancelClicked(); return true;
             default: return false;

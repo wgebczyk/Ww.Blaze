@@ -30,6 +30,7 @@ public sealed class LiveGameView : ContentControl
 
     public LiveGameView(GameClient client, AppShell shell, CombatPresenter combat, DungeonPresenter dungeon)
     {
+        HorizontalContentAlignment = global::Avalonia.Layout.HorizontalAlignment.Stretch; VerticalContentAlignment = global::Avalonia.Layout.VerticalAlignment.Stretch;
         _client = client;
         _shell = shell;
         _combat = combat;

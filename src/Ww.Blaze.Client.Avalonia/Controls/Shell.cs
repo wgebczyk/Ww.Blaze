@@ -234,7 +234,7 @@ public sealed class AppShell : UserControl
 
     public AppShell(TopBarModel topBar, PartyRailModel rail)
     {
-        ScreenHost = new ContentControl { Width = HostWidth, Height = HostHeight };
+        ScreenHost = new ContentControl { Width = HostWidth, Height = HostHeight, HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
         // The shell fills the window: top bar across the top, rail down the left at their real size, and the screen area takes the rest.
         // Only the screen area scales (uniformly, centred), so no frame edge is ever left empty.
         var grid = new Grid
@@ -243,6 +243,7 @@ public sealed class AppShell : UserControl
             ColumnDefinitions = new ColumnDefinitions($"{BzPartyRail.RailWidth},*"),
         };
         _grid = grid;
+        grid.SizeChanged += (_, _) => FitHost();
         _topBarModel = topBar;
         _railModel = rail;
         _topBar = new BzTopBar(topBar, TopBarClicked);
@@ -314,6 +315,14 @@ public sealed class AppShell : UserControl
         ApplyChrome();
     }
 
+    private void FitHost()
+    {
+        bool imm = _immersive && _overlay is null;
+        bool rail = _railWanted && !imm;
+        if (imm) { ScreenHost.Width = _grid.Bounds.Width; ScreenHost.Height = _grid.Bounds.Height; }
+        else { ScreenHost.Width = rail ? HostWidth : FullHostWidth; ScreenHost.Height = HostHeight; }
+    }
+
     private void ApplyChrome()
     {
         bool imm = _immersive && _overlay is null;
@@ -324,8 +333,10 @@ public sealed class AppShell : UserControl
         Grid.SetRowSpan(_hostBox, imm ? 2 : 1);
         Grid.SetColumn(_hostBox, rail ? 1 : 0);
         Grid.SetColumnSpan(_hostBox, rail ? 1 : 2);
-        ScreenHost.Width = rail ? HostWidth : FullHostWidth;
-        ScreenHost.Height = imm ? HostHeight + BzTopBar.BarHeight : HostHeight;
+        // immersive: the host is drawn at its real size (no scaling) and follows the window; otherwise it has its design size and the Viewbox scales it
+        _hostBox.Stretch = imm ? Stretch.None : Stretch.Uniform;
+        Grid.SetRowSpan(_hostBox, imm ? 2 : 1);
+        FitHost();
     }
 
     /// <summary>The Menu button of a screen that has no top bar.</summary>

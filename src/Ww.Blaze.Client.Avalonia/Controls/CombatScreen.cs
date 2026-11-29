@@ -1,5 +1,6 @@
 using Avalonia.Controls.Documents;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -332,87 +333,81 @@ public sealed class BzReactionPrompt : UserControl
     }
 }
 
+/// <summary>Where the player has panned the combat map, kept by the live view so a rebuilt screen (every change rebuilds it) keeps the map where it was. Offsets from the centred position, in px.</summary>
+public sealed class MapPan
+{
+    public double X, Y;
+    public void Reset() { X = 0; Y = 0; }
+}
+
 /// <summary>
-/// The Combat screen in the Try 2 "Room" layout (design boards P2Room and P2Targeting): the tilted map fills the screen and the controls float over its edges: the turn order strip at the top,
-/// the party at the left, the targeting prompt and the turn bar at the bottom, and the combat log docked on the right from top to bottom with the game mark, Menu and the room name.
-/// Laid out at 1600 × 900; the shell hides its top bar and rail for it (<see cref="AppShell.SetImmersive"/>).
+/// The Combat screen in the Try 2 "Room" layout (design boards P2Room and P2Targeting), made to follow the window: the map is the central element and fills all of it, and the controls float over it
+/// at a fixed size (1x, or the player's UI scale of 1.5x or 2x, never more than the window can hold): the turn order strip at the top, the party at the top left, the targeting prompt above the
+/// turn bar, the turn bar at the bottom and the combat log docked at the right, full height. The map can be panned (Ctrl and the left button, or the middle button, dragged; C centres it again)
+/// and the controls cover whatever of it lies under them. The shell hides its top bar and rail for it (<see cref="AppShell.SetImmersive"/>).
 /// </summary>
 public sealed class BzCombatScreen : UserControl
 {
-    public const double W = 1600, H = 900, MapWidth = 1240, DockWidth = W - MapWidth;
-    /// <summary>The board draws a 12 tile room at 56 px; the 18 tile field (16 playable plus the wall ring) is drawn at 40 px so it fits between the party and the dock.</summary>
-    public const double Tile = 40;
-    private const double TurnBarTop = 722, PartyLeft = 18, PartyWidth = BzPartyPanel.PanelWidth;
+    /// <summary>The size the controls were designed for (the board: 1600 × 900); below it they shrink so they never cover the whole map.</summary>
+    public const double DesignWidth = 1500, DesignHeight = 860;
+    public const double DockWidth = 360, BarHeight = 172, StripBottom = 84;
+    private const double PartyLeft = 18, PartyWidth = BzPartyPanel.PanelWidth;
 
-    public BzCombatScreen(CombatScreenModel m, ICombatActions? actions = null, PartyRailModel? rail = null, Action? menu = null)
+    private readonly Grid _root = new() { Background = new SolidColorBrush(Color.Parse("#e8dbbb")) };
+    private readonly Canvas _holder = new() { Background = Brushes.Transparent, ClipToBounds = true };
+    private readonly List<(LayoutTransformControl Wrap, Thickness Margin)> _scaled = [];
+    private readonly MapPan _pan;
+    private double _scale = 1;
+    private BzTargetsPanel? _targets;
+    private LayoutTransformControl? _targetsWrap;
+    private Point? _dragFrom;
+    private (double X, double Y) _panFrom;
+
+    public BzCombatScreen(CombatScreenModel m, ICombatActions? actions = null, PartyRailModel? rail = null, Action? menu = null, MapPan? pan = null)
     {
         Model = m;
         Actions = actions;
-        Width = W; Height = H;
-        TurnBar = new BzTurnBar(m.TurnBar, actions, room: true) { Width = 1100 };
+        _pan = pan ?? new MapPan();
+        TurnBar = new BzTurnBar(m.TurnBar, actions, room: true);
         Initiative = m.Initiative is null ? null : new BzInitiativeBar(m.Initiative, double.NaN);
 
-        // the map: the tilted field, centred between the party and the dock and between the strip and the bar
-        var grid = new BzCombatGrid { State = m.Grid, TileSize = Tile };
+        // the map: the tilted field on a surface that can be panned
+        var grid = new BzCombatGrid { State = m.Grid, TileSize = 40 };
         if (actions is not null)
         {
             grid.SquarePressed += (c, r) => actions.TileClicked(c - 1, r - 1);
             grid.SquareHovered += sq => actions.TileHovered(sq is { } s ? s.Col - 1 : -1, sq is { } t ? t.Row - 1 : -1);
         }
-        grid.Measure(Size.Infinity);
-        double partyEdge = PartyLeft + PartyWidth;
-        Canvas.SetLeft(grid, partyEdge + (MapWidth - partyEdge - grid.DesiredSize.Width) / 2);
-        Canvas.SetTop(grid, (84 + TurnBarTop - 10 - grid.DesiredSize.Height) / 2 + 10);
         GridControl = grid;
-        var map = new Border { Width = MapWidth, Height = H, ClipToBounds = true, Background = new SolidColorBrush(Color.Parse("#e8dbbb")), Child = new Canvas { Children = { grid } } };
+        _holder.Children.Add(grid);
+        _holder.AddHandler(PointerPressedEvent, PanStart, RoutingStrategies.Tunnel);
+        _holder.AddHandler(PointerMovedEvent, PanMove, RoutingStrategies.Tunnel);
+        _holder.AddHandler(PointerReleasedEvent, PanEnd, RoutingStrategies.Tunnel);
+        _holder.SizeChanged += (_, e) => Layout(e.NewSize);
+        _root.Children.Add(_holder);
 
-        // the controls over the edges of the map
-        var hud = new Canvas { Width = MapWidth, Height = H };
-        void Place(Control c, double x, double y, double? width = null)
-        {
-            if (width is { } w) c.Width = w;
-            Canvas.SetLeft(c, x); Canvas.SetTop(c, y);
-            hud.Children.Add(c);
-        }
-        if (Initiative is not null)
-        {
-            var strip = new Grid { Width = MapWidth, Children = { Initiative } };
-            Initiative.HorizontalAlignment = HorizontalAlignment.Center;
-            Place(strip, 0, 14);
-        }
+        // the controls over the map: each at its edge, at the UI scale
+        if (Initiative is not null) Float(Initiative, HorizontalAlignment.Center, VerticalAlignment.Top, new Thickness(0, 14, DockWidth, 0));
         if (m.Notice is not null)
-            Place(new TextBlock { Text = m.Notice, FontSize = 15, Foreground = ShellRes.Brush("Rubric"), TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center }, (MapWidth - 600) / 2, 88, 600);
-        if (rail is not null)
-        {
-            Place(new BzPartyPanel(rail), PartyLeft, 150);
-        }
-        Place(TurnBar, (MapWidth - 1100) / 2, TurnBarTop);
-        _hud = hud;
+            Float(new TextBlock { Text = m.Notice, Width = 600, FontSize = 15, Foreground = ShellRes.Brush("Rubric"), TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center },
+                HorizontalAlignment.Center, VerticalAlignment.Top, new Thickness(0, 88, DockWidth, 0));
+        if (rail is not null) Float(new BzPartyPanel(rail), HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(PartyLeft, 150, 0, 0));
+        Float(TurnBar, HorizontalAlignment.Center, VerticalAlignment.Bottom, new Thickness(0, 0, DockWidth, 0));
         if (m.Targets is not null) { _targets = new BzTargetsPanel(m.Targets, actions); PlaceTargets(_targets); }
+        Float(Dock(m, menu), HorizontalAlignment.Right, VerticalAlignment.Stretch, default);
 
-        var dock = Dock(m, menu);
-        Canvas.SetLeft(dock, MapWidth);
-
-        var root = new Canvas { Width = W, Height = H };
-        root.Children.Add(map);
-        root.Children.Add(hud);
-        root.Children.Add(dock);
         if (m.Reaction is not null)
-        {
-            root.Children.Add(new Border
+            _root.Children.Add(new Border
             {
-                Width = W, Height = H,
                 Background = new SolidColorBrush(Color.Parse("#0a0705"), 0.55),
                 Child = new BzReactionPrompt(m.Reaction, actions) { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
             });
-        }
         if (m.Result is not null)
         {
             var again = new BzButton { Content = m.Result.ButtonText, Kind = ButtonKind.Primary, HorizontalAlignment = HorizontalAlignment.Center };
             if (actions is not null) again.Click += (_, _) => actions.NewFightClicked();
-            root.Children.Add(new Border
+            _root.Children.Add(new Border
             {
-                Width = W, Height = H,
                 Background = new SolidColorBrush(Color.Parse("#0a0705"), 0.55),
                 Child = new BzFrame
                 {
@@ -433,7 +428,16 @@ public sealed class BzCombatScreen : UserControl
                 },
             });
         }
-        Content = root;
+        SizeChanged += (_, e) => Layout(e.NewSize);
+        Content = _root;
+    }
+
+    private LayoutTransformControl Float(Control c, HorizontalAlignment h, VerticalAlignment v, Thickness margin)
+    {
+        var wrap = new LayoutTransformControl { Child = c, HorizontalAlignment = h, VerticalAlignment = v };
+        _scaled.Add((wrap, margin));
+        _root.Children.Add(wrap);
+        return wrap;
     }
 
     /// <summary>The right dock (board: 360 wide, top to bottom): game mark and Menu, the room name, then the combat log filling the rest.</summary>
@@ -455,7 +459,7 @@ public sealed class BzCombatScreen : UserControl
         col.Children.Add(top); col.Children.Add(room); col.Children.Add(log);
         return new Border
         {
-            Width = DockWidth, Height = H, Padding = new Thickness(20, 16, 20, 14),
+            Width = DockWidth, VerticalAlignment = VerticalAlignment.Stretch, Padding = new Thickness(20, 16, 20, 14),
             Background = new SolidColorBrush(Color.Parse("#efe3c6")),
             BorderBrush = ShellRes.Brush("Ink"), BorderThickness = new Thickness(1, 0, 0, 0),
             BoxShadow = BoxShadows.Parse("inset 0 0 40 0 #40783E1E, -6 0 18 0 #593C2814"),
@@ -469,25 +473,87 @@ public sealed class BzCombatScreen : UserControl
     public BzInitiativeBar? Initiative { get; }
     public BzCombatGrid GridControl { get; }
 
-    private readonly Canvas _hud;
-    private BzTargetsPanel? _targets;
+    /// <summary>The scale the controls are drawn at now: the player's UI scale, but no more than the window holds.</summary>
+    public double UiScale => _scale;
 
     /// <summary>The prompt sits above the turn bar, centred over the map (board P2Targeting).</summary>
     private void PlaceTargets(BzTargetsPanel p)
     {
-        Canvas.SetLeft(p, (MapWidth - p.Width) / 2);
-        Canvas.SetTop(p, TurnBarTop - BzTargetsPanel.PanelHeight - 4);
-        _hud.Children.Add(p);
+        _targetsWrap = Float(p, HorizontalAlignment.Center, VerticalAlignment.Bottom, new Thickness(0, 0, DockWidth, BarHeight + 6));
+        if (_scaled.Count > 0 && _root.Bounds.Width > 0) Layout(_root.Bounds.Size);
     }
 
     /// <summary>Swaps the targets panel in place (the pointer resting on something out of reach changes its text without rebuilding the screen, which would reset the hover under the pointer). Does nothing when the screen has no panel.</summary>
     public void SetTargets(TargetsModel? m)
     {
-        if (_targets is null || m is null) return;
-        var i = _hud.Children.IndexOf(_targets);
-        if (i < 0) return;
-        _hud.Children.RemoveAt(i);
-        _targets = new BzTargetsPanel(m, Actions);
-        PlaceTargets(_targets);
+        if (_targets is null || _targetsWrap is null || m is null) return;
+        _targetsWrap.Child = _targets = new BzTargetsPanel(m, Actions);
+    }
+
+    /// <summary>Puts the map back in the middle of the free space (key C).</summary>
+    public void Recenter()
+    {
+        _pan.Reset();
+        Layout(_root.Bounds.Size);
+    }
+
+    // -- layout: scale the controls, then size and place the map in the space they leave -------------------------------------------
+
+    private void Layout(Size size)
+    {
+        if (size.Width <= 0 || size.Height <= 0) return;
+        _scale = Math.Max(0.5, Math.Min(ViewSettings.UiScale, Math.Min(size.Width / DesignWidth, size.Height / DesignHeight)));
+        foreach (var (wrap, m) in _scaled)
+        {
+            wrap.LayoutTransform = new ScaleTransform(_scale, _scale);
+            wrap.Margin = new Thickness(m.Left * _scale, m.Top * _scale, m.Right * _scale, m.Bottom * _scale);
+        }
+
+        var grid = GridControl;
+        double left = (PartyLeft + PartyWidth) * _scale, right = size.Width - DockWidth * _scale, top = StripBottom * _scale, bottom = size.Height - BarHeight * _scale;
+        double cos = Math.Cos(grid.Tilt * Math.PI / 180), sin = Math.Sin(grid.Tilt * Math.PI / 180);
+        int cols = grid.State?.Columns ?? 18, rows = grid.State?.Rows ?? 18;
+        grid.TileSize = Math.Clamp(Math.Floor(Math.Min((right - left - 20) / cols, (bottom - top - 20) / (rows * cos + 0.45 * sin))), 32, 64);
+        grid.Measure(Size.Infinity);
+        var d = grid.DesiredSize;
+
+        // keep some of the map in view whatever the pan: its middle stays inside the window
+        double cx = Math.Clamp((left + right) / 2 + _pan.X, 0, size.Width), cy = Math.Clamp((top + bottom) / 2 + _pan.Y, 0, size.Height);
+        _pan.X = cx - (left + right) / 2; _pan.Y = cy - (top + bottom) / 2;
+        Canvas.SetLeft(grid, Math.Round(cx - d.Width / 2));
+        Canvas.SetTop(grid, Math.Round(cy - d.Height / 2));
+    }
+
+    // -- panning: Ctrl and the left button, or the middle button, dragged on the map -------------------------------------------------
+
+    private void PanStart(object? sender, PointerPressedEventArgs e)
+    {
+        var p = e.GetCurrentPoint(_holder);
+        bool ctrlLeft = p.Properties.IsLeftButtonPressed && e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        if (!ctrlLeft && !p.Properties.IsMiddleButtonPressed) return;
+        _dragFrom = p.Position;
+        _panFrom = (_pan.X, _pan.Y);
+        e.Pointer.Capture(_holder);
+        _holder.Cursor = new Cursor(StandardCursorType.SizeAll);
+        e.Handled = true;
+    }
+
+    private void PanMove(object? sender, PointerEventArgs e)
+    {
+        if (_dragFrom is not { } from) return;
+        var at = e.GetPosition(_holder);
+        _pan.X = _panFrom.X + at.X - from.X;
+        _pan.Y = _panFrom.Y + at.Y - from.Y;
+        Layout(_root.Bounds.Size);
+        e.Handled = true;
+    }
+
+    private void PanEnd(object? sender, PointerReleasedEventArgs e)
+    {
+        if (_dragFrom is null) return;
+        _dragFrom = null;
+        e.Pointer.Capture(null);
+        _holder.Cursor = null;
+        e.Handled = true;
     }
 }

@@ -4,6 +4,8 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Media;
+using Avalonia.Input;
+using Avalonia.Input.Raw;
 using Avalonia.Media.Imaging;
 using Ww.Blaze.Client.Avalonia.Controls;
 using Ww.Blaze.Client.Avalonia.Gallery;
@@ -194,5 +196,86 @@ public class CombatGridTiltTests
             await Assert.That(ViewSettings.Tilt).IsEqualTo(15);
         }
         finally { ViewSettings.Tilt = saved; }
+    }
+}
+
+public class CombatScreenWindowTests
+{
+    private static BzCombatScreen Open(double w, double h, out Window window)
+    {
+        var shell = new AppShell(MockCombatScreen.TopBar, MockCombatScreen.Rail());
+        shell.SetImmersive(true);
+        var screen = new BzCombatScreen(MockCombatScreen.Screen(), null, MockCombatScreen.Rail());
+        shell.ScreenHost.Content = screen;
+        window = new Window { Width = w, Height = h, Content = shell };
+        window.Show();
+        return screen;
+    }
+
+    [Test, TestExecutor<AvaloniaTestExecutor>]
+    public async Task The_screen_fills_the_window_at_its_real_size_and_the_bars_keep_their_size()
+    {
+        var saved = ViewSettings.UiScale;
+        try
+        {
+            ViewSettings.UiScale = 1;
+            var big = Open(2400, 1300, out _);
+            await Assert.That(big.Bounds.Width).IsEqualTo(2400).Within(1);
+            await Assert.That(big.Bounds.Height).IsEqualTo(1300).Within(1);
+            await Assert.That(big.UiScale).IsEqualTo(1);
+            await Assert.That(big.TurnBar.Bounds.Height).IsEqualTo(172).Within(1);   // fixed size, not scaled with the window
+            var small = Open(1280, 720, out _);
+            await Assert.That(small.UiScale < 1 && small.UiScale >= 0.5).IsTrue().Because("a small window shrinks the bars so they cannot cover the map");
+        }
+        finally { ViewSettings.UiScale = saved; }
+    }
+
+    [Test, TestExecutor<AvaloniaTestExecutor>]
+    [Arguments(1.0)]
+    [Arguments(1.5)]
+    [Arguments(2.0)]
+    public async Task The_ui_scale_grows_the_bars_as_far_as_the_window_allows(double scale)
+    {
+        var saved = ViewSettings.UiScale;
+        try
+        {
+            ViewSettings.UiScale = scale;
+            var s = Open(3200, 1800, out _);
+            await Assert.That(s.UiScale).IsEqualTo(scale);
+            var small = Open(1600, 900, out _);
+            await Assert.That(small.UiScale <= 1600 / BzCombatScreen.DesignWidth + 0.001).IsTrue();
+        }
+        finally { ViewSettings.UiScale = saved; }
+    }
+
+    [Test, TestExecutor<AvaloniaTestExecutor>]
+    public async Task Ctrl_drag_pans_the_map_and_C_puts_it_back()
+    {
+        var s = Open(1600, 900, out var window);
+        var grid = s.GridControl;
+        double x0 = Canvas.GetLeft(grid), y0 = Canvas.GetTop(grid);
+        var from = new Point(700, 300);
+        window.MouseDown(from, MouseButton.Left, RawInputModifiers.Control);
+        window.MouseMove(new Point(760, 340), RawInputModifiers.Control | RawInputModifiers.LeftMouseButton);
+        window.MouseUp(new Point(760, 340), MouseButton.Left, RawInputModifiers.Control);
+        await Assert.That(Canvas.GetLeft(grid)).IsEqualTo(x0 + 60).Within(1);
+        await Assert.That(Canvas.GetTop(grid)).IsEqualTo(y0 + 40).Within(1);
+        s.Recenter();
+        await Assert.That(Canvas.GetLeft(grid)).IsEqualTo(x0).Within(1);
+    }
+
+    [Test, TestExecutor<AvaloniaTestExecutor>]
+    public async Task The_options_dialog_has_a_ui_scale_slider_from_1_to_2_in_halves()
+    {
+        var m = new BzMainMenu(new MainMenuModel(false, "", "", "", "", "", "Connected", true, "", ShowOptions: true), null);
+        var saved = ViewSettings.UiScale;
+        try
+        {
+            await Assert.That(m.UiScaleSlider!.Minimum).IsEqualTo(1);
+            await Assert.That(m.UiScaleSlider.Maximum).IsEqualTo(2);
+            m.UiScaleSlider.Value = 1.5;
+            await Assert.That(ViewSettings.UiScale).IsEqualTo(1.5);
+        }
+        finally { ViewSettings.UiScale = saved; }
     }
 }

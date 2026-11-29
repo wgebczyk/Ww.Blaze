@@ -127,6 +127,10 @@ public sealed class BzMainMenu : UserControl
             var slider = new Slider { Minimum = 0, Maximum = ViewSettings.MaxTilt, Value = ViewSettings.Tilt, TickFrequency = 5, IsSnapToTickEnabled = true, Width = 320 };
             slider.ValueChanged += (_, e) => { ViewSettings.Tilt = e.NewValue; value.Text = $"{ViewSettings.Tilt:0}°"; };
             TiltSlider = slider;
+            var scaleValue = CardUi.Text($"{ViewSettings.UiScale:0.#}x", 15, 20, null, FontWeight.Bold);
+            var scaleSlider = new Slider { Minimum = 1, Maximum = 2, TickFrequency = 0.5, IsSnapToTickEnabled = true, Value = ViewSettings.UiScale, Width = 320 };
+            scaleSlider.ValueChanged += (_, e) => { ViewSettings.UiScale = e.NewValue; scaleValue.Text = $"{ViewSettings.UiScale:0.#}x"; };
+            UiScaleSlider = scaleSlider;
             var done = new BzButton { Content = "Done", Kind = ButtonKind.Primary, HorizontalAlignment = HorizontalAlignment.Right };
             if (actions is not null) done.Click += (_, _) => actions.OptionsClosed();
             var options = new BzFrame
@@ -138,9 +142,11 @@ public sealed class BzMainMenu : UserControl
                     Children =
                     {
                         CardUi.Caps("Options", 11, "Rubric"),
-                        Parts.Title("Combat map", 30),
+                        Parts.Title("Combat screen", 30),
                         new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 14, Children = { CardUi.Text("Tilt", 15, 20, null, FontWeight.Bold), CardUi.Place(slider, 1), CardUi.Place(value, 2) } },
                         CardUi.Text("How far the map leans back like a tabletop: 0 is flat and top-down, 40 is the most. Default 30.", 13, 17, CardUi.Res("InkSoft"), wrap: true),
+                        new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 14, Children = { CardUi.Text("UI scale", 15, 20, null, FontWeight.Bold), CardUi.Place(scaleSlider, 1), CardUi.Place(scaleValue, 2) } },
+                        CardUi.Text("How big the bars around the map are: 1x, 1.5x or 2x. A small window shows them smaller, so they never cover the whole map.", 13, 17, CardUi.Res("InkSoft"), wrap: true),
                         done,
                     },
                 },
@@ -182,6 +188,7 @@ public sealed class BzMainMenu : UserControl
     public BzButton Options { get; }
     public BzButton Quit { get; }
     public Slider? TiltSlider { get; }
+    public Slider? UiScaleSlider { get; }
     public BzButton? KeepWorld { get; }
     public BzButton? ReplaceWorld { get; }
 }
