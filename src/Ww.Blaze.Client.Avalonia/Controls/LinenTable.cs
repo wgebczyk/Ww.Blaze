@@ -109,7 +109,7 @@ public sealed class LinenTable : Control
         }
     }
 
-    static IBrush? LoadNoise()
+    internal static IBrush? LoadNoise()
     {
         try
         {

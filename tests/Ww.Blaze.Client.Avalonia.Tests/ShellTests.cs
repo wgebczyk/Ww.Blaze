@@ -82,7 +82,7 @@ public class ShellTests
     {
         var window = new MainWindow { Width = 1600, Height = 900 };
         window.Show();
-        var texts = window.GetVisualDescendants().OfType<ContentPresenter>().Select(c => c.Content as string).Where(t => t is not null).ToList();
+        var texts = window.GetVisualDescendants().OfType<ContentPresenter>().Select(c => c.Content as string).Concat(window.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text)).Where(t => t is not null).ToList();   // the Menu button holds an icon and a text
         await Assert.That(texts).Contains("Menu");
         await Assert.That(texts).DoesNotContain("Journal");
     }

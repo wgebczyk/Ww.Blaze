@@ -165,7 +165,7 @@ public static class Hover
         {
             if (_box is null || _overlay is null) return;
             var layer = _overlay.Layer;
-            _box.Measure(new Size(260, double.PositiveInfinity));
+            _box.Measure(new Size(300, double.PositiveInfinity));
             var size = _box.DesiredSize;
             var below = _target.TranslatePoint(new Point(0, _target.Bounds.Height + 8), layer) ?? default;
             var above = _target.TranslatePoint(new Point(0, -size.Height - 8), layer) ?? default;
@@ -205,43 +205,78 @@ public static class Hover
     private sealed record OverlayLayerHolder(OverlayLayer Layer);
 }
 
-/// <summary>The tip box: one plain line, a wait line under it while details are pending, and the details when open.</summary>
+/// <summary>
+/// The tip box (board ".tip": deep paper, thin soft-ink border, 2 px corners): a line of text (a first line of several is a bold title), a hairline wait line while details are pending,
+/// and the details when open. A detail line written "Label   text" (label, then three spaces) becomes a step row with a diamond, the label in small caps and the text.
+/// </summary>
 public sealed class TipBox : Border
 {
-    private readonly TextBlock _tip = new() { TextWrapping = TextWrapping.Wrap, Classes = { "tip" } };
-    private readonly Border _waitTrack = new() { Height = 2, CornerRadius = new CornerRadius(1), Margin = new Thickness(0, 8, 0, 0), ClipToBounds = true };
-    private readonly Border _waitFill = new() { Height = 2, HorizontalAlignment = HorizontalAlignment.Left };
-    private readonly TextBlock _detail = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0), Classes = { "tip-detail" } };
+    private static readonly IBrush Ink = new SolidColorBrush(Color.Parse("#2b2118"));
+    private static readonly IBrush InkSoft = new SolidColorBrush(Color.Parse("#5a4a38"));
+    private readonly TextBlock _title = new() { TextWrapping = TextWrapping.Wrap, FontSize = 15, LineHeight = 20, Foreground = Ink };
+    private readonly TextBlock _tip = new() { TextWrapping = TextWrapping.Wrap, FontSize = 15, LineHeight = 20, Foreground = Ink };
+    private readonly Border _waitTrack = new() { Height = 1, Margin = new Thickness(0, 8, 0, 0), ClipToBounds = true };
+    private readonly Border _waitFill = new() { Height = 1, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly StackPanel _detail = new() { Margin = new Thickness(0, 6, 0, 0), Spacing = 5 };
+    private string _tipRaw = "";
+    private string? _detailRaw;
 
     public TipBox()
     {
         IsHitTestVisible = false;
-        MaxWidth = 260;
+        MaxWidth = 300;
         Padding = new Thickness(12, 10);
-        CornerRadius = new CornerRadius(8);
+        CornerRadius = new CornerRadius(2);
         BorderThickness = new Thickness(1);
-        BoxShadow = BoxShadows.Parse("0 12 32 0 #8c000000");
+        BorderBrush = InkSoft;
+        Background = new SolidColorBrush(Color.Parse("#e4d3ab"));
+        BoxShadow = BoxShadows.Parse("0 12 32 0 #80000000");
+        _waitTrack.Background = new SolidColorBrush(Color.FromArgb(20, 43, 33, 24));
+        _waitFill.Background = new SolidColorBrush(Color.FromArgb(115, 168, 128, 31));
         _waitTrack.Child = _waitFill;
-        Child = new StackPanel { Children = { _tip, _waitTrack, _detail } };
-        _tip.Foreground = Application.Current!.FindResource("BzTextBrush") as IBrush;
-        Background = Application.Current!.FindResource("BzRaisedBrush") as IBrush;
-        BorderBrush = Application.Current!.FindResource("BzFaintBrush") as IBrush;
-        _waitTrack.Background = Application.Current!.FindResource("BzHairlineBrush") as IBrush;
-        _waitFill.Background = Application.Current!.FindResource("BzEmberBrush") as IBrush;
+        Child = new StackPanel { Children = { _title, _tip, _detail, _waitTrack } };
     }
 
-    public string TipText => _tip.Text ?? "";
-    public string? DetailText => _detail.IsVisible ? _detail.Text : null;
+    public string TipText => _tipRaw;
+    public string? DetailText => _detail.IsVisible ? _detailRaw : null;
     public bool WaitLineVisible => _waitTrack.IsVisible;
     public double WaitFraction { get; private set; }
 
     public void Show(string tip, string? detail, bool detailsOpen, bool waitLine, double progress)
     {
-        _tip.Text = tip;
-        _detail.Text = detail;
+        _tipRaw = tip;
+        var lines = tip.Split('\n', 2);
+        _title.IsVisible = lines.Length > 1;
+        _title.Inlines!.Clear();   // the names in bold, the power after the dot in regular (board: <b>who → who</b> · power)
+        if (lines.Length > 1)
+        {
+            int dot = lines[0].IndexOf(" · ", StringComparison.Ordinal);
+            _title.Inlines.Add(new global::Avalonia.Controls.Documents.Run(dot < 0 ? lines[0] : lines[0][..dot]) { FontWeight = FontWeight.Bold });
+            if (dot >= 0) _title.Inlines.Add(new global::Avalonia.Controls.Documents.Run(lines[0][dot..]) { FontWeight = FontWeight.Normal });
+        }
+        _tip.Text = lines.Length > 1 ? lines[1] : tip;
+        if (lines.Length > 1) _tip.Foreground = InkSoft; else _tip.Foreground = Ink;
+        if (lines.Length > 1) { _tip.FontSize = 14; _tip.LineHeight = 19; } else { _tip.FontSize = 15; _tip.LineHeight = 20; }
+        _detailRaw = detail;
         _detail.IsVisible = detailsOpen && detail is not null;
+        _detail.Children.Clear();
+        if (_detail.IsVisible) foreach (var line in detail!.Split('\n')) _detail.Children.Add(DetailLine(line));
         _waitTrack.IsVisible = waitLine;
         WaitFraction = progress;
-        _waitFill.Width = 232 * progress;
+        _waitFill.Width = 276 * progress;
+    }
+
+    private static Control DetailLine(string line)
+    {
+        int gap = line.IndexOf("   ", StringComparison.Ordinal);
+        if (gap <= 0 || gap > 12)
+            return new TextBlock { Text = line, TextWrapping = TextWrapping.Wrap, FontSize = 14, LineHeight = 19, Foreground = InkSoft };
+        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("16,64,*"), ColumnSpacing = 0 };
+        var diamond = new Border { Width = 8, Height = 8, Background = InkSoft, RenderTransform = new RotateTransform(45), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(3, 0, 0, 0) };
+        var label = new TextBlock { Text = line[..gap].ToUpperInvariant(), FontSize = 11, LineHeight = 19, FontWeight = FontWeight.Bold, LetterSpacing = 1.1, Foreground = InkSoft, VerticalAlignment = VerticalAlignment.Center };
+        var text = new TextBlock { Text = line[gap..].TrimStart(), TextWrapping = TextWrapping.Wrap, FontSize = 14, LineHeight = 19, Foreground = Ink };
+        Grid.SetColumn(label, 1); Grid.SetColumn(text, 2);
+        g.Children.Add(diamond); g.Children.Add(label); g.Children.Add(text);
+        return g;
     }
 }

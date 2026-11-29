@@ -48,6 +48,12 @@ public static class MockCombatScreen
 
     public static CombatLogModel Log { get; } = new(2,
     [
+        new LogRowModel("Round 1", "", LogTone.Note, "", RoundDivider: true),
+        new LogRowModel("Isolde → Cinder Brute", "hit, 9", LogTone.Good, "log.a", "Thunderclap"),
+        new LogRowModel("Cinder Brute → Kess", "hit, 8 · ongoing", LogTone.Hurt, "log.b", "Cinder Slam"),
+        new LogRowModel("Kess", "ongoing ends", LogTone.Good, "log.c", "save"),
+        new LogRowModel("Ash Acolyte → Orm", "miss", LogTone.Miss, "log.d", "basic attack"),
+        new LogRowModel("Round 2", "", LogTone.Note, "", RoundDivider: true),
         new LogRowModel("Cinder Brute → Brann", "hit, 15", LogTone.Hurt, "log.1", "basic attack"),
         new LogRowModel("Orm → Cinder Brute", "hit, 13", LogTone.Good, "log.2", "Iron Counter"),
         new LogRowModel("Kess → Cinder Acolyte", "miss", LogTone.Miss, "log.3", "basic attack"),
@@ -60,7 +66,7 @@ public static class MockCombatScreen
         new("Orm", "Iron Counter", "Brann is hit by the Cinder Brute for 15. Orm may strike back at the Brute.");
 
     public static CombatScreenModel Screen(TurnBarCase turn = TurnBarCase.Start, bool withReaction = false) =>
-        new(2, "Barracks", TurnBar(turn), MockCombatGrid.Create(GridMode.Attack), Targets, Log, withReaction ? Reaction : null, Initiative: Initiative);
+        new(2, "Barracks", TurnBar(turn), MockCombatGrid.Create(GridMode.Attack), Targets, Log, withReaction ? Reaction : null, Initiative: Initiative, RoomSubtitle: "Cinder Vault · Level 5 of 5");
 
     public static InitiativeModel Initiative { get; } = new(2,
     [

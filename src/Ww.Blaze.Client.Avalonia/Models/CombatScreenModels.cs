@@ -67,4 +67,5 @@ public sealed record CombatScreenModel(
     ReactionPromptModel? Reaction = null,
     FightResultModel? Result = null,
     string? Notice = null,
-    InitiativeModel? Initiative = null);
+    InitiativeModel? Initiative = null,
+    string? RoomSubtitle = null);

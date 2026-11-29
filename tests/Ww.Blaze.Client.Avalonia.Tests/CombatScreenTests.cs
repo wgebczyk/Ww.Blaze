@@ -68,7 +68,7 @@ public class CombatScreenTests
         var window = new Window { Width = 600, Height = 500, Content = log };
         window.Show();
         var rows = log.GetVisualDescendants().OfType<Border>().Where(b => Ww.Blaze.Client.Avalonia.Interaction.Hover.GetTip(b) is not null).ToList();
-        await Assert.That(rows.Count).IsEqualTo(MockCombatScreen.Log.Rows.Count);
+        await Assert.That(rows.Count).IsEqualTo(MockCombatScreen.Log.Rows.Count(r => !r.RoundDivider));
     }
 
     [Test, TestExecutor<AvaloniaTestExecutor>]
@@ -126,5 +126,17 @@ public class CombatScreenTests
         window.Show();
         await Assert.That(window.GetVisualDescendants().OfType<BzReactionPrompt>()).HasSingleItem();
         await Save(window, "combat-reaction.png");
+    }
+
+    [Test, TestExecutor<AvaloniaTestExecutor>]
+    public async Task Log_tip_shows_a_title_the_outcome_and_step_rows_and_renders()
+    {
+        var tip = new global::Ww.Blaze.Client.Avalonia.Interaction.TipBox();
+        tip.Show(Text.UiStrings.Tip("log.5"), Text.UiStrings.Detail("log.5"), true, false, 0);
+        var window = new Window { Width = 420, Height = 260, Content = new Border { Background = new SolidColorBrush(Color.Parse("#b8a480")), Padding = new Thickness(40), Child = tip } };
+        window.Show();
+        await Assert.That(tip.TipText).Contains("Hit for 11");
+        await Assert.That(tip.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).Contains("ATTACK")).IsTrue();
+        await Save(window, "log-tip.png");
     }
 }

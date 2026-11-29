@@ -419,7 +419,7 @@ public sealed class CombatPresenter : ICombatActions
         if (a.Then.Count > 0 && a.Hit) result += " · " + string.Join(", ", a.Then.Select(t => t.Split(':')[0].ToLowerInvariant()).Take(2));
         var tip = !a.Hit ? $"{a.Attack} Missed."
             : a.HasDamage ? $"Hit for {a.Total}. {a.Who2} is at {a.HpAfter}." : "Hit.";
-        UiStrings.Set(a.Id + ".tip", tip);
+        UiStrings.Set(a.Id + ".tip", $"{a.Who} → {a.Who2}{(a.Power.Length > 0 ? " · " + a.Power : "")}\n" + tip);   // the board's tip: a title line, then the outcome
         // Steps of the long hover: the roll, the damage, and an optional third row for what followed.
         var steps = new List<string> { "Attack   " + a.Attack };
         if (a.HasDamage) steps.Add("Damage   " + a.Damage);
