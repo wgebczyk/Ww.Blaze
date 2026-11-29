@@ -9,7 +9,7 @@ namespace Ww.Blaze.Client.Avalonia.Controls;
 /// <summary>What the main menu shows (plan M5.1). <paramref name="HasWorld"/> false hides Continue and the world card text; New game is then the primary.
 /// <paramref name="Connection"/> is the Level 1 row ("Connected", "Taken over", "Not connected"), <paramref name="Good"/> colours its dot.</summary>
 public sealed record MainMenuModel(bool HasWorld, string Title, string Line, string Wounds, string Loot, string Essence, string Connection, bool Good, string ConnectionNote,
-    string? Notice = null, bool ConfirmNew = false, bool Busy = false);
+    string? Notice = null, bool ConfirmNew = false, bool Busy = false, bool ShowOptions = false);
 
 /// <summary>What the main menu's buttons do.</summary>
 public interface IMainMenuActions
@@ -21,6 +21,8 @@ public interface IMainMenuActions
     /// <summary>"Keep my world" in the confirm dialog.</summary>
     void NewGameCancelled();
     void OptionsClicked();
+    /// <summary>"Done" in the options dialog.</summary>
+    void OptionsClosed();
     void QuitClicked();
 }
 
@@ -65,7 +67,7 @@ public sealed class BzMainMenu : UserControl
                 CardUi.Text(m.HasWorld ? "Start a new world. You keep one world; starting a new game replaces it, and you will be asked to confirm." : "Start a new world.", 13, 17, CardUi.Res("InkSoft"), wrap: true),
             },
         });
-        Options = Button("Options", ButtonKind.Secondary, actions is null ? null : actions.OptionsClicked, enabled: false);   // not designed yet (M5.8)
+        Options = Button("Options", ButtonKind.Secondary, actions is null ? null : actions.OptionsClicked);   // only the map tilt so far; the full Options screen is M5.8
         Quit = Button("Quit", ButtonKind.Ghost, actions is null ? null : actions.QuitClicked);
         buttons.Children.Add(new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), ColumnSpacing = 12, Children = { Options, CardUi.Place(Quit, 1) } });
         if (m.Notice is { } notice) buttons.Children.Add(CardUi.Text(notice, 13, 17, CardUi.Res("Rubric"), wrap: true));
@@ -119,6 +121,36 @@ public sealed class BzMainMenu : UserControl
             Level = 3, Width = 1060, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
             Padding = new Thickness(47, 43, 47, 37), Content = row,
         };
+        if (m.ShowOptions)
+        {
+            var value = CardUi.Text($"{ViewSettings.Tilt:0}°", 15, 20, null, FontWeight.Bold);
+            var slider = new Slider { Minimum = 0, Maximum = ViewSettings.MaxTilt, Value = ViewSettings.Tilt, TickFrequency = 5, IsSnapToTickEnabled = true, Width = 320 };
+            slider.ValueChanged += (_, e) => { ViewSettings.Tilt = e.NewValue; value.Text = $"{ViewSettings.Tilt:0}°"; };
+            TiltSlider = slider;
+            var done = new BzButton { Content = "Done", Kind = ButtonKind.Primary, HorizontalAlignment = HorizontalAlignment.Right };
+            if (actions is not null) done.Click += (_, _) => actions.OptionsClosed();
+            var options = new BzFrame
+            {
+                Level = 3, Width = 560, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(33, 30, 33, 24),
+                Content = new StackPanel
+                {
+                    Spacing = 12,
+                    Children =
+                    {
+                        CardUi.Caps("Options", 11, "Rubric"),
+                        Parts.Title("Combat map", 30),
+                        new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 14, Children = { CardUi.Text("Tilt", 15, 20, null, FontWeight.Bold), CardUi.Place(slider, 1), CardUi.Place(value, 2) } },
+                        CardUi.Text("How far the map leans back like a tabletop: 0 is flat and top-down, 40 is the most. Default 30.", 13, 17, CardUi.Res("InkSoft"), wrap: true),
+                        done,
+                    },
+                },
+            };
+            var oroot = new Grid();
+            oroot.Children.Add(main);
+            oroot.Children.Add(new Border { Background = new SolidColorBrush(Color.Parse("#0a0705"), 0.55), Child = options });
+            Content = oroot;
+            return;
+        }
         if (!m.ConfirmNew) { Content = main; return; }
 
         KeepWorld = new BzButton { Content = "Keep my world", Kind = ButtonKind.Secondary };
@@ -149,6 +181,7 @@ public sealed class BzMainMenu : UserControl
     public BzButton NewGame { get; }
     public BzButton Options { get; }
     public BzButton Quit { get; }
+    public Slider? TiltSlider { get; }
     public BzButton? KeepWorld { get; }
     public BzButton? ReplaceWorld { get; }
 }

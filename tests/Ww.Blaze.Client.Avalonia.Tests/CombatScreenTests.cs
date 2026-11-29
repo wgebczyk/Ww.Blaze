@@ -25,16 +25,16 @@ public class CombatScreenTests
     }
 
     [Test, TestExecutor<AvaloniaTestExecutor>]
-    public async Task Combat_screen_fits_the_screen_host_and_renders()
+    public async Task Combat_screen_fills_the_whole_screen_in_the_room_layout_and_renders()
     {
         var window = new MainWindow { Width = 1600, Height = 900 };
         window.Show();
         var screen = window.GetVisualDescendants().OfType<BzCombatScreen>().Single();
-        await Assert.That(screen.Bounds.Width <= 1312 + 0.5 && screen.Bounds.Height <= 836 + 0.5).IsTrue().Because($"{screen.Bounds}");
-        var content = screen.GetVisualDescendants().OfType<BzFrame>().Where(f => f.Level == 2).ToList();
-        var gridFrame = content.First(f => f.Width == 780);
-        await Assert.That(gridFrame.Bounds.Width).IsEqualTo(780);
-        await Assert.That(gridFrame.Bounds.Height).IsEqualTo(636);
+        await Assert.That(screen.Bounds.Width <= 1600 + 0.5 && screen.Bounds.Height <= 900 + 0.5).IsTrue().Because($"{screen.Bounds}");
+        // the map is the whole left 1240 px; the log is docked at its right, 360 px wide, full height
+        var log = screen.GetVisualDescendants().OfType<BzCombatLog>().Single();
+        await Assert.That(log.TranslatePoint(default, screen)!.Value.X >= 1240).IsTrue();
+        await Assert.That(screen.GridControl.TranslatePoint(new global::Avalonia.Point(screen.GridControl.Bounds.Width, 0), screen)!.Value.X <= 1240).IsTrue();
         await Save(window, "combat-screen.png");
     }
 

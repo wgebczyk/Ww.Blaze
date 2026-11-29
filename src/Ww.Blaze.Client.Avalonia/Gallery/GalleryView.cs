@@ -42,7 +42,7 @@ public sealed class GalleryView : UserControl
         ("Screen: respec preview", () => Story("Cinder Vault / Town / Party hall", new BzRespec(withDialog: true))),
         ("Screen: level up", () => Story("Cinder Vault / Level up", new BzLevelUp())),
         ("Screen: epilogue", () => Story("After the last boss", new BzEpilogue())),
-        ("Combat (mock)", () => new AppShell(MockCombatScreen.TopBar, MockCombatScreen.Rail()) { ScreenHost = { Content = new BzCombatScreen(MockCombatScreen.Screen()) } }),
+        ("Combat (mock)", () => { var s = new AppShell(MockCombatScreen.TopBar, MockCombatScreen.Rail()); s.SetImmersive(true); s.ScreenHost.Content = new BzCombatScreen(MockCombatScreen.Screen(), null, MockCombatScreen.Rail(), s.RequestMenu); return s; }),
         ("Dungeon (mock)", () => new AppShell(MockShell.TopBar, MockShell.Rail()) { ScreenHost = { Content = new BzDungeonScreen(MockDungeon.Screen()) } }),
     ];
 

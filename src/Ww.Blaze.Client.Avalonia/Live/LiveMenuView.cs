@@ -31,6 +31,7 @@ public sealed class LiveMenuView : ContentControl
     {
         Screen = new BzMainMenu(_presenter.BuildModel(), _presenter);
         Content = Screen;
+        _shell.SetImmersive(false);
         _shell.SetRailVisible(false);
         _shell.SetTopBar(_presenter.BuildTopBar());
     }

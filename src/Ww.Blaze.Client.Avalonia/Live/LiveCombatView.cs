@@ -15,6 +15,7 @@ public sealed class LiveCombatView : ContentControl
     private readonly CombatPresenter _presenter;
     private readonly AppShell _shell;
     private BzCombatScreen? _screen;
+    private bool _attached;
     private readonly DispatcherTimer _poll = new() { Interval = TimeSpan.FromMilliseconds(150) };
 
     public LiveCombatView(CombatPresenter presenter, AppShell shell)
@@ -28,8 +29,8 @@ public sealed class LiveCombatView : ContentControl
         _unitCards = new Interaction.CardHover((id, view, wait, pinned) => presenter.CreatureCard(id, view, wait) is { } m ? new BzCreatureCard(m with { Pinned = pinned }) : null);
         _powerCards = new Interaction.CardHover((slot, view, wait, pinned) => presenter.PowerCard(slot, view, wait) is { } m ? new BzPowerCard(m with { Pinned = pinned }) : null);
         _poll.Tick += (_, _) => _ = presenter.PollAsync();
-        AttachedToVisualTree += (_, _) => _poll.Start();
-        DetachedFromVisualTree += (_, _) => { _poll.Stop(); _unitCards.ClearPinned(); _powerCards.ClearPinned(); };
+        AttachedToVisualTree += (_, _) => { _attached = true; _poll.Start(); _shell.SetImmersive(true); };
+        DetachedFromVisualTree += (_, _) => { _attached = false; _poll.Stop(); _unitCards.ClearPinned(); _powerCards.ClearPinned(); };
         Rebuild();
     }
 
@@ -44,12 +45,12 @@ public sealed class LiveCombatView : ContentControl
         _powerCards.Clear();
         _unitCards.Refresh();
         _powerCards.Refresh();
-        _screen = new BzCombatScreen(_presenter.BuildScreen(), _presenter);
+        _screen = new BzCombatScreen(_presenter.BuildScreen(), _presenter, _presenter.BuildRail(), _shell.RequestMenu);
         // the creature or hero under the pointer shows its card; the power slot under it shows the power
         var grid = _screen.GridControl;
         grid.SquareHovered += sq =>
         {
-            if (sq is { } s && _presenter.UnitIdAtDrawn(s.Col, s.Row) is { } id) _unitCards.Set(id, grid, new Rect(s.Col * grid.TileSize, s.Row * grid.TileSize, grid.TileSize, grid.TileSize));
+            if (sq is { } s && _presenter.UnitIdAtDrawn(s.Col, s.Row) is { } id) _unitCards.Set(id, grid, grid.SquareRect(s.Col, s.Row));
             else _unitCards.Leave();
         };
         _screen.TurnBar.PowerHovered += (slot, button) =>
@@ -58,6 +59,7 @@ public sealed class LiveCombatView : ContentControl
             else _powerCards.Leave();
         };
         Content = _screen;
+        if (_attached) _shell.SetImmersive(true);   // the single-fight start (no game view to do it); never while another screen is up
         _shell.SetRail(_presenter.BuildRail());
         _shell.SetTopBar(_presenter.BuildTopBar());
     }

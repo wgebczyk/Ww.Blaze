@@ -122,7 +122,11 @@ public sealed class MenuPresenter : IMainMenuActions
         });
     }
 
-    public void OptionsClicked() { }
+    public bool ShowingOptions { get; private set; }
+
+    public void OptionsClicked() { ShowingOptions = true; Changed?.Invoke(); }
+
+    public void OptionsClosed() { ShowingOptions = false; Changed?.Invoke(); }
 
     public void QuitClicked() => Quit?.Invoke();
 
@@ -137,7 +141,7 @@ public sealed class MenuPresenter : IMainMenuActions
             (connection, note) = ("Open on another device", "Your world was opened on another device and this one was closed. Continue takes it back.");
         else (connection, note) = ("Not connected", "The connection to the server was lost. Continue tries again.");
         return new MainMenuModel(has, s?.Title ?? "", s?.Line ?? "", (s?.Wounds ?? 0).ToString(), Math.Round(s?.Loot ?? 0).ToString("N0"), Math.Round(s?.Essence ?? 0).ToString("N0"),
-            connection, connected, note, Notice, ConfirmingNew, Busy);
+            connection, connected, note, Notice, ConfirmingNew, Busy, ShowingOptions);
     }
 
     public TopBarModel BuildTopBar() => new("Main menu");

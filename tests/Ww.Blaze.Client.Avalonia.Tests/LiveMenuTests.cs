@@ -88,7 +88,7 @@ public class LiveMenuTests
         var m = g.View.MenuView.Screen!;
         await Assert.That(m.Continue).IsNull();
         await Assert.That(m.NewGame.Kind).IsEqualTo(ButtonKind.Primary);
-        await Assert.That(m.Options.IsEnabled).IsFalse();                          // not designed yet (M5.8)
+        await Assert.That(m.Options.IsEnabled).IsTrue();                           // opens the map tilt slider (the full Options screen is M5.8)
         await Assert.That(g.View.Menu.BuildModel() is { HasWorld: false, Connection: "Connected" }).IsTrue();
         await Save(g.Window, "live-menu-new.png");
     }

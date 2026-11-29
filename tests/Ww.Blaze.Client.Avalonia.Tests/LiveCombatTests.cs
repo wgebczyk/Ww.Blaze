@@ -324,7 +324,7 @@ public class LiveCombatTests
         var barTop = bar.TranslatePoint(default, screen)!.Value.Y;
         var turnBottom = turn.TranslatePoint(new global::Avalonia.Point(0, turn.Bounds.Height), screen)!.Value.Y;
         await Assert.That(barTop < screen.GridControl.TranslatePoint(default, screen)!.Value.Y).IsTrue().Because("The turn order is above the field.");
-        await Assert.That(turnBottom <= 836 + 0.5).IsTrue().Because($"The turn bar ends at {turnBottom}, past the 836 px screen host.");
+        await Assert.That(turnBottom <= 900 + 0.5).IsTrue().Because($"The turn bar ends at {turnBottom}, past the 900 px screen.");
         await Assert.That(turnBottom > screen.GridControl.TranslatePoint(default, screen)!.Value.Y + 500).IsTrue().Because("The turn bar is under the field.");
     }
 
@@ -393,8 +393,8 @@ public class LiveCombatTests
         await using var s = await Open(server, 5, "default", 4);
         Dispatcher.UIThread.RunJobs(); s.Window.UpdateLayout();
         var screen = s.View.GetVisualDescendants().OfType<BzCombatScreen>().Single();
-        var move = screen.TurnBar.GetVisualDescendants().OfType<BzIconButton>().First();
-        var at = move.TranslatePoint(new global::Avalonia.Point(20, 20), s.Window)!.Value;
+        var move = screen.TurnBar.GetVisualDescendants().OfType<BzActionChip>().First();   // the Move indicator of the Room bar: hover shows its tip, a click walks
+        var at = move.TranslatePoint(new global::Avalonia.Point(10, 8), s.Window)!.Value;
         s.Window.MouseMove(at);
         await Task.Delay(400);
         Dispatcher.UIThread.RunJobs();

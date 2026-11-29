@@ -116,10 +116,11 @@ public sealed class BzInitiativeBar : UserControl
         }
     }
 
-    public BzInitiativeBar(InitiativeModel m)
+    /// <param name="width">The bar's width; NaN sizes it to its content (the floating strip of the Room layout).</param>
+    public BzInitiativeBar(InitiativeModel m, double width = BarWidth)
     {
         Model = m;
-        Width = BarWidth;
+        Width = width;
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
         row.Children.Add(new TextBlock
         {
@@ -141,7 +142,7 @@ public sealed class BzInitiativeBar : UserControl
         // DSUsage: the initiative strip is Level 1 (the board draws one gold-line frame, padding 8 x 18).
         var frame = new Border
         {
-            Width = BarWidth, Padding = new Thickness(18, 8), Child = grid, Background = ShellRes.Brush("PanelGradient"),
+            Width = width, Padding = new Thickness(18, 8), Child = grid, Background = ShellRes.Brush("PanelGradient"),
             BorderBrush = ShellRes.Brush("Ink"), BorderThickness = new Thickness(0, 1), Margin = new Thickness(4, 0),
         };
         Hover.SetTip(frame, "initiative");

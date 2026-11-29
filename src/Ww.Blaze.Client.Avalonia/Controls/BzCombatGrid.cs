@@ -17,20 +17,51 @@ public class BzCombatGrid : Control
     public static readonly StyledProperty<CombatGridState?> StateProperty = AvaloniaProperty.Register<BzCombatGrid, CombatGridState?>(nameof(State));
     public static readonly StyledProperty<double> TileSizeProperty = AvaloniaProperty.Register<BzCombatGrid, double>(nameof(TileSize), 32);
 
+    public static readonly StyledProperty<double> TiltProperty = AvaloniaProperty.Register<BzCombatGrid, double>(nameof(Tilt), ViewSettings.DefaultTilt);
+
     static BzCombatGrid()
     {
-        AffectsRender<BzCombatGrid>(StateProperty, TileSizeProperty);
-        AffectsMeasure<BzCombatGrid>(StateProperty, TileSizeProperty);
+        AffectsRender<BzCombatGrid>(StateProperty, TileSizeProperty, TiltProperty);
+        AffectsMeasure<BzCombatGrid>(StateProperty, TileSizeProperty, TiltProperty);
     }
 
     public CombatGridState? State { get => GetValue(StateProperty); set => SetValue(StateProperty, value); }
 
+    /// <summary>Camera lean in degrees (0 to 40): the room is squashed vertically by cos(tilt) and things that stand on it (walls, pillars, tokens) are lifted by their height times sin(tilt),
+    /// like a tabletop seen from the front (the Parchment Room proof of concept). Starts at the player's option.</summary>
+    public double Tilt { get => GetValue(TiltProperty); set => SetValue(TiltProperty, Math.Clamp(value, 0, ViewSettings.MaxTilt)); }
+
+    public BzCombatGrid() => Tilt = ViewSettings.Tilt;
+
+    // -- oblique projection -------------------------------------------------------------------------------------------------
+    // Ground points squash about the middle of the control; something h px tall is lifted on screen by h * sin(tilt), which inside the ground transform is a translation of -lift / cos.
+    // Text and glyphs on standing things are counter-scaled (Upright) so they stay round.
+
+    private double Cos => Math.Cos(Tilt * Math.PI / 180);
+    private double Sin => Math.Sin(Tilt * Math.PI / 180);
+    /// <summary>Room left above the squashed floor for the tops of the walls (screen px).</summary>
+    private double Headroom => WallHeight * Sin;
+    private Matrix GroundM() => Matrix.CreateScale(1, Cos) * Matrix.CreateTranslation(0, Headroom);
+    private Matrix Lift(double screenPx) => Matrix.CreateTranslation(0, -screenPx / Cos);
+    private Matrix Upright(Point p) => Matrix.CreateTranslation(-p.X, -p.Y) * Matrix.CreateScale(1, 1 / Cos) * Matrix.CreateTranslation(p.X, p.Y);
+    /// <summary>Wall and pillar height in px on the flat board; a token is half of it. A little under a third of a tile.</summary>
+    private double WallHeight => TileSize * 0.45;
+
     /// <summary>The square under the pointer as (column, row) of the drawn grid, or null off the grid.</summary>
     public (int Col, int Row)? SquareAt(Point p)
     {
-        if (State is not { } s || p.X < 0 || p.Y < 0) return null;
+        if (State is not { } s) return null;
+        p = new Point(p.X, (p.Y - Headroom) / Cos);   // back from the screen to the ground
+        if (p.X < 0 || p.Y < 0) return null;
         int c = (int)(p.X / TileSize), r = (int)(p.Y / TileSize);
         return c < s.Columns && r < s.Rows ? (c, r) : null;
+    }
+
+    /// <summary>Where a square's floor is on this control (for anchoring cards and tips).</summary>
+    public Rect SquareRect(int col, int row)
+    {
+        var top = new Point(col * TileSize, Headroom + row * TileSize * Cos);
+        return new Rect(top, new Size(TileSize, TileSize * Cos));
     }
 
     /// <summary>Raised with the square (drawn grid coordinates) the left button went down on.</summary>
@@ -66,7 +97,7 @@ public class BzCombatGrid : Control
     public double TileSize { get => GetValue(TileSizeProperty); set => SetValue(TileSizeProperty, value); }
 
     protected override Size MeasureOverride(Size available) =>
-        State is { } s ? new Size(s.Columns * TileSize, s.Rows * TileSize) : default;
+        State is { } s ? new Size(s.Columns * TileSize, s.Rows * TileSize * Cos + Headroom) : default;
 
     // -- colours of the board ----------------------------------------------------------------------------------------
 
@@ -113,6 +144,7 @@ public class BzCombatGrid : Control
         if (State is not { } s) return;
         var T = TileSize;
         var k = T / 48.0;
+        using var ground = ctx.PushTransform(GroundM());
         ctx.DrawRectangle(new SolidColorBrush(FloorBg), null, new Rect(0, 0, s.Columns * T, s.Rows * T));
 
         // Floor grid lines.
@@ -124,15 +156,77 @@ public class BzCombatGrid : Control
             for (var c = 0; c < s.Columns; c++)
                 DrawCell(ctx, s, c, r, T, k);
 
-        // Red ring around the field.
-        var ringW = Math.Max(2, 3 * k);
         ctx.DrawRectangle(null, new Pen(new SolidColorBrush(Text), 1.5), new Rect(0.75, 0.75, s.Columns * T - 1.5, s.Rows * T - 1.5));
 
         DrawDoors(ctx, s, T, k);
-        if (s.Attack is { } a) DrawAttack(ctx, a, T, k);
+        // flat things on the floor first, then everything that stands north to south, then labels over the lot
+        if (s.Attack is { } a) DrawAttackFloor(ctx, a, T, k);
         if (s.Aim is { } aim) DrawAim(ctx, aim, T, k);
         if (s.Path is { } p) DrawPath(ctx, p, T, k);
-        foreach (var u in s.Units) DrawUnit(ctx, u, T, k);
+        DrawStanding(ctx, s, T, k);
+        if (s.Attack is { } a2) DrawAttackLabels(ctx, a2, T, k);
+        if (s.Path is { } p2 && p2.Steps.Count > 0)
+        {
+            var (dc, dr) = p2.Steps[^1];
+            DrawChip(ctx, p2.Chip, new Point((dc + 1) * T + 4 * k, dr * T - 26 * k), Text, Dark, 0, k);
+        }
+    }
+
+    // -- standing things: walls, pillars and tokens in one pass, north to south, so what is further south hides what is behind it -----
+
+    private static bool IsWall(CombatGridState s, int c, int r) => c >= 0 && r >= 0 && c < s.Columns && r < s.Rows && s.Terrain[c, r] is Terrain.Wall or Terrain.Pillar;
+
+    private void DrawStanding(DrawingContext ctx, CombatGridState s, double T, double k)
+    {
+        var items = new List<(int Row, int Kind, Action Draw)>();
+        for (var r = 0; r < s.Rows; r++)
+            for (var c = 0; c < s.Columns; c++)
+                if (IsWall(s, c, r)) { int cc = c, rr = r; items.Add((r, 0, () => DrawBlock(ctx, s, cc, rr, T, k))); }
+        foreach (var u in s.Units) { var uu = u; items.Add((u.Row, 1, () => DrawUnit(ctx, uu, T, k))); }
+        foreach (var it in items.OrderBy(i => i.Row).ThenBy(i => i.Kind)) it.Draw();
+    }
+
+    private static readonly LinearGradientBrush Face = new()
+    {
+        StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+        GradientStops = { new GradientStop(Color.Parse("#b39f72"), 0), new GradientStop(Color.Parse("#7d6a46"), 1) },
+    };
+
+    private static readonly LinearGradientBrush Cast = new()
+    {
+        StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+        GradientStops = { new GradientStop(Color.FromArgb(70, 0x24, 0x17, 0x0c), 0), new GradientStop(Color.FromArgb(0, 0x24, 0x17, 0x0c), 1) },
+    };
+
+    /// <summary>A wall or pillar as a block: hatched top lifted by its height, the face you see below it (darker, ink at the foot and corners), and what it casts on the floor in front.</summary>
+    private void DrawBlock(DrawingContext ctx, CombatGridState s, int c, int r, double T, double k)
+    {
+        bool pillar = s.Terrain[c, r] == Terrain.Pillar && s.IsPlayable(c, r);
+        var tile = new Rect(c * T, r * T, T, T);
+        var top = tile;
+        if (pillar) { var inset = Math.Max(2, Math.Round(3.5 * k * 1.5)); top = tile.Deflate(inset); }
+        double sh = WallHeight * Sin, L = sh / Cos;
+        bool south = pillar || !IsWall(s, c, r + 1);
+        bool floorSouth = south && r + 1 < s.Rows;
+        if (floorSouth && sh > 0) ctx.DrawRectangle(Cast, null, new Rect(top.X, top.Bottom, top.Width, 5 + L));
+        using var lift = ctx.PushTransform(Lift(sh));
+        double rad = pillar ? 5 * k * 1.5 : 0;
+        if (south && sh > 0)
+        {
+            var face = new Rect(top.X, top.Bottom, top.Width, L);
+            ctx.DrawRectangle(Face, null, face);
+            ctx.DrawLine(new Pen(new SolidColorBrush(Text), 1.8), face.BottomLeft, face.BottomRight);
+            if (pillar || !IsWall(s, c - 1, r)) ctx.DrawLine(new Pen(new SolidColorBrush(Text), 1.4), face.TopLeft, face.BottomLeft);
+            if (pillar || !IsWall(s, c + 1, r)) ctx.DrawLine(new Pen(new SolidColorBrush(Text), 1.4), face.TopRight, face.BottomRight);
+        }
+        ctx.DrawRectangle(new SolidColorBrush(WallBg), null, top, rad, rad);
+        using (ctx.PushGeometryClip(RoundedRectGeometry(top, rad))) HatchInk(ctx, top);
+        var rim = new Pen(new SolidColorBrush(Text), 1.6);
+        if (pillar) { ctx.DrawRectangle(null, rim, top, rad, rad); return; }
+        if (!IsWall(s, c, r - 1)) ctx.DrawLine(rim, top.TopLeft, top.TopRight);
+        if (!IsWall(s, c, r + 1)) ctx.DrawLine(rim, top.BottomLeft, top.BottomRight);
+        if (!IsWall(s, c - 1, r)) ctx.DrawLine(rim, top.TopLeft, top.BottomLeft);
+        if (!IsWall(s, c + 1, r)) ctx.DrawLine(rim, top.TopRight, top.BottomRight);
     }
 
     // -- cells -------------------------------------------------------------------------------------------------------
@@ -145,25 +239,10 @@ public class BzCombatGrid : Control
         // The grid line of a tile is its own 1 px strip on the left and top edge. Floor content (overlays, rubble, pillars, labels)
         // lives in the rest of the tile and never touches the line; walls and the ring span the whole tile, strip included, so
         // neighbouring walls merge into one hatched mass.
-        var wallLike = t == Terrain.Wall || (t == Terrain.Pillar && !s.IsPlayable(c, r));
-        var box = wallLike ? new Rect(c * T, r * T, T, T) : ContentBox(c, r, T);
+        if (t is Terrain.Wall or Terrain.Pillar) return;   // standing things: DrawStanding
+        var box = ContentBox(c, r, T);
 
-        if (t == Terrain.Pillar && s.IsPlayable(c, r))
-        {
-            // Centred in the tile's content box; a whole-pixel inset keeps both sides equal.
-            var inset = Math.Max(2, Math.Round(3.5 * k));
-            var pillar = new Rect(box.X + inset, box.Y + inset, box.Width - 2 * inset, box.Height - 2 * inset);
-            ctx.DrawRectangle(new SolidColorBrush(WallBg), null, pillar, 5 * k, 5 * k);
-            using (ctx.PushGeometryClip(RoundedRectGeometry(pillar, 5 * k)))
-                HatchInk(ctx, pillar);
-            ctx.DrawRectangle(null, new Pen(new SolidColorBrush(Text), 1.5), pillar, 5 * k, 5 * k);
-        }
-        else if (t is Terrain.Wall or Terrain.Pillar)
-        {
-            ctx.DrawRectangle(new SolidColorBrush(WallBg), null, box);
-            HatchInk(ctx, box);
-        }
-        else if (t == Terrain.Rubble)
+        if (t == Terrain.Rubble)
         {
             ctx.DrawRectangle(new SolidColorBrush(RubbleBg), null, box);
         }
@@ -175,14 +254,18 @@ public class BzCombatGrid : Control
         if (s.Labels[c, r] is { } label)
         {
             var f = Format(label, Math.Max(9, 15 * k), Color.Parse("#5a4a38"), true);
-            ctx.DrawText(f, new Point(box.Right - 4.5 * k - f.Width, box.Bottom - f.Height));
+            using (ctx.PushTransform(Upright(new Point(box.Right - 4.5 * k - f.Width / 2, box.Bottom))))
+                ctx.DrawText(f, new Point(box.Right - 4.5 * k - f.Width, box.Bottom - f.Height));
         }
         if (s.StepNumbers[c, r] is > 0 and var step)
         {
             var d = Math.Max(14, 18 * k);
             var badge = new Rect(box.X + 3 * k, box.Y + 3 * k, d, d);
-            ctx.DrawEllipse(new SolidColorBrush(Text), null, badge.Center, d / 2, d / 2);
-            DrawCentered(ctx, step.ToString(), Math.Max(10, 13 * k), Dark, badge);
+            using (ctx.PushTransform(Upright(badge.Center)))
+            {
+                ctx.DrawEllipse(new SolidColorBrush(Text), null, badge.Center, d / 2, d / 2);
+                DrawCentered(ctx, step.ToString(), Math.Max(10, 13 * k), Dark, badge);
+            }
         }
     }
 
@@ -305,6 +388,7 @@ public class BzCombatGrid : Control
         var f = Format(text, size, fg, true);
         var w = Math.Max(minWidth * Math.Max(k, 0.8), f.Width + 12);
         var h = Math.Max(16, 20 * k);
+        using var up = ctx.PushTransform(Upright(at));
         ctx.DrawRectangle(new SolidColorBrush(bg), null, new Rect(at.X, at.Y, w, h), 2, 2);
         ctx.DrawText(f, new Point(at.X + (w - f.Width) / 2, at.Y + (h - f.Height) / 2));
     }
@@ -317,17 +401,23 @@ public class BzCombatGrid : Control
         var f = new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(family, FontStyle.Italic, FontWeight.Bold), size, new SolidColorBrush(colour));
         var w = Math.Max(minWidth * Math.Max(k, 0.8), f.Width + 16 * k);
         var h = Math.Max(16, 20 * k);
+        using var up = ctx.PushTransform(Upright(at));
         ctx.DrawRectangle(new SolidColorBrush(Paper), new Pen(new SolidColorBrush(colour), 1), new Rect(at.X, at.Y, w, h));
         ctx.DrawText(f, new Point(at.X + (w - f.Width) / 2, at.Y + (h - f.Height) / 2));
     }
 
-    private void DrawAttack(DrawingContext ctx, AttackPreview a, double T, double k)
+    private void DrawAttackFloor(DrawingContext ctx, AttackPreview a, double T, double k)
     {
         k *= 1.5;   // the kit draws on a 32 px tile; k is relative to the older 48 px tile
         var side = a.BurstSize * T;
         var burst = new Rect((a.BurstCol - a.BurstSize / 2) * T, (a.BurstRow - a.BurstSize / 2) * T, side, side);
         var rule = Math.Max(1.2, 1.5 * k);
         if (a.BurstSize > 0) ctx.DrawRectangle(null, new Pen(new SolidColorBrush(Ember), rule, new DashStyle([6 / 1.5, 4 / 1.5], 0)), burst);
+    }
+
+    private void DrawAttackLabels(DrawingContext ctx, AttackPreview a, double T, double k)
+    {
+        k *= 1.5;
         var target = Center(a.ToCol, a.ToRow, T);
         if (!string.IsNullOrEmpty(a.HitChance))
             DrawLabel(ctx, a.HitChance.EndsWith('%') ? a.HitChance + " to hit" : a.HitChance, new Point(target.X + 18 * k, target.Y - 28 * k), Verdigris, 80, k);
@@ -376,10 +466,10 @@ public class BzCombatGrid : Control
         var (dc, dr) = p.Steps[^1];
         var rad = 19 * k;
         ctx.DrawEllipse(null, new Pen(new SolidColorBrush(Text), Math.Max(2, 3 * k)), Center(dc, dr, T), rad, rad);
-        DrawChip(ctx, p.Chip, new Point((dc + 1) * T + 4 * k, dr * T - 26 * k + T * 0.0), Text, Dark, 0, k);
     }
 
-    /// <summary>A unit (kit "Combat grid"): a hero is a paper rounded square ruled in his colour with his letter, the one acting is solid with a paper ring; a creature is a rubric disc with a skull. The HP bar sits under the token.</summary>
+    /// <summary>A unit (kit "Combat grid"): a hero is a paper rounded square ruled in his colour with his letter, the one acting is solid with a paper ring; a creature is a rubric disc with a skull.
+    /// On the tilted board a token is a slab: its footprint stacked one screen pixel at a time up to the token height, then the face on top with its letter or skull kept upright. The HP bar stays on the floor in front.</summary>
     private void DrawUnit(DrawingContext ctx, GridUnit u, double T, double k)
     {
         k *= 1.5;   // the kit draws on a 32 px tile; k is relative to the older 48 px tile
@@ -388,32 +478,48 @@ public class BzCombatGrid : Control
         var frac = Math.Clamp(u.HpFraction, 0, 1);
         var bar = new Rect(cx - 11 * k, y0 + 27 * k, 22 * k, Math.Max(3, 3 * k));
         string hp = u.Side == UnitSide.Hero ? (u.HpFraction > 0.5 ? "#3f6b4e" : u.HpFraction > 0.25 ? "#7a5c12" : "#9e2a1f") : "#9e2a1f";
+        var ink = new Pen(new SolidColorBrush(Text), Math.Max(1, 1.2 * k));
+        double h = WallHeight / 2 * Sin;                       // token height on screen
+        int steps = (int)Math.Round(h);
 
         if (u.Side == UnitSide.Hero)
         {
             var tint = Pigments.For(u.Tint);
             var token = new Rect(x0 + 4 * k, y0 + 3 * k, 24 * k, 24 * k);
+            var side = u.IsActive ? Darken(tint, .55) : Color.Parse("#b9a67a");
+            for (var i = 0; i <= steps; i++)
+                using (ctx.PushTransform(Lift(i)))
+                    ctx.DrawRectangle(new SolidColorBrush(side), ink, token, 5 * k, 5 * k, i == 0 ? BoxShadows.Parse("0 3 6 0 #66231508") : default);
+            using var top = ctx.PushTransform(Lift(h));
             if (u.IsActive)
             {
-                ctx.DrawRectangle(new SolidColorBrush(tint), new Pen(new SolidColorBrush(Text), Math.Max(1, 1.2 * k)), token, 5 * k, 5 * k);
+                ctx.DrawRectangle(new SolidColorBrush(tint), ink, token, 5 * k, 5 * k);
                 ctx.DrawRectangle(null, new Pen(new SolidColorBrush(Paper), 1), new Rect(token.X + 2.5 * k, token.Y + 2.5 * k, 19 * k, 19 * k), 3.5 * k, 3.5 * k);
-                DrawCentered(ctx, u.Letter, Math.Max(11, 14 * k), Dark, token);
             }
-            else
-            {
-                ctx.DrawRectangle(new SolidColorBrush(Paper), new Pen(new SolidColorBrush(Color.FromArgb(153, tint.R, tint.G, tint.B)), Math.Max(1.2, 1.5 * k)), token, 5 * k, 5 * k);
-                DrawCentered(ctx, u.Letter, Math.Max(11, 14 * k), Color.Parse("#5a4a38"), token);
-            }
+            else ctx.DrawRectangle(new SolidColorBrush(Paper), new Pen(new SolidColorBrush(Color.FromArgb(153, tint.R, tint.G, tint.B)), Math.Max(1.2, 1.5 * k)), token, 5 * k, 5 * k);
+            using (ctx.PushTransform(Upright(token.Center)))
+                DrawCentered(ctx, u.Letter, Math.Max(11, 14 * k), u.IsActive ? Dark : Color.Parse("#5a4a38"), token);
         }
         else
         {
             var centre = new Point(cx, y0 + 14 * k);
-            ctx.DrawEllipse(new SolidColorBrush(Red), new Pen(new SolidColorBrush(Text), Math.Max(1, 1.2 * k)), centre, 12 * k, 12 * k);
+            var side = Darken(Red, .55);
+            for (var i = 0; i <= steps; i++)
+                using (ctx.PushTransform(Lift(i)))
+                    ctx.DrawEllipse(new SolidColorBrush(side), ink, centre, 12 * k, 12 * k);
+            using var top = ctx.PushTransform(Lift(h));
+            ctx.DrawEllipse(new SolidColorBrush(Red), ink, centre, 12 * k, 12 * k);
             var ik = 0.667 * k;
+            using (ctx.PushTransform(Upright(centre)))
             using (ctx.PushTransform(Matrix.CreateScale(ik, ik) * Matrix.CreateTranslation(centre.X - 8 * k, centre.Y - 8 * k)))
                 ctx.DrawGeometry(null, new Pen(new SolidColorBrush(Color.Parse("#f3e6c4")), 2.2, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), Skull);
         }
-        ctx.DrawRectangle(new SolidColorBrush(Paper), new Pen(new SolidColorBrush(Text), 0.6), bar);
-        ctx.DrawRectangle(new SolidColorBrush(Color.Parse(hp)), null, new Rect(bar.X, bar.Y, bar.Width * frac, bar.Height));
+        using (ctx.PushTransform(Upright(bar.TopLeft)))
+        {
+            ctx.DrawRectangle(new SolidColorBrush(Paper), new Pen(new SolidColorBrush(Text), 0.6), bar);
+            ctx.DrawRectangle(new SolidColorBrush(Color.Parse(hp)), null, new Rect(bar.X, bar.Y, bar.Width * frac, bar.Height));
+        }
     }
+
+    private static Color Darken(Color c, double f) => Color.FromRgb((byte)(c.R * f), (byte)(c.G * f), (byte)(c.B * f));
 }

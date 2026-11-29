@@ -275,10 +275,11 @@ public sealed class AppShell : UserControl
         // an overlay may bring its own top bar (the hero sheet: its breadcrumb and a "Close sheet" button); screens that rebuild meanwhile only change what comes back afterwards
         _overlayBar = overlay is null ? null : topBar;
         _overlayAction = onTopBarAction;
-        DrawTopBar();
         if (_overlayBox is not null) _grid.Children.Remove(_overlayBox);
         _overlay = overlay;
         _overlayBox = null;
+        ApplyChrome();   // an overlay brings the top bar and rail back for as long as it is up
+        DrawTopBar();
         if (overlay is null) return;
         // Laid out at 1600 x 836 (the whole area under the top bar) and scaled to fit, like the screens.
         // With the rail on screen the overlay sits beside it, like the boards' hero sheet; without it, it takes the whole width.
@@ -300,11 +301,35 @@ public sealed class AppShell : UserControl
     /// <summary>The result screens have no party rail (the boards show the top bar over one centred panel): hides it and lets the screen host take the whole width.</summary>
     public void SetRailVisible(bool visible)
     {
-        _rail.IsVisible = visible;
-        Grid.SetColumn(_hostBox, visible ? 1 : 0);
-        Grid.SetColumnSpan(_hostBox, visible ? 1 : 2);
-        ScreenHost.Width = visible ? HostWidth : FullHostWidth;
+        _railWanted = visible;
+        ApplyChrome();
     }
+
+    private bool _immersive, _railWanted = true;
+
+    /// <summary>The combat screen (Try 2 "Room") fills the whole 1600 x 900: no top bar, no rail; its own controls float over the map. Off again for every other screen, and while an overlay is up.</summary>
+    public void SetImmersive(bool on)
+    {
+        _immersive = on;
+        ApplyChrome();
+    }
+
+    private void ApplyChrome()
+    {
+        bool imm = _immersive && _overlay is null;
+        bool rail = _railWanted && !imm;
+        _topBar.IsVisible = !imm;
+        _rail.IsVisible = rail;
+        Grid.SetRow(_hostBox, imm ? 0 : 1);
+        Grid.SetRowSpan(_hostBox, imm ? 2 : 1);
+        Grid.SetColumn(_hostBox, rail ? 1 : 0);
+        Grid.SetColumnSpan(_hostBox, rail ? 1 : 2);
+        ScreenHost.Width = rail ? HostWidth : FullHostWidth;
+        ScreenHost.Height = imm ? HostHeight + BzTopBar.BarHeight : HostHeight;
+    }
+
+    /// <summary>The Menu button of a screen that has no top bar.</summary>
+    public void RequestMenu() => MenuRequested?.Invoke();
 
     /// <summary>Replaces the party rail (the live screens change it as the fight goes on).</summary>
     public void SetRail(PartyRailModel rail)
@@ -355,6 +380,7 @@ public sealed class AppShell : UserControl
     {
         _grid.Children.Remove(_topBar);
         _topBar = new BzTopBar(_overlayBar ?? _topBarModel, TopBarClicked);
+        _topBar.IsVisible = !(_immersive && _overlay is null);
         Grid.SetColumnSpan(_topBar, 2);
         _grid.Children.Add(_topBar);
     }

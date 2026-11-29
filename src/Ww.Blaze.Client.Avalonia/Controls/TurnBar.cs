@@ -236,20 +236,21 @@ public sealed class BzSurgeButton : Control
 public sealed class BzTurnBar : UserControl
 {
     /// <summary>The acting hero as the initiative bar draws him (Parchment kit "Turn bar"): a solid rounded square with the hero's letter.</summary>
-    private sealed class HeroToken(string letter, Color tint) : Control
+    private sealed class HeroToken(string letter, Color tint, double size = 44) : Control
     {
-        protected override Size MeasureOverride(Size available) => new(44, 44);
+        protected override Size MeasureOverride(Size available) => new(size, size);
 
         public override void Render(DrawingContext ctx) =>
-            InitiativeBadge.Draw(ctx, true, default, 44, this.ColorOf("Paper"), this.ColorOf("Ink"), this.ColorOf("Rubric"), tint, letter, acting: true);
+            InitiativeBadge.Draw(ctx, true, default, size, this.ColorOf("Paper"), this.ColorOf("Ink"), this.ColorOf("Rubric"), tint, letter, acting: true);
     }
 
     private const string MoveIcon = FootIcon.Outline;   // a right foot turned 20 degrees: the Move button walks (the indicator beside it only says whether the move is still there)
     private const string EndIcon = "M7 3 H17 M7 21 H17 M8 3 V7 L12 12 L16 7 V3 M8 21 V17 L12 12 L16 17 V21";
 
-    public BzTurnBar(TurnBarModel m, ICombatActions? actions = null)
+    public BzTurnBar(TurnBarModel m, ICombatActions? actions = null, bool room = false)
     {
         Model = m;
+        if (room) { BuildRoom(m, actions); return; }
         Height = 96; // the Level 2 frame takes ~39 px of outset and inset, the 58 px buttons need room inside it
 
         var hero = new HeroToken(m.HeroLetter, Pigments.For(m.HeroTint)) { VerticalAlignment = VerticalAlignment.Center };
@@ -318,6 +319,115 @@ public sealed class BzTurnBar : UserControl
         // DSUsage: the action bar is a Level 2 frame (board: 1264 x 78, content 30 px from the edge).
         Content = new BzFrame { Level = 2, Padding = new Thickness(25, 0), Content = overlay };
     }
+
+    private static IBrush Br(string hex) => new SolidColorBrush(Color.Parse(hex));
+
+    /// <summary>The bottom bar of the Room layout (board P2Room): the hero whose turn it is (chip, name, Wounds, class line, HP), the four actions as underlined words, the powers with their names under them,
+    /// and Surge with End turn.</summary>
+    private void BuildRoom(TurnBarModel m, ICombatActions? actions)
+    {
+        Height = 172;
+        var title = (FontFamily)Application.Current!.FindResource("BzTitleFont")!;
+        var h = m.Hero ?? new HeroBarModel(m.HeroLetter, "", 0, 1, 0, null);
+
+        var chip = new HeroToken(m.HeroLetter, Pigments.For(m.HeroTint), 56) { VerticalAlignment = VerticalAlignment.Center };
+        var nameRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        nameRow.Children.Add(new TextBlock { Text = h.Name, FontFamily = title, FontWeight = FontWeight.Bold, FontSize = 21, LineHeight = 25, Foreground = ShellRes.Brush("Ink") });
+        var pips = new BzPips { Total = 3, Filled = h.Wounds, Shape = PipShape.Diamond, VerticalAlignment = VerticalAlignment.Center };
+        Grid.SetColumn(pips, 1);
+        nameRow.Children.Add(pips);
+        var hpText = new TextBlock { FontSize = 14, VerticalAlignment = VerticalAlignment.Center };
+        hpText.Inlines!.Add(new global::Avalonia.Controls.Documents.Run(h.Hp.ToString()) { FontWeight = FontWeight.Bold });
+        hpText.Inlines.Add(new global::Avalonia.Controls.Documents.Run(" / " + h.MaxHp) { Foreground = ShellRes.Brush("InkSoft") });
+        var hpRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8 };
+        hpRow.Children.Add(new BzBar { Fraction = h.MaxHp <= 0 ? 0 : (double)h.Hp / h.MaxHp, Height = 5, VerticalAlignment = VerticalAlignment.Center });
+        Grid.SetColumn(hpText, 1);
+        hpRow.Children.Add(hpText);
+        var who = new StackPanel
+        {
+            Spacing = 4, Width = 170, VerticalAlignment = VerticalAlignment.Center,
+            Children = { nameRow, new TextBlock { Text = h.Line, FontSize = 13, LineHeight = 15, FontStyle = FontStyle.Italic, Foreground = ShellRes.Brush("InkSoft"), TextTrimming = TextTrimming.CharacterEllipsis }, hpRow },
+        };
+        var hero = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, VerticalAlignment = VerticalAlignment.Center, Children = { chip, who } };
+
+        // the four actions: icon and word on an underline (solid when ready, dim when there is none, lapis for the reaction)
+        Control Pill(ActionKind kind, ActionChipState state, string word, string? number = null)
+        {
+            bool ready = state == ActionChipState.Ready;
+            var colour = kind == ActionKind.Reaction && ready ? "#2f4a7a" : ready ? "#2b2118" : "#8a7b63";
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
+            row.Children.Add(new BzActionChip(kind, state));
+            row.Children.Add(new TextBlock { Text = word, FontFamily = title, FontWeight = FontWeight.Bold, FontSize = 15, Foreground = Br(colour), VerticalAlignment = VerticalAlignment.Center, TextDecorations = state == ActionChipState.Used ? TextDecorations.Strikethrough : null });
+            if (number is not null) row.Children.Add(new TextBlock { Text = number, FontSize = 13, FontWeight = FontWeight.Bold, Foreground = ShellRes.Brush("InkSoft"), VerticalAlignment = VerticalAlignment.Center });
+            return new Border
+            {
+                Height = 40, Padding = new Thickness(4, 0), Opacity = state == ActionChipState.Unavailable ? .7 : 1, Child = row,
+                BorderBrush = new SolidColorBrush(Color.Parse(colour), state == ActionChipState.Used ? .45 : 1), BorderThickness = new Thickness(0, 0, 0, 2),
+            };
+        }
+        var movePill = Pill(ActionKind.Move, m.Move, "Move", h.MoveLeft is { } left && m.Move == ActionChipState.Ready ? left.ToString() : null);
+        movePill.Cursor = new Cursor(StandardCursorType.Hand);
+        if (actions is not null) movePill.PointerPressed += (_, _) => { if (m.MoveAvailable) actions.MoveClicked(); };
+        var pills = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 4,
+            Children =
+            {
+                movePill,
+                Pill(ActionKind.Standard, m.Standard, "Standard"), Pill(ActionKind.Minor, m.Minor, "Minor"), Pill(ActionKind.Reaction, m.Reaction, "Reaction"),
+            },
+        };
+
+        var powers = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        foreach (var p in m.Powers)
+        {
+            var b = new BzIconButton(p.IconPath, p.HoverId, p.State, p.Number, p.Sockets, p.SocketsFilled) { HorizontalAlignment = HorizontalAlignment.Center };
+            if (actions is not null) { int n = p.Number; b.Clicked += () => actions.PowerClicked(n); }
+            if (p.UseCard)
+            {
+                Hover.SetTip(b, null);
+                int slot = p.Number;
+                b.PointerEntered += (_, _) => PowerHovered?.Invoke(slot, b);
+                b.PointerExited += (_, _) => PowerHovered?.Invoke(null, b);
+            }
+            powers.Children.Add(new StackPanel { Spacing = 4, Width = 92, Children = { b, SmallLabel(p.Label ?? "", p.State == PowerSlotState.Used) } });
+        }
+        var middle = new StackPanel { Spacing = 8, VerticalAlignment = VerticalAlignment.Center, Children = { pills, powers } };
+
+        var surge = new BzSurgeButton(m.SurgeAvailable, m.SurgesLeft) { HorizontalAlignment = HorizontalAlignment.Stretch };
+        if (actions is not null) surge.Clicked += actions.SurgeClicked;
+        var end = new BzButton { Content = "End turn", Kind = m.Powers.Any(p => p.State == PowerSlotState.Selected) ? ButtonKind.Secondary : ButtonKind.Primary, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center };
+        if (actions is not null) end.Click += (_, _) => actions.EndTurnClicked();
+        var right = new StackPanel
+        {
+            Spacing = 10, Width = 190, VerticalAlignment = VerticalAlignment.Center,
+            Children = { surge, end, new TextBlock { Text = "E ends the turn", FontSize = 12, FontStyle = FontStyle.Italic, Foreground = ShellRes.Brush("Dim"), HorizontalAlignment = HorizontalAlignment.Center } },
+        };
+
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Children = { hero, Divider(), middle, Divider(), right } };
+        var overlay = new Grid { Children = { row } };
+        if (m.LostTitle is not null)
+            overlay.Children.Add(new Border
+            {
+                Background = new SolidColorBrush(Color.Parse("#efe3c6"), 0.86),
+                Child = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal, Spacing = 12, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                    Children =
+                    {
+                        new TextBlock { Text = m.LostTitle, FontSize = 18, FontWeight = FontWeight.Bold, Foreground = ShellRes.Brush("Rubric") },
+                        new TextBlock { Text = m.LostText ?? "", FontSize = 18, Foreground = ShellRes.Brush("InkSoft") },
+                    },
+                },
+            });
+        Content = new BzFrame { Level = 2, Padding = new Thickness(25, 0), Content = overlay };
+    }
+
+    private static TextBlock SmallLabel(string text, bool dim = false) => new()
+    {
+        Text = text, FontSize = 12, LineHeight = 14, Width = 92, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
+        Foreground = ShellRes.Brush(dim ? "Dim" : "InkSoft"),
+    };
 
     public TurnBarModel Model { get; }
 

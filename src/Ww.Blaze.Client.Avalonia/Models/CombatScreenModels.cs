@@ -8,7 +8,10 @@ public enum ActionKind { Move, Standard, Minor, Reaction }
 public enum PowerSlotState { Available, Selected, Used }
 
 /// <summary>A power slot 1-4 of the turn bar: the icon path (24 px grid), state and rune sockets (filled = socketed).</summary>
-public sealed record PowerSlotModel(int Number, string IconPath, PowerSlotState State, int Sockets, int SocketsFilled, string HoverId, bool UseCard = false);
+public sealed record PowerSlotModel(int Number, string IconPath, PowerSlotState State, int Sockets, int SocketsFilled, string HoverId, bool UseCard = false, string? Label = null);
+
+/// <summary>The hero whose turn it is, as the Room layout's bottom bar names them: name, a line (class, level), HP, Wounds and the move left (null: none shown).</summary>
+public sealed record HeroBarModel(string Name, string Line, int Hp, int MaxHp, int Wounds, int? MoveLeft);
 
 /// <summary>Everything the turn bar shows (TurnBar and TurnBarStates boards). A plain object; the live one comes from the server's legal actions (M2.10).</summary>
 public sealed record TurnBarModel(
@@ -23,7 +26,8 @@ public sealed record TurnBarModel(
     int SurgesLeft,
     string? LostTitle = null,
     string? LostText = null,
-    bool MoveAvailable = true);
+    bool MoveAvailable = true,
+    HeroBarModel? Hero = null);
 
 /// <summary>One creature in the aimed area as a small chip: its token and a short <paramref name="Short"/> (hit chance, or a dash without a line of sight). <paramref name="Name"/> and <paramref name="Text"/> are the hover text.</summary>
 public sealed record TargetRowModel(string Name, string Text, bool HasLineOfSight, string Short = "");

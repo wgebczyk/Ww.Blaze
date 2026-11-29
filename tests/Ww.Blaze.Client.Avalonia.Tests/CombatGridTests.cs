@@ -145,3 +145,54 @@ public class CombatGridTests
         frame!.Save(Path.Combine(dir, "grid-page.png"), PngBitmapEncoderOptions.Default);
     }
 }
+public class CombatGridTiltTests
+{
+    [Test, TestExecutor<AvaloniaTestExecutor>]
+    public async Task Tilt_starts_at_the_option_and_the_option_defaults_to_30()
+    {
+        await Assert.That(ViewSettings.DefaultTilt).IsEqualTo(30);
+        var grid = new BzCombatGrid { State = MockCombatGrid.Create(GridMode.Plain), TileSize = 32 };
+        await Assert.That(grid.Tilt).IsEqualTo(ViewSettings.Tilt);
+        grid.Tilt = 99;
+        await Assert.That(grid.Tilt).IsEqualTo(40);
+    }
+
+    [Test, TestExecutor<AvaloniaTestExecutor>]
+    [Arguments(0.0)]
+    [Arguments(30.0)]
+    [Arguments(40.0)]
+    public async Task The_pointer_finds_the_square_whose_floor_it_is_over_at_any_tilt(double tilt)
+    {
+        var grid = new BzCombatGrid { State = MockCombatGrid.Create(GridMode.Plain), TileSize = 32, Tilt = tilt };
+        foreach (var (c, r) in new[] { (1, 1), (8, 9), (16, 16) })
+            await Assert.That(grid.SquareAt(grid.SquareRect(c, r).Center)).IsEqualTo((c, r));
+    }
+
+    [Test, TestExecutor<AvaloniaTestExecutor>]
+    public void Tilted_grid_renders_to_png()
+    {
+        foreach (var mode in new[] { GridMode.Attack, GridMode.Move })
+        {
+            var window = new Window { Width = 18 * 32 + 40, Height = 18 * 32 + 40, Content = new BzCombatGrid { State = MockCombatGrid.Create(mode), TileSize = 32, Tilt = 30, Margin = new Thickness(20) }, Background = Brushes.Black };
+            window.Show();
+            var dir = Path.Combine(AppContext.BaseDirectory, "renders");
+            Directory.CreateDirectory(dir);
+            window.CaptureRenderedFrame()!.Save(Path.Combine(dir, $"grid-tilt-{mode.ToString().ToLowerInvariant()}.png"), PngBitmapEncoderOptions.Default);
+        }
+    }
+
+    [Test, TestExecutor<AvaloniaTestExecutor>]
+    public async Task The_options_dialog_slider_runs_from_0_to_40_and_sets_the_tilt()
+    {
+        var m = new BzMainMenu(new MainMenuModel(false, "", "", "", "", "", "Connected", true, "", ShowOptions: true), null);
+        var saved = ViewSettings.Tilt;
+        try
+        {
+            await Assert.That(m.TiltSlider!.Minimum).IsEqualTo(0);
+            await Assert.That(m.TiltSlider.Maximum).IsEqualTo(40);
+            m.TiltSlider.Value = 15;
+            await Assert.That(ViewSettings.Tilt).IsEqualTo(15);
+        }
+        finally { ViewSettings.Tilt = saved; }
+    }
+}

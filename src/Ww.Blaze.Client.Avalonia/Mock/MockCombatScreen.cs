@@ -20,15 +20,15 @@ public static class MockCombatScreen
     {
         var powers = new[]
         {
-            new PowerSlotModel(1, P1, PowerSlotState.Available, 0, 0, "power.1"),
-            new PowerSlotModel(2, P2, PowerSlotState.Available, 1, 1, "power.2"),
-            new PowerSlotModel(3, P3, PowerSlotState.Selected, 2, 1, "power.3"),
-            new PowerSlotModel(4, P4, PowerSlotState.Used, 1, 0, "power.4"),
+            new PowerSlotModel(1, P1, PowerSlotState.Available, 0, 0, "power.1", Label: "Basic attack"),
+            new PowerSlotModel(2, P2, PowerSlotState.Available, 1, 1, "power.2", Label: "Thunderclap"),
+            new PowerSlotModel(3, P3, PowerSlotState.Selected, 2, 1, "power.3", Label: "Withering Wave"),
+            new PowerSlotModel(4, P4, PowerSlotState.Used, 1, 0, "power.4", Label: "Encounter used"),
         };
         var ready = ActionChipState.Ready;
         var used = ActionChipState.Used;
         var na = ActionChipState.Unavailable;
-        return c switch
+        return (TurnBarModel)(c switch
         {
             TurnBarCase.Moved => new("I", "#6fb0d6", used, ready, na, ready, powers, true, 14),
             TurnBarCase.Attacked => new("I", "#6fb0d6", used, used, na, ready, powers, true, 14),
@@ -37,7 +37,7 @@ public static class MockCombatScreen
             TurnBarCase.Dazed => new("I", "#6fb0d6", ready, ready, na, ready, powers, true, 14),
             TurnBarCase.Down => new("I", "#6fb0d6", used, used, na, used, powers, true, 14, "Down", "Isolde is at 0 HP. She stays down for this fight and needs a surge afterwards."),
             _ => new("I", "#6fb0d6", ready, ready, na, ready, powers, true, 14),
-        };
+        }) with { Hero = new HeroBarModel("Isolde", "Wizard · level 10 · your turn", 41, 55, 0, 7) };
     }
 
     public static TargetsModel Targets { get; } = new("Targets in the area",

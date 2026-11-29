@@ -107,9 +107,10 @@ public sealed class BzTargetsPanel : UserControl
 /// <summary>The combat log: Level 1 rows, the dice in the tip and the consequence in the long hover (ids on each row).</summary>
 public sealed class BzCombatLog : UserControl
 {
-    public BzCombatLog(CombatLogModel m)
+    /// <param name="framed">false in the docked log of the Room layout: the dock is the panel, so no frame of its own.</param>
+    public BzCombatLog(CombatLogModel m, double width = 470, bool framed = true)
     {
-        Width = 470;
+        Width = width;
         var title = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 0, 0, 6) };
         title.Children.Add(new TextBlock { Text = "Combat log", Classes = { "frame-title" } });
         var hint = new TextBlock { Text = "hover a row", Classes = { "voice" }, FontSize = 13, VerticalAlignment = VerticalAlignment.Bottom };
@@ -158,11 +159,8 @@ public sealed class BzCombatLog : UserControl
         scroll.AttachedToVisualTree += (_, _) => global::Avalonia.Threading.Dispatcher.UIThread.Post(scroll.ScrollToEnd);
         var body = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Children = { title, scroll } };
         Grid.SetRow(scroll, 1);
-        Content = new BzFrame
-        {
-            Level = 2, Padding = new Thickness(16, 12),
-            Content = body,
-        };
+        if (framed) Content = new BzFrame { Level = 2, Padding = new Thickness(16, 12), Content = body };
+        else Content = body;
     }
 
     /// <summary>"Round N" between rules, where a round starts in the log; the rows of the rounds before stay above it.</summary>
@@ -335,67 +333,75 @@ public sealed class BzReactionPrompt : UserControl
 }
 
 /// <summary>
-/// The Combat screen (CombatIlluminated): round and turn bar on top; the grid in a Level 2 frame with the map key under it;
-/// the targeting panel and the combat log on the right. Sits in the shell's screen host (1312 × 836).
+/// The Combat screen in the Try 2 "Room" layout (design boards P2Room and P2Targeting): the tilted map fills the screen and the controls float over its edges: the turn order strip at the top,
+/// the party at the left, the targeting prompt and the turn bar at the bottom, and the combat log docked on the right from top to bottom with the game mark, Menu and the room name.
+/// Laid out at 1600 × 900; the shell hides its top bar and rail for it (<see cref="AppShell.SetImmersive"/>).
 /// </summary>
 public sealed class BzCombatScreen : UserControl
 {
-    public BzCombatScreen(CombatScreenModel m, ICombatActions? actions = null)
+    public const double W = 1600, H = 900, MapWidth = 1240, DockWidth = W - MapWidth;
+    /// <summary>The board draws a 12 tile room at 56 px; the 18 tile field (16 playable plus the wall ring) is drawn at 40 px so it fits between the party and the dock.</summary>
+    public const double Tile = 40;
+    private const double TurnBarTop = 722, PartyLeft = 18, PartyWidth = BzPartyPanel.PanelWidth;
+
+    public BzCombatScreen(CombatScreenModel m, ICombatActions? actions = null, PartyRailModel? rail = null, Action? menu = null)
     {
         Model = m;
         Actions = actions;
-        // CombatIlluminated: the turn order bar on top, the field and the panels in the middle, the turn bar at the bottom.
-        TurnBar = new BzTurnBar(m.TurnBar, actions) { Width = BzInitiativeBar.BarWidth };
-        Initiative = m.Initiative is null ? null : new BzInitiativeBar(m.Initiative);
+        Width = W; Height = H;
+        TurnBar = new BzTurnBar(m.TurnBar, actions, room: true) { Width = 1100 };
+        Initiative = m.Initiative is null ? null : new BzInitiativeBar(m.Initiative, double.NaN);
 
-        // Grid area: the board's 770 × 626 field, grid at (96, 24) so the room-type marker and the Entrance label fit at its sides.
-        var field = new Canvas { Width = 768, Height = 624 };
-        var grid = new BzCombatGrid { State = m.Grid, TileSize = 32 };
+        // the map: the tilted field, centred between the party and the dock and between the strip and the bar
+        var grid = new BzCombatGrid { State = m.Grid, TileSize = Tile };
         if (actions is not null)
         {
             grid.SquarePressed += (c, r) => actions.TileClicked(c - 1, r - 1);
             grid.SquareHovered += sq => actions.TileHovered(sq is { } s ? s.Col - 1 : -1, sq is { } t ? t.Row - 1 : -1);
         }
-        Canvas.SetLeft(grid, 96); Canvas.SetTop(grid, 24);
-        var marker = new BzRoomMarker();
-        Canvas.SetLeft(marker, 8); Canvas.SetTop(marker, 8);
-        field.Children.Add(grid);
-        field.Children.Add(marker);
-        field.Children.Add(SideLabel(m.RoomLabel, 4, 70, "InkSoft"));
-        field.Children.Add(SideLabel("Entrance", 16, 258, "GiltInk"));
+        grid.Measure(Size.Infinity);
+        double partyEdge = PartyLeft + PartyWidth;
+        Canvas.SetLeft(grid, partyEdge + (MapWidth - partyEdge - grid.DesiredSize.Width) / 2);
+        Canvas.SetTop(grid, (84 + TurnBarTop - 10 - grid.DesiredSize.Height) / 2 + 10);
         GridControl = grid;
+        var map = new Border { Width = MapWidth, Height = H, ClipToBounds = true, Background = new SolidColorBrush(Color.Parse("#e8dbbb")), Child = new Canvas { Children = { grid } } };
 
-        var gridFrame = new BzFrame
+        // the controls over the edges of the map
+        var hud = new Canvas { Width = MapWidth, Height = H };
+        void Place(Control c, double x, double y, double? width = null)
         {
-            Level = 2, Width = 780,
-            Content = new Border { Width = 770, Height = 626, Background = Brushes.Transparent, Child = field },
-        };
+            if (width is { } w) c.Width = w;
+            Canvas.SetLeft(c, x); Canvas.SetTop(c, y);
+            hud.Children.Add(c);
+        }
+        if (Initiative is not null)
+        {
+            var strip = new Grid { Width = MapWidth, Children = { Initiative } };
+            Initiative.HorizontalAlignment = HorizontalAlignment.Center;
+            Place(strip, 0, 14);
+        }
+        if (m.Notice is not null)
+            Place(new TextBlock { Text = m.Notice, FontSize = 15, Foreground = ShellRes.Brush("Rubric"), TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center }, (MapWidth - 600) / 2, 88, 600);
+        if (rail is not null)
+        {
+            Place(new BzPartyPanel(rail), PartyLeft, 150);
+        }
+        Place(TurnBar, (MapWidth - 1100) / 2, TurnBarTop);
+        _hud = hud;
+        if (m.Targets is not null) { _targets = new BzTargetsPanel(m.Targets, actions); PlaceTargets(_targets); }
 
-        // the right column is as tall as the grid frame and its parts do not resize each other: notice, the targets panel (fixed height), the log (the rest, scrolling) and the map key
-        var right = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto"), RowSpacing = 10, Width = 470 };
-        gridFrame.PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) right.Height = gridFrame.Bounds.Height; };
-        if (m.Notice is not null) right.Children.Add(new TextBlock { Text = m.Notice, FontSize = 15, Foreground = ShellRes.Brush("Rubric"), TextWrapping = TextWrapping.Wrap, Width = 470 });
-        _right = right;
-        if (m.Targets is not null) { _targets = new BzTargetsPanel(m.Targets, actions); Grid.SetRow(_targets, 1); right.Children.Add(_targets); }
-        var log = new BzCombatLog(m.Log);
-        Grid.SetRow(log, 2);
-        right.Children.Add(log);
-        var key = new BzMapKey();
-        Grid.SetRow(key, 3);
-        right.Children.Add(key);
+        var dock = Dock(m, menu);
+        Canvas.SetLeft(dock, MapWidth);
 
-        var cols = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18, VerticalAlignment = VerticalAlignment.Top, Children = { gridFrame, right } };
-        var body = new StackPanel { Margin = new Thickness(20, 0), Spacing = 6 };
-        if (Initiative is not null) body.Children.Add(Initiative);
-        body.Children.Add(cols);
-        body.Children.Add(TurnBar);
-
-        var root = new Grid();
-        root.Children.Add(body);
+        var root = new Canvas { Width = W, Height = H };
+        root.Children.Add(map);
+        root.Children.Add(hud);
+        root.Children.Add(dock);
         if (m.Reaction is not null)
         {
             root.Children.Add(new Border
             {
+                Width = W, Height = H,
                 Background = new SolidColorBrush(Color.Parse("#0a0705"), 0.55),
                 Child = new BzReactionPrompt(m.Reaction, actions) { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
             });
@@ -406,6 +412,7 @@ public sealed class BzCombatScreen : UserControl
             if (actions is not null) again.Click += (_, _) => actions.NewFightClicked();
             root.Children.Add(new Border
             {
+                Width = W, Height = H,
                 Background = new SolidColorBrush(Color.Parse("#0a0705"), 0.55),
                 Child = new BzFrame
                 {
@@ -429,30 +436,58 @@ public sealed class BzCombatScreen : UserControl
         Content = root;
     }
 
+    /// <summary>The right dock (board: 360 wide, top to bottom): game mark and Menu, the room name, then the combat log filling the rest.</summary>
+    private static Control Dock(CombatScreenModel m, Action? menu)
+    {
+        var title = (FontFamily)Application.Current!.FindResource("BzTitleFont")!;
+        var menuButton = new BzButton { Content = "Menu", Kind = ButtonKind.Ghost, Size = ButtonSize.Small, VerticalAlignment = VerticalAlignment.Center };
+        if (menu is not null) menuButton.Click += (_, _) => menu();
+        var top = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 0, 0, 12) };
+        top.Children.Add(new TextBlock { Text = "Blaze", FontFamily = title, FontWeight = FontWeight.Bold, FontSize = 22, LineHeight = 28, Foreground = ShellRes.Brush("Ink"), VerticalAlignment = VerticalAlignment.Center });
+        Grid.SetColumn(menuButton, 1);
+        top.Children.Add(menuButton);
+        var room = new TextBlock { Text = m.RoomLabel, FontFamily = title, FontWeight = FontWeight.Bold, FontSize = 24, LineHeight = 30, Foreground = ShellRes.Brush("Ink"), Margin = new Thickness(0, 0, 0, 14) };
+
+        var col = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*") };
+        Grid.SetRow(room, 1);
+        var log = new BzCombatLog(m.Log, DockWidth - 40, framed: false);
+        Grid.SetRow(log, 2);
+        col.Children.Add(top); col.Children.Add(room); col.Children.Add(log);
+        return new Border
+        {
+            Width = DockWidth, Height = H, Padding = new Thickness(20, 16, 20, 14),
+            Background = new SolidColorBrush(Color.Parse("#efe3c6")),
+            BorderBrush = ShellRes.Brush("Ink"), BorderThickness = new Thickness(1, 0, 0, 0),
+            BoxShadow = BoxShadows.Parse("inset 0 0 40 0 #40783E1E, -6 0 18 0 #593C2814"),
+            Child = col,
+        };
+    }
+
     public CombatScreenModel Model { get; }
     public ICombatActions? Actions { get; }
     public BzTurnBar TurnBar { get; }
     public BzInitiativeBar? Initiative { get; }
     public BzCombatGrid GridControl { get; }
 
-    private readonly Grid _right;
+    private readonly Canvas _hud;
     private BzTargetsPanel? _targets;
+
+    /// <summary>The prompt sits above the turn bar, centred over the map (board P2Targeting).</summary>
+    private void PlaceTargets(BzTargetsPanel p)
+    {
+        Canvas.SetLeft(p, (MapWidth - p.Width) / 2);
+        Canvas.SetTop(p, TurnBarTop - BzTargetsPanel.PanelHeight - 4);
+        _hud.Children.Add(p);
+    }
 
     /// <summary>Swaps the targets panel in place (the pointer resting on something out of reach changes its text without rebuilding the screen, which would reset the hover under the pointer). Does nothing when the screen has no panel.</summary>
     public void SetTargets(TargetsModel? m)
     {
         if (_targets is null || m is null) return;
-        var i = _right.Children.IndexOf(_targets);
+        var i = _hud.Children.IndexOf(_targets);
         if (i < 0) return;
-        var fresh = new BzTargetsPanel(m, Actions);
-        Grid.SetRow(fresh, 1);
-        _right.Children[i] = _targets = fresh;
-    }
-
-    private static Control SideLabel(string text, double x, double y, string colour)
-    {
-        var t = new TextBlock { Text = text, Width = 64, TextAlignment = TextAlignment.Center, FontSize = 13, LineHeight = 16, FontWeight = FontWeight.Bold, Foreground = ShellRes.Brush(colour), TextWrapping = TextWrapping.Wrap };
-        Canvas.SetLeft(t, x); Canvas.SetTop(t, y);
-        return t;
+        _hud.Children.RemoveAt(i);
+        _targets = new BzTargetsPanel(m, Actions);
+        PlaceTargets(_targets);
     }
 }

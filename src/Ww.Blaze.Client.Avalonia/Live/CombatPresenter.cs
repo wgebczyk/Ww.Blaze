@@ -560,11 +560,12 @@ public sealed class CombatPresenter : ICombatActions
                 UiStrings.Set($"live.power.{n}.tip", $"{Humanize(p.Name)}: {hero?.Attacks?.FirstOrDefault(x => x.Id == p.AttackId)?.Text ?? cat?.Description ?? p.Kind}" + (p.Runes is { Count: > 0 } held ? $" Runes: {string.Join(", ", held.Select(RuneLabel))}." : ""));
                 if (!p.Usable) UiStrings.Set($"live.power.{n}.detail", $"Cannot be used now: {Words(p.WhyNot)}.");
                 else UiStrings.Remove($"live.power.{n}.detail");          // the slot id is reused by every hero and turn: no stale reason
-                powers.Add(new PowerSlotModel(n, p.Kind switch { "Melee" => IconMelee, "Ranged" => IconRanged, "Area" => IconArea, _ => IconClose }, state, p.Sockets, p.Runes?.Count ?? 0, $"live.power.{n}", UseCard: true));
+                powers.Add(new PowerSlotModel(n, p.Kind switch { "Melee" => IconMelee, "Ranged" => IconRanged, "Area" => IconArea, _ => IconClose }, state, p.Sockets, p.Runes?.Count ?? 0, $"live.power.{n}", UseCard: true, Label: Humanize(p.Name)));
             }
         }
         return new TurnBarModel(hero is null ? "?" : Letter(hero), hero is null || st is null ? "#6a5d4b" : Tint(st, hero), move, standard, minor, reaction, powers,
-            _legal?.CanSurge == true, st?.SurgesLeft ?? 0, lostTitle, lostText, _legal is null || MoveButtonOn());
+            _legal?.CanSurge == true, st?.SurgesLeft ?? 0, lostTitle, lostText, _legal is null || MoveButtonOn(),
+            hero is null ? null : new HeroBarModel(ShortName(hero), $"{ClassOf(hero)} · level {hero.Level} · your turn", hero.Hp, hero.MaxHp, 0, _legal?.SpeedLeft));
     }
 
     /// <summary>The Move action is spent: no speed left, or the hero has walked and then used the standard action (the turn bar strikes Move out and the button is off).</summary>

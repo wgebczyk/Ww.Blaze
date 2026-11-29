@@ -27,11 +27,12 @@ public class ShellTests
     public async Task Rail_shows_four_heroes_with_statuses_and_wounds()
     {
         var window = new MainWindow { Width = 1600, Height = 900 };
+        window.Shell.SetImmersive(false);   // the rail itself, not the combat screen's party panel
         window.Show();
         var tiles = window.GetVisualDescendants().OfType<BzHeroTile>().ToList();
         await Assert.That(tiles.Count).IsEqualTo(4);
         await Assert.That(tiles.Select(t => t.Model.Name)).IsEquivalentTo(["Brann", "Isolde", "Kess", "Orm"], CollectionOrdering.Matching);
-        var chips = window.GetVisualDescendants().OfType<BzStatusChip>().Count(c => c.IsVisible);
+        var chips = window.GetVisualDescendants().OfType<BzPartyRail>().Single().GetVisualDescendants().OfType<BzStatusChip>().Count(c => c.IsVisible);
         await Assert.That(chips).IsEqualTo(3); // Weakened, Slowed, Marked
         var pips = tiles.SelectMany(t => t.GetVisualDescendants().OfType<BzPips>()).Select(p => p.Filled).ToList();
         await Assert.That(pips).IsEquivalentTo([1, 0, 2, 0], CollectionOrdering.Matching);
@@ -57,6 +58,7 @@ public class ShellTests
     public async Task Layout_is_the_same_at_every_window_size(int w, int h)
     {
         var window = new MainWindow { Width = w, Height = h };
+        window.Shell.SetImmersive(false);   // the combat screen takes the whole 1600 x 900; this test is about the shell with its top bar and rail
         window.Show();
         // The top bar and the rail keep their real size; only the screen area beside them is scaled, uniformly and centred.
         var rail = window.GetVisualDescendants().OfType<BzPartyRail>().Single();
