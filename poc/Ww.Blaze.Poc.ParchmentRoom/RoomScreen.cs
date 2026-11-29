@@ -42,6 +42,7 @@ internal sealed class RoomScreen : UserControl
         {
             double d = e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? -5 : 5;
             if (e.Key == Key.T) Map.Tilt = Math.Clamp(Map.Tilt + d, 0, 40);
+            if (e.Key == Key.P) Map.PowerMode = !Map.PowerMode;
             if (e.Key == Key.H) Map.WallHeight = Math.Clamp(Map.WallHeight + d * 0.4, 0, 24);
             if (e.Key == Key.S) Map.Shadow = Math.Clamp(Map.Shadow + d, 0, 85);
         };
@@ -49,7 +50,7 @@ internal sealed class RoomScreen : UserControl
         Keys();
     }
 
-    private void Keys() => _keys.Text = $"Tilt {Map.Tilt:0}° (T) · Walls {Map.WallHeight:0} px (H) · Shadow {Map.Shadow:0}% (S) · hover a tile";
+    private void Keys() => _keys.Text = $"Tilt {Map.Tilt:0}° (T) · Walls {Map.WallHeight:0} px (H) · P power · Shadow {Map.Shadow:0}% (S) · hover a tile";
 
     // ───────── helpers ─────────
 
@@ -212,6 +213,11 @@ internal sealed class RoomScreen : UserControl
                     Children = { new TextBlock { Text = n, FontFamily = Title, FontWeight = FontWeight.Bold, FontSize = 22, Foreground = B(Blue), HorizontalAlignment = HorizontalAlignment.Center }, pips },
                 },
             };
+            if (n == "3")   // Withering Wave: click to hold it, as P does
+            {
+                btn.PointerPressed += (_, _) => Map.PowerMode = !Map.PowerMode;
+                Map.PropertyChanged += (_, e) => { if (e.Property == RoomMap.PowerModeProperty) { btn.BorderBrush = B(Map.PowerMode ? Blue : Ink); btn.BorderThickness = new Thickness(Map.PowerMode ? 2.5 : 1.5); btn.Background = B(Map.PowerMode ? "#dfe0cf" : "#efe3c6"); } };
+            }
             return new StackPanel { Spacing = 4, Width = 92, Children = { btn.With(x => x.HorizontalAlignment = HorizontalAlignment.Center), Body(label, 12.5, locked ? Dim : InkSoft).With(t => { t.HorizontalAlignment = HorizontalAlignment.Center; t.TextAlignment = TextAlignment.Center; }) } };
         }
         Control Rune(bool on) => new Border { Width = 7, Height = 7, RenderTransform = new RotateTransform(45), Background = on ? B(Gilt) : null, BorderBrush = B(Gilt), BorderThickness = new Thickness(1) };

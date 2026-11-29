@@ -26,6 +26,11 @@ internal sealed class RoomMap : Control
     public static readonly StyledProperty<double> TiltProperty = AvaloniaProperty.Register<RoomMap, double>(nameof(Tilt), 30);
     public static readonly StyledProperty<double> ShadowProperty = AvaloniaProperty.Register<RoomMap, double>(nameof(Shadow), 55);
     public static readonly StyledProperty<double> WallHeightProperty = AvaloniaProperty.Register<RoomMap, double>(nameof(WallHeight), 16);
+    public static readonly StyledProperty<bool> PowerModeProperty = AvaloniaProperty.Register<RoomMap, bool>(nameof(PowerMode));
+    /// <summary>A power (Withering Wave) is held: point at a creature and the board shows the walk to the nearest tile with a clear shot, then the shot as an arc.</summary>
+    public bool PowerMode { get => GetValue(PowerModeProperty); set => SetValue(PowerModeProperty, value); }
+    public const double Range = 5;
+    public const string PowerName = "Withering Wave";
     public double Tilt { get => GetValue(TiltProperty); set => SetValue(TiltProperty, value); }
     /// <summary>Wall and pillar height in map px (a token is half of it). On screen it shows as height x sin(tilt).</summary>
     public double WallHeight { get => GetValue(WallHeightProperty); set => SetValue(WallHeightProperty, value); }
@@ -51,7 +56,8 @@ internal sealed class RoomMap : Control
 
     static RoomMap()
     {
-        AffectsRender<RoomMap>(ShadowProperty, TiltProperty, WallHeightProperty);
+        AffectsRender<RoomMap>(ShadowProperty, TiltProperty, WallHeightProperty, PowerModeProperty);
+        PowerModeProperty.Changed.AddClassHandler<RoomMap>((m, _) => { m._plan = null; m._lock = false; m._hover = null; });
     }
 
     public RoomMap()
@@ -112,18 +118,78 @@ internal sealed class RoomMap : Control
         return c is >= 0 and < N && r is >= 0 and < N ? (c, r) : null;
     }
 
+    /// <summary>What using the power on <see cref="Foe"/> would do: where to stand (the cheapest reachable tile within range and with a clear line), the walk there, and whether any such tile exists.</summary>
+    private sealed record Plan(Unit Foe, (int c, int r) From, List<(int c, int r)> Path, bool Ok);
+    private Plan? _plan;
+    private bool _lock;
+
+    private static double Dist((int c, int r) a, (int c, int r) b) => Math.Sqrt((a.c - b.c) * (a.c - b.c) + (a.r - b.r) * (a.r - b.r));
+
+    /// <summary>Clear line between two tile centres: no pillar on the way (walls bound the room, so only pillars can block).</summary>
+    private static bool Clear((int c, int r) a, (int c, int r) b)
+    {
+        int steps = Math.Max(Math.Abs(a.c - b.c), Math.Abs(a.r - b.r)) * 4;
+        for (int i = 1; i < steps; i++)
+        {
+            double t = (double)i / steps;
+            var cell = ((int)Math.Round(a.c + (b.c - a.c) * t), (int)Math.Round(a.r + (b.r - a.r) * t));
+            if (cell != a && cell != b && Pillars.Contains(cell)) return false;
+        }
+        return true;
+    }
+
+    private Plan MakePlan(Unit foe)
+    {
+        (int c, int r)? best = null; double bestD = 0;
+        for (int c = 1; c < N - 1; c++) for (int r = 1; r < N - 1; r++)
+        {
+            if (_dist[c, r] > MoveBudget) continue;
+            var d = Dist((c, r), (foe.C, foe.R));
+            if (d > Range || !Clear((c, r), (foe.C, foe.R))) continue;
+            // fewest steps first; among equals stand as far from the target as the range allows
+            if (best is not { } b || _dist[c, r] < _dist[b.c, b.r] || (_dist[c, r] == _dist[b.c, b.r] && d > bestD)) { best = (c, r); bestD = d; }
+        }
+        return best is { } f ? new Plan(foe, f, PathTo(f), true) : new Plan(foe, (_mover.C, _mover.R), [], false);
+    }
+
+    private Unit? FoeAt(Point local)
+    {
+        if (TileAt(LocalToGround(local)) is not { } t) return null;
+        return Units.FirstOrDefault(u => u.Side == Side.Enemy && u.C == t.c && u.R == t.r);
+    }
+
     protected override void OnPointerMoved(PointerEventArgs e)
     {
+        if (PowerMode)
+        {
+            if (_lock) return;
+            var foe = FoeAt(e.GetPosition(this));
+            if (foe?.Name != _plan?.Foe.Name) { _plan = foe is null ? null : MakePlan(foe); InvalidateVisual(); }
+            return;
+        }
         var t = TileAt(LocalToGround(e.GetPosition(this)));
         var ok = t is { } x && !Blocked(x.c, x.r) && _dist[x.c, x.r] is > 0 and <= MoveBudget;
         var next = ok ? t : null;
         if (next != _hover) { _hover = next; InvalidateVisual(); }
     }
 
-    protected override void OnPointerExited(PointerEventArgs e) { _hover = null; InvalidateVisual(); }
+    protected override void OnPointerExited(PointerEventArgs e)
+    {
+        if (PowerMode) { if (!_lock) _plan = null; } else _hover = null;
+        InvalidateVisual();
+    }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
+        if (e.GetCurrentPoint(this).Properties.IsRightButtonPressed) { PowerMode = false; return; }   // cancel goes back to moving
+        if (PowerMode)
+        {
+            var foe = FoeAt(e.GetPosition(this));
+            _lock = foe is not null && _plan is { Ok: true };
+            if (foe is null) _plan = null;
+            InvalidateVisual();
+            return;
+        }
         if (_hover is { } h) { _target = h; InvalidateVisual(); }
     }
 
@@ -151,6 +217,7 @@ internal sealed class RoomMap : Control
             Skia.Grain(ctx, new Rect(-300, -300, MapW + 600, MapH + 600));
             Skia.Shadow(ctx, Wide, RoomBox.Inflate(10), Shadow / 100, 14);
             DrawStanding(ctx);
+            DrawArc(ctx);
             DrawExitLabels(ctx);
             DrawEnemyChips(ctx);
             DrawMoveTip(ctx);
@@ -281,11 +348,28 @@ internal sealed class RoomMap : Control
         // everything Isolde can reach this turn, faintly blue
         for (int c = 1; c < N - 1; c++) for (int r = 1; r < N - 1; r++)
             if (_dist[c, r] is > 0 and <= MoveBudget) ctx.DrawRectangle(B(Blue, .07), null, Tr(c, r));
-        if (_hover is { } h) ctx.DrawRectangle(null, P(Gilt, 2.4), Tr(h.c, h.r).Deflate(2));
+        if (_hover is { } h && !PowerMode) ctx.DrawRectangle(null, P(Gilt, 2.4), Tr(h.c, h.r).Deflate(2));
 
-        var path = PathTo(_hover ?? _target);
+        List<(int c, int r)> path;
+        if (PowerMode)
+        {
+            path = _plan?.Path ?? [];
+            if (_plan is { } pl)
+            {
+                ctx.DrawRectangle(null, P(Red, 2.4), Tr(pl.Foe.C, pl.Foe.R).Deflate(2));
+                if (pl.Ok)
+                {
+                    // the reach of the power from where Isolde will stand, and where that is
+                    var fc = TileCentre(pl.From.c, pl.From.r);
+                    ctx.DrawEllipse(B(Red, .05), P(Red, 1.6, .65, new DashStyle([6, 5], 0)), fc, Range * Tile, Range * Tile);
+                    if (pl.Path.Count > 0)
+                        ctx.DrawRectangle(B(Blue, .12), P(Blue, 1.8, 1, new DashStyle([4, 3], 0)), new Rect(fc.X - 22, fc.Y - 22, 44, 44), 8, 8);
+                }
+            }
+        }
+        else path = PathTo(_hover ?? _target);
         if (path.Count == 0) return;
-        var dash = new DashStyle([5, 4], 0);
+
         var line = new StreamGeometry();
         using (var g = line.Open())
         {
@@ -293,7 +377,7 @@ internal sealed class RoomMap : Control
             foreach (var (c, r) in path) g.LineTo(TileCentre(c, r));
             g.EndFigure(false);
         }
-        ctx.DrawGeometry(null, new Pen(B(Blue, .8), 2.2, dash) { LineCap = PenLineCap.Round }, line);
+        ctx.DrawGeometry(null, new Pen(B(Blue, .8), 2.2, new DashStyle([5, 4], 0)) { LineCap = PenLineCap.Round }, line);
         int i = 1;
         foreach (var (c, r) in path)
         {
@@ -302,6 +386,56 @@ internal sealed class RoomMap : Control
             Text(ctx, i++.ToString(), 11, FontWeight.Bold, Blue, p, center: true);
         }
     }
+
+    /// <summary>The ranged attack: a parabola from the firing tile to the target. Its height is drawn as the board draws all height (lifted on screen by h * sin tilt),
+    /// with the same path on the floor as a thin dashed ground track, so the eye can read where it lands.</summary>
+    private void DrawArc(DrawingContext ctx)
+    {
+        if (_plan is not { Ok: true } p) return;
+        var a = TileCentre(p.From.c, p.From.r); var b = TileCentre(p.Foe.C, p.Foe.R);
+        double tok = WallHeight / 2 * Sin;                                 // arc leaves and lands at token-top height
+        double peak = Math.Clamp(new Vector(b.X - a.X, b.Y - a.Y).Length * 0.3, 26, 96) * Math.Max(Sin, .25);
+        const int Seg = 40;
+        Point OnFloor(double t) => new(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t);
+        Point Air(double t) { var g = OnFloor(t); return new Point(g.X, g.Y - (tok + 4 * peak * t * (1 - t)) / Cos); }
+
+        var track = new StreamGeometry(); var arc = new StreamGeometry();
+        using (var gt = track.Open()) using (var ga = arc.Open())
+        {
+            gt.BeginFigure(OnFloor(0), false); ga.BeginFigure(Air(0), false);
+            for (int i = 1; i <= Seg; i++) { gt.LineTo(OnFloor((double)i / Seg)); ga.LineTo(Air((double)i / Seg)); }
+            gt.EndFigure(false); ga.EndFigure(false);
+        }
+        ctx.DrawGeometry(null, new Pen(B(Ink, .3), 1.4, new DashStyle([2, 4], 0)), track);
+        ctx.DrawGeometry(null, new Pen(B(Paper, .75), 6.5) { LineCap = PenLineCap.Round }, arc);       // paper halo so it reads over hatch and floor
+        ctx.DrawGeometry(null, new Pen(B(Red), 3) { LineCap = PenLineCap.Round }, arc);
+
+        // arrowhead along the last stretch
+        var tip = Air(1); var back = Air(1 - 1.0 / Seg * 2);
+        var dir = new Vector(tip.X - back.X, tip.Y - back.Y); dir /= dir.Length;
+        var nrm = new Vector(-dir.Y, dir.X);
+        var head = new StreamGeometry();
+        using (var gh = head.Open())
+        {
+            gh.BeginFigure(tip + dir * 3, true);
+            gh.LineTo(tip - dir * 12 + nrm * 7); gh.LineTo(tip - dir * 12 - nrm * 7);
+            gh.EndFigure(true);
+        }
+        ctx.DrawGeometry(B(Red), P(Ink, 1), head);
+        ctx.DrawEllipse(null, P(Red, 2.2), new Point(b.X, b.Y - tok / Cos), 26, 26);                       // where it lands
+
+        // hit chance at the top of the arc, as on the A2 board
+        var apex = Air(.5);
+        var f = Format($"{HitChance(p)}%", 13, FontWeight.Bold, Red, title: true);
+        var chip = new Rect(apex.X - f.Width / 2 - 8, apex.Y - 34 / Cos, f.Width + 16, 20);
+        using (ctx.PushTransform(Upright(apex)))
+        {
+            ctx.DrawRectangle(B(Paper), P(Red, 1), chip, 0, 0, BoxShadows.Parse("0 2 5 0 #44231508"));
+            ctx.DrawText(f, new Point(chip.X + 8, chip.Y + (20 - f.Height) / 2));
+        }
+    }
+
+    private static int HitChance(Plan p) => Math.Clamp(92 - (int)(Dist(p.From, (p.Foe.C, p.Foe.R)) * 7), 10, 95);
 
     // ───────── tokens ─────────
 
@@ -360,20 +494,43 @@ internal sealed class RoomMap : Control
         }
     }
 
+    private void Tip(DrawingContext ctx, Point at, FormattedText l1, FormattedText? l1b, FormattedText l2)
+    {
+        double w = Math.Max(l1.Width + (l1b?.Width ?? 0), l2.Width) + 20;
+        var box = new Rect(at.X, at.Y, w, 46);
+        ctx.DrawRectangle(B(Paper), P(Ink, 1, .6), box, 2, 2, BoxShadows.Parse("0 4 10 0 #55231508"));
+        ctx.DrawText(l1, new Point(box.X + 10, box.Y + 6));
+        if (l1b is not null) ctx.DrawText(l1b, new Point(box.X + 10 + l1.Width, box.Y + 6));
+        ctx.DrawText(l2, new Point(box.X + 10, box.Y + 25));
+    }
+
     private void DrawMoveTip(DrawingContext ctx)
     {
+        if (PowerMode)
+        {
+            if (_plan is not { } p)
+            {
+                Tip(ctx, new Point(RoomBox.Center.X - 110, OY + Tile + 10), Format(PowerName, 14, FontWeight.Bold, Red), Format($" · range {Range}", 14, FontWeight.Normal, Ink),
+                    Format("point at a target · right-click cancels", 12, FontWeight.Normal, InkSoft, italic: true));
+                return;
+            }
+            if (!p.Ok)
+            {
+                var fc = TileCentre(p.Foe.C, p.Foe.R);
+                Tip(ctx, new Point(fc.X + 28, fc.Y - 22), Format("Out of reach", 14, FontWeight.Bold, Red), null,
+                    Format($"no tile within {MoveBudget} moves has a clear shot", 12, FontWeight.Normal, InkSoft, italic: true));
+                return;
+            }
+            var from = TileCentre(p.From.c, p.From.r);
+            Tip(ctx, new Point(from.X - 14, from.Y + 26), Format($"{PowerName} · {HitChance(p)}%", 14, FontWeight.Bold, Red), null,
+                Format(p.Path.Count == 0 ? "in range, no move needed" : $"Move {p.Path.Count} of {MoveBudget}, then fire · range {Range}", 12, FontWeight.Normal, InkSoft, italic: true));
+            return;
+        }
         var path = PathTo(_hover ?? _target);
         if (path.Count == 0) return;
         var end = TileCentre(path[^1].c, path[^1].r);
-        var a = Format($"Move {path.Count}", 14, FontWeight.Bold, Blue);
-        var a2 = Format($" of {MoveBudget}", 14, FontWeight.Normal, Ink);
-        var b = Format("click to go · right-click cancels", 12, FontWeight.Normal, InkSoft, italic: true);
-        double w = Math.Max(a.Width + a2.Width, b.Width) + 20;
-        var box = new Rect(end.X - 14, end.Y + 26, w, 46);
-        ctx.DrawRectangle(B(Paper), P(Ink, 1, .6), box, 2, 2, BoxShadows.Parse("0 4 10 0 #55231508"));
-        ctx.DrawText(a, new Point(box.X + 10, box.Y + 6));
-        ctx.DrawText(a2, new Point(box.X + 10 + a.Width, box.Y + 6));
-        ctx.DrawText(b, new Point(box.X + 10, box.Y + 25));
+        Tip(ctx, new Point(end.X - 14, end.Y + 26), Format($"Move {path.Count}", 14, FontWeight.Bold, Blue), Format($" of {MoveBudget}", 14, FontWeight.Normal, Ink),
+            Format("click to go · right-click cancels", 12, FontWeight.Normal, InkSoft, italic: true));
     }
 
     private void DrawExitLabels(DrawingContext ctx)

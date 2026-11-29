@@ -6,7 +6,7 @@ using Avalonia.Threading;
 
 namespace Ww.Blaze.Poc.ParchmentRoom;
 
-/// <summary>Run the window, or `--shot out.png [--tilt 30] [--shadow 55] [--wall 16] [--hover c,r]` to render one frame headless to a PNG.</summary>
+/// <summary>Run the window, or `--shot out.png [--tilt 30] [--shadow 55] [--wall 16] [--power] [--hover c,r]` to render one frame headless to a PNG.</summary>
 internal static class Program
 {
     [STAThread]
@@ -25,6 +25,7 @@ internal static class Program
         if (Arg("--tilt") is { } t) screen.Map.Tilt = double.Parse(t, System.Globalization.CultureInfo.InvariantCulture);
         if (Arg("--shadow") is { } s) screen.Map.Shadow = double.Parse(s, System.Globalization.CultureInfo.InvariantCulture);
         if (Arg("--wall") is { } w) screen.Map.WallHeight = double.Parse(w, System.Globalization.CultureInfo.InvariantCulture);
+        if (args.Contains("--power")) screen.Map.PowerMode = true;
         var window = new Window { Width = RoomScreen.W, Height = RoomScreen.H, Content = screen };
         window.Show();
         if (Arg("--hover") is { } h)
