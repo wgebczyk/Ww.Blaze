@@ -49,6 +49,7 @@ Step ids are stable. New steps get the next free number in their milestone; remo
 | **M3** | Dungeon level | A whole level: map with fog, rooms, fights, surges between fights, boss door, final or level boss, result (cleared or failed), checkpoint and resume. |
 | **M4** | Town | The world map, the town (temple, party hall with respec, forge and stash), the hero sheet, travelling between town and dungeons. The full loop World → Dungeon → Result → Town. |
 | **M5** | The rest | Main menu and takeover, new hero, prologue (levels 1–5, a hero joins), level up, epilogue placeholder, options, polish, conversion of the remaining components to Illuminated, real art. |
+| **M6** | XP and hero levels | Heroes earn XP in combat and level one by one; recruits join at a chapter milestone level; the player sees progress, XP penalties and what a level paid. |
 
 Order of work inside each milestone is the step order. Steps marked *(parallel)* do not depend on the step before them.
 
@@ -397,7 +398,65 @@ it is, then design and build it, or drop it), full combat-log popup (architectur
 
 **M5.9 Packaging.** Docker image and compose for the server, published Avalonia client, asset pack build.
 
-## 8. Change log
+## 8. M6: XP and hero levels
+
+Replaces "a completed level levels the party" (M5.3). Rules: decision **D22**. Design: the XP boards
+(https://claude.ai/artifact/Db9R9q2AVLeKJhm5o4fp2y, `project/Xp*.dc.html`), brief [design-brief-xp.md](design-brief-xp.md).
+Dungeon difficulty stays tied to the dungeon level.
+
+| Step | Title | Status |
+|---|---|---|
+| M6.1 | Progression rules: expected level, XP curve, gap modifier, kill XP, clear bonus, recruit table | todo |
+| M6.2 | Hero level and XP in the campaign and the dungeon; old saves migrated | todo |
+| M6.3 | Level-up flow: several levels at once, unspent points | todo |
+| M6.4 | Recruits and prologue joiners at the milestone level | todo |
+| M6.5 | Replay of cleared levels | todo |
+| M6.6 | Protocol, XP kit controls (bar, rate chip, tooltip), hero sheet | todo |
+| M6.7 | Penalty warning on entry, rate icon in level and combat, XP in the combat log | todo |
+| M6.8 | Result, level-up and hero-joins screens | todo |
+| M6.9 | Balance: rebaseline for hero level 25 at dungeon level 30, tune the XP numbers | todo |
+
+**M6.1 Progression rules.** Pure functions in Rules. `ExpectedLevel(dungeonLevel)` is interpolated from an anchor table (a
+function, so an endless mode can extend it), 25 at dungeon level 30. `XpToNext(level)`. `GapModifier(heroLevel -
+ExpectedLevel(dungeonLevel))`: full inside about +-1, falling off on both sides to a floor of about 10 %. Kill XP is split
+evenly among the heroes alive at the kill, then each share takes that hero's modifier. Clear bonus, smaller on a repeat.
+Recruit level from a chapter milestone table, 1 before the first milestone. The tables are placeholders until M6.9.
+**Done when:** tests cover the band edges, the floor, a monotonic curve, an on-schedule run ending near the expected level,
+replays decaying, and the recruit table.
+
+**M6.2 State.** Level, XP and unspent points per hero in the campaign; the dungeon collects XP per hero. XP shows live during
+a level, levels (and the modifier that depends on them) change only on Continue. A hero who drops or flees keeps the XP, also
+when the level fails. A save without hero levels gets `ExpectedLevel(HighestCleared + 1)` and 0 XP. A hero at the top level
+earns nothing and shows no penalty. **Done when:** tests, including a restart mid-level that keeps the collected XP.
+
+**M6.3 Level-up flow.** `LevelUp` is entered only when a hero crossed a threshold. 3 points per level gained, upgrade picks and
+powers for every level crossed. Unspent points are stored on the hero, may be spent later from the hero sheet, and do not
+block entering a level. Free undo as today (D21). **Done when:** tests for one level, several levels, and "later".
+
+**M6.4 Recruits.** A joiner arrives at the milestone level with all points unspent and the powers of those levels. Same rule
+for the prologue joiners; rerun the prologue balance. **Done when:** tests, and a join in the running app.
+
+**M6.5 Replay.** Cleared levels of an open dungeon can be entered again (answers D19, option B). The XP modifier and the smaller
+clear bonus are the farming guard for XP; loot and essence on a repeat are open (D23). The world map choice of a level has no
+board yet. **Done when:** a replay pays reduced XP in an end-to-end test.
+
+**M6.6 Protocol and XP kit.** Per hero: level, XP, XP to next, unspent points, rate state. `XpKit` controls (bar in three sizes:
+normal, ready, max, empty, gain segment, several levels; chip and icon-only form with the band-and-dot icon; tooltip) and the
+`XpHeroSheet` block with a spend button. No XP on tokens, combat tiles or the party rail. **Done when:** gallery and render
+tests match the boards.
+
+**M6.7 Penalty and log.** `XpWorld` entry row and node icon (never blocks entering), `XpRoom` header icon and log rows (share
+under the kill, one "Fight won" row). The tooltip quotes the expected **hero** level of the level being entered, not the
+dungeon's level range. **Done when:** checked in the running app.
+
+**M6.8 Screens.** `XpResult`, `XpLevelUp` (+1 and +5, points ladder, "Spend as suggested"), `XpRecruit` (the reason line is the
+milestone name; recruits do not "match the party"). **Done when:** checked in the running app.
+
+**M6.9 Balance.** The attribute budget at the end drops from level 30 to level 25 (3 points per level stays). Rebaseline the
+dungeon numbers and the reports, then tune the anchor table, the curve, the modifier and the bonus. Needs D23.
+**Done when:** completion rates are back in their bands in the balance report.
+
+## 9. Change log
 
 | Date | Change |
 |---|---|
@@ -443,3 +502,4 @@ it is, then design and build it, or drop it), full combat-log popup (architectur
 | 2026-11-27 | Prologue reshaped (dungeon-runs.md 10): the town after level 1 with the temple, forge and party hall locked; levels 2 to 4 are quests taken from the town in any order, each unlocking its place; Wounds, loot and the visit fee start once the temple is open. Rules (`TownFacility`, `CampaignMachine.EnterQuest`, `Locked` and `QuestsOpen` refusals), protocol (`EnterQuestCmd`, `TownQuestDto`, `Unlocked` on the world and town snapshots), server and client (locked town tiles, quest briefing, prologue road) built; screens follow [design-brief-town-quests.md](design-brief-town-quests.md) once its boards exist. |
 | 2026-11-27 | Tests moved from xUnit to TUnit (all 410 pass, in parallel: about 33 s against 2.5 min); central package management (`Directory.Packages.props`); `global.json` selects the Microsoft Testing Platform runner; UI tests run on the headless UI thread through `AvaloniaTestExecutor`. |
 | 2026-11-27 | Other screens compared with the Parchment kit (problems.md P56): frame shadow and breadcrumbs fixed; the rail on map and town screens, the horizontal town nav, the hero sheet and the step screens' layout wait for a decision. |
+| 2026-12-07 | Added M6 (XP and hero levels) from decision D22 and the XP boards; D23 opened. |

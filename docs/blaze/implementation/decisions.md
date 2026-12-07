@@ -33,6 +33,8 @@ New questions found during a step are added at the end with the next free id. Id
 | D19 | Campaign rules M4.1 had to assume | M4.1, M4.2, M4.3 | open (defaults built, see below) |
 | D20 | Gear and rune rules M4.4 had to assume | M4.4 to M4.7 | open (defaults built, see below) |
 | D21 | Respec rules M4.6 had to assume | M4.6, M5.3 | open (defaults built, see below) |
+| D22 | Leveling by combat XP | M6 | integrated: per-hero XP (M6.1 to M6.9) |
+| D23 | What a hero level cap of 25 and replays leave open | M6.5, M6.9 | open |
 
 ## D1. Where M1 data comes from
 
@@ -236,3 +238,18 @@ rules.md 5.2 fixes the price, the town-only rule and the free undo; M4.6 took th
 - **Upgrade picks.** A. Not movable yet; the screen shows the line and a disabled button (built). B. Build the move with the upgrade rules (M5.3).
 
 **Answered 2026-11-27 (assumed while building M5.4, change cheaply in `Prologue.Joiner`): fixed archetypes that fill what the party lacks.** The next joiner is of the armor family the party has the fewest heroes of (order heavy, cloth, light), and inside the family the first class the party does not have: heavy Duelist, Marshal, Berserker; cloth Wizard, Cleric, Sorcerer; light Scout, Assassin, Bard. Races (dwarf, elf, human) and names (Brann, Kess, Orm) are fixed placeholders until the names pass (M5.7). The measured order in dungeon-runs.md 10 (fighter, mage, rogue, fighter) is the same rule for a Fighter start; the balance report has not been rerun for other starts. Integrated in M5.4.
+
+## D22. Leveling by combat XP
+
+**Answered 2026-12-06 and 2026-12-07.** Each hero has their own level and XP; clearing a level no longer levels the party. Kill XP
+is split among the living participants, and XP earned before dropping or fleeing is kept. Levels are applied on the result
+screen only. XP is reduced when the hero is far above or below `ExpectedLevel(dungeon level)`. Recruits join at a level from a
+designer's chapter milestone table, never from the strongest hero. Hero level 25 at dungeon level 30, an endless harder
+dungeon later. 3 points per level stays and the balance is redone. Points may be left unspent. No XP bar on tokens or combat
+tiles; entering a level warns about a penalty. Integrated in M6.
+
+## D23. Open after D22
+
+- **Content above level 25.** level-progression.md gives attack 6 at level 26, passive 4 at 29 and an armor tier at 28; with 25 as the top they are never reached. A. Move them to 25 or below. B. Keep them for the endless dungeon, which raises the cap.
+- **Loot and essence on a replay.** A. Reduced like the XP. B. Paid in full (farming money is then possible). C. Reduced clear reward only.
+- **Anchor and milestone tables.** Dungeon level to expected hero level to recruit level; placeholders until the designer gives them.
