@@ -371,11 +371,15 @@ public sealed class Combatant
             var bard = Allies().FirstOrDefault(m => m.Has(PassiveIds.EncouragingWord) && m.Pos.DistanceTo(Pos) <= Passives.AllyRange);
             if (bard is not null && bard.TryUseOncePerFightReaction(PassiveIds.EncouragingWord)) { AddBuff(AllyEffectKind.AllDefensesBonus, 2, 1, bard); Emit(new Triggered(bard.Index, PassiveIds.EncouragingWord, "+2 defenses to " + Index)); }
         }
+        if (!Alive && !IsHero) HeroesAliveAtDeath ??= Field.Where(m => m.IsHero && m.Alive).Select(m => m.Index).ToArray();
         if (!Alive) { _ongoing.Clear(); _status.Clear(); DownedInFight = true; Emit(new UnitDowned(Index, source?.Index)); }
     }
 
     /// <summary>The creature dropped to 0 HP at some point of the fight, even if it was revived later (a Wound is gained for it, dungeon-runs.md 5).</summary>
     public bool DownedInFight { get; private set; }
+
+    /// <summary>For a monster that fell: the heroes standing at that moment, who share its XP (plan M6.2). Null while it lives.</summary>
+    public int[]? HeroesAliveAtDeath { get; private set; }
 
     /// <summary>Start of turn: all ongoing effects deal damage.</summary>
     public void TickOngoing()

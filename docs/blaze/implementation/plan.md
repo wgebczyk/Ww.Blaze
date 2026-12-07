@@ -407,7 +407,7 @@ Dungeon difficulty stays tied to the dungeon level.
 | Step | Title | Status |
 |---|---|---|
 | M6.1 | Progression rules: expected level, XP curve, gap modifier, kill XP, clear bonus, recruit table | done 2026-12-07 (`Rules.Progression`, tables are placeholders) |
-| M6.2 | Hero level and XP in the campaign and the dungeon; old saves migrated | todo |
+| M6.2 | Hero level and XP in the campaign and the dungeon; old saves migrated | done 2026-12-07 |
 | M6.3 | Level-up flow: several levels at once, unspent points | todo |
 | M6.4 | Recruits and prologue joiners at the milestone level | todo |
 | M6.5 | Replay of cleared levels | todo |
@@ -424,12 +424,13 @@ Recruit level from a chapter milestone table, 1 before the first milestone. The 
 **Done when:** tests cover the band edges, the floor, a monotonic curve, an on-schedule run ending near the expected level,
 replays decaying, and the recruit table.
 
-**M6.2 State.** Level, XP and unspent points per hero in the campaign; the dungeon collects XP per hero. XP shows live during
+**M6.2 State.** Level and XP per hero in the campaign; the dungeon collects XP per hero. XP shows live during
 a level, levels (and the modifier that depends on them) change only on Continue. A hero who drops or flees keeps the XP, also
 when the level fails. A save without hero levels gets `ExpectedLevel(HighestCleared + 1)` and 0 XP. A hero at the top level
 earns nothing and shows no penalty. **Done when:** tests, including a restart mid-level that keeps the collected XP.
 
-**M6.3 Level-up flow.** `LevelUp` is entered only when a hero crossed a threshold. 3 points per level gained, upgrade picks and
+**M6.3 Level-up flow.** Heroes are built at their own level (until now at the dungeon level, so the stored level has no effect in
+fights yet). `LevelUp` is entered only when a hero crossed a threshold. 3 points per level gained, upgrade picks and
 powers for every level crossed. Unspent points are stored on the hero, may be spent later from the hero sheet, and do not
 block entering a level. Free undo as today (D21). **Done when:** tests for one level, several levels, and "later".
 
@@ -504,3 +505,4 @@ dungeon numbers and the reports, then tune the anchor table, the curve, the modi
 | 2026-11-27 | Other screens compared with the Parchment kit (problems.md P56): frame shadow and breadcrumbs fixed; the rail on map and town screens, the horizontal town nav, the hero sheet and the step screens' layout wait for a decision. |
 | 2026-12-07 | Added M6 (XP and hero levels) from decision D22 and the XP boards; D23 opened. |
 | 2026-12-07 | M6.1 done: `Rules.Progression` and tests (not yet used by the game). Rate icon changed on the XP boards (canvas 1796668957-2259) to an XP coin with an up or down arrow. |
+| 2026-12-07 | M6.2 done: `HeroProgress` in `CampaignState`, kill XP in `DungeonState` and its checkpoint, banked on Continue with the clear bonus; a save without hero levels fills them in when read. Unspent points and building heroes at their own level moved to M6.3. |

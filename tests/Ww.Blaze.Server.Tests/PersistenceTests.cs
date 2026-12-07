@@ -72,6 +72,24 @@ public class PersistenceTests
     }
 
     [Test]
+    public async Task A_level_restarted_in_the_middle_keeps_the_collected_XP_and_the_heroes_levels()
+    {
+        using var file = new TempFile();
+        var store = new SqliteSaveStore(file.Path);
+        var player = store.PlayerOf(store.Register())!;
+        var campaign = new CampaignState(GameMode.Dungeon, 7, 0, 0, new int[4], 8, Heroes: [new(7, 30), new(7), new(5), new(20)]);
+
+        var state = DungeonSaves.Start(Party, Level, 5, heroLevels: campaign.HeroLevels());
+        DungeonBot.Play(state, Policy, s => { if (s.Phase == DungeonPhase.Map && s.RoomsCleared == 2) store.SaveWorld(player, DungeonSaves.Capture(s, Party, Level, campaign)); });
+
+        var saved = store.LoadWorld(player)!;
+        var resumed = DungeonSaves.Resume(store, player)!.Value.State;
+        await Assert.That(saved.Dungeon!.Xp!.Sum()).IsGreaterThan(0);
+        await Assert.That(Enumerable.Range(0, 4).Select(resumed.Xp).ToArray()).IsEquivalentTo(saved.Dungeon.Xp, CollectionOrdering.Matching);
+        await Assert.That(saved.Campaign!.Heroes!).IsEquivalentTo(campaign.Heroes!, CollectionOrdering.Matching);
+    }
+
+    [Test]
     public async Task Checkpoint_writes_only_newer_versions()
     {
         var store = new MemorySaveStore();

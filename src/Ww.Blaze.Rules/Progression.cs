@@ -26,8 +26,10 @@ public static class Progression
     public const double RepeatBonus = 0.25;
     /// <summary>The party the XP of a level is sized for.</summary>
     public const int ReferenceParty = 4;
-    /// <summary>The creatures an on-schedule level holds, in ordinary-creature weights (6 rooms of 4 and a boss worth 5).</summary>
-    public const double ReferenceKillWeight = 29;
+    /// <summary>A boss in ordinary-creature weights.</summary>
+    public const double BossWeight = 5;
+    /// <summary>The creatures an on-schedule level holds, in ordinary-creature weights (6 rooms of 4 and the boss).</summary>
+    public const double ReferenceKillWeight = 24 + BossWeight;
 
     /// <summary>Dungeon level to the hero level it expects; straight lines between the rows.</summary>
     private static readonly (int Dungeon, double Hero)[] Anchors = [(1, 1), (5, 5), (11, 10), (15, 13), (20, 17), (25, 21), (30, 25)];

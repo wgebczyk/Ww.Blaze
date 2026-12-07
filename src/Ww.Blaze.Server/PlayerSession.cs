@@ -540,7 +540,7 @@ public sealed class PlayerSession
         _campaign = entered;
         _level = new LevelSpec(level, 10, Ww.Blaze.Content.ContentIds.HasFinalBoss(level), prologue, prologue && entered.WoundsCount);
         _campaign = Armory.Ensure(_campaign, _party!);   // the loadouts of the level being entered
-        _dungeon = DungeonSaves.Start(_party!, _level, Random.Shared.NextInt64(), _campaign.Wounds, _campaign.Loadouts);
+        _dungeon = DungeonSaves.Start(_party!, _level, Random.Shared.NextInt64(), _campaign.Wounds, _campaign.Loadouts, _campaign.HeroLevels());
         Prepare(_dungeon);
         _savedVersion = 0;
         Checkpoint();
@@ -755,7 +755,7 @@ public sealed class PlayerSession
         if (_fight is null && _dungeon is { Phase: R.DungeonPhase.Over } over && _campaign is not null)
         {
             SyncCampaign();
-            var outcome = new R.LevelOutcome(over.Config.Level, over.Result.End == R.EndState.Completed, over.KeptLoot, Enumerable.Range(0, over.PartySize).Select(over.Wounds).ToArray(), over.KeptEssence, over.RoomsCleared);   // what the result screen shows is what the party keeps, the prologue too (only Wounds and the visit fee wait for the temple)
+            var outcome = new R.LevelOutcome(over.Config.Level, over.Result.End == R.EndState.Completed, over.KeptLoot, Enumerable.Range(0, over.PartySize).Select(over.Wounds).ToArray(), over.KeptEssence, over.RoomsCleared, Enumerable.Range(0, over.PartySize).Select(over.Xp).ToArray());   // what the result screen shows is what the party keeps, the prologue too (only Wounds and the visit fee wait for the temple)
             var step = R.CampaignMachine.Continue(_campaign, outcome);
             if (!step.Ok) { Send(new Refused(Next(), seq, "CampaignRefused", step.Refusal.ToString())); return; }
             _campaign = step.State;

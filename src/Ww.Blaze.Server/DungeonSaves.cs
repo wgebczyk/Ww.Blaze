@@ -32,10 +32,10 @@ public static class DungeonSaves
         return (heroes, new DungeonConfig(level.Level, level.Rooms, FinalBoss: level.FinalBoss) { Rules = rules });
     }
 
-    public static DungeonState Start(PartySpec party, LevelSpec level, long seed, int[]? startWounds = null, IReadOnlyList<Loadout>? loadouts = null)
+    public static DungeonState Start(PartySpec party, LevelSpec level, long seed, int[]? startWounds = null, IReadOnlyList<Loadout>? loadouts = null, int[]? heroLevels = null)
     {
         var (heroes, cfg) = Build(party, level, loadouts);
-        return DungeonState.Start(heroes, cfg, seed, startWounds);
+        return DungeonState.Start(heroes, cfg, seed, startWounds, heroLevels);
     }
 
     /// <summary>The save for the run's last checkpoint.</summary>
@@ -61,7 +61,7 @@ public static class DungeonSaves
         var save = store.LoadWorld(playerId);
         if (save is not { Mode: DungeonMode, Dungeon: { } snapshot }) return null;
         var (heroes, cfg) = Build(save.Party, save.Level, save.Campaign?.Loadouts);
-        return (DungeonState.Restore(heroes, cfg, snapshot), save.Party, save.Level);
+        return (DungeonState.Restore(heroes, cfg, snapshot, save.Campaign?.HeroLevels()), save.Party, save.Level);
     }
 
     /// <summary>The combat log of the fight that ended last: its events in wire form (the explain data included), the seed and the room, so the fight can be replayed or inspected.

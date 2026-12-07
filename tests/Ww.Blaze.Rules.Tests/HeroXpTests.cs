@@ -1,0 +1,97 @@
+using System.Threading.Tasks;
+
+namespace Ww.Blaze.Rules.Tests;
+
+/// <summary>M6.2: XP collected in a dungeon run and banked by the campaign on Continue.</summary>
+public class HeroXpTests
+{
+    private static int[] Xp(DungeonState s) => [.. Enumerable.Range(0, s.PartySize).Select(s.Xp)];
+
+    private static async Task<DungeonState> AfterOneFight(long seed, int[]? levels = null)
+    {
+        var (party, cfg) = DungeonStateTests.Setup();
+        var s = DungeonState.Start(party, cfg, seed, heroLevels: levels);
+        s.Apply(new MoveToRoom(DungeonStateTests.FirstFightDoor(s)));
+        await DungeonStateTests.FinishFight(s);
+        return s;
+    }
+
+    private static CampaignState Result(int highest, params HeroProgress[] heroes) =>
+        new(GameMode.LevelResult, highest, 0, 0, new int[heroes.Length], highest + 1, Heroes: heroes);
+
+    [Test]
+    public async Task A_won_fight_pays_the_heroes_standing_at_each_kill_and_not_before()
+    {
+        var (party, cfg) = DungeonStateTests.Setup();
+        var s = DungeonState.Start(party, cfg, 4);
+        string room = DungeonStateTests.FirstFightDoor(s);
+        s.Apply(new MoveToRoom(room));
+        await Assert.That(Xp(s).Sum()).IsEqualTo(0);
+        var fight = s.Fight!;
+        await DungeonStateTests.FinishFight(s);
+
+        var expected = new int[s.PartySize];
+        foreach (var monster in fight.Combatants.Skip(s.PartySize))
+            foreach (int hero in monster.HeroesAliveAtDeath ?? [])
+                expected[hero] += Progression.KillShare(cfg.Level, 1, monster.HeroesAliveAtDeath!.Length, (int)Progression.ExpectedLevel(cfg.Level));
+        await Assert.That(expected.Sum()).IsGreaterThan(0);
+        await Assert.That(Xp(s)).IsEquivalentTo(expected, CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task A_hero_far_above_the_level_earns_less_than_one_on_level()
+    {
+        var strong = await AfterOneFight(4, [20, 9, 9, 9]);
+        var level = await AfterOneFight(4, [9, 9, 9, 9]);
+        await Assert.That(strong.Xp(0)).IsLessThan(level.Xp(0));
+        await Assert.That(strong.Xp(1)).IsEqualTo(level.Xp(1));
+    }
+
+    [Test]
+    public async Task XP_survives_a_checkpoint_and_leaving_the_level()
+    {
+        var s = await AfterOneFight(4);
+        var (party, cfg) = DungeonStateTests.Setup();
+        var again = DungeonState.Restore(party, cfg, s.Checkpoint);
+        await Assert.That(Xp(again)).IsEquivalentTo(Xp(s), CollectionOrdering.Matching);
+        again.Apply(new LeaveLevel());
+        await Assert.That(Xp(again)).IsEquivalentTo(Xp(s), CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Continue_banks_kill_XP_of_a_failed_level_without_a_bonus()
+    {
+        var s = Result(9, new HeroProgress(9, 10), new HeroProgress(9));
+        var after = CampaignMachine.Continue(s, new LevelOutcome(10, false, 0, [0, 0], Xp: [50, 0])).State;
+        await Assert.That(after.Heroes!).IsEquivalentTo(new[] { new HeroProgress(9, 60), new HeroProgress(9) }, CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Continue_adds_the_clear_bonus_and_levels_up_the_heroes_who_pay_for_it()
+    {
+        var s = Result(9, new HeroProgress(9, Progression.XpToNext(9) - 1), new HeroProgress(9));
+        var after = CampaignMachine.Continue(s, new LevelOutcome(10, true, 0, [0, 0], Xp: [0, 0])).State;
+        await Assert.That(after.Heroes![0].Level).IsEqualTo(10);
+        await Assert.That(after.Heroes![1]).IsEqualTo(new HeroProgress(9, Progression.ClearBonus(10, 9, true)));
+    }
+
+    [Test]
+    public async Task An_outcome_with_XP_for_another_party_is_refused()
+    {
+        var s = Result(9, new HeroProgress(9), new HeroProgress(9));
+        await Assert.That(CampaignMachine.Continue(s, new LevelOutcome(10, true, 0, [0, 0], Xp: [1])).Refusal).IsEqualTo(CampaignRefusal.BadOutcome);
+        await Assert.That(CampaignMachine.Continue(s, new LevelOutcome(10, true, 0, [0, 0], Xp: [1, -1])).Refusal).IsEqualTo(CampaignRefusal.BadOutcome);
+    }
+
+    [Test]
+    public async Task A_campaign_without_hero_levels_gets_the_expected_level_and_a_joiner_the_milestone_level()
+    {
+        var old = new CampaignState(GameMode.World, 15, 0, 0, new int[2]);
+        int expected = (int)Progression.ExpectedLevel(16);
+        await Assert.That(old.HeroLevels()).IsEquivalentTo(new[] { expected, expected }, CollectionOrdering.Matching);
+        var joined = CampaignMachine.AddHero(old);
+        await Assert.That(joined.Heroes!.Length).IsEqualTo(3);
+        await Assert.That(joined.Heroes![2]).IsEqualTo(new HeroProgress(Progression.RecruitLevel(15)));
+        await Assert.That(CampaignState.New(1).HeroLevels()).IsEquivalentTo(new[] { 1 }, CollectionOrdering.Matching);
+    }
+}

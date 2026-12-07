@@ -42,7 +42,7 @@ public enum DungeonRefusal
 }
 
 /// <summary>A saved moment of a run (plan M3.3): everything that is a choice or a result, nothing that can be derived. The party and the configuration come from the player's choices.</summary>
-public sealed record DungeonCheckpoint(long Seed, RngState Rng, string Here, int Pool, int FreeSurges, int[] Hp, int[] Wounds, bool[] Out, string[] Cleared, bool Over, RunFigures Figures, long Version, string[]? Visited = null, int[]? StartWounds = null, double BossLoot = 0, string? LastFightRoom = null, double Essence = 0, double BossEssence = 0);
+public sealed record DungeonCheckpoint(long Seed, RngState Rng, string Here, int Pool, int FreeSurges, int[] Hp, int[] Wounds, bool[] Out, string[] Cleared, bool Over, RunFigures Figures, long Version, string[]? Visited = null, int[]? StartWounds = null, double BossLoot = 0, string? LastFightRoom = null, double Essence = 0, double BossEssence = 0, int[]? Xp = null);
 
 /// <summary>The counters of <see cref="RunResult"/> that a snapshot keeps.</summary>
 public sealed record RunFigures(EndState End, int RoomsCleared, double Reward, bool BossReached, int PoolUsed, int FreeUsed, int WindUsed, int Downs, int BossDowns, int WoundsGained, int BossWounds, int HeroesOut, long HpLost);
@@ -64,7 +64,7 @@ public sealed record DungeonResult(DungeonRefusal Refusal, string? Detail = null
 public sealed class DungeonState
 {
     private readonly CreatureDefinition[] _party;
-    private readonly int[] _wounds, _hp, _maxHp, _startWounds;
+    private readonly int[] _wounds, _hp, _maxHp, _startWounds, _heroLevels, _xp;
     private double _bossLoot, _essence, _bossEssence;
     private readonly bool[] _out;
     private readonly HashSet<string> _cleared = [];
@@ -76,7 +76,7 @@ public sealed class DungeonState
     private string? _cameFrom;
     private long _fightSeed;
 
-    private DungeonState(IReadOnlyList<CreatureDefinition> party, DungeonConfig cfg, long seed, LevelMap map, Rng rng, int[]? startWounds)
+    private DungeonState(IReadOnlyList<CreatureDefinition> party, DungeonConfig cfg, long seed, LevelMap map, Rng rng, int[]? startWounds, int[]? heroLevels)
     {
         Config = cfg;
         Seed = seed;
@@ -84,6 +84,10 @@ public sealed class DungeonState
         _rng = rng;
         _party = party.ToArray();
         int n = _party.Length;
+        if (heroLevels is not null && heroLevels.Length != n) throw new ArgumentException("The hero levels do not match the party.", nameof(heroLevels));
+        int onSchedule = Math.Min((int)Progression.ExpectedLevel(Math.Max(1, cfg.Level)), Progression.MaxHeroLevel);
+        _heroLevels = heroLevels?.ToArray() ?? Enumerable.Repeat(onSchedule, n).ToArray();
+        _xp = new int[n];
         _wounds = startWounds is null ? new int[n] : (int[])startWounds.Clone();
         _startWounds = (int[])_wounds.Clone();
         _out = new bool[n];
@@ -98,22 +102,24 @@ public sealed class DungeonState
     }
 
     /// <summary>A new run: the level is generated from the seed, and the same random stream plays the fights.</summary>
-    public static DungeonState Start(IReadOnlyList<CreatureDefinition> party, DungeonConfig cfg, long seed, int[]? startWounds = null)
+    /// <param name="heroLevels">The heroes' levels, which size their XP; they do not change during the run. Left out: every hero at the level the dungeon expects.</param>
+    public static DungeonState Start(IReadOnlyList<CreatureDefinition> party, DungeonConfig cfg, long seed, int[]? startWounds = null, int[]? heroLevels = null)
     {
         var rng = new Rng(seed);
         var map = LevelGenerator.Generate(cfg, party.Count, rng);
-        var state = new DungeonState(party, cfg, seed, map, rng, startWounds);
+        var state = new DungeonState(party, cfg, seed, map, rng, startWounds, heroLevels);
         state.Mark();
         return state;
     }
 
     /// <summary>Picks a run up again from a checkpoint. The party and the configuration are rebuilt from the player's choices (derived stats are never saved); the level is
     /// generated again from the seed, and the random stream continues where the checkpoint left it, so the run goes on exactly as it would have.</summary>
-    public static DungeonState Restore(IReadOnlyList<CreatureDefinition> party, DungeonConfig cfg, DungeonCheckpoint snap)
+    public static DungeonState Restore(IReadOnlyList<CreatureDefinition> party, DungeonConfig cfg, DungeonCheckpoint snap, int[]? heroLevels = null)
     {
         if (snap.Hp.Length != party.Count) throw new ArgumentException("The saved party does not match the party.", nameof(snap));
         var map = LevelGenerator.Generate(cfg, party.Count, new Rng(snap.Seed));
-        var state = new DungeonState(party, cfg, snap.Seed, map, Rng.FromState(snap.Rng), snap.Wounds);
+        var state = new DungeonState(party, cfg, snap.Seed, map, Rng.FromState(snap.Rng), snap.Wounds, heroLevels);
+        snap.Xp?.CopyTo(state._xp, 0);
         for (int i = 0; i < state._party.Length; i++)
         {
             state._maxHp[i] = state.MaxHpFor(i);
@@ -155,7 +161,7 @@ public sealed class DungeonState
 
     private DungeonCheckpoint Snapshot() => new(Seed, _rng.State, Here, Pool, FreeSurges, _hp.ToArray(), _wounds.ToArray(), _out.ToArray(), _cleared.Order().ToArray(),
         Phase == DungeonPhase.Over, new RunFigures(_res.End, _res.RoomsCleared, _res.Reward, _res.BossReached, _res.PoolUsed, _res.FreeUsed, _res.WindUsed, _res.Downs,
-            _res.BossDowns, _res.WoundsGained, _res.BossWounds, _res.HeroesOut, _res.HpLost), (Checkpoint?.Version ?? 0) + 1, _visited.Order().ToArray(), _startWounds.ToArray(), _bossLoot, _fightRoom, _essence, _bossEssence);
+            _res.BossDowns, _res.WoundsGained, _res.BossWounds, _res.HeroesOut, _res.HpLost), (Checkpoint?.Version ?? 0) + 1, _visited.Order().ToArray(), _startWounds.ToArray(), _bossLoot, _fightRoom, _essence, _bossEssence, _xp.ToArray());
 
     public DungeonConfig Config { get; }
     public LevelMap Map { get; }
@@ -184,6 +190,9 @@ public sealed class DungeonState
     public int Hp(int hero) => _hp[hero];
     public int MaxHp(int hero) => _maxHp[hero];
     public int Wounds(int hero) => _wounds[hero];
+
+    /// <summary>The XP a hero has earned from kills in this level (plan M6.2). It is kept however the level ends; the campaign adds it on Continue.</summary>
+    public int Xp(int hero) => _xp[hero];
 
     /// <summary>The Wounds a hero gained in this level (the result screen's gold rows).</summary>
     public int NewWounds(int hero) => _wounds[hero] - _startWounds[hero];
@@ -377,6 +386,14 @@ public sealed class DungeonState
                 }
             }
             _hp[i] = Math.Min(after, _maxHp[i]);
+        }
+
+        // every fallen monster, in a lost fight too; the boss room lists its boss first
+        for (int i = _party.Length; i < combatants.Count; i++)
+        {
+            if (combatants[i].HeroesAliveAtDeath is not { Length: > 0 } sharers) continue;
+            double weight = boss && i == _party.Length ? Progression.BossWeight : 1;
+            foreach (int hero in sharers) _xp[hero] += Progression.KillShare(Config.Level, weight, sharers.Length, _heroLevels[hero]);
         }
 
         var room = Map.Room(_fightRoom!);

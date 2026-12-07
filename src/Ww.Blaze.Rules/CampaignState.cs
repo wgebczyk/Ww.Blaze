@@ -5,12 +5,15 @@ namespace Ww.Blaze.Rules;
 /// <summary>The screens of the game as a server-side state machine (architecture 6.2). The hero sheet is an overlay in every mode, not a mode. LevelUp follows a completed level (M5.3).</summary>
 public enum GameMode { Menu, World, Dungeon, Combat, LevelResult, Town, Temple, PartyHall, Forge, Stash, LevelUp, HeroJoins, Epilogue }
 
+/// <summary>A hero's level and the XP inside it, as the campaign keeps them (plan M6.2).</summary>
+public sealed record HeroProgress(int Level, int Xp = 0);
+
 /// <summary>How a level ended, as the campaign needs it (from the dungeon state's figures).</summary>
 /// <param name="Completed">The boss fell. A level the party left or fell in is not completed.</param>
 /// <param name="KeptLoot">What the party keeps: all of it when completed, half otherwise (dungeon-runs.md 11.3).</param>
 /// <param name="Wounds">Each hero's Wounds after the level (the starting Wounds plus the new ones).</param>
 /// <param name="KeptEssence">The essence the party keeps, by the same rule as the loot (M4 follow-up: essence income).</param>
-public sealed record LevelOutcome(int Level, bool Completed, double KeptLoot, int[] Wounds, double KeptEssence = 0, int Rooms = 0);
+public sealed record LevelOutcome(int Level, bool Completed, double KeptLoot, int[] Wounds, double KeptEssence = 0, int Rooms = 0, int[]? Xp = null);
 
 /// <summary>The town's places that are locked until their prologue quest is done (dungeon-runs.md 10). The stash is always open.</summary>
 [Flags]
@@ -30,7 +33,7 @@ public enum TownFacility { None = 0, Temple = 1, Forge = 2, PartyHall = 4, All =
 /// <param name="Quest">The prologue quest being played (the place it unlocks); none outside a quest.</param>
 public sealed record CampaignState(GameMode Mode, int HighestCleared, double Loot, double Essence, int[] Wounds, int Level = 0, bool VisitFeePaid = false,
     System.Collections.Immutable.ImmutableList<Loadout>? Loadouts = null, Stash? Stash = null, int[]? FreeUndo = null, int RoomsCleared = 0, int WoundsTaken = 0,
-    TownFacility Unlocked = TownFacility.All, TownFacility Quest = TownFacility.None)
+    TownFacility Unlocked = TownFacility.All, TownFacility Quest = TownFacility.None, HeroProgress[]? Heroes = null)
 {
     public const int LastLevel = 30;
     public const int MaxWounds = 3;
@@ -42,6 +45,16 @@ public sealed record CampaignState(GameMode Mode, int HighestCleared, double Loo
     public static CampaignState New(int heroes) => new(GameMode.World, 0, 0, 0, new int[heroes], Unlocked: TownFacility.None);
 
     public int NextLevel => HighestCleared + 1;
+
+    /// <summary>One entry for every hero (a hero is a place in <see cref="Wounds"/>). A save from before hero levels gives each the level the next dungeon level expects, with no XP.</summary>
+    public HeroProgress[] HeroProgresses()
+    {
+        if (Heroes is { } h && h.Length == Wounds.Length) return h;
+        int level = Math.Min((int)Progression.ExpectedLevel(Math.Min(NextLevel, LastLevel)), Progression.MaxHeroLevel);
+        return [.. Wounds.Select((_, i) => Heroes is { } had && i < had.Length ? had[i] : new HeroProgress(level))];
+    }
+
+    public int[] HeroLevels() => [.. HeroProgresses().Select(h => h.Level)];
     public bool Finished => HighestCleared >= LastLevel;
 
     /// <summary>The prologue is going on and a quest is left: the party cannot leave the town yet.</summary>
@@ -147,9 +160,18 @@ public static class CampaignMachine
     {
         if (s.Mode != GameMode.LevelResult) return Refuse(s, CampaignRefusal.WrongMode);
         if (outcome.Level != s.Level || outcome.Wounds.Length != s.Wounds.Length || outcome.KeptLoot < 0 || outcome.KeptEssence < 0
-            || outcome.Wounds.Any(w => w is < 0 or > CampaignState.MaxWounds)) return Refuse(s, CampaignRefusal.BadOutcome);
+            || outcome.Wounds.Any(w => w is < 0 or > CampaignState.MaxWounds)
+            || (outcome.Xp is { } xp && (xp.Length != s.Wounds.Length || xp.Any(x => x < 0)))) return Refuse(s, CampaignRefusal.BadOutcome);
+        // XP is banked here and nowhere else: kills however the level ended, the bonus only for a cleared one (smaller on a repeat)
+        var heroes = s.HeroProgresses().Select((h, i) =>
+        {
+            int gained = (outcome.Xp?[i] ?? 0) + (outcome.Completed ? Progression.ClearBonus(outcome.Level, h.Level, outcome.Level > s.HighestCleared) : 0);
+            var after = Progression.Gain(new HeroXp(h.Level, h.Xp), gained);
+            return new HeroProgress(after.Level, after.Xp);
+        }).ToArray();
         var next = s with
         {
+            Heroes = heroes,
             Level = 0,
             Quest = TownFacility.None,
             Unlocked = outcome.Completed ? s.Unlocked | s.Quest : s.Unlocked,   // a finished quest opens its place
@@ -181,8 +203,8 @@ public static class CampaignMachine
     /// <summary>The prologue's "a hero joins" screen is done (M5.4): on to the world map, where the next prologue level waits.</summary>
     public static CampaignStep FinishHeroJoins(CampaignState s) => s.Mode == GameMode.HeroJoins ? Go(s, After(s), s with { VisitFeePaid = After(s) == GameMode.Town }, checkpoint: true) : Refuse(s, CampaignRefusal.WrongMode);
 
-    /// <summary>A hero joins the party: his Wounds and free undo start at 0. The loadout is added by the caller (the party spec is not part of the campaign).</summary>
-    public static CampaignState AddHero(CampaignState s) => s with { Wounds = [.. s.Wounds, 0], FreeUndo = s.FreeUndo is null ? null : [.. s.FreeUndo, 0] };
+    /// <summary>A hero joins the party at the level of the campaign's milestone: Wounds, XP and free undo start at 0. The loadout is added by the caller (the party spec is not part of the campaign).</summary>
+    public static CampaignState AddHero(CampaignState s) => s with { Wounds = [.. s.Wounds, 0], Heroes = [.. s.HeroProgresses(), new HeroProgress(Progression.RecruitLevel(s.HighestCleared))], FreeUndo = s.FreeUndo is null ? null : [.. s.FreeUndo, 0] };
 
     /// <summary>World map to the town. The visit fee is paid on arrival, as far as the party's loot reaches (a broke party must still be able to come home: the fee never blocks the way).</summary>
     public static CampaignStep EnterTown(CampaignState s, double fee)
