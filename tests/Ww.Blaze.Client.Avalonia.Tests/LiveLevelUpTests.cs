@@ -73,7 +73,7 @@ public class LiveLevelUpTests
             Dispatcher.UIThread.RunJobs();
 
             var screen = view.Screen!;
-            await Assert.That(screen.Steppers.Count).IsEqualTo(3);
+            await Assert.That(screen.Rows.Count).IsEqualTo(3);
             await Assert.That(screen.Confirm.IsEnabled).IsTrue();
             await Assert.That(screen.Confirm.Content!.ToString()).Contains("level 8");
             await Assert.That(client.LevelUp!.Heroes[0].Path.Any(s => s.State == "now")).IsTrue();
@@ -84,6 +84,23 @@ public class LiveLevelUpTests
             presenter.UpgradePicked(0, hero.Powers.First(p => p.CanUpgrade).Id);
             await Settle(presenter);
             await Assert.That(client.LevelUp!.Heroes[0].UpgradeOpen).IsFalse();
+
+            // "Spend as suggested" places every free point and Reset takes them back (M6.8)
+            var offer = presenter.BuildModel()!;
+            await Assert.That(offer.Free).IsGreaterThan(0);
+            await Assert.That(offer.Left).IsEqualTo(offer.Free);
+            presenter.SuggestClicked();
+            await Settle(presenter);
+            var spent = presenter.BuildModel()!;
+            await Assert.That(spent.Left).IsEqualTo(0);
+            await Assert.That(spent.Added!.Sum()).IsEqualTo(offer.Free);
+            await Assert.That(spent.CanConfirm).IsTrue();
+            view.Rebuild();
+            Dispatcher.UIThread.RunJobs();
+            await Save(window, "live-level-up-spent.png");
+            presenter.ResetClicked();
+            await Settle(presenter);
+            await Assert.That(presenter.BuildModel()!.Left).IsEqualTo(offer.Free);
 
             // a stepper moves a point and the preview answers; the server then holds Confirm to the free points
             int before = presenter.Preview!.NewMight;

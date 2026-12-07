@@ -395,7 +395,9 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
             rewards.Add(new("Essence kept", $"{Math.Round(r.KeptEssence)} of {Math.Round(r.Essence)}", Big: true, DividerBefore: true));
         }
 
-        var heroes = s.Heroes.Select(h => new ResultHeroModel(ShortName(h.Name), Tints[h.Id % Tints.Length], h.NewWounds, h.Wounds >= r.WoundCap)).ToList();
+        var heroes = s.Heroes.Select(h => new ResultHeroModel(ShortName(h.Name), Tints[h.Id % Tints.Length], h.NewWounds, h.Wounds >= r.WoundCap,
+            r.Gains?.FirstOrDefault(g => g.Hero == h.Id) is { } g ? ResultXp(g) : null, h.Wounds, r.WoundCap)).ToList();
+        int up = heroes.Count(h => h.Xp is { } x && x.Level > x.FromLevel);
 
         string text = tone switch
         {
@@ -407,8 +409,17 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
             ? $"Curing {r.PartyWounds} Wound{(r.PartyWounds == 1 ? "" : "s")} in town would cost {Math.Round(r.CureCost)}, plus the {Math.Round(r.VisitFee)} visit fee."
             : "The party has no Wounds to cure.";
         bool next = tone == ResultTone.Cleared && r.NextLevelExists;
-        if (Campaign) return new LevelResultScreenModel(tone, title, subtitle, rewards, heroes, text, note, null, "Back to the world map", $"{r.Dungeon} / Level result", (int)Math.Round(r.KeptLoot));
+        if (Campaign) return new LevelResultScreenModel(tone, title, subtitle, rewards, heroes, text, note, null, up > 0 ? $"Level up {up} hero{(up == 1 ? "" : "es")}" : "Back to the world map", $"{r.Dungeon} / Level result", (int)Math.Round(r.KeptLoot));
         return new LevelResultScreenModel(tone, title, subtitle, rewards, heroes, text, note, next ? "Back to the sandbox" : null, next ? "Next level" : "Back to the sandbox", $"{r.Dungeon} / Level result", (int)Math.Round(r.KeptLoot));
+    }
+
+    private static ResultXpModel ResultXp(HeroGainDto g)
+    {
+        bool up = g.Level > g.FromLevel;
+        int total = g.Kills + g.Bonus;
+        string note = g.ToNext == 0 ? "no further XP" : up ? $"Level {g.FromLevel} → {g.Level}" : total > 0 ? $"+{total} this level" : $"{g.ToNext - g.Xp} to level {g.Level + 1}";
+        var bar = new XpBarModel(g.Level, g.Xp, g.ToNext, note, up ? g.Xp : Math.Min(total, g.Xp), up ? g.FromLevel : 0);
+        return new ResultXpModel(bar, g.FromLevel, g.Level, g.Kills, g.Bonus, Controls.XpKit.Rate(g.Rate), g.Percent);
     }
 
     private static readonly IReadOnlyList<LegendRow> MockLegend =

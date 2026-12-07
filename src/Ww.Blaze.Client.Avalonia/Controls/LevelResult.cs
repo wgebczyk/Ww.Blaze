@@ -16,6 +16,12 @@ public sealed class BzLevelResult : UserControl
     public BzLevelResult(LevelResultScreenModel m, ILevelResultActions? actions = null)
     {
         Model = m;
+        if (m.Heroes.Any(h => h.Xp is not null))
+        {
+            (SecondaryButton, PrimaryButton) = Buttons(m, actions);
+            Content = XpLayout(m, SecondaryButton, PrimaryButton);
+            return;
+        }
         bool failed = m.Tone == ResultTone.Failed;
 
         var rewards = new StackPanel { Children = { CardUi.Text("Rewards", 22, 26, CardUi.Res("Ink"), FontWeight.Bold, title: true) } };
@@ -47,13 +53,7 @@ public sealed class BzLevelResult : UserControl
             },
         };
 
-        SecondaryButton = m.SecondaryButton is null ? null : new BzButton { Content = m.SecondaryButton, Kind = ButtonKind.Secondary };
-        PrimaryButton = new BzButton { Content = m.PrimaryButton, Kind = ButtonKind.Primary };
-        if (actions is not null)
-        {
-            if (SecondaryButton is not null) SecondaryButton.Click += (_, _) => actions.SecondaryClicked();
-            PrimaryButton.Click += (_, _) => actions.PrimaryClicked();
-        }
+        (SecondaryButton, PrimaryButton) = Buttons(m, actions);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, VerticalAlignment = VerticalAlignment.Center };
         if (SecondaryButton is not null) buttons.Children.Add(SecondaryButton);
         buttons.Children.Add(PrimaryButton);
@@ -94,6 +94,108 @@ public sealed class BzLevelResult : UserControl
             Child = new BzFrame { Level = 3, State = failed ? FrameState.Danger : FrameState.Normal, Width = 1100, Padding = new Thickness(36, 34, 36, 30), Content = body },
         };
     }
+
+    private static (BzButton?, BzButton) Buttons(LevelResultScreenModel m, ILevelResultActions? actions)
+    {
+        var secondary = m.SecondaryButton is null ? null : new BzButton { Content = m.SecondaryButton, Kind = ButtonKind.Secondary };
+        var primary = new BzButton { Content = m.PrimaryButton, Kind = ButtonKind.Primary };
+        if (actions is not null)
+        {
+            if (secondary is not null) secondary.Click += (_, _) => actions.SecondaryClicked();
+            primary.Click += (_, _) => actions.PrimaryClicked();
+        }
+        return (secondary, primary);
+    }
+
+    /// <summary>The result with XP (board <c>XpResult</c>, plan M6.8): the title with the totals beside it, one row per hero (XP bar, what earned it, level-up and rate marks) and the next step.</summary>
+    private static Control XpLayout(LevelResultScreenModel m, BzButton? secondary, BzButton primary)
+    {
+        var heading = new StackPanel
+        {
+            Children =
+            {
+                PanelText.Caps("Level result", "InkSoft"),
+                CardUi.Text(m.Title, 30, 36, CardUi.Res("Ink"), FontWeight.Bold, title: true),
+                CardUi.Text(m.Subtitle, 15, 20, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true),
+                CardUi.Text(string.Join(" · ", m.Rewards.Where(r => !r.Big).Select(r => $"{r.Label} {r.Value}")), 13, 18, CardUi.Res("InkSoft"), wrap: true),
+            },
+        };
+        var totals = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 26, VerticalAlignment = VerticalAlignment.Bottom };
+        foreach (var r in m.Rewards.Where(r => r.Big))
+            totals.Children.Add(new StackPanel { Children = { PanelText.Caps(r.Label, "InkSoft"), CardUi.Text(r.Value, 22, 28, CardUi.Res("Ink"), FontWeight.Bold).With(t => t.HorizontalAlignment = HorizontalAlignment.Right) } });
+
+        var body = new StackPanel
+        {
+            Children =
+            {
+                new Border
+                {
+                    BorderBrush = CardUi.Res("Ink"), BorderThickness = new Thickness(0, 0, 0, 1.5), Padding = new Thickness(0, 0, 0, 12),
+                    Child = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 24, Children = { heading, CardUi.Place(totals, 1) } },
+                },
+            },
+        };
+        foreach (var h in m.Heroes) body.Children.Add(XpRow(h));
+
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { CardUi.Text(m.NextText, 15, 20, CardUi.Res("Ink"), wrap: true) } };
+        if (m.NextNote is not null) text.Children.Add(CardUi.Text(m.NextNote, 14, 19, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true));
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, VerticalAlignment = VerticalAlignment.Center };
+        if (secondary is not null) buttons.Children.Add(secondary);
+        buttons.Children.Add(primary);
+        body.Children.Add(new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 24, Margin = new Thickness(0, 16, 0, 0), Children = { text, CardUi.Place(buttons, 1) } });
+
+        return new BzFrame
+        {
+            Level = 3, State = m.Tone == ResultTone.Failed ? FrameState.Danger : FrameState.Normal, Width = 1200, Padding = new Thickness(32, 28),
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Content = body,
+        };
+    }
+
+    private static Control XpRow(ResultHeroModel h)
+    {
+        var who = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Children = { CardUi.Text(h.Name, 19, 23, CardUi.Res("Ink"), FontWeight.Bold, title: true) } };
+        var pips = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3 };
+        for (int i = 0; i < h.WoundCap; i++)
+            pips.Children.Add(new global::Avalonia.Controls.Shapes.Path
+            {
+                Data = Geometry.Parse("M6 0.8 L11.2 6 L6 11.2 L0.8 6 Z"), Width = 12, Height = 12, Stroke = CardUi.Res("Ink"), StrokeThickness = 1, Fill = i < h.Wounds ? CardUi.Res("Rubric") : null,
+            });
+        ToolTip.SetTip(pips, $"{h.Wounds} of {h.WoundCap} Wounds");
+        who.Children.Add(pips);
+        if (h.NewWounds > 0) who.Children.Add(CardUi.Text(h.NewWounds == 1 ? "new Wound" : $"{h.NewWounds} new Wounds", 13, 17, CardUi.Res("Rubric"), style: FontStyle.Italic));
+
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("48,150,440,*"), ColumnSpacing = 16 };
+        row.Children.Add(CardUi.HeroLetter(h.Name.Length > 0 ? h.Name[..1] : "?", h.Tint, 48));
+        row.Children.Add(CardUi.Place(who, 1));
+        if (h.Xp is { } x)
+        {
+            row.Children.Add(CardUi.Place(XpKit.Bar(x.Bar, XpBarSize.M, 440).With(c => c.VerticalAlignment = VerticalAlignment.Center), 2));
+            var earned = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, Children = { Earned("Kills", x.Kills) } };
+            if (x.Bonus > 0) earned.Children.Add(Earned("Level bonus", x.Bonus));
+            var marks = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            if (x.Level > x.FromLevel) marks.Children.Add(new Border
+            {
+                Height = 26, Padding = new Thickness(10, 0), BorderThickness = new Thickness(1.5), BorderBrush = CardUi.Hex(XpKit.Gilt), Background = CardUi.Hex(XpKit.Paper), BoxShadow = BoxShadows.Parse("0 0 8 0 #8cc99628"),
+                Child = CardUi.Text(x.Level - x.FromLevel > 1 ? $"↑ Level {x.FromLevel} → {x.Level}" : $"↑ Level {x.Level}", 14, 18, CardUi.Hex(XpKit.GiltInk), FontWeight.Bold, title: true).With(t => t.VerticalAlignment = VerticalAlignment.Center),
+            });
+            if (x.Rate != XpRateKind.Full)
+            {
+                var chip = XpKit.Chip(x.Rate);
+                ToolTip.SetTip(chip, XpKit.Tooltip(x.Rate, x.Percent));
+                marks.Children.Add(chip);
+            }
+            var right = new StackPanel { Spacing = 5, VerticalAlignment = VerticalAlignment.Center, Children = { earned } };
+            if (marks.Children.Count > 0) right.Children.Add(marks);
+            row.Children.Add(CardUi.Place(right, 3));
+        }
+        return new Border { Padding = new Thickness(4, 12), BorderBrush = ShellRes.Brush("Rule"), BorderThickness = new Thickness(0, 0, 0, 1), Child = row };
+    }
+
+    private static Control Earned(string label, int xp) => new StackPanel
+    {
+        Orientation = Orientation.Horizontal, Spacing = 6,
+        Children = { PanelText.Caps(label, "InkSoft").With(t => t.VerticalAlignment = VerticalAlignment.Center), CardUi.Text($"+{xp}", 16, 20, CardUi.Res("Ink"), FontWeight.Bold) },
+    };
 
     public LevelResultScreenModel Model { get; }
     public BzButton? SecondaryButton { get; }

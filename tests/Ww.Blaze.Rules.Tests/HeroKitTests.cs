@@ -69,4 +69,17 @@ public class HeroKitTests
         var w = HeroKits.Balanced(HeroClasses.Wizard, 10);             // Mind, Might, Agility
         await Assert.That(w).IsEqualTo(new HeroAttributes(12, 11, 13));
     }
+
+    [Test]
+    public async Task Suggest_places_every_free_point_towards_the_balanced_build()
+    {
+        var joiner = HeroKits.Advance(HeroKits.Default("cleric", 1), 6);
+        await Assert.That(HeroKits.Suggest(joiner)).IsEqualTo(HeroKits.Balanced(HeroContext.For("cleric", 6).Archetype, 6));
+
+        // points already placed stay, even past the balanced value
+        var lopsided = joiner with { Attributes = joiner.Attributes with { Might = joiner.Attributes.Might + 8 } };
+        var s = HeroKits.Suggest(lopsided);
+        await Assert.That(s.Sum).IsEqualTo(Baseline.AttributePool(6));
+        await Assert.That(s.Might >= lopsided.Attributes.Might && s.Agility >= lopsided.Attributes.Agility && s.Mind >= lopsided.Attributes.Mind).IsTrue();
+    }
 }

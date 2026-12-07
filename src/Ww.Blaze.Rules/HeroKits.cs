@@ -28,6 +28,19 @@ public static class HeroKits
         return new HeroAttributes(Of(Attr.Might), Of(Attr.Agility), Of(Attr.Mind));
     }
 
+    /// <summary>The free points placed as suggested: one at a time on the attribute furthest below the balanced build. Points already placed stay.</summary>
+    public static HeroAttributes Suggest(Loadout l, RulesConfig? config = null)
+    {
+        var a = HeroContext.For(l.ClassId, l.Level, config).Archetype;
+        var want = Balanced(a, l.Level);
+        int[] goal = [want.Might, want.Agility, want.Mind];
+        int[] have = [l.Attributes.Might, l.Attributes.Agility, l.Attributes.Mind];
+        int[] order = [.. Enumerable.Range(0, 3).OrderByDescending(i => goal[i])];   // ties go to the primary
+        for (int free = Baseline.AttributePool(l.Level) - have.Sum(); free > 0; free--)
+            have[order.MaxBy(i => goal[i] - have[i])]++;
+        return new HeroAttributes(have[0], have[1], have[2]);
+    }
+
     public static Loadout Default(HeroArchetype a, int level, RulesConfig? config = null)
     {
         var ctx = HeroContext.For(a, level, config);

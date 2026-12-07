@@ -45,7 +45,10 @@ public enum ResultTone { Cleared, Left, Failed }
 public sealed record ResultRowModel(string Label, string Value, bool Big = false, bool DividerBefore = false, string? TipId = null);
 
 /// <summary>A hero row of the Wounds panel: a gold row for a hero with new Wounds, a dim one for the others. <paramref name="AtLimit"/>: the hero is at the Wound cap.</summary>
-public sealed record ResultHeroModel(string Name, string Tint, int NewWounds, bool AtLimit);
+public sealed record ResultHeroModel(string Name, string Tint, int NewWounds, bool AtLimit, ResultXpModel? Xp = null, int Wounds = 0, int WoundCap = 3);
+
+/// <summary>A hero's XP on the result screen (M6.8): the bar with what this level added, and where it came from.</summary>
+public sealed record ResultXpModel(XpBarModel Bar, int FromLevel, int Level, int Kills, int Bonus, XpRateKind Rate, int Percent);
 
 /// <summary>
 /// The level result (LevelResultIlluminated, LevelFailedIlluminated): the title and subtitle, the Rewards rows, the hero rows of the Wounds panel, and the next-step bar (what is next, the cure estimate,

@@ -23,7 +23,7 @@ public sealed class LiveResultView : ContentControl
         _screen = new BzLevelResult(_presenter.BuildResult(), _presenter);
         Content = _screen;
         _shell.SetRail(_presenter.BuildRail());
-        _shell.SetRailVisible(true);
+        _shell.SetRailVisible(_screen.Model.Heroes.All(h => h.Xp is null));   // the XP rows are the party (board XpResult)
         _shell.SetTopBar(_presenter.BuildResultTopBar());
     }
 }

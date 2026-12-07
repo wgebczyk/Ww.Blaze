@@ -140,6 +140,11 @@ public static class Wire
         heroes.Select((h, i) => (h, i)).Where(x => R.Progression.Rate(x.h.Level, dungeonLevel) != R.XpRate.Full)
             .Select(x => new P.XpCutDto(x.i, x.h.Name, x.h.Level, RateWord(R.Progression.Rate(x.h.Level, dungeonLevel)), Percent(x.h.Level, dungeonLevel))).ToArray());
 
+    /// <summary>The result screen's XP rows (M6.8): what a level that ended gives each hero, with the rate of the level they went in at.</summary>
+    public static P.HeroGainDto[] Gains(IReadOnlyList<R.XpAward> awards, int dungeonLevel) => awards.Select((a, i) =>
+        new P.HeroGainDto(i, a.Kills, a.Bonus, a.FromLevel, a.After.Level, a.After.Xp, a.After.Level >= R.Progression.MaxHeroLevel ? 0 : R.Progression.XpToNext(a.After.Level),
+            RateWord(R.Progression.Rate(a.FromLevel, dungeonLevel)), Percent(a.FromLevel, dungeonLevel))).ToArray();
+
     /// <summary>The XP of a fallen monster, to follow its event; null when the unit is not a monster that fell in this run's fight.</summary>
     public static P.XpSharedEvent? XpShared(R.DungeonState d, R.Encounter fight, int unit, long seq) =>
         d.KillXp(fight, unit) is not { } kill ? null : new P.XpSharedEvent(seq, unit, kill.Worth,

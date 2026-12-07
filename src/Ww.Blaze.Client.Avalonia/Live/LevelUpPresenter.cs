@@ -103,6 +103,26 @@ public sealed class LevelUpPresenter : ILevelUpActions
         Reload(_hero);
     }
 
+    /// <summary>The free points where the server suggests them (on top of what the hero already had placed).</summary>
+    public void SuggestClicked()
+    {
+        if (Preview is { } p) Place([p.SuggestedMight, p.SuggestedAgility, p.SuggestedMind]);
+    }
+
+    /// <summary>Back to the points as they were.</summary>
+    public void ResetClicked()
+    {
+        if (Preview is { } p) Place([p.Might, p.Agility, p.Mind]);
+    }
+
+    private void Place(int[] values)
+    {
+        if (!_draft.TryGetValue(_hero, out var d) || d.SequenceEqual(values)) return;
+        values.CopyTo(d, 0);
+        Notice = null;
+        Reload(_hero);
+    }
+
     public void DecideLaterClicked() => Leave(apply: false);
 
     public void ConfirmClicked() => Leave(apply: true);
@@ -143,9 +163,17 @@ public sealed class LevelUpPresenter : ILevelUpActions
         string note = "You can move these points again, free, until you enter the next room. After that a respec in town costs loot.";
         bool can = true;
         string? why = null;
+        int free = 0, left = 0;
+        int[] added = [0, 0, 0];
+        bool suggest = false, reset = false;
         if (Preview is { } p && _draft.TryGetValue(_hero, out var d))
         {
             int unplaced = p.Pool - d.Sum();
+            free = Math.Max(0, p.Pool - p.Might - p.Agility - p.Mind);
+            left = unplaced;
+            added = [d[0] - p.Might, d[1] - p.Agility, d[2] - p.Mind];
+            suggest = free > 0 && !d.SequenceEqual([p.SuggestedMight, p.SuggestedAgility, p.SuggestedMind]);
+            reset = added.Any(x => x != 0);
             int[] now = [p.Might, p.Agility, p.Mind];
             for (var i = 0; i < 3; i++)
             {
@@ -157,7 +185,7 @@ public sealed class LevelUpPresenter : ILevelUpActions
             if (p.Moved > 0 && !p.Free) { can = false; why = "Only the new points move here. Anything more is a respec in the party hall."; }
             else if (!p.Valid) { can = false; why = p.WhyNot; }
         }
-        return new LevelUpModel(s, _hero, attrs, note, changes, null, can, why, Notice, _running > 0);
+        return new LevelUpModel(s, _hero, attrs, note, changes, null, can, why, Notice, _running > 0, free, left, added, suggest, reset);
     }
 
     public TopBarModel BuildTopBar() => new("Level cleared / Level up");   // the board has no counters here

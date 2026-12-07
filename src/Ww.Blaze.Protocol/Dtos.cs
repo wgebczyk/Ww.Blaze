@@ -89,7 +89,11 @@ public sealed record HeroStateDto(int Id, string DefinitionId, string Name, int 
 public sealed record LevelResultDto(string End, double Loot, double KeptLoot, int RoomsCleared, int WoundsGained, int Downs, double CureCost,
     double RoomLoot = 0, double BossReward = 0, double BossRewardFactor = 3, double VisitFee = 0, int WoundCap = 3, string Dungeon = "", int LevelInDungeon = 1, int LevelsInDungeon = 1,
     string? FellIn = null, bool FinalBoss = false, bool NextLevelExists = true, int PartyWounds = 0,
-    double Essence = 0, double KeptEssence = 0, double BossEssence = 0, bool Replay = false);
+    double Essence = 0, double KeptEssence = 0, double BossEssence = 0, bool Replay = false, IReadOnlyList<HeroGainDto>? Gains = null);
+
+/// <summary>One hero's XP from the level that ended (M6.8), before Continue banks it. <paramref name="Level"/>, <paramref name="Xp"/> and <paramref name="ToNext"/> (0: top level) are where it takes them;
+/// <paramref name="Rate"/> ("full", "strong", "weak") and <paramref name="Percent"/> are for the level just played.</summary>
+public sealed record HeroGainDto(int Hero, int Kills, int Bonus, int FromLevel, int Level, int Xp, int ToNext, string Rate, int Percent);
 
 // ---- the hero sheet (M4.5)
 
@@ -134,7 +138,7 @@ public sealed record RespecChangeDto(string Name, int Was, int Now);
 /// </summary>
 public sealed record RespecPreviewDto(int Hero, string Name, string ClassId, int Level, int Pool, int Floor, int Might, int Agility, int Mind, int NewMight, int NewAgility, int NewMind,
     IReadOnlyList<string> Roles, bool Valid, string? WhyNot, int Moved, int FreeUndo, bool Free, double Price, double Loot, bool CanPay,
-    IReadOnlyList<RespecChangeDto> Changes, IReadOnlyList<GearProblemDto> Problems, IReadOnlyList<GearProblemDto> NewProblems);
+    IReadOnlyList<RespecChangeDto> Changes, IReadOnlyList<GearProblemDto> Problems, IReadOnlyList<GearProblemDto> NewProblems, int SuggestedMight = 0, int SuggestedAgility = 0, int SuggestedMind = 0);
 
 /// <summary>One tier of a rune on the forge's list: its price, what the refund of breaking it is, and what it does.</summary>
 public sealed record ForgeTierDto(int Tier, int Price, int Refund, string Text);
@@ -190,7 +194,7 @@ public sealed record LevelUpPowerDto(string Id, string Name, string Line, int So
 
 /// <summary><paramref name="UpgradeOpen"/>: an upgrade is earned and not yet picked. <paramref name="Gains"/> is what this level brings, in words.</summary>
 public sealed record LevelUpHeroDto(int Id, string Name, string ClassId, string ClassName, int Level, string Gains, IReadOnlyList<LevelUpStepDto> Path, int UpgradesEarned, int UpgradesPicked,
-    bool UpgradeOpen, IReadOnlyList<LevelUpPowerDto> Powers, int FreeUndo);
+    bool UpgradeOpen, IReadOnlyList<LevelUpPowerDto> Powers, int FreeUndo, int FromLevel = 0, int Xp = 0, int ToNext = 0, bool Joined = false, string? Milestone = null);
 
 // ---- the epilogue (M5.5)
 

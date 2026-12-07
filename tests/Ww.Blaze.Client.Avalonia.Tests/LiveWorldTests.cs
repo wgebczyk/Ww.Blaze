@@ -197,6 +197,7 @@ public class LiveWorldTests
         var result = g.Dungeon.BuildResult();
         await Assert.That(result.PrimaryButton).IsEqualTo("Back to the world map");
         await Assert.That(result.SecondaryButton).IsNull();
+        await Assert.That(result.Heroes.All(h => h.Xp is { Bonus: 0 })).IsTrue();            // an XP row each, no clear bonus for a level left (M6.8)
         await Assert.That(result.Rewards.Any(r => r.Label == "Essence kept")).IsTrue();      // essence is part of what a level pays
         await Assert.That(g.Dungeon.BuildResultTopBar().EssenceLabel).IsEqualTo("Essence");
 

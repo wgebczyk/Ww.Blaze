@@ -37,6 +37,20 @@ public sealed class HeroJoinsPresenter : IHeroJoinsActions
         });
     }
 
+    /// <summary>Welcomes the hero and leaves their level-up screen at once: the points wait on the hero sheet.</summary>
+    public void LaterClicked()
+    {
+        if (_running > 0) return;
+        Notice = null;
+        _ = Run(async () =>
+        {
+            var result = await _client.CommandAsync(q => new WelcomeHeroCmd(q));
+            if (result.Ok) result = await _client.CommandAsync(q => new LeaveLevelUpCmd(q));
+            await _client.FlushAsync();
+            if (!result.Ok) Notice = $"Not allowed: {result.Refusal}.";
+        });
+    }
+
     private async Task Run(Func<Task> op)
     {
         Interlocked.Increment(ref _running);

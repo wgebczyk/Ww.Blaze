@@ -186,6 +186,14 @@ public class LiveCreateHeroTests
         await Assert.That(screen.Continue.Content).IsEqualTo("Continue");
         await Assert.That(screen.Continue.IsEnabled).IsTrue();
         await Save(window, "hero-joins-live.png");
+
+        // a joiner above level 1: the level, why, and the points waiting (M6.8)
+        var late = new BzHeroJoinsScreen(new HeroJoinsModel(snap with { HeroLevel = 6, FreePoints = 9, ToNext = 600, Milestone = "Mossgrave Barrows, level 10 cleared" }, null, false), null);
+        ((AppShell)window.Content).ScreenHost.Content = late;
+        Dispatcher.UIThread.RunJobs();
+        await Assert.That(late.Continue.Content).IsEqualTo("Spend 9 points");
+        await Assert.That(late.Later).IsNotNull();
+        await Save(window, "hero-joins-xp.png");
         window.Close();
     }
 }

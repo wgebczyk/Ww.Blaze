@@ -340,7 +340,7 @@ public sealed record LevelUpSnapshot(long Seq, long ReplyTo, int Level, IReadOnl
 
 /// <summary>A hero joins the party in the prologue: who he is, what he brings and which level comes next. <paramref name="PartySize"/> counts him.</summary>
 public sealed record HeroJoinsSnapshot(long Seq, long ReplyTo, int NextLevel, int PartySize, string ClassId, string ClassName, string RaceName, string AuraName, HeroNumbersDto Hero,
-    IReadOnlyList<ClassPowerDto> Powers, IReadOnlyList<string> Party, int HeroLevel = 1) : ServerMessage(Seq);
+    IReadOnlyList<ClassPowerDto> Powers, IReadOnlyList<string> Party, int HeroLevel = 1, int FreePoints = 0, int ToNext = 0, string? Milestone = null) : ServerMessage(Seq);
 
 // ---- the snapshot (epilogue mode, M5.5)
 

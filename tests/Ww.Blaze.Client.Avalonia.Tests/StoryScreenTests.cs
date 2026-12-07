@@ -84,6 +84,23 @@ public class StoryScreenTests
     }
 
     [Test, TestExecutor<AvaloniaTestExecutor>] public async Task XP_kit_renders() => await Show("Kit / XP", Ww.Blaze.Client.Avalonia.Gallery.XpKitPage.Create(), "kit-xp.png");
+    [Test, TestExecutor<AvaloniaTestExecutor>]
+    public async Task A_result_with_XP_shows_a_row_per_hero()
+    {
+        ResultHeroModel Hero(string name, XpBarModel bar, int from, int level, XpRateKind rate = XpRateKind.Full, int wounds = 0) =>
+            new(name, "#2f4a7a", wounds, false, new ResultXpModel(bar, from, level, 54, 36, rate, 40), wounds, 3);
+        var m = new LevelResultScreenModel(ResultTone.Cleared, "Level 12 cleared", "Boss defeated. Level 2 of 4.",
+            [new("Loot from 6 rooms", "80"), new("Boss reward", "47"), new("Loot gained", "127", Big: true), new("Essence gained", "6", Big: true)],
+            [
+                Hero("Brann", new XpBarModel(11, 410, 1100, "+90 this level", 90), 11, 11, XpRateKind.Strong, 1),
+                Hero("Isolde", new XpBarModel(11, 120, 1100, "Level 10 → 11", 120, 10), 10, 11),
+                Hero("Kess", new XpBarModel(10, 80, 1000, "Level 8 → 10", 80, 8), 8, 10, XpRateKind.Weak),
+                Hero("Orm", new XpBarModel(25, 0, 0, "no further XP"), 25, 25),
+            ],
+            "The party goes on to level 13.", "The party has no Wounds to cure.", null, "Level up 2 heroes", "Level result", 127);
+        await Show("Level result", new BzLevelResult(m), "result-xp.png");
+    }
+
     [Test, TestExecutor<AvaloniaTestExecutor>] public async Task Hero_sheet_renders() => await Show("Cinder Vault / Town / Party hall", new BzHeroSheet(), "screen-hero-sheet.png");
 
     [Test, TestExecutor<AvaloniaTestExecutor>]

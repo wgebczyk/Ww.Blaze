@@ -238,10 +238,11 @@ public static class Armory
         var before = was.Problems.Select(p => p.Item).ToHashSet();
         var fresh = problems.Where(p => !before.Contains(p.Item)).ToArray();
 
+        var suggested = R.HeroKits.Suggest(l);
         return new P.RespecPreviewDto(hero, heroes[hero].Name, ClassOf(party, hero), level, Baseline.AttributePool(level), Baseline.AttributeFloor(level),
             l.Attributes.Might, l.Attributes.Agility, l.Attributes.Mind, proposed.Might, proposed.Agility, proposed.Mind,
             [Role(ctx, Attribute.Might), Role(ctx, Attribute.Agility), Role(ctx, Attribute.Mind)], why is null, why, moved, undo, free, price, c.Loot, price <= c.Loot,
-            changes, problems, fresh);
+            changes, problems, fresh, suggested.Might, suggested.Agility, suggested.Mind);
     }
 
     /// <summary>The ending (M5.5): the final boss, the party and the numbers of the journey kept in the campaign.</summary>
@@ -267,6 +268,13 @@ public static class Armory
         return (next, Ensure(state with { Loadouts = state.Loadouts!.Add(joiner) }, next));
     }
 
+    /// <summary>Why a recruit joins at their level, in words: the cleared level of the milestone. Null before the first one.</summary>
+    private static string? Milestone(R.CampaignState c)
+    {
+        int cleared = R.Progression.RecruitMilestone(c.HighestCleared);
+        return cleared == 0 ? null : $"{ContentNames.Dungeons[ContentIds.DungeonOfLevel(cleared).Id].Name}, level {cleared} cleared";
+    }
+
     public static P.HeroJoinsSnapshot HeroJoins(R.CampaignState c, PartySpec party, long seq, long replyTo)
     {
         int i = party.Classes.Length - 1;
@@ -279,7 +287,8 @@ public static class Armory
             basic.AttackHit.AttackModifier, $"{basic.Kind} basic attack", Math.Max(0, d.Movement.Speed + new RulesConfig().SpeedShift));
         string cls = ClassOf(party, i);
         var powers = d.Attacks.Select(CatalogBuilder.Attack).Select(x => new P.ClassPowerDto(x.Name, x.Description)).ToArray();
-        return new P.HeroJoinsSnapshot(seq, replyTo, PartyLevel(c), party.Classes.Length, cls, CatalogBuilder.Title(cls), CatalogBuilder.Title(race?.Id ?? ""), race?.Aura(side).Name ?? "", numbers, powers, defs.Select(x => x.Name).ToArray(), l.Level);
+        return new P.HeroJoinsSnapshot(seq, replyTo, PartyLevel(c), party.Classes.Length, cls, CatalogBuilder.Title(cls), CatalogBuilder.Title(race?.Id ?? ""), race?.Aura(side).Name ?? "", numbers, powers, defs.Select(x => x.Name).ToArray(), l.Level,
+            Math.Max(0, Baseline.AttributePool(l.Level) - l.Attributes.Sum), l.Level >= R.Progression.MaxHeroLevel ? 0 : R.Progression.XpToNext(l.Level), Milestone(c));
     }
 
     /// <summary>The level-up screen (M5.3): every hero at the level he has reached, with the class path and the upgrade pick.</summary>
@@ -320,7 +329,12 @@ public static class Armory
                 : now.Count > 0 ? $"{brings} {string.Join(" and ", now.Select(t => t.StartsWith("Upgrade") ? "an upgrade" : t))} and {3 * gained} attribute points."
                 : $"{brings} {3 * gained} attribute points.";
             int undo = c.FreeUndo is { } f && i < f.Length ? f[i] : 0;
-            heroes.Add(new P.LevelUpHeroDto(i, defs[i].Name, cls, CatalogBuilder.Title(cls), level, gains, path, ctx.UpgradesEarned, l.Upgrades.Count, open, powers, undo));
+            var progress = c.HeroProgresses()[i];
+            // a recruit on their first level-up screen (M6.4): only the last hero went up, from level 1 to the milestone level, with no XP
+            bool joined = i == party.Classes.Length - 1 && gained > 0 && from == 1 && progress.Xp == 0 && level == R.Progression.RecruitLevel(c.HighestCleared)
+                && c.LevelsGained!.Count(x => x > 0) == 1;
+            heroes.Add(new P.LevelUpHeroDto(i, defs[i].Name, cls, CatalogBuilder.Title(cls), level, gains, path, ctx.UpgradesEarned, l.Upgrades.Count, open, powers, undo,
+                from, progress.Xp, level >= R.Progression.MaxHeroLevel ? 0 : R.Progression.XpToNext(level), joined, joined ? Milestone(c) : null));
         }
         return new P.LevelUpSnapshot(seq, replyTo, heroes.Max(h => h.Level), heroes, focus);
     }

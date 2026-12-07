@@ -3,6 +3,9 @@ namespace Ww.Blaze.Rules;
 /// <summary>Whether a hero's XP is cut in a dungeon level, and from which side.</summary>
 public enum XpRate { Full, TooStrong, TooWeak }
 
+/// <summary>A hero's XP from one dungeon level: from kills, from the clear, and where it takes them.</summary>
+public readonly record struct XpAward(int Kills, int Bonus, int FromLevel, HeroXp After);
+
 /// <summary>A hero's level and the XP collected inside it.</summary>
 public readonly record struct HeroXp(int Level, int Xp);
 
@@ -99,6 +102,9 @@ public static class Progression
         while (level < MaxHeroLevel && have >= XpToNext(level)) have -= XpToNext(level++);
         return new(level, level >= MaxHeroLevel ? 0 : have);
     }
+
+    /// <summary>The cleared dungeon level whose milestone sets the recruit level; 0 before the first.</summary>
+    public static int RecruitMilestone(int highestCleared) => Milestones.LastOrDefault(m => highestCleared >= m.Cleared).Cleared;
 
     /// <summary>The level a new hero joins at: from how far the campaign has come, never from the heroes already there.</summary>
     public static int RecruitLevel(int highestCleared) => Milestones.LastOrDefault(m => highestCleared >= m.Cleared) is { Hero: > 0 } m ? m.Hero : 1;

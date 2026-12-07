@@ -1,3 +1,4 @@
+using Ww.Blaze.Client.Avalonia.Models;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -122,11 +123,14 @@ public sealed record HeroJoinsModel(HeroJoinsSnapshot Snapshot, string? Notice, 
 public interface IHeroJoinsActions
 {
     void ContinueClicked();
+
+    /// <summary>The points stay with the hero, to be placed from the hero sheet (M6.8).</summary>
+    void LaterClicked();
 }
 
 /// <summary>
 /// "A hero joins" (<c>HeroJoinsIlluminated</c>, plan M5.4): a Level 3 Current frame with the art placeholder, the scene text (a placeholder) and the new hero's card. The heroes join in a fixed order (decision D9); the board's
-/// open question about choosing is dropped.
+/// open question about choosing is dropped. A joiner above level 1 shows the level, the milestone behind it and the points waiting (board <c>XpRecruit</c>, plan M6.8).
 /// </summary>
 public sealed class BzHeroJoinsScreen : UserControl
 {
@@ -169,11 +173,20 @@ public sealed class BzHeroJoinsScreen : UserControl
             },
         };
 
-        Continue = new BzButton { Content = "Continue", Kind = ButtonKind.Primary, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 6, 0, 0), IsEnabled = !m.Busy };
+        bool levelled = s.HeroLevel > 1;
+        Continue = new BzButton { Content = levelled && s.FreePoints > 0 ? $"Spend {s.FreePoints} points" : "Continue", Kind = ButtonKind.Primary, IsEnabled = !m.Busy };
         if (actions is not null) Continue.Click += (_, _) => actions.ContinueClicked();
+        var next = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 6, 0, 0) };
+        if (levelled && s.FreePoints > 0)
+        {
+            Later = new BzButton { Content = "Later, from the hero sheet", Kind = ButtonKind.Secondary, IsEnabled = !m.Busy };
+            if (actions is not null) Later.Click += (_, _) => actions.LaterClicked();
+            next.Children.Add(Later);
+        }
+        next.Children.Add(Continue);
         var text = new StackPanel
         {
-            Spacing = 12,
+            Spacing = levelled ? 8 : 12,
             Children =
             {
                 CardUi.Caps($"Level {s.NextLevel} begins", 11, "Rubric"),
@@ -185,8 +198,21 @@ public sealed class BzHeroJoinsScreen : UserControl
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { CardUi.Caps("Party"), party, CardUi.Text($"{s.Party.Count} of 4", 15, 20, null, FontWeight.Bold) } },
             },
         };
+        if (levelled)
+        {
+            var reason = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right, Children = { CardUi.Text($"Joins at level {s.HeroLevel}", 24, 28, CardUi.Hex(XpKit.GiltInk), FontWeight.Bold, title: true) } };
+            if (s.Milestone is { } milestone) reason.Children.Add(CardUi.Text($"Milestone: {milestone}", 13, 17, CardUi.Res("InkSoft"), style: FontStyle.Italic).With(t => t.HorizontalAlignment = HorizontalAlignment.Right));
+            text.Children.Add(reason);
+            text.Children.Add(XpKit.Bar(new XpBarModel(s.HeroLevel, 0, s.ToNext, $"starts level {s.HeroLevel} at 0 XP", FromLevel: 1), XpBarSize.M, 520).With(c => c.HorizontalAlignment = HorizontalAlignment.Left));
+            if (s.FreePoints > 0)
+                text.Children.Add(new Border
+                {
+                    Padding = new Thickness(12, 8), BorderThickness = new Thickness(1), BorderBrush = CardUi.Hex(XpKit.Gilt), Background = new SolidColorBrush(Color.Parse(XpKit.Gilt), 0.08),
+                    Child = CardUi.Text($"{s.FreePoints} attribute points are waiting. Powers for levels 1 to {s.HeroLevel} come with {first}.", 15, 20, wrap: true),
+                });
+        }
         if (m.Notice is { } notice) text.Children.Add(CardUi.Text(notice, 14, 19, CardUi.Res("Rubric"), wrap: true));
-        text.Children.Add(Continue);
+        text.Children.Add(next);
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 34 };
         row.Children.Add(Parts.ArtPlaceholder(400, 480, tints[(s.Party.Count - 1) % tints.Length]));
         row.Children.Add(CardUi.Place(text, 1));
@@ -198,4 +224,5 @@ public sealed class BzHeroJoinsScreen : UserControl
     }
 
     public BzButton Continue { get; }
+    public BzButton? Later { get; }
 }

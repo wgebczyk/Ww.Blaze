@@ -549,7 +549,7 @@ public sealed class PlayerSession
         Checkpoint();
         _generation++;
         Send(new CommandResult(Next(), seq, true));
-        Send(Wire.Dungeon(_dungeon, Next(), 0));
+        Send(DungeonMessage(_dungeon, 0));
     }
 
     /// <summary>Keeps the campaign's mode in step with what the session shows (map, fight, result), through the machine's legal moves.</summary>
@@ -672,7 +672,7 @@ public sealed class PlayerSession
     private void SendCurrent(long replyTo)
     {
         if (_fight is not null) SendSnapshot(replyTo);
-        else if (_dungeon is not null) Send(Wire.Dungeon(_dungeon, Next(), replyTo));
+        else if (_dungeon is not null) Send(DungeonMessage(_dungeon, replyTo));
         else if (_campaign is { Mode: R.GameMode.World } c) Send(Wire.World(c, _party!, Next(), replyTo));
         else if (_campaign is { Mode: R.GameMode.Epilogue } ep) Send(Armory.Epilogue(ep, _party!, Next(), replyTo));
         else if (_campaign is { Mode: R.GameMode.HeroJoins } hj) Send(Armory.HeroJoins(Armory.Ensure(hj, _party!), _party!, Next(), replyTo));
@@ -728,7 +728,7 @@ public sealed class PlayerSession
             SendSnapshot(0, opening: true);
             ArmTimeout();
         }
-        else Send(Wire.Dungeon(d, Next(), 0));
+        else Send(DungeonMessage(d, 0));
     }
 
     /// <summary>The facts of the gate warning: only on the map, with an open boss door next to the party, on a final-boss level.</summary>
@@ -742,6 +742,15 @@ public sealed class PlayerSession
         Send(Wire.BossWarning(d, Next(), seq));
     }
 
+    /// <summary>The dungeon snapshot; a level that ended in a campaign also says what XP each hero takes from it (M6.8).</summary>
+    private DungeonSnapshot DungeonMessage(R.DungeonState d, long replyTo)
+    {
+        var message = Wire.Dungeon(d, Next(), replyTo);
+        if (message.Result is not { } result || _campaign is null) return message;
+        var awards = R.CampaignMachine.XpAwards(_campaign, d.Config.Level, d.Result.End == R.EndState.Completed, Enumerable.Range(0, d.PartySize).Select(d.Xp).ToArray());
+        return message with { Result = result with { Gains = Wire.Gains(awards, d.Config.Level) } };
+    }
+
     /// <summary>Leaves the finished fight for the map or the level result; leaves the result for the menu.</summary>
     private void OnContinue(long seq)
     {
@@ -752,7 +761,7 @@ public sealed class PlayerSession
             _fight = null;
             SyncCampaign();
             Send(new CommandResult(Next(), seq, true));
-            if (_dungeon is not null) Send(Wire.Dungeon(_dungeon, Next(), 0));
+            if (_dungeon is not null) Send(DungeonMessage(_dungeon, 0));
             return;
         }
         if (_fight is null && _dungeon is { Phase: R.DungeonPhase.Over } over && _campaign is not null)

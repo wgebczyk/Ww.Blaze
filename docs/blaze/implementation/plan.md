@@ -413,7 +413,7 @@ Dungeon difficulty stays tied to the dungeon level.
 | M6.5 | Replay of cleared levels | done 2026-12-07 (user play pending) |
 | M6.6 | Protocol, XP kit controls (bar, rate chip, tooltip), hero sheet | done 2026-12-07 (user play pending) |
 | M6.7 | Penalty warning on entry, rate icon in level and combat, XP in the combat log | done 2026-12-07 (check in the running app pending) |
-| M6.8 | Result, level-up and hero-joins screens | todo |
+| M6.8 | Result, level-up and hero-joins screens | done 2026-12-07 (check in the running app pending) |
 | M6.9 | Balance: rebaseline for hero level 25 at dungeon level 30, tune the XP numbers | todo |
 
 **M6.1 Progression rules.** Pure functions in Rules. `ExpectedLevel(dungeonLevel)` is interpolated from an anchor table (a
@@ -511,3 +511,4 @@ dungeon numbers and the reports, then tune the anchor table, the curve, the modi
 | 2026-12-07 | M6.5 done: any cleared level after the prologue can be entered again; a replay pays a quarter of the loot and essence (D23, `DungeonConfig.PayFactor`). The world map has a plain Earlier / Later stepper above Enter (no board for it). |
 | 2026-12-07 | M6.6 done: `HeroXpDto` on the hero sheet, `Controls/XpKit.cs` (gallery page "XP"), the XP block on the sheet. Unspent points can be placed from the sheet anywhere between dungeon levels (moving points is still the party hall's); the spend steppers have no board. The world rail shows each hero's own level. The combat log rows of `XpKit` are M6.7. |
 | 2026-12-07 | M6.7 done: XP rate row, warning and node icon on the world map (never blocks), coin in the dungeon and combat headers, `XpSharedEvent` for the share under each kill and the fight's summary row. Heroes cut alike share one warning line; the world panel's facts scroll above its buttons. The prologue and town quest screens show no warning. |
+| 2026-12-07 | M6.8 done: the campaign result shows an XP row per hero (kills, level bonus, level-up and rate marks) without the party rail; level-up has -/+1/+5, the points ladder, Spend as suggested (towards the balanced build), Reset and Next hero, and keeps the class path and upgrade pick the board leaves out; hero joins shows the level, the milestone, the real free points and Later. The result board's Back to the map button is not built (Decide later is on the level-up screen). |

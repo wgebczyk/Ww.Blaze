@@ -160,6 +160,15 @@ public static class CampaignMachine
     /// <summary>The level ended (boss fell, party fell, party left, nobody can go on), from the map or from the last fight. The result screen follows; nothing is applied until Continue.</summary>
     public static CampaignStep EndLevel(CampaignState s) => Go(s, GameMode.LevelResult, s, checkpoint: true);
 
+    /// <summary>What each hero gets from a level that ended, before it is banked: the result screen shows this, <see cref="Continue"/> applies it.</summary>
+    public static XpAward[] XpAwards(CampaignState s, int level, bool completed, int[]? kills) =>
+        [.. s.HeroProgresses().Select((h, i) =>
+        {
+            int fromKills = kills?[i] ?? 0;
+            int bonus = completed ? Progression.ClearBonus(level, h.Level, level > s.HighestCleared) : 0;
+            return new XpAward(fromKills, bonus, h.Level, Progression.Gain(new HeroXp(h.Level, h.Xp), fromKills + bonus));
+        })];
+
     /// <summary>Continue on the result screen: the outcome is applied (loot kept, Wounds carried, progress if completed) and the world map shows.</summary>
     public static CampaignStep Continue(CampaignState s, LevelOutcome outcome)
     {
@@ -168,12 +177,7 @@ public static class CampaignMachine
             || outcome.Wounds.Any(w => w is < 0 or > CampaignState.MaxWounds)
             || (outcome.Xp is { } xp && (xp.Length != s.Wounds.Length || xp.Any(x => x < 0)))) return Refuse(s, CampaignRefusal.BadOutcome);
         // XP is banked here and nowhere else: kills however the level ended, the bonus only for a cleared one (smaller on a repeat)
-        var heroes = s.HeroProgresses().Select((h, i) =>
-        {
-            int gained = (outcome.Xp?[i] ?? 0) + (outcome.Completed ? Progression.ClearBonus(outcome.Level, h.Level, outcome.Level > s.HighestCleared) : 0);
-            var after = Progression.Gain(new HeroXp(h.Level, h.Xp), gained);
-            return new HeroProgress(after.Level, after.Xp);
-        }).ToArray();
+        var heroes = XpAwards(s, outcome.Level, outcome.Completed, outcome.Xp).Select(a => new HeroProgress(a.After.Level, a.After.Xp)).ToArray();
         var next = s with
         {
             Heroes = heroes,
