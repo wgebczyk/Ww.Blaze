@@ -81,7 +81,7 @@ SVG into a resource dictionary as `StreamGeometry`); **raster** (PNG or WebP in 
 | I43 | Creation step medallions (numbered) | CreateHeroIlluminated | M5.2 | needed |
 | I44 | Danger mark (gate boss, failed level) | GateBossIlluminated, LevelFailedIlluminated | M3.6 | needed |
 | I45 | Connection state | MainMenuIlluminated | M5.1 | needed |
-| I46 | XP rate: the expected band with the hero's dot above or below | XpKit | M6.6 | needed |
+| I46 | XP rate: an XP coin with an arrow badge (up: hero above the level, down: below, none: full); the text chip has a plain arrow | XpKit | M6.6 | needed |
 
 Rune category colours (from ForgeIlluminated): Damage red, Status cyan, Movement and Healing green, Multi gold, Usage ember,
 Defense cyan. Status icon colours: from the StatusIcons table (copy in M1.6).

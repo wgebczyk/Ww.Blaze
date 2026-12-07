@@ -406,7 +406,7 @@ Dungeon difficulty stays tied to the dungeon level.
 
 | Step | Title | Status |
 |---|---|---|
-| M6.1 | Progression rules: expected level, XP curve, gap modifier, kill XP, clear bonus, recruit table | todo |
+| M6.1 | Progression rules: expected level, XP curve, gap modifier, kill XP, clear bonus, recruit table | done 2026-12-07 (`Rules.Progression`, tables are placeholders) |
 | M6.2 | Hero level and XP in the campaign and the dungeon; old saves migrated | todo |
 | M6.3 | Level-up flow: several levels at once, unspent points | todo |
 | M6.4 | Recruits and prologue joiners at the milestone level | todo |
@@ -441,7 +441,7 @@ clear bonus are the farming guard for XP; loot and essence on a repeat are open 
 board yet. **Done when:** a replay pays reduced XP in an end-to-end test.
 
 **M6.6 Protocol and XP kit.** Per hero: level, XP, XP to next, unspent points, rate state. `XpKit` controls (bar in three sizes:
-normal, ready, max, empty, gain segment, several levels; chip and icon-only form with the band-and-dot icon; tooltip) and the
+normal, ready, max, empty, gain segment, several levels; chip and icon-only form the XP coin with an arrow badge, up = hero above the level, down = below; tooltip) and the
 `XpHeroSheet` block with a spend button. No XP on tokens, combat tiles or the party rail. **Done when:** gallery and render
 tests match the boards.
 
@@ -503,3 +503,4 @@ dungeon numbers and the reports, then tune the anchor table, the curve, the modi
 | 2026-11-27 | Tests moved from xUnit to TUnit (all 410 pass, in parallel: about 33 s against 2.5 min); central package management (`Directory.Packages.props`); `global.json` selects the Microsoft Testing Platform runner; UI tests run on the headless UI thread through `AvaloniaTestExecutor`. |
 | 2026-11-27 | Other screens compared with the Parchment kit (problems.md P56): frame shadow and breadcrumbs fixed; the rail on map and town screens, the horizontal town nav, the hero sheet and the step screens' layout wait for a decision. |
 | 2026-12-07 | Added M6 (XP and hero levels) from decision D22 and the XP boards; D23 opened. |
+| 2026-12-07 | M6.1 done: `Rules.Progression` and tests (not yet used by the game). Rate icon changed on the XP boards (canvas 1796668957-2259) to an XP coin with an up or down arrow. |
