@@ -9,6 +9,8 @@ public class CampaignMachineTests
     private static CampaignState In(GameMode mode, int highest = 0, double loot = 100, int level = 0) =>
         new(mode, highest, loot, 0, new int[4], level);
 
+    private static CampaignState Joiner(CampaignState s, int level) => s.Mode != GameMode.HeroJoins ? s : s with { Heroes = [.. s.Wounds.Select(_ => new HeroProgress(level))] };   // a refusal must leave s as it was
+
     /// <summary>Every command that aims at the mode <paramref name="to"/>, run from <paramref name="s"/>.</summary>
     private static IEnumerable<CampaignStep> Commands(CampaignState s, GameMode to)
     {
@@ -21,7 +23,7 @@ public class CampaignMachineTests
                 if (s.Quest == TownFacility.None) yield return CampaignMachine.Continue(s, outcome with { Completed = false });   // a quest is left from the town
                 yield return CampaignMachine.LeaveTown(s);
                 if (s.HighestCleared is 0 or >= Prologue.LastLevel) yield return CampaignMachine.FinishLevelUp(s);   // the prologue's levels lead to the town
-                if (s.HighestCleared is 0 or >= Prologue.LastLevel) yield return CampaignMachine.FinishHeroJoins(s);
+                if (s.HighestCleared is 0 or >= Prologue.LastLevel) yield return CampaignMachine.FinishHeroJoins(Joiner(s, 1));
                 yield return CampaignMachine.FinishEpilogue(s);
                 break;
             case GameMode.Dungeon:
@@ -31,7 +33,10 @@ public class CampaignMachineTests
                 break;
             case GameMode.Combat: yield return CampaignMachine.StartFight(s); break;
             case GameMode.LevelResult: yield return CampaignMachine.EndLevel(s); break;
-            case GameMode.LevelUp: yield return CampaignMachine.Continue(s, outcome with { Xp = [1000, 1000, 1000, 1000] }); break;
+            case GameMode.LevelUp:
+                yield return CampaignMachine.Continue(s, outcome with { Xp = [1000, 1000, 1000, 1000] });
+                yield return CampaignMachine.FinishHeroJoins(Joiner(s, 6));
+                break;
             case GameMode.Epilogue: yield return CampaignMachine.Continue(s.Mode == GameMode.LevelResult ? s with { HighestCleared = 29, Level = 30 } : s, new LevelOutcome(30, true, 0, new int[4])); break;   // the last boss
             case GameMode.HeroJoins:
                 yield return CampaignMachine.FinishLevelUp(s, heroJoins: true);
@@ -43,7 +48,7 @@ public class CampaignMachineTests
                 if (s.HighestCleared is >= 1 and < Prologue.LastLevel)   // the prologue's levels end in the town
                 {
                     yield return CampaignMachine.FinishLevelUp(s);
-                    yield return CampaignMachine.FinishHeroJoins(s);
+                    yield return CampaignMachine.FinishHeroJoins(Joiner(s, 1));
                     if (s.Quest != TownFacility.None) yield return CampaignMachine.Continue(s, outcome with { Completed = false });
                 }
                 break;

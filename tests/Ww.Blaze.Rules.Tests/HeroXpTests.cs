@@ -105,6 +105,21 @@ public class HeroXpTests
     }
 
     [Test]
+    public async Task A_joiner_above_level_1_goes_to_the_level_up_screen_with_their_levels_to_spend()
+    {
+        var s = new CampaignState(GameMode.HeroJoins, 10, 0, 0, new int[3], FreeUndo: [3, 0], Heroes: [new(10), new(10), new(6)]);
+        var up = CampaignMachine.FinishHeroJoins(s).State;
+        await Assert.That(up.Mode).IsEqualTo(GameMode.LevelUp);
+        await Assert.That(up.LevelsGained!).IsEquivalentTo(new[] { 0, 0, 5 }, CollectionOrdering.Matching);
+        await Assert.That(up.FreeUndo!).IsEquivalentTo(new[] { 3, 0, 15 }, CollectionOrdering.Matching);
+        await Assert.That(CampaignMachine.FinishLevelUp(up).State.Mode).IsEqualTo(GameMode.World);
+
+        var joiner = HeroKits.Advance(HeroKits.Default("duelist", 1), 6);
+        await Assert.That(joiner.Attributes.Sum).IsEqualTo(3 * Content.Baseline.AttributeFloor(6));
+        await Assert.That(HeroSheets.Compute(joiner, HeroContext.For("duelist", 6)).Problems).IsEmpty();
+    }
+
+    [Test]
     public async Task An_outcome_with_XP_for_another_party_is_refused()
     {
         var s = Result(9, new HeroProgress(9), new HeroProgress(9));

@@ -160,7 +160,7 @@ public sealed class BzHeroJoinsScreen : UserControl
                         Children =
                         {
                             CardUi.Text(first, 20, 24, null, FontWeight.Bold, title: true),
-                            CardUi.Text($"{s.RaceName} {s.ClassName}, level {s.NextLevel}", 14, 18, CardUi.Res("InkSoft"), style: FontStyle.Italic),
+                            CardUi.Text($"{s.RaceName} {s.ClassName}, level {s.HeroLevel}", 14, 18, CardUi.Res("InkSoft"), style: FontStyle.Italic),
                             CardUi.Text($"{s.Hero.Hp} HP · {s.Powers.Count} attacks · Aura {s.AuraName}", 13, 17, CardUi.Res("InkSoft")),
                             CardUi.Text($"Armor Class {s.Hero.ArmorClass} · Fortitude {s.Hero.Fortitude} · Reflex {s.Hero.Reflex} · Will {s.Hero.Will}", 13, 17, CardUi.Res("InkSoft")),
                         },
@@ -169,7 +169,7 @@ public sealed class BzHeroJoinsScreen : UserControl
             },
         };
 
-        Continue = new BzButton { Content = "Go to the town", Kind = ButtonKind.Primary, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 6, 0, 0), IsEnabled = !m.Busy };
+        Continue = new BzButton { Content = "Continue", Kind = ButtonKind.Primary, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 6, 0, 0), IsEnabled = !m.Busy };
         if (actions is not null) Continue.Click += (_, _) => actions.ContinueClicked();
         var text = new StackPanel
         {

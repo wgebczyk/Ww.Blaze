@@ -244,13 +244,15 @@ public static class Armory
         return new P.EpilogueSnapshot(seq, replyTo, boss, cleared, dungeons, PartyLevel(c), c.WoundsTaken, c.RoomsCleared, c.Loot, c.Essence, heroes);
     }
 
-    /// <summary>The hero who joins after a prologue level (M5.4): the next party entry, his Wounds and free undo, and the screen that shows him.</summary>
+    /// <summary>The hero who joins after a prologue level (M5.4): the next party entry, Wounds, and a loadout at the milestone level (M6.4) with only the attribute floor placed; the other points wait for the player.</summary>
     public static (PartySpec Party, R.CampaignState State) Join(PartySpec party, R.CampaignState c)
     {
         var (cls, race, name) = R.Prologue.Joiner(party.Classes, party.Classes.Length - 1);
         var entry = $"{cls}:{race}:Ally::{name}";
         var next = party with { Classes = [.. party.Classes, entry] };
-        return (next, Ensure(R.CampaignMachine.AddHero(c), next));
+        var state = R.CampaignMachine.AddHero(Ensure(c, party));   // the others first, while the party is still the old one
+        var joiner = R.HeroKits.Advance(R.HeroKits.Default(cls, 1), state.HeroLevels()[^1]);
+        return (next, Ensure(state with { Loadouts = state.Loadouts!.Add(joiner) }, next));
     }
 
     public static P.HeroJoinsSnapshot HeroJoins(R.CampaignState c, PartySpec party, long seq, long replyTo)
@@ -265,7 +267,7 @@ public static class Armory
             basic.AttackHit.AttackModifier, $"{basic.Kind} basic attack", Math.Max(0, d.Movement.Speed + new RulesConfig().SpeedShift));
         string cls = ClassOf(party, i);
         var powers = d.Attacks.Select(CatalogBuilder.Attack).Select(x => new P.ClassPowerDto(x.Name, x.Description)).ToArray();
-        return new P.HeroJoinsSnapshot(seq, replyTo, PartyLevel(c), party.Classes.Length, cls, CatalogBuilder.Title(cls), CatalogBuilder.Title(race?.Id ?? ""), race?.Aura(side).Name ?? "", numbers, powers, defs.Select(x => x.Name).ToArray());
+        return new P.HeroJoinsSnapshot(seq, replyTo, PartyLevel(c), party.Classes.Length, cls, CatalogBuilder.Title(cls), CatalogBuilder.Title(race?.Id ?? ""), race?.Aura(side).Name ?? "", numbers, powers, defs.Select(x => x.Name).ToArray(), l.Level);
     }
 
     /// <summary>The level-up screen (M5.3): every hero at the level he has reached, with the class path and the upgrade pick.</summary>
@@ -273,6 +275,7 @@ public static class Armory
     {
         var (defs, _) = DungeonSaves.Build(party, new LevelSpec(PartyLevel(c)), c.Loadouts);
         var heroes = new List<P.LevelUpHeroDto>();
+        int focus = c.LevelsGained is { } all ? Math.Max(0, Array.FindIndex(all, x => x > 0)) : 0;
         for (int i = 0; i < party.Classes.Length; i++)
         {
             var l = c.Loadouts![i];
@@ -307,7 +310,7 @@ public static class Armory
             int undo = c.FreeUndo is { } f && i < f.Length ? f[i] : 0;
             heroes.Add(new P.LevelUpHeroDto(i, defs[i].Name, cls, CatalogBuilder.Title(cls), level, gains, path, ctx.UpgradesEarned, l.Upgrades.Count, open, powers, undo));
         }
-        return new P.LevelUpSnapshot(seq, replyTo, heroes.Max(h => h.Level), heroes);
+        return new P.LevelUpSnapshot(seq, replyTo, heroes.Max(h => h.Level), heroes, focus);
     }
 
     /// <summary>The level-up screen's upgrade pick (M5.3): one more socket on a class power. Only when an upgrade is earned and not yet picked, on a power that can still take a socket.</summary>

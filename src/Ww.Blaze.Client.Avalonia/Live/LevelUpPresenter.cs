@@ -38,10 +38,10 @@ public sealed class LevelUpPresenter : ILevelUpActions
         while (Volatile.Read(ref _running) > 0) await Task.Delay(2);
     }
 
-    /// <summary>The screen was opened afresh: drafts are forgotten and the first hero's numbers are asked.</summary>
+    /// <summary>The screen was opened afresh: drafts are forgotten and the numbers of the first hero with a new level are asked.</summary>
     public void Reset()
     {
-        _draft.Clear(); _preview.Clear(); _hero = 0; Notice = null;
+        _draft.Clear(); _preview.Clear(); _hero = Snapshot?.Focus ?? 0; Notice = null;
         Reload(_hero);
     }
 

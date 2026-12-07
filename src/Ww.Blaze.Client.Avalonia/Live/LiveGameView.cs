@@ -203,7 +203,7 @@ public sealed class LiveGameView : ContentControl
                 break;
             case ClientScreen.LevelUp:
                 Content = _levelUpView;
-                LevelUp.Reset();                                    // fresh drafts: the numbers of the first hero are asked
+                LevelUp.Reset();                                    // fresh drafts: the numbers of the first hero with a new level are asked
                 _levelUpView.Rebuild();
                 break;
         }

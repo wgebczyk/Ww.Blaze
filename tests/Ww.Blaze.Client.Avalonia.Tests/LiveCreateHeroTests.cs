@@ -183,7 +183,7 @@ public class LiveCreateHeroTests
         ((AppShell)window.Content).ScreenHost.Content = screen;
         window.Show();
         Dispatcher.UIThread.RunJobs();
-        await Assert.That(screen.Continue.Content).IsEqualTo("Go to the town");
+        await Assert.That(screen.Continue.Content).IsEqualTo("Continue");
         await Assert.That(screen.Continue.IsEnabled).IsTrue();
         await Save(window, "hero-joins-live.png");
         window.Close();

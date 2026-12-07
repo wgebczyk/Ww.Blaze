@@ -106,7 +106,7 @@ public static class CampaignMachine
         [GameMode.LevelResult] = [GameMode.World, GameMode.LevelUp, GameMode.HeroJoins, GameMode.Epilogue, GameMode.Town],
         [GameMode.Epilogue] = [GameMode.World],
         [GameMode.LevelUp] = [GameMode.World, GameMode.HeroJoins, GameMode.Town],
-        [GameMode.HeroJoins] = [GameMode.World, GameMode.Town],
+        [GameMode.HeroJoins] = [GameMode.World, GameMode.LevelUp, GameMode.Town],
         [GameMode.Town] = [GameMode.World, GameMode.Menu, GameMode.Temple, GameMode.PartyHall, GameMode.Forge, GameMode.Stash, GameMode.Dungeon],
         [GameMode.Temple] = [GameMode.Town],
         [GameMode.PartyHall] = [GameMode.Town],
@@ -209,8 +209,20 @@ public static class CampaignMachine
     /// <summary>Leaving the epilogue (M5.5): the world map, where every dungeon is cleared. What comes after the ending is decision D14.</summary>
     public static CampaignStep FinishEpilogue(CampaignState s) => s.Mode == GameMode.Epilogue ? Go(s, GameMode.World, s, checkpoint: true) : Refuse(s, CampaignRefusal.WrongMode);
 
-    /// <summary>The prologue's "a hero joins" screen is done (M5.4): on to the world map, where the next prologue level waits.</summary>
-    public static CampaignStep FinishHeroJoins(CampaignState s) => s.Mode == GameMode.HeroJoins ? Go(s, After(s), s with { VisitFeePaid = After(s) == GameMode.Town }, checkpoint: true) : Refuse(s, CampaignRefusal.WrongMode);
+    /// <summary>The "a hero joins" screen is done (M5.4). A joiner above level 1 goes to the level-up screen, where their points and upgrade picks wait (they can be left for later); one at level 1 goes straight on.</summary>
+    public static CampaignStep FinishHeroJoins(CampaignState s)
+    {
+        if (s.Mode != GameMode.HeroJoins) return Refuse(s, CampaignRefusal.WrongMode);
+        int[] levels = s.HeroLevels();
+        int gain = levels[^1] - 1;      // the joiner is the last hero
+        if (gain <= 0) return Go(s, After(s), s with { VisitFeePaid = After(s) == GameMode.Town }, checkpoint: true);
+        var gained = new int[levels.Length];
+        var undo = new int[levels.Length];
+        s.FreeUndo?.AsSpan(0, Math.Min(s.FreeUndo.Length, undo.Length)).CopyTo(undo);   // the others keep what they could still move
+        gained[^1] = gain;
+        undo[^1] = 3 * gain;
+        return Go(s, GameMode.LevelUp, s with { LevelsGained = gained, FreeUndo = undo }, checkpoint: true);
+    }
 
     /// <summary>A hero joins the party at the level of the campaign's milestone: Wounds, XP and free undo start at 0. The loadout is added by the caller (the party spec is not part of the campaign).</summary>
     public static CampaignState AddHero(CampaignState s) => s with { Wounds = [.. s.Wounds, 0], Heroes = [.. s.HeroProgresses(), new HeroProgress(Progression.RecruitLevel(s.HighestCleared))], FreeUndo = s.FreeUndo is null ? null : [.. s.FreeUndo, 0], LevelsGained = s.LevelsGained is null ? null : [.. s.LevelsGained, 0] };

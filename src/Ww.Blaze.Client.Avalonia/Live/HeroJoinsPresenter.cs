@@ -7,7 +7,7 @@ using Ww.Blaze.Protocol;
 
 namespace Ww.Blaze.Client.Avalonia.Live;
 
-/// <summary>The "a hero joins" screen's logic (plan M5.4): the snapshot is the screen, Continue sends <see cref="WelcomeHeroCmd"/> and the world map (the prologue intro) follows.</summary>
+/// <summary>The "a hero joins" screen's logic (plan M5.4): the snapshot is the screen, Continue sends <see cref="WelcomeHeroCmd"/> and the joiner's level-up screen follows (M6.4).</summary>
 public sealed class HeroJoinsPresenter : IHeroJoinsActions
 {
     private readonly GameClient _client;

@@ -333,13 +333,13 @@ public sealed record WorldSnapshot(long Seq, long ReplyTo, int HighestCleared, i
 // ---- the snapshot (level-up mode, M5.3)
 
 /// <summary>The party after a completed level: each hero at the level he has reached, his class path, the upgrade pick and the attribute points still free to move.</summary>
-public sealed record LevelUpSnapshot(long Seq, long ReplyTo, int Level, IReadOnlyList<LevelUpHeroDto> Heroes) : ServerMessage(Seq);
+public sealed record LevelUpSnapshot(long Seq, long ReplyTo, int Level, IReadOnlyList<LevelUpHeroDto> Heroes, int Focus = 0) : ServerMessage(Seq);
 
 // ---- the snapshot (hero-joins mode, M5.4)
 
 /// <summary>A hero joins the party in the prologue: who he is, what he brings and which level comes next. <paramref name="PartySize"/> counts him.</summary>
 public sealed record HeroJoinsSnapshot(long Seq, long ReplyTo, int NextLevel, int PartySize, string ClassId, string ClassName, string RaceName, string AuraName, HeroNumbersDto Hero,
-    IReadOnlyList<ClassPowerDto> Powers, IReadOnlyList<string> Party) : ServerMessage(Seq);
+    IReadOnlyList<ClassPowerDto> Powers, IReadOnlyList<string> Party, int HeroLevel = 1) : ServerMessage(Seq);
 
 // ---- the snapshot (epilogue mode, M5.5)
 
