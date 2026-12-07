@@ -48,8 +48,8 @@ SVG into a resource dictionary as `StreamGeometry`); **raster** (PNG or WebP in 
 | G14 | Tooltip box with wait line | HoverPattern, DSUsage | M1.6 | needed |
 | G15 | Creature tier frames and pips (regular, elite, level boss, final boss) | CreatureCardTiers | M1.10 | needed |
 | G16 | World trail: dotted line with a centre diamond, bright and faint | WorldIlluminated, LookWorldTown | M4.2 | needed |
-| G17 | XP bar: level badges, fill, hatched gain segment, ready glow, one diamond per level gained (sizes S, M, L) | XpKit | M6.6 | needed |
-| G18 | XP rate chip: pale gilt ground, Gilt ink, with an icon-only form | XpKit | M6.6 | needed |
+| G17 | XP bar: level badges, fill, hatched gain segment, ready glow, one diamond per level gained (sizes S, M, L) | XpKit | M6.6 | done (M6.6), drawn in `Controls/XpKit.cs` |
+| G18 | XP rate chip: pale gilt ground, Gilt ink, with an icon-only form | XpKit | M6.6 | done (M6.6), drawn in `Controls/XpKit.cs` |
 
 ## Icons (vector paths from the canvas)
 
@@ -81,7 +81,7 @@ SVG into a resource dictionary as `StreamGeometry`); **raster** (PNG or WebP in 
 | I43 | Creation step medallions (numbered) | CreateHeroIlluminated | M5.2 | needed |
 | I44 | Danger mark (gate boss, failed level) | GateBossIlluminated, LevelFailedIlluminated | M3.6 | needed |
 | I45 | Connection state | MainMenuIlluminated | M5.1 | needed |
-| I46 | XP rate: an XP coin with an arrow badge (up: hero above the level, down: below, none: full); the text chip has a plain arrow | XpKit | M6.6 | needed |
+| I46 | XP rate: an XP coin with an arrow badge (up: hero above the level, down: below, none: full); the text chip has a plain arrow | XpKit | M6.6 | done (M6.6), drawn in `Controls/XpKit.cs` |
 
 Rune category colours (from ForgeIlluminated): Damage red, Status cyan, Movement and Healing green, Multi gold, Usage ember,
 Defense cyan. Status icon colours: from the StatusIcons table (copy in M1.6).

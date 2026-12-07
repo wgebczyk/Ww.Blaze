@@ -18,6 +18,7 @@ public sealed class HeroSheetPresenter : IHeroSheetActions
     private int _running;
     private string? _target;
     private int? _moving;
+    private int[]? _spend;   // points being placed, on top of the sheet's attributes
 
     public HeroSheetPresenter(GameClient client) => _client = client;
 
@@ -63,7 +64,7 @@ public sealed class HeroSheetPresenter : IHeroSheetActions
     /// <summary>Opens the sheet of a hero (the party's first, or the one asked for). Only in a campaign.</summary>
     public void Open(int hero = 0) => _ = Run(async () =>
     {
-        Hero = hero; _moving = null; Notice = null; _target = null;
+        Hero = hero; _moving = null; _spend = null; Notice = null; _target = null;
         IsOpen = true;
         await Load();
     });
@@ -81,7 +82,36 @@ public sealed class HeroSheetPresenter : IHeroSheetActions
 
     public void CloseClicked()
     {
-        IsOpen = false; _moving = null;
+        IsOpen = false; _moving = null; _spend = null;
+        Changed?.Invoke();
+    }
+
+    public void SpendClicked()
+    {
+        if (Sheet?.Progress is not { CanSpend: true, Unspent: > 0 } || _running > 0) return;
+        _spend = [0, 0, 0];
+        Notice = null;
+        Changed?.Invoke();
+    }
+
+    public void SpendStepClicked(int attribute, int step)
+    {
+        if (_spend is null || Sheet?.Progress is not { } p || attribute is < 0 or > 2 || _running > 0) return;
+        if (step > 0 ? _spend.Sum() >= p.Unspent : _spend[attribute] == 0) return;
+        _spend[attribute] += Math.Sign(step);
+        Changed?.Invoke();
+    }
+
+    public void SpendConfirmClicked()
+    {
+        if (_spend is not { } add || Sheet is not { } s || add.Sum() == 0 || _running > 0) return;
+        _spend = null;
+        Command(q => new RespecCmd(q, Hero, s.Might + add[0], s.Agility + add[1], s.Mind + add[2]));
+    }
+
+    public void SpendCancelClicked()
+    {
+        _spend = null;
         Changed?.Invoke();
     }
 
@@ -207,6 +237,27 @@ public sealed class HeroSheetPresenter : IHeroSheetActions
             $"{s.Might + s.Agility + s.Mind} of {s.Pool} points", [new("Might", s.Might.ToString()), new("Agility", s.Agility.ToString()), new("Mind", s.Mind.ToString())],
             $"The {cls} pair is {s.ArmorPair}. {family} armor needs both at {s.ArmorRequirement}.", numbers,
             $"{family.ToLowerInvariant()}, tier {armorTier}", items, equipText, Plural(s.Stash.Count, "rune"), stash, $"Runes are changed in town only. Essence {Math.Round(s.Essence)}. Breaking a rune returns 50% of its essence.", hint,
-            "diamonds are sockets", powers, passives + upgrades, detail, s.CanChangeRunes, Notice);
+            "diamonds are sockets", powers, passives + upgrades, detail, s.CanChangeRunes, Notice, XpBlock(s));
+    }
+
+    private SheetXpModel? XpBlock(HeroSheetDto s)
+    {
+        if (s.Progress is not { } p) return null;
+        bool top = p.ToNext == 0, waiting = p.ReadyLevel > p.Level;
+        int xp = top ? 0 : Math.Min(p.Xp + p.Gain, p.ToNext);
+        string note = top ? "no further XP" : waiting ? "level-up waiting" : p.Gain > 0 ? $"+{p.Gain} this level" : p.Level == 1 && p.Xp == 0 ? "kills fill the bar" : $"{p.ToNext - xp} to level {p.Level + 1}";
+        var rate = p.Rate switch { "strong" => XpRateKind.Strong, "weak" => XpRateKind.Weak, _ => XpRateKind.Full };
+        int levels = p.ReadyLevel - p.Level;
+        string? ready = !waiting ? null : $"{(levels == 1 ? $"Level {p.ReadyLevel} is" : $"Levels {p.Level + 1} to {p.ReadyLevel} are")} waiting. Applied on the level result screen, with {3 * levels} points to spend.";
+
+        int left = p.Unspent - (_spend?.Sum() ?? 0);
+        string? unspent = p.Unspent == 0 ? null : left == 0 ? "All points placed" : $"{Plural(left, "attribute point")} to spend";
+        IReadOnlyList<XpSpendRowModel>? rows = null;
+        if (_spend is { } add)
+        {
+            int[] have = [s.Might, s.Agility, s.Mind];
+            rows = [.. new[] { "Might", "Agility", "Mind" }.Select((label, i) => new XpSpendRowModel(label, have[i] + add[i], add[i], add[i] > 0, left > 0))];
+        }
+        return new SheetXpModel(new XpBarModel(p.Level, xp, p.ToNext, note, p.Gain), rate, p.Percent, ready, unspent, p.CanSpend ? null : "Points are placed between dungeon levels.", rows);
     }
 }

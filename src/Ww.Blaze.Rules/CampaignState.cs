@@ -278,7 +278,7 @@ public static class CampaignMachine
     /// </summary>
     public static CampaignStep ApplyRespec(CampaignState s, int hero, Loadout next, int moved, double price)
     {
-        if (s.Mode is not (GameMode.PartyHall or GameMode.LevelUp)) return Refuse(s, CampaignRefusal.WrongMode);
+        if (s.Mode is not (GameMode.PartyHall or GameMode.LevelUp) && !(moved <= 0 && CanPlacePoints(s.Mode))) return Refuse(s, CampaignRefusal.WrongMode);   // moving points is the hall's; placing new ones (M6.6) is the hero sheet's too
         if (s.Loadouts is null || hero < 0 || hero >= s.Wounds.Length || hero >= s.Loadouts.Count) return Refuse(s, CampaignRefusal.UnknownHero);
         bool places = next.Attributes.Sum > s.Loadouts[hero].Attributes.Sum;
         if (moved <= 0 && !places) return Refuse(s, CampaignRefusal.NothingToChange);
@@ -290,6 +290,9 @@ public static class CampaignMachine
         if (undo is not null && hero < undo.Length && moved > 0) undo[hero] = 0;
         return new(s with { Loot = s.Loot - cost, Loadouts = s.Loadouts.SetItem(hero, next), FreeUndo = undo }, CampaignRefusal.None, Checkpoint: true);
     }
+
+    /// <summary>The modes where unspent points can be placed from the hero sheet: anywhere between dungeon levels.</summary>
+    public static bool CanPlacePoints(GameMode mode) => mode is GameMode.World or GameMode.Town or GameMode.Temple or GameMode.PartyHall or GameMode.Forge or GameMode.Stash or GameMode.LevelUp;
 
     /// <summary>Town to one of its screens (temple, party hall, forge, stash), or back to the town from it.</summary>
     public static CampaignStep OpenTownScreen(CampaignState s, GameMode screen)

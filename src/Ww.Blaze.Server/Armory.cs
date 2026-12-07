@@ -109,7 +109,7 @@ public static class Armory
         return R.Sockets.Reason(why);
     }
 
-    public static P.HeroSheetDto Sheet(R.CampaignState c, PartySpec party, int hero, string? targetId, bool canChange, (int Hp, int MaxHp)? live)
+    public static P.HeroSheetDto Sheet(R.CampaignState c, PartySpec party, int hero, string? targetId, bool canChange, (int Hp, int MaxHp)? live, (int Level, int Gain)? run = null)
     {
         var l = c.Loadouts![hero];
         int level = l.Level;
@@ -159,7 +159,19 @@ public static class Armory
             Number(sheet.ArmorClass), Number(sheet.Fortitude), Number(sheet.Reflex), Number(sheet.Will), Number(sheet.Resist), Number(sheet.BasicBonus), Number(sheet.BasicHit),
             armor, shield, weapon, stash, powers, TargetId(target), ctx.UpgradesEarned, l.Upgrades.Count, nextUpgrade,
             (ctx.Archetype.Passives ?? []).Where(p => p.Level <= level).Select(p => p.Id).ToArray(),
-            sheet.Problems.Select(p => new P.GearProblemDto(p.Item, p.Code, p.Detail)).ToArray(), canChange, c.Essence);
+            sheet.Problems.Select(p => new P.GearProblemDto(p.Item, p.Code, p.Detail)).ToArray(), canChange, c.Essence, Progress(c, hero, l, run));
+    }
+
+    private static P.HeroXpDto Progress(R.CampaignState c, int hero, R.Loadout l, (int Level, int Gain)? run)
+    {
+        var h = c.HeroProgresses()[hero];
+        bool top = h.Level >= R.Progression.MaxHeroLevel;
+        int gain = top ? 0 : run?.Gain ?? 0;
+        int dungeon = run?.Level ?? PartyLevel(c);
+        var rate = R.Progression.Rate(h.Level, dungeon);
+        return new P.HeroXpDto(h.Level, top ? 0 : h.Xp, top ? 0 : R.Progression.XpToNext(h.Level), gain, R.Progression.Gain(new R.HeroXp(h.Level, h.Xp), gain).Level,
+            rate switch { R.XpRate.TooStrong => "strong", R.XpRate.TooWeak => "weak", _ => "full" }, rate == R.XpRate.Full ? 100 : (int)Math.Round(100 * R.Progression.GapModifier(h.Level, dungeon)),
+            Math.Max(0, Baseline.AttributePool(l.Level) - l.Attributes.Sum), run is null && R.CampaignMachine.CanPlacePoints(c.Mode), Baseline.AttributeFloor(l.Level));
     }
 
     // ------------------------------------------------------------------ forge (M4.7)

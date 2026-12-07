@@ -304,7 +304,7 @@ public sealed class PlayerSession
         _campaign = Armory.Ensure(_campaign, _party);
         (int, int)? live = _dungeon is { } d && q.Hero < d.PartySize ? (d.Hp(q.Hero), d.MaxHp(q.Hero)) : null;
         bool town = _campaign.Mode is R.GameMode.Town or R.GameMode.Temple or R.GameMode.PartyHall or R.GameMode.Forge or R.GameMode.Stash;
-        Send(new HeroSheetReply(Next(), q.Seq, Armory.Sheet(_campaign, _party, q.Hero, q.Target, town, live)));
+        Send(new HeroSheetReply(Next(), q.Seq, Armory.Sheet(_campaign, _party, q.Hero, q.Target, town, live, _dungeon is { } run && q.Hero < run.PartySize ? (run.Config.Level, run.Xp(q.Hero)) : null)));
     }
 
     /// <summary>The respec preview (M4.6): in the party hall only, nothing changes.</summary>

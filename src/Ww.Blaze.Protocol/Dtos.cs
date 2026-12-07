@@ -117,7 +117,12 @@ public sealed record HeroSheetDto(int Hero, string Name, string ClassId, string?
     int Might, int Agility, int Mind, int Pool, string ArmorPair, int ArmorRequirement,
     SheetNumberDto ArmorClass, SheetNumberDto Fortitude, SheetNumberDto Reflex, SheetNumberDto Will, SheetNumberDto Resist, SheetNumberDto Attack, SheetNumberDto BasicDamage,
     IReadOnlyList<ArmorPieceDto> Armor, ShieldDto? Shield, WeaponDto? Weapon, IReadOnlyList<StashRuneDto> Stash, IReadOnlyList<PowerSheetDto> Powers,
-    string Target, int UpgradesEarned, int UpgradesUsed, int? NextUpgradeLevel, IReadOnlyList<string> Passives, IReadOnlyList<GearProblemDto> Problems, bool CanChangeRunes, double Essence);
+    string Target, int UpgradesEarned, int UpgradesUsed, int? NextUpgradeLevel, IReadOnlyList<string> Passives, IReadOnlyList<GearProblemDto> Problems, bool CanChangeRunes, double Essence, HeroXpDto? Progress = null);
+
+/// <summary>A hero's XP for the sheet (M6.6). <paramref name="Xp"/> is banked inside <paramref name="Level"/>; <paramref name="ToNext"/> is 0 at the top level. <paramref name="Gain"/> is what the dungeon level in progress has earned,
+/// not yet banked, and <paramref name="ReadyLevel"/> the level it would bring (the same as <paramref name="Level"/> when none). <paramref name="Rate"/> ("full", "strong", "weak") and <paramref name="Percent"/> are for the dungeon level
+/// in progress, else the next one. <paramref name="Unspent"/> attribute points wait to be placed; <paramref name="CanSpend"/> is false during a dungeon level.</summary>
+public sealed record HeroXpDto(int Level, int Xp, int ToNext, int Gain, int ReadyLevel, string Rate, int Percent, int Unspent, bool CanSpend, int Floor = 0);
 
 /// <summary>One number of the sheet before and after a respec.</summary>
 public sealed record RespecChangeDto(string Name, int Was, int Now);
@@ -146,7 +151,7 @@ public sealed record ForgeDto(double Essence, IReadOnlyList<RuneDto> Stash, IRea
 public sealed record WorldDungeonDto(string Id, string Name, string Flavour, int FirstLevel, int LastLevel, string State, int Cleared);
 
 /// <summary>A hero on the world map: his Wounds and his max HP with them (the party rail shows it).</summary>
-public sealed record HeroWoundsDto(int Id, string DefinitionId, string Name, int Wounds, int MaxHp = 0, string ClassId = "");
+public sealed record HeroWoundsDto(int Id, string DefinitionId, string Name, int Wounds, int MaxHp = 0, string ClassId = "", int Level = 0);
 
 /// <summary>A hero in the town: his Wounds, his max HP now and without them, and what curing him costs.</summary>
 public sealed record TownHeroDto(int Id, string DefinitionId, string Name, int Wounds, int MaxHp, int CuredMaxHp, double CureCost, string ClassId = "");

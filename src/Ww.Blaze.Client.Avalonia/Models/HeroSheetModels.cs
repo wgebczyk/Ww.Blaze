@@ -28,7 +28,7 @@ public sealed record HeroSheetModel(
     string EquipmentNote, IReadOnlyList<SheetItemModel> Items, string EquipmentText, string StashNote, IReadOnlyList<SheetStashModel> Stash, string StashText, string? MoveHint,
     // does
     string PowersNote, IReadOnlyList<SheetPowerRowModel> Powers, string PowersText, SheetPowerDetailModel? Detail,
-    bool CanChange, string? Notice);
+    bool CanChange, string? Notice, SheetXpModel? Xp = null);
 
 /// <summary>The M1 canvas content of the hero sheet (made-up text; the gallery shows it).</summary>
 public static class MockHeroSheet

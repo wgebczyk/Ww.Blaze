@@ -40,6 +40,7 @@ public class LiveHeroSheetTests
         public Window Window => window;
         public LiveGameView View => view;
         public AppShell Shell => shell;
+        public GameClient Client => client;
         public async ValueTask DisposeAsync() { window.Close(); await client.DisposeAsync(); }
 
         public async Task SettleAsync()
@@ -109,6 +110,48 @@ public class LiveHeroSheetTests
         await Assert.That(g.View.HandleKey(Key.Escape)).IsTrue();
         await g.SettleAsync();
         await Assert.That(g.Shell.OverlayShown).IsFalse();
+    }
+
+    [Test, TestExecutor<AvaloniaTestExecutor>]
+    public async Task Points_left_after_a_level_up_are_placed_from_the_sheet()
+    {
+        await using var server = await Start();
+        await using var g = await Open(server, []);
+        var ct = TestContext.Current!.Execution.CancellationToken;
+        // the sandbox party is one XP short of a level: any kill brings one, and "later" leaves its points
+        for (int attempt = 0; g.Client.World!.Heroes.All(h => h.Level == 10); attempt++)
+        {
+            await Assert.That(attempt).IsLessThan(5);
+            int level = g.Client.World!.NextLevel;
+            await Assert.That((await g.Client.CommandAsync(q => new Ww.Blaze.Protocol.EnterLevelCmd(q, level), ct)).Ok).IsTrue();
+            await g.Client.FlushAsync(ct);
+            await new HeadlessLevelPlayer(g.Client, new Random(attempt)).PlayLevelAsync(level, "default", 10, attempt, ct: ct);
+            await g.Client.FlushAsync(ct);
+            if (g.Client.Screen == ClientScreen.LevelUp) await g.Client.CommandAsync(q => new Ww.Blaze.Protocol.LeaveLevelUpCmd(q), ct);
+            await g.Client.FlushAsync(ct);
+            await g.SettleAsync();
+        }
+        int hero = g.Client.World!.Heroes.First(h => h.Level > 10).Id;
+        var p = g.View.Sheet;
+        p.Open(hero);
+        await g.SettleAsync();
+        var before = p.Sheet!;
+        await Assert.That(before.Progress!.Unspent).IsGreaterThan(0);
+        await Assert.That(before.Progress.CanSpend).IsTrue();
+        await Assert.That(p.Build().Xp!.Bar.Level).IsEqualTo(before.Level);
+
+        p.SpendClicked();
+        for (int i = 0; i <= before.Progress.Unspent; i++) p.SpendStepClicked(0, 1);   // one click too many does nothing
+        await Assert.That(p.Build().Xp!.Rows![0].Value).IsEqualTo(before.Might + before.Progress.Unspent);
+        await Save(g.Window, "live-hero-sheet-spend.png");
+        p.SpendConfirmClicked();
+        await g.SettleAsync();
+
+        await Assert.That(p.Notice).IsNull();
+        await Assert.That(p.Sheet!.Might).IsEqualTo(before.Might + before.Progress.Unspent);
+        await Assert.That(p.Sheet.Progress!.Unspent).IsEqualTo(0);
+        await Assert.That(p.Build().Xp!.Unspent).IsNull();
+        await Assert.That(g.Shell.OverlayShown).IsTrue();
     }
 
     [Test, TestExecutor<AvaloniaTestExecutor>]

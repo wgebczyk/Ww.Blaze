@@ -83,6 +83,7 @@ public class StoryScreenTests
         await Assert.That(w.GetVisualDescendants().OfType<BzButton>().Where(b => b.Kind == ButtonKind.Primary)).HasSingleItem();
     }
 
+    [Test, TestExecutor<AvaloniaTestExecutor>] public async Task XP_kit_renders() => await Show("Kit / XP", Ww.Blaze.Client.Avalonia.Gallery.XpKitPage.Create(), "kit-xp.png");
     [Test, TestExecutor<AvaloniaTestExecutor>] public async Task Hero_sheet_renders() => await Show("Cinder Vault / Town / Party hall", new BzHeroSheet(), "screen-hero-sheet.png");
 
     [Test, TestExecutor<AvaloniaTestExecutor>]

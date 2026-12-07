@@ -28,6 +28,17 @@ public interface IHeroSheetActions
     /// <summary>Open forge: closes the sheet and opens the forge (town only).</summary>
     void OpenForgeClicked();
 
+    /// <summary>Spend points: the attributes get their steppers (M6.6).</summary>
+    void SpendClicked();
+
+    /// <summary>One point more (+1) or back (-1) on Might, Agility or Mind (0 to 2).</summary>
+    void SpendStepClicked(int attribute, int step);
+
+    /// <summary>The placed points become the hero's.</summary>
+    void SpendConfirmClicked();
+
+    void SpendCancelClicked();
+
     /// <summary>Close the sheet.</summary>
     void CloseClicked();
 }
@@ -39,6 +50,7 @@ public interface IHeroSheetActions
 public sealed class BzHeroSheet : UserControl
 {
     public BzButton OpenForge { get; private set; } = null!;
+    public BzXpBlock? Xp { get; private set; }
 
     public BzHeroSheet() : this(MockHeroSheet.Model, null) { }
 
@@ -83,6 +95,7 @@ public sealed class BzHeroSheet : UserControl
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { CardUi.Text(m.RaceName, 16, 20, null, FontWeight.Bold), CardUi.Text(m.RaceNote, 14, 19, CardUi.Res("InkSoft")) } },
             },
         };
+        if (m.Xp is { } xp) who.Children.Insert(1, Xp = new BzXpBlock(xp, actions));   // under name, level and class
         if (raceFrame is not null) who.Children.Add(raceFrame);
         if (m.OtherAura is not null) who.Children.Add(Patterns.Detail(m.OtherAura));
         who.Children.Add(TownParts.Heading("Attributes", m.AttributePoints));

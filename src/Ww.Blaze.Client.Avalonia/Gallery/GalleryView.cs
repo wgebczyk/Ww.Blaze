@@ -23,6 +23,7 @@ public sealed class GalleryView : UserControl
         ("Frames", () => new FramesPage()),
         ("Type", () => new TypePage()),
         ("Status", () => new StatusPage()),
+        ("XP", XpKitPage.Create),
         ("Combat grid", () => new CombatGridPage()),
         ("Cards: creature states", CreatureCardStatesPage.Create),
         ("Cards: creature tiers", CreatureCardTiersPage.Create),

@@ -136,7 +136,8 @@ public static class Wire
     {
         int next = c.Finished ? R.CampaignState.LastLevel : c.NextLevel;
         var spec = new LevelSpec(next, FinalBoss: ContentIds.HasFinalBoss(next), Prologue: !c.Finished && next <= R.Prologue.LastLevel);
-        var (heroes, cfg) = DungeonSaves.Build(party, spec, Armory.Ensure(c, party).Loadouts);
+        var loadouts = Armory.Ensure(c, party).Loadouts!;
+        var (heroes, cfg) = DungeonSaves.Build(party, spec, loadouts);
         var dungeons = ContentIds.Dungeons.Where(d => d.Id != "undercroft").Select(d =>   // the prologue is played before the world map exists (M5.4)
         {
             int levels = d.LastLevel - d.FirstLevel + 1;
@@ -145,7 +146,7 @@ public static class Wire
             var (name, flavour) = ContentNames.Dungeons[d.Id];
             return new P.WorldDungeonDto(d.Id, name, flavour, d.FirstLevel, d.LastLevel, state, cleared);
         }).ToArray();
-        var wounds = heroes.Select((h, i) => new P.HeroWoundsDto(i, h.Id, h.Name, c.Wounds[i], R.DungeonRun.MaxHp(cfg, h.HitPoints, c.Wounds[i]), Armory.ClassOf(party, i))).ToArray();
+        var wounds = heroes.Select((h, i) => new P.HeroWoundsDto(i, h.Id, h.Name, c.Wounds[i], R.DungeonRun.MaxHp(cfg, h.HitPoints, c.Wounds[i]), Armory.ClassOf(party, i), loadouts[i].Level)).ToArray();
         return new P.WorldSnapshot(seq, replyTo, c.HighestCleared, c.Finished ? 0 : c.NextLevel, c.Finished, c.Loot, c.Essence, dungeons, wounds, cfg.Rooms, cfg.BossDoorAfter,
             R.DungeonRun.PoolSize(cfg, heroes.Length), R.CampaignMachine.VisitFee(next), R.DungeonRun.CureCost(cfg, c.TotalWounds), !c.Finished && cfg.FinalBoss, (int)c.Unlocked,
             c.IsReplay(R.Prologue.LastLevel + 1) ? R.Prologue.LastLevel + 1 : 0);
