@@ -12,7 +12,7 @@ namespace Ww.Blaze.Server;
 /// </summary>
 public static class Armory
 {
-    /// <summary>The level the party is at for gear and prices: the next level to play (30 at the end).</summary>
+    /// <summary>The level the party is at for prices and places: the next level to play (30 at the end).</summary>
     public static int PartyLevel(R.CampaignState c) => Math.Min(R.CampaignState.LastLevel, Math.Max(1, c.NextLevel));
 
     public static string ClassOf(PartySpec party, int hero) => party.Classes[hero].Split(':')[0];
@@ -24,10 +24,10 @@ public static class Armory
         return (Race.Parse(parts[1]), parts.Length > 2 ? Enum.Parse<AuraSide>(parts[2], ignoreCase: true) : AuraSide.Ally);
     }
 
-    /// <summary>The campaign with a loadout for each hero at the party's level, and a stash. Runes and upgrade picks of an existing loadout are kept.</summary>
+    /// <summary>The campaign with a loadout for each hero at his own level, and a stash. Runes and upgrade picks of an existing loadout are kept.</summary>
     public static R.CampaignState Ensure(R.CampaignState c, PartySpec party)
     {
-        int level = PartyLevel(c);
+        int[] levels = c.HeroLevels();
         var loadouts = c.Loadouts;
         bool fresh = loadouts is null || loadouts.Count != party.Classes.Length;
         var list = new List<R.Loadout>();
@@ -36,7 +36,11 @@ public static class Armory
             string cls = ClassOf(party, i);
             // a hero who joined later (M5.4) gets a fresh loadout; the others keep theirs
             bool has = loadouts is not null && i < loadouts.Count;
-            list.Add(!has ? Fresh(party, i, cls, level) : loadouts![i].Level == level ? loadouts[i] : R.HeroKits.ForLevel(loadouts[i], level));
+            int level = i < levels.Length ? levels[i] : PartyLevel(c);
+            list.Add(!has ? Fresh(party, i, cls, level)
+                : loadouts![i].Level == level ? loadouts[i]
+                : loadouts[i].Level < level ? R.HeroKits.Advance(loadouts[i], level)
+                : R.HeroKits.ForLevel(loadouts[i], level));   // only a save from before hero levels is above its hero
         }
         if (!fresh && list.Zip(loadouts!, (a, b) => ReferenceEquals(a, b)).All(x => x) && c.Stash is not null) return c;
         return c with { Loadouts = [.. list], Stash = c.Stash ?? R.Stash.Empty };
@@ -107,8 +111,8 @@ public static class Armory
 
     public static P.HeroSheetDto Sheet(R.CampaignState c, PartySpec party, int hero, string? targetId, bool canChange, (int Hp, int MaxHp)? live)
     {
-        int level = PartyLevel(c);
         var l = c.Loadouts![hero];
+        int level = l.Level;
         string cls = ClassOf(party, hero);
         var ctx = R.HeroContext.For(cls, level);
         var (race, side) = RaceOf(party, hero);
@@ -197,19 +201,19 @@ public static class Armory
     /// <summary>The respec of one hero asked about, nothing changed: the numbers before and after, what stops fitting, and what it costs (free when his free undo covers the moved points).</summary>
     public static P.RespecPreviewDto RespecPreview(R.CampaignState c, PartySpec party, int hero, HeroAttributes proposed)
     {
-        int level = PartyLevel(c);
         var l = c.Loadouts![hero];
+        int level = l.Level;
         var ctx = R.HeroContext.For(ClassOf(party, hero), level);
         var (heroes, _) = DungeonSaves.Build(party, new LevelSpec(level));
-        var after = l with { Attributes = proposed };
+        var after = With(l, proposed);
         var was = R.HeroSheets.Compute(l, ctx);
         var now = R.HeroSheets.Compute(after, ctx);
 
-        string? why = R.Respec.WhyNot(level, proposed);
+        string? why = R.Respec.WhyNot(level, proposed, l.Attributes.Sum);
         int moved = R.Respec.Moved(l.Attributes, proposed);
         int undo = c.FreeUndo is { } f && hero < f.Length ? f[hero] : 0;
-        bool free = moved > 0 && undo >= moved;
-        double price = moved == 0 || free ? 0 : R.CampaignMachine.RespecFee(level);
+        bool free = moved > 0 ? undo >= moved : proposed.Sum > l.Attributes.Sum;
+        double price = moved == 0 || free ? 0 : R.CampaignMachine.RespecFee(PartyLevel(c));
 
         P.RespecChangeDto Change(string name, int a, int b) => new(name, a, b);
         var changes = new[]
@@ -251,9 +255,8 @@ public static class Armory
 
     public static P.HeroJoinsSnapshot HeroJoins(R.CampaignState c, PartySpec party, long seq, long replyTo)
     {
-        int level = PartyLevel(c);
         int i = party.Classes.Length - 1;
-        var (defs, _) = DungeonSaves.Build(party, new LevelSpec(level), c.Loadouts);
+        var (defs, _) = DungeonSaves.Build(party, new LevelSpec(PartyLevel(c)), c.Loadouts);
         var d = defs[i];
         var l = c.Loadouts![i];
         var (race, side) = RaceOf(party, i);
@@ -262,18 +265,20 @@ public static class Armory
             basic.AttackHit.AttackModifier, $"{basic.Kind} basic attack", Math.Max(0, d.Movement.Speed + new RulesConfig().SpeedShift));
         string cls = ClassOf(party, i);
         var powers = d.Attacks.Select(CatalogBuilder.Attack).Select(x => new P.ClassPowerDto(x.Name, x.Description)).ToArray();
-        return new P.HeroJoinsSnapshot(seq, replyTo, level, party.Classes.Length, cls, CatalogBuilder.Title(cls), CatalogBuilder.Title(race?.Id ?? ""), race?.Aura(side).Name ?? "", numbers, powers, defs.Select(x => x.Name).ToArray());
+        return new P.HeroJoinsSnapshot(seq, replyTo, PartyLevel(c), party.Classes.Length, cls, CatalogBuilder.Title(cls), CatalogBuilder.Title(race?.Id ?? ""), race?.Aura(side).Name ?? "", numbers, powers, defs.Select(x => x.Name).ToArray());
     }
 
     /// <summary>The level-up screen (M5.3): every hero at the level he has reached, with the class path and the upgrade pick.</summary>
     public static P.LevelUpSnapshot LevelUp(R.CampaignState c, PartySpec party, long seq, long replyTo)
     {
-        int level = PartyLevel(c);
-        var (defs, _) = DungeonSaves.Build(party, new LevelSpec(level));
+        var (defs, _) = DungeonSaves.Build(party, new LevelSpec(PartyLevel(c)), c.Loadouts);
         var heroes = new List<P.LevelUpHeroDto>();
         for (int i = 0; i < party.Classes.Length; i++)
         {
             var l = c.Loadouts![i];
+            int level = l.Level;
+            int gained = c.LevelsGained is { } g && i < g.Length ? g[i] : 0;
+            int from = level - gained;
             string cls = ClassOf(party, i);
             var ctx = R.HeroContext.For(cls, level);
             var arch = ctx.Archetype;
@@ -283,7 +288,7 @@ public static class Armory
             events.Add((1, string.Join(", ", arch.DefaultPowers.Where(p => p.Id is not null && p.Level <= 1).Select(p => Nice(p.Id!)).Concat((arch.Passives ?? []).Where(p => p.Level <= 1).Select(p => Nice(p.Id))))));
             foreach (var p in (arch.Passives ?? []).Where(p => p.Level > 1)) events.Add((p.Level, Nice(p.Id) + ", passive"));
             foreach (var u in R.HeroContext.UpgradeLevels) events.Add((u, "Upgrade: +1 socket on a power"));
-            var path = events.OrderBy(e => e.Level).Select(e => new P.LevelUpStepDto(e.Level, e.Text, e.Level < level ? "done" : e.Level == level ? "now" : "later")).ToArray();
+            var path = events.OrderBy(e => e.Level).Select(e => new P.LevelUpStepDto(e.Level, e.Text, e.Level <= from ? "done" : e.Level <= level ? "now" : "later")).ToArray();
 
             var sheet = R.HeroSheets.Compute(l, ctx);
             bool open = l.Upgrades.Count < ctx.UpgradesEarned;
@@ -295,12 +300,14 @@ public static class Armory
             }).ToArray();
 
             var now = path.Where(s => s.State == "now").Select(s => s.Text).ToList();
-            string gains = now.Count > 0 ? $"This level brings {string.Join(" and ", now.Select(t => t.StartsWith("Upgrade") ? "an upgrade" : t))} and 3 attribute points."
-                : "This level brings 3 attribute points.";
+            string brings = gained > 1 ? $"Levels {from + 1} to {level} bring" : "This level brings";
+            string gains = gained == 0 ? "No new level."
+                : now.Count > 0 ? $"{brings} {string.Join(" and ", now.Select(t => t.StartsWith("Upgrade") ? "an upgrade" : t))} and {3 * gained} attribute points."
+                : $"{brings} {3 * gained} attribute points.";
             int undo = c.FreeUndo is { } f && i < f.Length ? f[i] : 0;
             heroes.Add(new P.LevelUpHeroDto(i, defs[i].Name, cls, CatalogBuilder.Title(cls), level, gains, path, ctx.UpgradesEarned, l.Upgrades.Count, open, powers, undo));
         }
-        return new P.LevelUpSnapshot(seq, replyTo, level, heroes);
+        return new P.LevelUpSnapshot(seq, replyTo, heroes.Max(h => h.Level), heroes);
     }
 
     /// <summary>The level-up screen's upgrade pick (M5.3): one more socket on a class power. Only when an upgrade is earned and not yet picked, on a power that can still take a socket.</summary>
@@ -318,11 +325,17 @@ public static class Armory
     public static Change Respec(R.CampaignState c, PartySpec party, int hero, HeroAttributes proposed)
     {
         if (hero < 0 || hero >= party.Classes.Length || c.Loadouts is null) return No(c, "UnknownHero");
-        int level = PartyLevel(c);
-        if (R.Respec.WhyNot(level, proposed) is not null) return No(c, "BadAttributes");
         var l = c.Loadouts[hero];
-        var step = R.CampaignMachine.ApplyRespec(c, hero, l with { Attributes = proposed }, R.Respec.Moved(l.Attributes, proposed), R.CampaignMachine.RespecFee(level));
+        if (R.Respec.WhyNot(l.Level, proposed, l.Attributes.Sum) is not null) return No(c, "BadAttributes");
+        var step = R.CampaignMachine.ApplyRespec(c, hero, With(l, proposed), R.Respec.Moved(l.Attributes, proposed), R.CampaignMachine.RespecFee(PartyLevel(c)));
         return step.Ok ? new(step.State) : No(c, step.Refusal.ToString());
+    }
+
+    /// <summary>The loadout with new attributes. Placing new points puts on the better gear they allow; a plain respec leaves the gear as it is (D21).</summary>
+    private static R.Loadout With(R.Loadout l, HeroAttributes proposed)
+    {
+        var next = l with { Attributes = proposed };
+        return proposed.Sum > l.Attributes.Sum ? R.HeroKits.Fit(next) : next;
     }
 
     private static string Baseline_Pair(ArmorFamily family)
@@ -344,7 +357,7 @@ public static class Armory
     {
         if (hero < 0 || hero >= party.Classes.Length || c.Loadouts is null) return null;
         string cls = ClassOf(party, hero);
-        return (c.Loadouts[hero], R.HeroContext.For(cls, PartyLevel(c)), cls);
+        return (c.Loadouts[hero], R.HeroContext.For(cls, c.Loadouts[hero].Level), cls);
     }
 
     private static R.CampaignState With(R.CampaignState c, int hero, R.Loadout l, R.Stash stash, double? essence = null) =>

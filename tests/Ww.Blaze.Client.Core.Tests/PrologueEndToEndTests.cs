@@ -64,16 +64,23 @@ public sealed class PrologueEndToEndTests
                     done = res.End == "Completed";
                     if (!done)
                     {
+                        if (c.Screen == ClientScreen.LevelUp)   // the kills of a failed level can still take a hero up (M6.3)
+                        {
+                            await Assert.That((await c.CommandAsync(q => new LeaveLevelUpCmd(q), ct)).Ok).IsTrue();
+                            await c.FlushAsync(ct);
+                        }
                         await Assert.That(c.Screen).IsEqualTo(level == 1 ? ClientScreen.World : ClientScreen.Town);   // a quest is left from the town
                         if (level == 1) { await Assert.That(c.World!.NextLevel).IsEqualTo(level); await Assert.That(c.World.Heroes.Count).IsEqualTo(size); }
                         else { await Assert.That(c.Town!.PartyLevel).IsEqualTo(level); await Assert.That(c.Town.Heroes.Count).IsEqualTo(size); }
                     }
                 }
                 await Assert.That(done).IsTrue().Because($"level {level} was not completed in 25 tries");
-                await Assert.That(c.Screen).IsEqualTo(ClientScreen.LevelUp);
-                await Assert.That(c.LevelUp!.Heroes.Count).IsEqualTo(size);
-                await Assert.That((await c.CommandAsync(q => new LeaveLevelUpCmd(q), ct)).Ok).IsTrue();
-                await c.FlushAsync(ct);
+                if (c.Screen == ClientScreen.LevelUp)   // only when a hero went up (M6.3)
+                {
+                    await Assert.That(c.LevelUp!.Heroes.Count).IsEqualTo(size);
+                    await Assert.That((await c.CommandAsync(q => new LeaveLevelUpCmd(q), ct)).Ok).IsTrue();
+                    await c.FlushAsync(ct);
+                }
 
                 if (level <= 3)
                 {

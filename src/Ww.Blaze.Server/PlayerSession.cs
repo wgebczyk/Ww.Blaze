@@ -353,7 +353,7 @@ public sealed class PlayerSession
             SendCurrent(msg.Seq);
             return;
         }
-        bool joins = c.HighestCleared is >= 1 and < R.Prologue.LastLevel - 1 && _party.Classes.Length < R.Prologue.PartySize(c.HighestCleared + 1);
+        bool joins = R.CampaignMachine.HeroIsDue(c);
         var step = R.CampaignMachine.FinishLevelUp(c, joins);
         if (!step.Ok) { Send(new CommandResult(Next(), msg.Seq, false, step.Refusal.ToString())); return; }
         _campaign = step.State;
@@ -485,6 +485,9 @@ public sealed class PlayerSession
         if (prologue) _campaign = _campaign with { Mode = R.GameMode.Town, VisitFeePaid = true };   // the prologue's levels end in the town
         if (s.Wounds is { } wounds) _campaign = _campaign with { Wounds = [.. wounds] };
         _campaign = _campaign with { Essence = Math.Max(0, s.Essence), Stash = Armory.StashOf(s.Runes), FreeUndo = s.FreeUndo > 0 ? [.. classes.Select(_ => Math.Min(s.FreeUndo, 3))] : null };
+        // a sandbox party stands at the level of the next dungeon level, one XP short of the next: a level played there shows the level-up screen
+        int heroLevel = Math.Min(_campaign.NextLevel, R.Progression.MaxHeroLevel);
+        _campaign = _campaign with { Heroes = [.. classes.Select(_ => new R.HeroProgress(heroLevel, R.Progression.XpToNext(heroLevel) - 1))] };
         _level = new LevelSpec(_campaign.NextLevel);
         _savedVersion = 0;
         SaveWorldMap();
@@ -759,7 +762,8 @@ public sealed class PlayerSession
             var step = R.CampaignMachine.Continue(_campaign, outcome);
             if (!step.Ok) { Send(new Refused(Next(), seq, "CampaignRefused", step.Refusal.ToString())); return; }
             _campaign = step.State;
-            if (_campaign.Mode == R.GameMode.LevelUp) _campaign = Armory.Ensure(_campaign, _party!);   // the loadouts reach the new level before the screen asks
+            _campaign = Armory.Ensure(_campaign, _party!);   // the loadouts reach the new levels before a screen asks
+            if (_campaign.Mode == R.GameMode.HeroJoins) (_party, _campaign) = Armory.Join(_party!, _campaign);   // nobody went up, so no level-up screen stands in between
             _dungeon = null;
             _savedVersion = 0;
             SaveWorldMap();

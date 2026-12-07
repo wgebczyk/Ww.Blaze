@@ -114,7 +114,7 @@ public sealed class LevelUpPresenter : ILevelUpActions
         _ = Run(async () =>
         {
             if (apply)
-                foreach (var (hero, p) in _preview.Where(kv => kv.Value.Moved > 0).ToArray())
+                foreach (var (hero, p) in _preview.Where(kv => !_draft[kv.Key].SequenceEqual([kv.Value.Might, kv.Value.Agility, kv.Value.Mind])).ToArray())
                 {
                     if (!p.Valid || !p.Free) { Notice = "Those points cannot be placed like that."; return; }
                     var d = _draft[hero];

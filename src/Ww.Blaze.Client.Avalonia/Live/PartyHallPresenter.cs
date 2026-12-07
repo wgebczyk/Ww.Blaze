@@ -144,7 +144,7 @@ public sealed class PartyHallPresenter : IPartyHallActions
 
     public void ConfirmClicked()
     {
-        if (Preview is not { Valid: true, Moved: > 0, CanPay: true }) return;
+        if (Preview is not { Valid: true, CanPay: true } p || (p.NewMight, p.NewAgility, p.NewMind) == (p.Might, p.Agility, p.Mind)) return;
         _dialog = true; Notice = null;
         Changed?.Invoke();
     }
@@ -230,6 +230,7 @@ public sealed class PartyHallPresenter : IPartyHallActions
         string name = ShortName(p.Name);
         int sum = d.Sum(), unplaced = p.Pool - sum;
         int[] now = [p.Might, p.Agility, p.Mind];
+        bool changed = !d.SequenceEqual(now);
 
         var attributes = new List<RespecAttributeModel>();
         for (var i = 0; i < 3; i++)
@@ -246,9 +247,9 @@ public sealed class PartyHallPresenter : IPartyHallActions
 
         double price = p.Price;
         string confirm = p.Free ? $"Respec {name}, free" : $"Respec {name}, {Money(price)} loot";
-        string? whyNot = !p.Valid ? p.WhyNot : p.Moved == 0 ? "Nothing has moved." : !p.CanPay ? $"It costs {Money(price)} and the party has {Money(p.Loot)}." : null;
+        string? whyNot = !p.Valid ? p.WhyNot : !changed ? "Nothing has moved." : !p.CanPay ? $"It costs {Money(price)} and the party has {Money(p.Loot)}." : null;
 
-        string cost = p.Moved == 0 ? "—" : p.Free ? "free" : Money(price);
+        string cost = !changed ? "—" : p.Free ? "free" : Money(price);
         string costDetail = $"Whole party: {Money(t.RespecPrice * t.Heroes.Count)} loot. Respec costs 1.5 times the creature cost for each hero (level {t.PartyLevel}); a party of four costs 6 times.";
         if (p.Moved > 0 && p.Free) costDetail = $"The {p.Moved} moved point{(p.Moved == 1 ? "" : "s")} are covered by the free undo. " + costDetail;
 
@@ -259,7 +260,7 @@ public sealed class PartyHallPresenter : IPartyHallActions
                 : new("No free undo.", "A level-up gives 3 points that can be moved free until you enter the next room. That time has passed, so any change costs loot. Class, race, powers and passives never change.", null);
 
         RespecDialogModel? dialog = null;
-        if (_dialog && p.Valid && p.Moved > 0)
+        if (_dialog && p.Valid && changed)
         {
             var attrs = new List<RespecNumberModel>();
             for (var i = 0; i < 3; i++) attrs.Add(new(Attributes[i], now[i].ToString(), d[i].ToString(), d[i].CompareTo(now[i])));

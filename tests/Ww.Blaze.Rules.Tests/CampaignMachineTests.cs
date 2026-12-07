@@ -31,9 +31,12 @@ public class CampaignMachineTests
                 break;
             case GameMode.Combat: yield return CampaignMachine.StartFight(s); break;
             case GameMode.LevelResult: yield return CampaignMachine.EndLevel(s); break;
-            case GameMode.LevelUp: yield return CampaignMachine.Continue(s, outcome); break;
+            case GameMode.LevelUp: yield return CampaignMachine.Continue(s, outcome with { Xp = [1000, 1000, 1000, 1000] }); break;
             case GameMode.Epilogue: yield return CampaignMachine.Continue(s.Mode == GameMode.LevelResult ? s with { HighestCleared = 29, Level = 30 } : s, new LevelOutcome(30, true, 0, new int[4])); break;   // the last boss
-            case GameMode.HeroJoins: yield return CampaignMachine.FinishLevelUp(s, heroJoins: true); break;
+            case GameMode.HeroJoins:
+                yield return CampaignMachine.FinishLevelUp(s, heroJoins: true);
+                yield return CampaignMachine.Continue(s.Mode == GameMode.LevelResult ? s with { HighestCleared = 0, Level = 1, Wounds = new int[1] } : s, new LevelOutcome(1, true, 0, new int[1]));   // nobody went up: straight to the joiner
+                break;
             case GameMode.Town:
                 yield return CampaignMachine.EnterTown(s, 5);
                 yield return CampaignMachine.CloseTownScreen(s);
@@ -127,7 +130,7 @@ public class CampaignMachineTests
             var wiped = CampaignMachine.Continue(over, new LevelOutcome(over.Level, false, 0, new int[2])).State;
             await Assert.That(wiped.Mode).IsEqualTo(GameMode.Town);               // a wipe leaves the quest from the town, nothing unlocked
             await Assert.That(wiped.Unlocked).IsEqualTo(s.Unlocked);
-            var won = CampaignMachine.Continue(over, new LevelOutcome(over.Level, true, 0, new int[2])).State;
+            var won = CampaignMachine.Continue(over, new LevelOutcome(over.Level, true, 0, new int[2], Xp: [1000, 1000])).State;
             await Assert.That(won.Unlocked).IsEqualTo(s.Unlocked | quest);
             await Assert.That(won.Quest).IsEqualTo(TownFacility.None);
             s = CampaignMachine.FinishLevelUp(won).State;           // the prologue's levels end in the town
@@ -175,11 +178,16 @@ public class CampaignMachineTests
             s = (CampaignState.IsQuestLevel(level) ? CampaignMachine.EnterQuest(s, quests[level - 2]) : CampaignMachine.EnterLevel(s, level)).State;
             await Assert.That(s.Mode).IsEqualTo(GameMode.Dungeon);
             s = CampaignMachine.EndLevel(s).State;
-            s = CampaignMachine.Continue(s, new LevelOutcome(level, true, 1, new int[4])).State;
+            // kill XP that takes every hero up exactly one level, until the top
+            int[] xp = [.. s.HeroProgresses().Select(h => Progression.XpToNext(h.Level) - h.Xp)];
+            bool goesUp = s.HeroProgresses()[0].Level < Progression.MaxHeroLevel;
+            s = CampaignMachine.Continue(s, new LevelOutcome(level, true, 1, new int[4], Xp: xp)).State;
             await Assert.That(s.HighestCleared).IsEqualTo(level);
-            await Assert.That(s.Mode).IsEqualTo(level < 30 ? GameMode.LevelUp : GameMode.Epilogue);   // a completed level levels the party up; the last one ends the game (M5.5)
-            await Assert.That(s.FreeUndo is { Length: 4 } u && u.All(x => x == 3)).IsEqualTo(level < 30);
-            s = (s.Mode == GameMode.LevelUp ? CampaignMachine.FinishLevelUp(s) : CampaignMachine.FinishEpilogue(s)).State;
+            var after = level == 30 ? GameMode.Epilogue : goesUp ? GameMode.LevelUp : level < Prologue.LastLevel ? GameMode.Town : GameMode.World;   // the level-up screen only for a hero who went up; the last level ends the game (M5.5)
+            await Assert.That(s.Mode).IsEqualTo(after);
+            if (s.Mode == GameMode.LevelUp) await Assert.That(s.FreeUndo!).IsEquivalentTo(new[] { 3, 3, 3, 3 }, CollectionOrdering.Matching);
+            if (s.Mode == GameMode.LevelUp) s = CampaignMachine.FinishLevelUp(s).State;
+            else if (s.Mode == GameMode.Epilogue) s = CampaignMachine.FinishEpilogue(s).State;
             await Assert.That(s.Mode).IsEqualTo(level < Prologue.LastLevel ? GameMode.Town : GameMode.World);   // the prologue levels end in the town
         }
         await Assert.That(s.Finished).IsTrue();

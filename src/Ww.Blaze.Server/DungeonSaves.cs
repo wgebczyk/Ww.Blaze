@@ -17,16 +17,17 @@ public static class DungeonSaves
     public static (CreatureDefinition[] Party, DungeonConfig Config) Build(PartySpec party, LevelSpec level, IReadOnlyList<Loadout>? loadouts = null)
     {
         var rules = new RulesConfig();
-        var heroes = DungeonFactory.Party(rules, level.Level, party.Classes, Enum.Parse<Distribution>(party.Distribution, ignoreCase: true)).Select(b => b.Definition).ToArray();
-        // a campaign's heroes fight with what they wear and carry (a loadout of another level, or none, leaves the generic hero)
-        if (loadouts is not null && loadouts.Count == heroes.Length)
+        var distribution = Enum.Parse<Distribution>(party.Distribution, ignoreCase: true);
+        // a campaign's heroes are built at their own levels and fight with what they wear and carry; without loadouts, generic heroes of the dungeon's level
+        bool own = loadouts is not null && loadouts.Count == party.Classes.Length;
+        var heroes = party.Classes.Select((entry, i) => DungeonFactory.Party(rules, own ? loadouts![i].Level : level.Level, [entry], distribution)[0].Definition).ToArray();
+        if (own)
             for (int i = 0; i < heroes.Length; i++)
             {
-                if (loadouts[i].Level != level.Level) continue;
                 var parts = party.Classes[i].Split(':', StringSplitOptions.TrimEntries);
                 var race = parts.Length > 1 ? Race.Parse(parts[1]) : null;
                 var side = parts.Length > 2 ? Enum.Parse<AuraSide>(parts[2], ignoreCase: true) : AuraSide.Ally;
-                heroes[i] = LoadoutHero.Build(loadouts[i], heroes[i], race, side, rules);
+                heroes[i] = LoadoutHero.Build(loadouts![i], heroes[i], race, side, rules);
             }
         if (level.Prologue) return (heroes, Prologue.Config(new DungeonConfig(level.Level) { Rules = rules }, Prologue.Of(level.Level)) with { WoundsEnabled = level.PrologueWounds });   // the authored levels 1 to 5 (M5.4); Wounds count once the temple is open
         return (heroes, new DungeonConfig(level.Level, level.Rooms, FinalBoss: level.FinalBoss) { Rules = rules });

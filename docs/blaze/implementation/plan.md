@@ -408,7 +408,7 @@ Dungeon difficulty stays tied to the dungeon level.
 |---|---|---|
 | M6.1 | Progression rules: expected level, XP curve, gap modifier, kill XP, clear bonus, recruit table | done 2026-12-07 (`Rules.Progression`, tables are placeholders) |
 | M6.2 | Hero level and XP in the campaign and the dungeon; old saves migrated | done 2026-12-07 |
-| M6.3 | Level-up flow: several levels at once, unspent points | todo |
+| M6.3 | Level-up flow: several levels at once, unspent points | done 2026-12-07 (user play pending) |
 | M6.4 | Recruits and prologue joiners at the milestone level | todo |
 | M6.5 | Replay of cleared levels | todo |
 | M6.6 | Protocol, XP kit controls (bar, rate chip, tooltip), hero sheet | todo |
@@ -426,7 +426,7 @@ replays decaying, and the recruit table.
 
 **M6.2 State.** Level and XP per hero in the campaign; the dungeon collects XP per hero. XP shows live during
 a level, levels (and the modifier that depends on them) change only on Continue. A hero who drops or flees keeps the XP, also
-when the level fails. A save without hero levels gets `ExpectedLevel(HighestCleared + 1)` and 0 XP. A hero at the top level
+when the level fails. A save without hero levels gets `ExpectedLevel(HighestCleared + 1)`, the part of a level as XP. A hero at the top level
 earns nothing and shows no penalty. **Done when:** tests, including a restart mid-level that keeps the collected XP.
 
 **M6.3 Level-up flow.** Heroes are built at their own level (until now at the dungeon level, so the stored level has no effect in
@@ -506,3 +506,4 @@ dungeon numbers and the reports, then tune the anchor table, the curve, the modi
 | 2026-12-07 | Added M6 (XP and hero levels) from decision D22 and the XP boards; D23 opened. |
 | 2026-12-07 | M6.1 done: `Rules.Progression` and tests (not yet used by the game). Rate icon changed on the XP boards (canvas 1796668957-2259) to an XP coin with an up or down arrow. |
 | 2026-12-07 | M6.2 done: `HeroProgress` in `CampaignState`, kill XP in `DungeonState` and its checkpoint, banked on Continue with the clear bonus; a save without hero levels fills them in when read. Unspent points and building heroes at their own level moved to M6.3. |
+| 2026-12-07 | M6.3 done: heroes are built at their own level; the level-up screen shows only when a hero went up (failed levels too); new points stay unspent until placed (level-up screen or party hall; the hero sheet button is M6.6); gear is fitted to what is placed. The dev sandbox party is one XP short of a level. Known: a failed level 5 that levels a hero up lands in the town instead of the world map, with no visit fee. |

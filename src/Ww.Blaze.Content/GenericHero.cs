@@ -120,7 +120,7 @@ public sealed class GenericHero
         foreach (var a in Enum.GetValues<Attribute>())
             if (attrs.Get(a) < floor)
                 throw new ArgumentException($"{a} {attrs.Get(a)} is below the floor {floor} at level {_level}.");
-        if (attrs.Sum != Baseline.AttributePool(_level))
+        if (attrs.Sum > Baseline.AttributePool(_level))   // fewer is a hero with points still to place (M6.3)
             throw new ArgumentException($"Attributes add up to {attrs.Sum}, the pool at level {_level} is {Baseline.AttributePool(_level)}.");
 
         // armor: the best tier whose requirement both attributes of the family pair meet

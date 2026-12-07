@@ -87,9 +87,9 @@ public class LiveLevelUpTests
 
             // a stepper moves a point and the preview answers; the server then holds Confirm to the free points
             int before = presenter.Preview!.NewMight;
-            presenter.AttributeChanged(0, before + 1);
+            presenter.AttributeChanged(0, before + 4);
             await Settle(presenter);
-            await Assert.That(presenter.BuildModel()!.CanConfirm).IsFalse();          // 10 points where there are 9: one too many
+            await Assert.That(presenter.BuildModel()!.CanConfirm).IsFalse();          // three points are waiting, so a fourth is one too many
 
             presenter.AttributeChanged(0, before);
             await Settle(presenter);

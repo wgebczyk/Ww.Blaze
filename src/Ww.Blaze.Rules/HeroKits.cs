@@ -46,6 +46,33 @@ public static class HeroKits
         return Refit(moved, ctx);
     }
 
+    /// <summary>The loadout of a hero who went up (M6.3): the attributes stay as placed, so the new points wait to be spent (only what the higher floor asks is placed for him), and the gear is the best those attributes can wear.</summary>
+    public static Loadout Advance(Loadout l, int level, RulesConfig? config = null)
+    {
+        int floor = Baseline.AttributeFloor(level);
+        var a = l.Attributes;
+        var attributes = new HeroAttributes(Math.Max(floor, a.Might), Math.Max(floor, a.Agility), Math.Max(floor, a.Mind));
+        return Fit(l with { Level = level, Attributes = attributes }, config);
+    }
+
+    /// <summary>Each piece at the highest tier the level allows and the attributes can wear; at the level's tier (listed as not worn) when none can.</summary>
+    public static Loadout Fit(Loadout l, RulesConfig? config = null)
+    {
+        var ctx = HeroContext.For(l.ClassId, l.Level, config);
+        var best = Refit(l, ctx);
+        static int Highest(int cap, Func<int, bool> fits)
+        {
+            for (int t = cap; t >= 1; t--) if (fits(t)) return t;
+            return cap;
+        }
+        return best with
+        {
+            Armor = [.. best.Armor.Select(p => p with { Tier = Highest(p.Tier, t => GearRules.WhyNotArmor(p with { Tier = t }, best, ctx) is null) })],
+            Shield = best.Shield is { } s ? s with { Tier = Highest(s.Tier, t => GearRules.WhyNotShield(s with { Tier = t }, best, ctx) is null) } : null,
+            Weapon = best.Weapon is { } w ? w with { Tier = Highest(w.Tier, t => GearRules.WhyNotWeapon(w with { Tier = t }, best, ctx) is null) } : null,
+        };
+    }
+
     private static Loadout Refit(Loadout l, HeroContext ctx)
     {
         var a = ctx.Archetype;

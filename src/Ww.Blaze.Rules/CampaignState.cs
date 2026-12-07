@@ -33,7 +33,7 @@ public enum TownFacility { None = 0, Temple = 1, Forge = 2, PartyHall = 4, All =
 /// <param name="Quest">The prologue quest being played (the place it unlocks); none outside a quest.</param>
 public sealed record CampaignState(GameMode Mode, int HighestCleared, double Loot, double Essence, int[] Wounds, int Level = 0, bool VisitFeePaid = false,
     System.Collections.Immutable.ImmutableList<Loadout>? Loadouts = null, Stash? Stash = null, int[]? FreeUndo = null, int RoomsCleared = 0, int WoundsTaken = 0,
-    TownFacility Unlocked = TownFacility.All, TownFacility Quest = TownFacility.None, HeroProgress[]? Heroes = null)
+    TownFacility Unlocked = TownFacility.All, TownFacility Quest = TownFacility.None, HeroProgress[]? Heroes = null, int[]? LevelsGained = null)
 {
     public const int LastLevel = 30;
     public const int MaxWounds = 3;
@@ -46,12 +46,14 @@ public sealed record CampaignState(GameMode Mode, int HighestCleared, double Loo
 
     public int NextLevel => HighestCleared + 1;
 
-    /// <summary>One entry for every hero (a hero is a place in <see cref="Wounds"/>). A save from before hero levels gives each the level the next dungeon level expects, with no XP.</summary>
+    /// <summary>One entry for every hero (a hero is a place in <see cref="Wounds"/>). A save from before hero levels gives each what the next dungeon level expects, the part of a level as XP.</summary>
     public HeroProgress[] HeroProgresses()
     {
         if (Heroes is { } h && h.Length == Wounds.Length) return h;
-        int level = Math.Min((int)Progression.ExpectedLevel(Math.Min(NextLevel, LastLevel)), Progression.MaxHeroLevel);
-        return [.. Wounds.Select((_, i) => Heroes is { } had && i < had.Length ? had[i] : new HeroProgress(level))];
+        double expected = Math.Min(Progression.ExpectedLevel(Math.Min(NextLevel, LastLevel)), Progression.MaxHeroLevel);
+        int level = (int)expected;
+        var fresh = new HeroProgress(level, (int)((expected - level) * Progression.XpToNext(level)));
+        return [.. Wounds.Select((_, i) => Heroes is { } had && i < had.Length ? had[i] : fresh)];
     }
 
     public int[] HeroLevels() => [.. HeroProgresses().Select(h => h.Level)];
@@ -101,7 +103,7 @@ public static class CampaignMachine
         [GameMode.World] = [GameMode.Menu, GameMode.Dungeon, GameMode.Town],
         [GameMode.Dungeon] = [GameMode.Combat, GameMode.LevelResult],
         [GameMode.Combat] = [GameMode.Dungeon, GameMode.LevelResult],
-        [GameMode.LevelResult] = [GameMode.World, GameMode.LevelUp, GameMode.Epilogue, GameMode.Town],
+        [GameMode.LevelResult] = [GameMode.World, GameMode.LevelUp, GameMode.HeroJoins, GameMode.Epilogue, GameMode.Town],
         [GameMode.Epilogue] = [GameMode.World],
         [GameMode.LevelUp] = [GameMode.World, GameMode.HeroJoins, GameMode.Town],
         [GameMode.HeroJoins] = [GameMode.World, GameMode.Town],
@@ -184,16 +186,23 @@ public static class CampaignMachine
         };
         // the last boss of the last dungeon ends the game: the epilogue, then the world map with every dungeon open
         if (outcome.Completed && next.Finished && !s.Finished) return Go(s, GameMode.Epilogue, next, checkpoint: true);
-        // a completed level levels the party up (M5.3): its 3 points are placed as the build's shape carries them and can be moved free until the next level is entered
-        if (outcome.Completed && !next.Finished)
-            return Go(s, GameMode.LevelUp, next with { FreeUndo = [.. next.Wounds.Select(_ => 3)] }, checkpoint: true);
-        return Go(s, s.Quest != TownFacility.None ? GameMode.Town : GameMode.World, next, checkpoint: true);   // a quest is left from the town, so it ends there
+        // the level-up screen shows only when a hero went up (M6.3): 3 points a level to place, free to move until the next level is entered
+        int[] gained = [.. heroes.Zip(s.HeroProgresses(), (now, was) => now.Level - was.Level)];
+        if (gained.Any(g => g > 0))
+            return Go(s, GameMode.LevelUp, next with { LevelsGained = gained, FreeUndo = [.. gained.Select(g => 3 * g)] }, checkpoint: true);
+        next = next with { LevelsGained = null };
+        if (outcome.Completed && HeroIsDue(next)) return Go(s, GameMode.HeroJoins, next, checkpoint: true);
+        var to = outcome.Completed ? After(next) : s.Quest != TownFacility.None ? GameMode.Town : GameMode.World;   // a quest is left from the town, so it ends there
+        return Go(s, to, outcome.Completed && to == GameMode.Town ? next with { VisitFeePaid = true } : next, checkpoint: true);
     }
+
+    /// <summary>After prologue levels 1 to 3 a hero joins (M5.4): the party is still short of what the next level is played with.</summary>
+    public static bool HeroIsDue(CampaignState s) => s.HighestCleared is >= 1 and < Prologue.LastLevel - 1 && s.Wounds.Length < Prologue.PartySize(s.HighestCleared + 1);
 
     /// <summary>Where the party stands after a prologue level: in the town (level 1 brings it there; a quest is taken from there, and the last one shows its place open), on the world map from level 5 on.</summary>
     private static GameMode After(CampaignState s) => s.HighestCleared is >= 1 and < Prologue.LastLevel ? GameMode.Town : GameMode.World;
 
-    /// <summary>Confirm or Decide later on the level-up screen: on to the town while prologue quests are left, otherwise the world map. The free undo stays until the next level is entered; an upgrade pick left open is offered again after the next completed level.</summary>
+    /// <summary>Confirm or Decide later on the level-up screen: on to the town while prologue quests are left, otherwise the world map. The free undo stays until the next level is entered; an upgrade pick left open is offered again at the next level-up. Points not placed stay with the hero.</summary>
     public static CampaignStep FinishLevelUp(CampaignState s, bool heroJoins = false) =>
         s.Mode == GameMode.LevelUp ? Go(s, heroJoins ? GameMode.HeroJoins : After(s), s with { VisitFeePaid = After(s) == GameMode.Town }, checkpoint: true) : Refuse(s, CampaignRefusal.WrongMode);
 
@@ -204,7 +213,7 @@ public static class CampaignMachine
     public static CampaignStep FinishHeroJoins(CampaignState s) => s.Mode == GameMode.HeroJoins ? Go(s, After(s), s with { VisitFeePaid = After(s) == GameMode.Town }, checkpoint: true) : Refuse(s, CampaignRefusal.WrongMode);
 
     /// <summary>A hero joins the party at the level of the campaign's milestone: Wounds, XP and free undo start at 0. The loadout is added by the caller (the party spec is not part of the campaign).</summary>
-    public static CampaignState AddHero(CampaignState s) => s with { Wounds = [.. s.Wounds, 0], Heroes = [.. s.HeroProgresses(), new HeroProgress(Progression.RecruitLevel(s.HighestCleared))], FreeUndo = s.FreeUndo is null ? null : [.. s.FreeUndo, 0] };
+    public static CampaignState AddHero(CampaignState s) => s with { Wounds = [.. s.Wounds, 0], Heroes = [.. s.HeroProgresses(), new HeroProgress(Progression.RecruitLevel(s.HighestCleared))], FreeUndo = s.FreeUndo is null ? null : [.. s.FreeUndo, 0], LevelsGained = s.LevelsGained is null ? null : [.. s.LevelsGained, 0] };
 
     /// <summary>World map to the town. The visit fee is paid on arrival, as far as the party's loot reaches (a broke party must still be able to come home: the fee never blocks the way).</summary>
     public static CampaignStep EnterTown(CampaignState s, double fee)
@@ -250,19 +259,20 @@ public static class CampaignMachine
 
     /// <summary>
     /// In the party hall: gives one hero new attributes. <paramref name="next"/> is his loadout with the new attributes, <paramref name="moved"/> the points that changed place. It is free when the hero's free undo
-    /// covers every moved point, otherwise it costs <paramref name="price"/>; the free undo of the hero is spent either way. Refused for a bad distribution, no change, or a party that cannot pay (nothing changes).
+    /// covers every moved point, otherwise it costs <paramref name="price"/>; moving spends the hero's free undo. Placing points not placed yet costs nothing and leaves the undo. Refused for a bad distribution, no change, or a party that cannot pay (nothing changes).
     /// </summary>
     public static CampaignStep ApplyRespec(CampaignState s, int hero, Loadout next, int moved, double price)
     {
         if (s.Mode is not (GameMode.PartyHall or GameMode.LevelUp)) return Refuse(s, CampaignRefusal.WrongMode);
         if (s.Loadouts is null || hero < 0 || hero >= s.Wounds.Length || hero >= s.Loadouts.Count) return Refuse(s, CampaignRefusal.UnknownHero);
-        if (moved <= 0) return Refuse(s, CampaignRefusal.NothingToChange);
-        bool free = s.FreeUndo is { } f && hero < f.Length && f[hero] >= moved;
+        bool places = next.Attributes.Sum > s.Loadouts[hero].Attributes.Sum;
+        if (moved <= 0 && !places) return Refuse(s, CampaignRefusal.NothingToChange);
+        bool free = moved <= 0 || (s.FreeUndo is { } f && hero < f.Length && f[hero] >= moved);
         double cost = free ? 0 : price;
         if (s.Mode == GameMode.LevelUp && !free) return Refuse(s, CampaignRefusal.CannotAfford);   // the level-up screen moves the new points only; anything more is the party hall's
         if (cost > s.Loot) return Refuse(s, CampaignRefusal.CannotAfford);
         int[]? undo = s.FreeUndo is null ? null : [.. s.FreeUndo];
-        if (undo is not null && hero < undo.Length) undo[hero] = 0;
+        if (undo is not null && hero < undo.Length && moved > 0) undo[hero] = 0;
         return new(s with { Loot = s.Loot - cost, Loadouts = s.Loadouts.SetItem(hero, next), FreeUndo = undo }, CampaignRefusal.None, Checkpoint: true);
     }
 

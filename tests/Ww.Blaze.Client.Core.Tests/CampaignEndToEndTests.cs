@@ -47,9 +47,8 @@ public sealed class CampaignEndToEndTests
         var res = await new HeadlessLevelPlayer(c, new Random(seed)).PlayLevelAsync(level, "default", 10, seed, ct: TestContext.Current!.Execution.CancellationToken);
         await c.FlushAsync(TestContext.Current!.Execution.CancellationToken);
         await Assert.That(res.Refusals).IsEqualTo(0);
-        if (res.End == "Completed")
+        if (c.Screen == ClientScreen.LevelUp)                                                   // a hero went up (M6.3)
         {
-            await Assert.That(c.Screen).IsEqualTo(ClientScreen.LevelUp);                        // a completed level levels the party up first (M5.3)
             await Ok(c, q => new LeaveLevelUpCmd(q), "leave the level-up screen");
         }
         await Assert.That(c.Screen).IsEqualTo(ClientScreen.World);                              // the result leads back to the world map
@@ -150,9 +149,9 @@ public sealed class CampaignEndToEndTests
             await Assert.That(again.World!.HighestCleared >= highest).IsTrue();
             await Assert.That(new[] { "Completed", "WipedInRoom", "WipedAtBoss", "Exhausted", "Left" }).Contains(second2.End);
 
-            // the sheet follows the party's level: a won level moves it up, the respecced build keeps its shape and still adds up to the pool
+            // the sheet follows the hero's level: the respecced build keeps its shape, and points of a new level wait to be placed (M6.3)
             var after = ((HeroSheetReply)await again.RequestAsync(q => new HeroSheetQuery(q, 0), TestContext.Current!.Execution.CancellationToken)).Sheet;
-            await Assert.That(after.Might + after.Agility + after.Mind).IsEqualTo(after.Pool);
+            await Assert.That(after.Might + after.Agility + after.Mind).IsLessThanOrEqualTo(after.Pool);
             await Assert.That(Math.Sign(after.Might - after.Agility)).IsEqualTo(Math.Sign(hero0Might - hero0Agility));
             await Assert.That(Math.Sign(after.Mind - after.Agility)).IsEqualTo(Math.Sign(hero0Mind - hero0Agility));
             await Assert.That(after.Weapon!.Rune!.Def).IsEqualTo("slowed");

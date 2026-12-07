@@ -136,7 +136,7 @@ public static class Wire
     {
         int next = c.Finished ? R.CampaignState.LastLevel : c.NextLevel;
         var spec = new LevelSpec(next, FinalBoss: ContentIds.HasFinalBoss(next), Prologue: !c.Finished && next <= R.Prologue.LastLevel);
-        var (heroes, cfg) = DungeonSaves.Build(party, spec);
+        var (heroes, cfg) = DungeonSaves.Build(party, spec, Armory.Ensure(c, party).Loadouts);
         var dungeons = ContentIds.Dungeons.Where(d => d.Id != "undercroft").Select(d =>   // the prologue is played before the world map exists (M5.4)
         {
             int levels = d.LastLevel - d.FirstLevel + 1;
@@ -154,7 +154,7 @@ public static class Wire
     public static P.TownSnapshot Town(R.CampaignState c, PartySpec party, double feePaid, long seq, long replyTo)
     {
         int next = c.Finished ? R.CampaignState.LastLevel : c.NextLevel;
-        var (heroes, cfg) = DungeonSaves.Build(party, new LevelSpec(next, FinalBoss: ContentIds.HasFinalBoss(next)));
+        var (heroes, cfg) = DungeonSaves.Build(party, new LevelSpec(next, FinalBoss: ContentIds.HasFinalBoss(next)), Armory.Ensure(c, party).Loadouts);
         double price = R.CampaignMachine.CureFee(next, cfg.WoundCureFactor);
         var rows = heroes.Select((h, i) => new P.TownHeroDto(i, h.Id, h.Name, c.Wounds[i], R.DungeonRun.MaxHp(cfg, h.HitPoints, c.Wounds[i]), h.HitPoints, price * c.Wounds[i], Armory.ClassOf(party, i))).ToArray();
         string screen = c.Mode switch { R.GameMode.Temple => "temple", R.GameMode.PartyHall => "partyHall", R.GameMode.Forge => "forge", R.GameMode.Stash => "stash", _ => "town" };

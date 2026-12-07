@@ -162,7 +162,7 @@ public static class GearRules
     {
         var problems = new List<GearProblem>();
         int pool = Baseline.AttributePool(ctx.Level), floor = Baseline.AttributeFloor(ctx.Level);
-        if (l.Attributes.Sum != pool) problems.Add(new("attributes", "PoolMismatch", $"The attributes add up to {l.Attributes.Sum}, the pool at level {ctx.Level} is {pool}."));
+        if (l.Attributes.Sum > pool) problems.Add(new("attributes", "PoolMismatch", $"The attributes add up to {l.Attributes.Sum}, the pool at level {ctx.Level} is {pool}."));
         foreach (var a in Enum.GetValues<Attr>())
             if (l.Attributes.Get(a) < floor) problems.Add(new("attributes", "BelowFloor", $"{a} {l.Attributes.Get(a)}, the floor is {floor}."));
         foreach (var dup in l.Armor.GroupBy(p => p.Slot).Where(g => g.Count() > 1))

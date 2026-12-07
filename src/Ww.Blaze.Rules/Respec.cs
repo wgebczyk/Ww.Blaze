@@ -14,18 +14,20 @@ public static class Respec
     /// <summary>The price per hero: the factor times the level-typical creature cost, rounded to whole loot (a whole party costs four times that).</summary>
     public static double Price(int level, double factor = DefaultFactor) => Math.Max(1, Math.Round(factor * Baseline.Cost(Math.Max(1, level)), MidpointRounding.AwayFromZero));
 
-    /// <summary>Why these attributes are not allowed at the level, or null: they must add up to the pool and none may be below the floor.</summary>
-    public static string? WhyNot(int level, HeroAttributes a)
+    /// <summary>Why these attributes are not allowed at the level, or null: none may be below the floor, no more than the pool, and no fewer than <paramref name="placed"/> points (the pool when left out), so a placed point is never taken back.</summary>
+    public static string? WhyNot(int level, HeroAttributes a, int? placed = null)
     {
         int pool = Baseline.AttributePool(level), floor = Baseline.AttributeFloor(level);
         foreach (var x in Enum.GetValues<Attr>())
             if (a.Get(x) < floor) return $"{x} cannot go below {floor} at level {level}.";
-        if (a.Sum != pool) return a.Sum < pool ? $"{pool - a.Sum} points are still to place." : $"{a.Sum - pool} points too many.";
+        int least = Math.Min(placed ?? pool, pool);
+        if (a.Sum < least) return $"{least - a.Sum} points are still to place.";
+        if (a.Sum > pool) return $"{a.Sum - pool} points too many.";
         return null;
     }
 
-    /// <summary>How many points changed place: the sum of the increases (equal to the sum of the decreases when both add up to the pool).</summary>
-    public static int Moved(HeroAttributes from, HeroAttributes to) => Enum.GetValues<Attr>().Sum(x => Math.Max(0, to.Get(x) - from.Get(x)));
+    /// <summary>How many placed points changed place: the sum of the decreases. Points placed for the first time are not counted.</summary>
+    public static int Moved(HeroAttributes from, HeroAttributes to) => Enum.GetValues<Attr>().Sum(x => Math.Max(0, from.Get(x) - to.Get(x)));
 
     /// <summary>
     /// A respecced build at a new level: every attribute rises by what the balanced build rises, and anything that falls under the new floor is topped up from the highest attribute, so the sum is the new pool.

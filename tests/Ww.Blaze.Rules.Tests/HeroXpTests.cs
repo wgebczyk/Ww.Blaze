@@ -76,6 +76,35 @@ public class HeroXpTests
     }
 
     [Test]
+    public async Task Several_levels_at_once_give_three_points_each_and_nobody_up_means_no_level_up_screen()
+    {
+        var s = Result(9, new HeroProgress(6), new HeroProgress(9));
+        var up = CampaignMachine.Continue(s, new LevelOutcome(10, false, 0, [0, 0], Xp: [Progression.XpToNext(6) + Progression.XpToNext(7), 0])).State;
+        await Assert.That(up.Mode).IsEqualTo(GameMode.LevelUp);
+        await Assert.That(up.LevelsGained!).IsEquivalentTo(new[] { 2, 0 }, CollectionOrdering.Matching);
+        await Assert.That(up.FreeUndo!).IsEquivalentTo(new[] { 6, 0 }, CollectionOrdering.Matching);
+        await Assert.That(CampaignMachine.Continue(s, new LevelOutcome(10, false, 0, [0, 0])).State.Mode).IsEqualTo(GameMode.World);
+    }
+
+    [Test]
+    public async Task New_points_wait_to_be_spent_and_the_gear_follows_what_is_placed()
+    {
+        var before = HeroKits.Default("duelist", 6);
+        var up = HeroKits.Advance(before, 10);
+        await Assert.That(up.Level).IsEqualTo(10);
+        await Assert.That(up.Attributes.Sum).IsLessThan(Content.Baseline.AttributePool(10));
+        await Assert.That(HeroSheets.Compute(up, HeroContext.For("duelist", 10)).Problems).IsEmpty();   // nothing falls off while points wait
+
+        // "later": a level is entered with the points unspent, and they are still there to place for free afterwards
+        var hall = new CampaignState(GameMode.PartyHall, 9, 0, 0, new int[1], Loadouts: [up]);
+        var full = HeroKits.Balanced(HeroContext.For("duelist", 10).Archetype, 10);
+        await Assert.That(Respec.Moved(up.Attributes, full)).IsEqualTo(0);
+        var spent = CampaignMachine.ApplyRespec(hall, 0, HeroKits.Fit(up with { Attributes = full }), 0, 99);
+        await Assert.That(spent.Ok).IsTrue();
+        await Assert.That(spent.State.Loadouts![0].Weapon).IsEqualTo(HeroKits.Default("duelist", 10).Weapon);
+    }
+
+    [Test]
     public async Task An_outcome_with_XP_for_another_party_is_refused()
     {
         var s = Result(9, new HeroProgress(9), new HeroProgress(9));
@@ -87,7 +116,7 @@ public class HeroXpTests
     public async Task A_campaign_without_hero_levels_gets_the_expected_level_and_a_joiner_the_milestone_level()
     {
         var old = new CampaignState(GameMode.World, 15, 0, 0, new int[2]);
-        int expected = (int)Progression.ExpectedLevel(16);
+        int expected = (int)Progression.ExpectedLevel(16);   // the part of a level is carried as XP
         await Assert.That(old.HeroLevels()).IsEquivalentTo(new[] { expected, expected }, CollectionOrdering.Matching);
         var joined = CampaignMachine.AddHero(old);
         await Assert.That(joined.Heroes!.Length).IsEqualTo(3);
