@@ -120,6 +120,20 @@ public class HeroXpTests
     }
 
     [Test]
+    public async Task Cleared_levels_after_the_prologue_can_be_entered_again_and_move_nothing_forward()
+    {
+        var s = new CampaignState(GameMode.World, 12, 0, 0, new int[4]);
+        await Assert.That(new[] { 5, 6, 12, 13, 14 }.Select(s.CanEnter)).IsEquivalentTo(new[] { false, true, true, true, false }, CollectionOrdering.Matching);
+        var done = s with { HighestCleared = 30 };
+        await Assert.That(done.CanEnter(30)).IsTrue();
+        await Assert.That(done.CanEnter(31)).IsFalse();
+
+        var result = CampaignMachine.EnterLevel(s, 7).State with { Mode = GameMode.LevelResult };
+        var after = CampaignMachine.Continue(result, new LevelOutcome(7, true, 0, new int[4])).State;
+        await Assert.That(after.HighestCleared).IsEqualTo(12);
+    }
+
+    [Test]
     public async Task An_outcome_with_XP_for_another_party_is_refused()
     {
         var s = Result(9, new HeroProgress(9), new HeroProgress(9));

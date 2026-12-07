@@ -147,7 +147,8 @@ public static class Wire
         }).ToArray();
         var wounds = heroes.Select((h, i) => new P.HeroWoundsDto(i, h.Id, h.Name, c.Wounds[i], R.DungeonRun.MaxHp(cfg, h.HitPoints, c.Wounds[i]), Armory.ClassOf(party, i))).ToArray();
         return new P.WorldSnapshot(seq, replyTo, c.HighestCleared, c.Finished ? 0 : c.NextLevel, c.Finished, c.Loot, c.Essence, dungeons, wounds, cfg.Rooms, cfg.BossDoorAfter,
-            R.DungeonRun.PoolSize(cfg, heroes.Length), R.CampaignMachine.VisitFee(next), R.DungeonRun.CureCost(cfg, c.TotalWounds), !c.Finished && cfg.FinalBoss, (int)c.Unlocked);
+            R.DungeonRun.PoolSize(cfg, heroes.Length), R.CampaignMachine.VisitFee(next), R.DungeonRun.CureCost(cfg, c.TotalWounds), !c.Finished && cfg.FinalBoss, (int)c.Unlocked,
+            c.IsReplay(R.Prologue.LastLevel + 1) ? R.Prologue.LastLevel + 1 : 0);
     }
 
     /// <summary>The town for a campaign in the town or one of its screens. The cure price and the visit fee are those of the level the party is at.</summary>
@@ -189,7 +190,7 @@ public static class Wire
         return new P.LevelResultDto(res.End.ToString(), d.Loot, d.KeptLoot, res.RoomsCleared, res.WoundsGained, res.Downs, d.CureCost,
             d.Loot - d.BossLoot, d.BossLoot, d.Config.FinalBoss ? d.Config.FinalBossRewardFactor : d.Config.BossRewardFactor, d.VisitFee, d.Config.WoundCap,
             ContentNames.Dungeons[dungeon.Id].Name, level - dungeon.FirstLevel + 1, dungeon.LastLevel - dungeon.FirstLevel + 1,
-            d.LastFightRoom is { } room ? Lower(room.Kind.ToString()) : null, d.Config.FinalBoss, level < 30, Enumerable.Range(0, d.PartySize).Sum(d.Wounds), d.Essence, d.KeptEssence, d.BossEssence);
+            d.LastFightRoom is { } room ? Lower(room.Kind.ToString()) : null, d.Config.FinalBoss, level < 30, Enumerable.Range(0, d.PartySize).Sum(d.Wounds), d.Essence, d.KeptEssence, d.BossEssence, d.Config.PayFactor < 1);
     }
 
     public static P.AuraZoneDto Zone(R.AuraZone z) => new(z.Unit, z.Aura, z.Side.ToString(), z.Radius, z.Tiles.Select(Sq).ToArray(), z.Covered);

@@ -62,13 +62,31 @@ public sealed class WorldPresenter : IWorldActions, IPrologueActions
         await _client.FlushAsync();
     });
 
+    private int? _picked;   // a cleared level chosen to play again; null: the next one
+
+    /// <summary>The last level the stepper reaches: the next one, or the last one when the campaign is finished.</summary>
+    private static int Top(WorldSnapshot w) => w.Finished ? w.HighestCleared : w.NextLevel;
+
+    /// <summary>The level Enter starts.</summary>
+    private int Chosen(WorldSnapshot w) => _picked is { } p && w.ReplayFrom > 0 && p >= w.ReplayFrom && p <= Top(w) ? p : Top(w);
+
+    public void LevelStepClicked(int step)
+    {
+        if (Snapshot is not { ReplayFrom: > 0 } w || _running > 0) return;
+        _picked = Math.Clamp(Chosen(w) + step, w.ReplayFrom, Top(w));
+        Notice = null;
+        Changed?.Invoke();
+    }
+
     public void EnterLevelClicked()
     {
-        if (Snapshot is not { Finished: false } w || _running > 0) return;
+        if (Snapshot is not { } w || w is { Finished: true, ReplayFrom: 0 } || _running > 0) return;
+        int level = Chosen(w);
         Notice = null;
+        _picked = null;
         _ = Run(async () =>
         {
-            var result = await _client.CommandAsync(q => new EnterLevelCmd(q, w.NextLevel));
+            var result = await _client.CommandAsync(q => new EnterLevelCmd(q, level));
             await _client.FlushAsync();
             if (!result.Ok) Notice = result.Refusal == "LevelNotAvailable" ? "That level is not open." : $"Not allowed: {result.Refusal}.";
         });
@@ -145,19 +163,24 @@ public sealed class WorldPresenter : IWorldActions, IPrologueActions
         var nodes = new List<WorldNodeModel> { new("Town", "temple, forge, party hall", WorldNodeState.Normal) };
         nodes.AddRange(w.Dungeons.Select(d => new WorldNodeModel(d.Name, Voice(d), d.State == "current" ? WorldNodeState.Current : d.State == "locked" ? WorldNodeState.Locked : WorldNodeState.Normal)));
 
-        int index = Math.Max(0, w.Dungeons.ToList().FindIndex(d => d.State == "current"));
-        if (w.Finished) index = w.Dungeons.Count - 1;
+        int level = Chosen(w);
+        bool replay = level <= w.HighestCleared;
+        int index = w.Dungeons.ToList().FindIndex(d => level >= d.FirstLevel && level <= d.LastLevel);
+        if (index < 0) index = 0;
         var d0 = w.Dungeons[index];
         int wounds = w.Heroes.Sum(h => h.Wounds);
         var warning = Notice;
+        bool finalBoss = replay ? level == d0.LastLevel : w.NextIsFinalBoss;
         if (warning is null && wounds > 0)
-            warning = $"{wounds} Wound{(wounds == 1 ? "" : "s")} in the party. Each lowers a hero's maximum HP." + (w.NextIsFinalBoss ? " Full HP for the final boss is worth a trip to the temple." : "");
+            warning = $"{wounds} Wound{(wounds == 1 ? "" : "s")} in the party. Each lowers a hero's maximum HP." + (finalBoss ? " Full HP for the final boss is worth a trip to the temple." : "");
 
-        string progress = w.Finished ? "Every dungeon is cleared." : $"Level {w.NextLevel} is next" + (w.NextIsFinalBoss ? ", and it ends in the final boss." : ".");
+        string progress = replay ? $"{(w.Finished ? "Every dungeon is cleared. " : "")}Level {level} again pays a quarter of the loot and essence, and less XP."
+            : $"Level {w.NextLevel} is next" + (w.NextIsFinalBoss ? ", and it ends in the final boss." : ".");
         string town = $"A visit costs {Math.Round(w.VisitFee)} loot" + (wounds > 0 ? $", plus {Math.Round(w.CureCost / wounds)} for each Wound cured. " : ". ")
                       + "The fee is paid when you arrive. Wounds you do not cure keep your maximum HP lower.";
         var panel = new WorldPanelModel($"Dungeon {index + 1} of {w.Dungeons.Count} · levels {d0.FirstLevel} to {d0.LastLevel}", d0.Name, d0.LastLevel - d0.FirstLevel + 1, d0.Cleared, progress,
-            w.Rooms.ToString(), $"{w.BossDoorNeeded} rooms", w.PoolOnEntry.ToString(), warning, w.Finished ? "Campaign cleared" : $"Enter level {w.NextLevel}", !w.Finished, true, town);
+            w.Rooms.ToString(), $"{w.BossDoorNeeded} rooms", w.PoolOnEntry.ToString(), warning, replay ? $"Replay level {level}" : $"Enter level {level}", true, true, town,
+            w.ReplayFrom > 0 ? $"Level {level}" : null, level > w.ReplayFrom, level < Top(w));
         return new WorldScreenModel(nodes, panel);
     }
 }

@@ -8,7 +8,8 @@ public sealed record WorldNodeModel(string Name, string Voice, WorldNodeState St
 /// <summary>The panel beside the map: the current dungeon's progress and facts, the Wounds warning, and the two buttons.</summary>
 public sealed record WorldPanelModel(
     string Eyebrow, string Title, int Levels, int Cleared, string ProgressText, string Rooms, string BossDoor, string Pool,
-    string? Warning, string EnterLabel, bool CanEnter, bool CanGoToTown, string TownText);
+    string? Warning, string EnterLabel, bool CanEnter, bool CanGoToTown, string TownText,
+    string? LevelChoice = null, bool CanEarlier = false, bool CanLater = false);
 
 public sealed record WorldScreenModel(IReadOnlyList<WorldNodeModel> Nodes, WorldPanelModel Panel);
 

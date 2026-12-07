@@ -30,7 +30,7 @@ public static class DungeonSaves
                 heroes[i] = LoadoutHero.Build(loadouts![i], heroes[i], race, side, rules);
             }
         if (level.Prologue) return (heroes, Prologue.Config(new DungeonConfig(level.Level) { Rules = rules }, Prologue.Of(level.Level)) with { WoundsEnabled = level.PrologueWounds });   // the authored levels 1 to 5 (M5.4); Wounds count once the temple is open
-        return (heroes, new DungeonConfig(level.Level, level.Rooms, FinalBoss: level.FinalBoss) { Rules = rules });
+        return (heroes, new DungeonConfig(level.Level, level.Rooms, FinalBoss: level.FinalBoss, PayFactor: level.Replay ? Progression.RepeatBonus : 1) { Rules = rules });
     }
 
     public static DungeonState Start(PartySpec party, LevelSpec level, long seed, int[]? startWounds = null, IReadOnlyList<Loadout>? loadouts = null, int[]? heroLevels = null)

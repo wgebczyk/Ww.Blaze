@@ -73,8 +73,11 @@ public sealed record CampaignState(GameMode Mode, int HighestCleared, double Loo
         return i == 0 || HighestCleared >= ContentIds.Dungeons[i - 1].LastLevel;
     }
 
-    /// <summary>The levels the party may enter from the world map: only the next one, and only when its dungeon is open (it always is: the next level follows the last one cleared). The prologue quests are entered from the town.</summary>
-    public bool CanEnter(int level) => level == NextLevel && level <= LastLevel && !IsQuestLevel(level) && DungeonOpen(ContentIds.DungeonOfLevel(level).Id);
+    /// <summary>A level cleared before that can be played again (M6.5): any one after the prologue.</summary>
+    public bool IsReplay(int level) => level > Prologue.LastLevel && level <= HighestCleared;
+
+    /// <summary>The levels the party may enter from the world map: the next one, or a cleared one again, in an open dungeon. The prologue quests are entered from the town.</summary>
+    public bool CanEnter(int level) => level >= 1 && level <= LastLevel && (IsReplay(level) || level == NextLevel && !IsQuestLevel(level)) && DungeonOpen(ContentIds.DungeonOfLevel(level).Id);
 
     public int TotalWounds => Wounds.Sum();
 }
@@ -131,7 +134,7 @@ public static class CampaignMachine
     /// <summary>The main menu back to the world map (Continue or New game).</summary>
     public static CampaignStep CloseMenu(CampaignState s) => Go(s, GameMode.World, s);
 
-    /// <summary>World map to a dungeon level. Only the next level of an open dungeon.</summary>
+    /// <summary>World map to a dungeon level: the next one, or a cleared one again.</summary>
     public static CampaignStep EnterLevel(CampaignState s, int level)
     {
         if (s.Mode != GameMode.World) return Refuse(s, CampaignRefusal.WrongMode);

@@ -325,10 +325,10 @@ public sealed record DungeonSnapshot(long Seq, long ReplyTo, string Phase, int L
 
 /// <summary>
 /// The world map: the five dungeons after the prologue (plus the prologue), the party's Wounds and what a trip costs. <paramref name="NextLevel"/> is the level "Enter" starts (0 when the campaign is
-/// finished). <paramref name="Dungeons"/> are in order; exactly one is the current one (the one holding the next level), unless the campaign is finished.
+/// finished). Every level from <paramref name="ReplayFrom"/> to <paramref name="HighestCleared"/> can be played again (0: none). <paramref name="Dungeons"/> are in order; exactly one is the current one (the one holding the next level), unless the campaign is finished.
 /// </summary>
 public sealed record WorldSnapshot(long Seq, long ReplyTo, int HighestCleared, int NextLevel, bool Finished, double Loot, double Essence, IReadOnlyList<WorldDungeonDto> Dungeons,
-    IReadOnlyList<HeroWoundsDto> Heroes, int Rooms, int BossDoorNeeded, int PoolOnEntry, double VisitFee, double CureCost, bool NextIsFinalBoss, int Unlocked = 7) : ServerMessage(Seq);
+    IReadOnlyList<HeroWoundsDto> Heroes, int Rooms, int BossDoorNeeded, int PoolOnEntry, double VisitFee, double CureCost, bool NextIsFinalBoss, int Unlocked = 7, int ReplayFrom = 0) : ServerMessage(Seq);
 
 // ---- the snapshot (level-up mode, M5.3)
 

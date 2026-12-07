@@ -80,6 +80,9 @@ public interface IWorldActions
     /// <summary>The primary button: enter the next level.</summary>
     void EnterLevelClicked();
 
+    /// <summary>Pick the level before (-1) or after (+1) the chosen one: cleared levels can be played again (M6.5).</summary>
+    void LevelStepClicked(int step);
+
     /// <summary>Go to town first (the town comes with M4.3).</summary>
     void TownClicked();
 
@@ -145,7 +148,7 @@ public sealed class BzWorldMap : UserControl
             {
                 CardUi.Caps(p.Eyebrow),
                 Parts.Title(p.Title, 30),
-                new StackPanel { Spacing = 6, Children = { CardUi.Caps("Progress"), segs, CardUi.Text(p.ProgressText, 15, 20) } },
+                new StackPanel { Spacing = 6, Children = { CardUi.Caps("Progress"), segs, CardUi.Text(p.ProgressText, 15, 20, wrap: true) } },
                 new StackPanel { Children = { Parts.Kv("Rooms on this level", p.Rooms), Parts.Kv("Boss door opens after", p.BossDoor), Parts.Kv("Surge pool on entry", p.Pool), Parts.Kv("Loot if the level fails", "half kept") } },
                 Patterns.Detail("Clear " + p.BossDoor + " to open the way to the boss. You may clear more rooms for loot, but every fight costs surges and risks Wounds. You keep half the loot of the rooms you cleared if the level fails; the boss reward is paid only for a boss you defeat. Essence follows the same rule."),
             },
@@ -163,6 +166,19 @@ public sealed class BzWorldMap : UserControl
             Enter.Click += (_, _) => actions.EnterLevelClicked();
             Town.Click += (_, _) => actions.TownClicked();
         }
+        Earlier = new BzButton { Content = "‹ Earlier", Kind = ButtonKind.Ghost, IsEnabled = p.CanEarlier };
+        Later = new BzButton { Content = "Later ›", Kind = ButtonKind.Ghost, IsEnabled = p.CanLater };
+        if (actions is not null)
+        {
+            Earlier.Click += (_, _) => actions.LevelStepClicked(-1);
+            Later.Click += (_, _) => actions.LevelStepClicked(1);
+        }
+        if (p.LevelChoice is { } choice)   // no board for this yet: a plain stepper over Enter
+            stack.Children.Add(new StackPanel
+            {
+                Orientation = Orientation.Horizontal, Spacing = 10,
+                Children = { Earlier, new Border { VerticalAlignment = VerticalAlignment.Center, Child = CardUi.Text(choice, 15, 20, null, FontWeight.Bold) }, Later },
+            });
         stack.Children.Add(Enter);
         stack.Children.Add(new StackPanel { Spacing = 4, Children = { Town, Patterns.Detail(p.TownText) } });
         Sheets = new BzButton { Content = "Hero sheets", Kind = ButtonKind.Ghost, HorizontalAlignment = HorizontalAlignment.Left };
@@ -177,6 +193,8 @@ public sealed class BzWorldMap : UserControl
     }
 
     public BzButton Enter { get; }
+    public BzButton Earlier { get; }
+    public BzButton Later { get; }
     public BzButton Town { get; }
     public BzButton Sheets { get; }
 }

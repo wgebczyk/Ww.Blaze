@@ -89,7 +89,7 @@ public sealed record HeroStateDto(int Id, string DefinitionId, string Name, int 
 public sealed record LevelResultDto(string End, double Loot, double KeptLoot, int RoomsCleared, int WoundsGained, int Downs, double CureCost,
     double RoomLoot = 0, double BossReward = 0, double BossRewardFactor = 3, double VisitFee = 0, int WoundCap = 3, string Dungeon = "", int LevelInDungeon = 1, int LevelsInDungeon = 1,
     string? FellIn = null, bool FinalBoss = false, bool NextLevelExists = true, int PartyWounds = 0,
-    double Essence = 0, double KeptEssence = 0, double BossEssence = 0);
+    double Essence = 0, double KeptEssence = 0, double BossEssence = 0, bool Replay = false);
 
 // ---- the hero sheet (M4.5)
 

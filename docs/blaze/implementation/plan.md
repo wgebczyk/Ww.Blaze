@@ -410,7 +410,7 @@ Dungeon difficulty stays tied to the dungeon level.
 | M6.2 | Hero level and XP in the campaign and the dungeon; old saves migrated | done 2026-12-07 |
 | M6.3 | Level-up flow: several levels at once, unspent points | done 2026-12-07 (user play pending) |
 | M6.4 | Recruits and prologue joiners at the milestone level | done 2026-12-07 (user play pending) |
-| M6.5 | Replay of cleared levels | todo |
+| M6.5 | Replay of cleared levels | done 2026-12-07 (user play pending) |
 | M6.6 | Protocol, XP kit controls (bar, rate chip, tooltip), hero sheet | todo |
 | M6.7 | Penalty warning on entry, rate icon in level and combat, XP in the combat log | todo |
 | M6.8 | Result, level-up and hero-joins screens | todo |
@@ -438,7 +438,7 @@ block entering a level. Free undo as today (D21). **Done when:** tests for one l
 for the prologue joiners; rerun the prologue balance. **Done when:** tests, and a join in the running app.
 
 **M6.5 Replay.** Cleared levels of an open dungeon can be entered again (answers D19, option B). The XP modifier and the smaller
-clear bonus are the farming guard for XP; loot and essence on a repeat are open (D23). The world map choice of a level has no
+clear bonus are the farming guard for XP; loot and essence on a repeat pay a quarter (D23). The world map choice of a level has no
 board yet. **Done when:** a replay pays reduced XP in an end-to-end test.
 
 **M6.6 Protocol and XP kit.** Per hero: level, XP, XP to next, unspent points, rate state. `XpKit` controls (bar in three sizes:
@@ -508,3 +508,4 @@ dungeon numbers and the reports, then tune the anchor table, the curve, the modi
 | 2026-12-07 | M6.2 done: `HeroProgress` in `CampaignState`, kill XP in `DungeonState` and its checkpoint, banked on Continue with the clear bonus; a save without hero levels fills them in when read. Unspent points and building heroes at their own level moved to M6.3. |
 | 2026-12-07 | M6.3 done: heroes are built at their own level; the level-up screen shows only when a hero went up (failed levels too); new points stay unspent until placed (level-up screen or party hall; the hero sheet button is M6.6); gear is fitted to what is placed. The dev sandbox party is one XP short of a level. Known: a failed level 5 that levels a hero up lands in the town instead of the world map, with no visit fee. |
 | 2026-12-07 | M6.4 done: a joiner gets a loadout at the milestone level with only the attribute floor placed (level 6: 9 of 24 points free, not the 15 on `XpRecruit`; M6.8 must show the real count), then goes to the level-up screen, which opens on them. The prologue balance was not rerun: BalanceRipper plays heroes at the level played with all points placed, which is unchanged. |
+| 2026-12-07 | M6.5 done: any cleared level after the prologue can be entered again; a replay pays a quarter of the loot and essence (D23, `DungeonConfig.PayFactor`). The world map has a plain Earlier / Later stepper above Enter (no board for it). |

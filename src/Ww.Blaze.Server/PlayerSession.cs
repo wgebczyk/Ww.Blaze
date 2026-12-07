@@ -541,7 +541,7 @@ public sealed class PlayerSession
         bool prologue = level <= R.Prologue.LastLevel;
         if (prologue && _party!.Classes.Length != R.Prologue.PartySize(level)) { Send(new CommandResult(Next(), seq, false, "PartyNotReady")); return; }
         _campaign = entered;
-        _level = new LevelSpec(level, 10, Ww.Blaze.Content.ContentIds.HasFinalBoss(level), prologue, prologue && entered.WoundsCount);
+        _level = new LevelSpec(level, 10, Ww.Blaze.Content.ContentIds.HasFinalBoss(level), prologue, prologue && entered.WoundsCount, entered.IsReplay(level));
         _campaign = Armory.Ensure(_campaign, _party!);   // the loadouts of the level being entered
         _dungeon = DungeonSaves.Start(_party!, _level, Random.Shared.NextInt64(), _campaign.Wounds, _campaign.Loadouts, _campaign.HeroLevels());
         Prepare(_dungeon);
@@ -609,8 +609,8 @@ public sealed class PlayerSession
         var dungeon = ContentIds.DungeonOfLevel(shown);
         string name = ContentNames.Dungeons[dungeon.Id].Item1;
         string title = $"{name}, level {shown - dungeon.FirstLevel + 1} of {dungeon.LastLevel - dungeon.FirstLevel + 1}";
-        string line = c.Finished ? "Every dungeon is cleared."
-            : _dungeon is not null ? $"Level {_dungeon.Config.Level} is in progress." : $"Level {c.NextLevel} is next" + (ContentIds.HasFinalBoss(c.NextLevel) ? ", and it ends in the final boss." : ".");
+        string line = _dungeon is not null ? $"Level {_dungeon.Config.Level} is in progress."
+            : c.Finished ? "Every dungeon is cleared." : $"Level {c.NextLevel} is next" + (ContentIds.HasFinalBoss(c.NextLevel) ? ", and it ends in the final boss." : ".");
         return new WorldSummaryReply(Next(), replyTo, true, title, line, c.TotalWounds, c.Loot, c.Essence);
     }
 

@@ -118,6 +118,30 @@ public class LiveWorldTests
     }
 
     [Test, TestExecutor<AvaloniaTestExecutor>]
+    public async Task The_stepper_picks_a_cleared_level_and_Enter_replays_it()
+    {
+        await using var server = await Start();
+        await using var g = await Open(server);
+        await Assert.That(g.View.World.BuildScreen().Panel.LevelChoice).IsNull();   // nothing cleared past the prologue yet
+        await g.View.World.StartCampaignAsync("default", 11);
+        await g.SettleAsync();
+
+        var panel = g.View.World.BuildScreen().Panel;
+        await Assert.That((panel.LevelChoice, panel.EnterLabel, panel.CanLater)).IsEqualTo(("Level 12", "Enter level 12", false));
+        g.View.World.LevelStepClicked(-1);
+        g.View.World.LevelStepClicked(-1);
+        g.View.World.LevelStepClicked(-1);
+        panel = g.View.World.BuildScreen().Panel;
+        await Assert.That((panel.EnterLabel, panel.Eyebrow)).IsEqualTo(("Replay level 9", "Dungeon 1 of 5 · levels 6 to 10"));
+        await g.SettleAsync();
+        await Save(g.Window, "live-world-replay.png");
+
+        g.View.World.EnterLevelClicked();
+        await g.SettleAsync();
+        await Assert.That(g.Dungeon.Snapshot!.Level).IsEqualTo(9);
+    }
+
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task Enter_starts_the_next_level_and_its_result_leads_back_to_the_world_map()
     {
         await using var server = await Start();

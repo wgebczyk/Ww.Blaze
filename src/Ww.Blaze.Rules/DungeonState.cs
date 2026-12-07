@@ -410,9 +410,9 @@ public sealed class DungeonState
         if (boss)
         {
             _res.BossReached = true;
-            _bossLoot = room.Content!.Cost * (Config.FinalBoss ? Config.FinalBossRewardFactor : Config.BossRewardFactor);
+            _bossLoot = room.Content!.Cost * (Config.FinalBoss ? Config.FinalBossRewardFactor : Config.BossRewardFactor) * Config.PayFactor;
             _res.Reward += _bossLoot;
-            _bossEssence = Runes.EssenceFor(room.Content.Cost, boss: true);
+            _bossEssence = Runes.EssenceFor(room.Content.Cost, boss: true) * Config.PayFactor;
             _essence += _bossEssence;
             End(EndState.Completed);
             return;
@@ -420,8 +420,8 @@ public sealed class DungeonState
 
         _cleared.Add(room.Id);
         _res.RoomsCleared = _cleared.Count;
-        _res.Reward += room.Content!.Cost;
-        _essence += Runes.EssenceFor(room.Content.Cost);
+        _res.Reward += room.Content!.Cost * Config.PayFactor;
+        _essence += Runes.EssenceFor(room.Content.Cost) * Config.PayFactor;
         FreeSurges = Config.FreeSurgesPerFight;
         Phase = DungeonPhase.Map;
         Mark();

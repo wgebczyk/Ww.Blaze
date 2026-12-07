@@ -55,6 +55,57 @@ public sealed class CampaignEndToEndTests
         return res;
     }
 
+    /// <summary>M6.5: a cleared level is played again; it pays less XP than the first time would, and a quarter of the loot.</summary>
+    [Test]
+    public async Task A_cleared_level_can_be_played_again_for_less_XP_and_loot()
+    {
+        var file = Path.Combine(Path.GetTempPath(), $"blaze-replay-e2e-{Guid.NewGuid():N}.db");
+        var ct = TestContext.Current!.Execution.CancellationToken;
+        try
+        {
+            await using var server = await Start(file);
+            await using var c = new GameClient(server.Http, new MemoryTokenStore(null));
+            await c.ConnectAsync(ct);
+            await c.RequestAsync(q => new StartSandboxCampaign(q, "default", 10), ct);
+            await c.FlushAsync(ct);
+            await Assert.That(c.World!.ReplayFrom).IsEqualTo(6);
+            await Assert.That((await c.CommandAsync(q => new EnterLevelCmd(q, 12), ct)).Ok).IsFalse();   // not cleared and not next
+
+            var store = server.App.Services.GetRequiredService<ISaveStore>();
+            string player = store.PlayerOf(c.Token!)!;
+            int Total(Ww.Blaze.Rules.HeroProgress h) => Enumerable.Range(1, h.Level - 1).Sum(Ww.Blaze.Rules.Progression.XpToNext) + h.Xp;
+
+            for (int attempt = 0; attempt < 10; attempt++)
+            {
+                var before = store.LoadWorld(player)!.Campaign!.HeroProgresses();
+                double loot = c.World!.Loot;
+                await Ok(c, q => new EnterLevelCmd(q, 6), "enter level 6 again");
+                var res = await new HeadlessLevelPlayer(c, new Random(attempt)).PlayLevelAsync(6, "default", 10, attempt, ct: ct);
+                await c.FlushAsync(ct);
+                if (c.Screen == ClientScreen.LevelUp) await Ok(c, q => new LeaveLevelUpCmd(q), "leave the level-up screen");
+                await Assert.That(c.Screen).IsEqualTo(ClientScreen.World);
+                await Assert.That(c.World!.HighestCleared).IsEqualTo(10);                    // a replay moves nothing forward
+                await Assert.That(c.World.Loot).IsEqualTo(loot + res.KeptLoot);
+                if (res.End != "Completed") continue;
+
+                var after = store.LoadWorld(player)!.Campaign!.HeroProgresses();
+                for (int i = 0; i < after.Length; i++)
+                {
+                    int gained = Total(after[i]) - Total(before[i]);
+                    await Assert.That(gained).IsGreaterThan(0);
+                    // less than a first clear of that level alone would give an on-level hero
+                    await Assert.That(gained).IsLessThan(Ww.Blaze.Rules.Progression.ClearBonus(6, (int)Ww.Blaze.Rules.Progression.ExpectedLevel(6), true));
+                }
+                return;
+            }
+            Assert.Fail("level 6 was not completed in 10 tries");
+        }
+        finally
+        {
+            foreach (var f in new[] { file, file + "-wal", file + "-shm" }) try { File.Delete(f); } catch (IOException) { }
+        }
+    }
+
     [Test]
     public async Task World_to_level_to_result_to_town_to_world_to_level_on_a_saved_campaign_through_a_server_restart()
     {

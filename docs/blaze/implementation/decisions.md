@@ -213,7 +213,7 @@ what the player's hero leaves out (for example a mage player gets fighter, rogue
 
 The docs do not say these; M4.1 took the first option of each so the mode machine could be built. Change any of them cheaply.
 
-- **Replaying levels.** A. Only the next level can be entered; a failed level is tried again, a cleared one is gone (built). B. Any cleared level in an open dungeon can be replayed for loot (needs a rule against farming).
+- **Replaying levels.** A. Only the next level can be entered; a failed level is tried again, a cleared one is gone (built). B. Any cleared level in an open dungeon can be replayed for loot (needs a rule against farming). **Now B** (D22, M6.5).
 - **Visit fee when the party is broke.** A. The fee is capped at the loot the party has, so going home is never blocked (built). B. A party that cannot pay cannot enter town, which can strand it after a bad level.
 - **Menu from the town.** A. Opens the main menu and Continue returns to the world map (built). B. Returns to the town.
 
@@ -251,5 +251,5 @@ tiles; entering a level warns about a penalty. Integrated in M6.
 ## D23. Open after D22
 
 - **Content above level 25.** level-progression.md gives attack 6 at level 26, passive 4 at 29 and an armor tier at 28; with 25 as the top they are never reached. A. Move them to 25 or below. B. Keep them for the endless dungeon, which raises the cap.
-- **Loot and essence on a replay.** A. Reduced like the XP. B. Paid in full (farming money is then possible). C. Reduced clear reward only.
+- **Loot and essence on a replay.** A. Reduced like the XP. B. Paid in full (farming money is then possible). C. Reduced clear reward only. **Answered 2026-12-07: A, a quarter.** Integrated in M6.5.
 - **Anchor and milestone tables.** Dungeon level to expected hero level to recruit level; placeholders until the designer gives them.
