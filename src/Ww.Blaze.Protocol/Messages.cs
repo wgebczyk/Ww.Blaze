@@ -255,6 +255,7 @@ public sealed record BossWarningQuery(long Seq) : ClientMessage(Seq);
 [JsonDerivedType(typeof(HealedEvent), "healed")]
 [JsonDerivedType(typeof(SurgeUsedEvent), "surgeUsed")]
 [JsonDerivedType(typeof(UnitDownedEvent), "unitDowned")]
+[JsonDerivedType(typeof(XpSharedEvent), "xpShared")]
 [JsonDerivedType(typeof(StatusAppliedEvent), "statusApplied")]
 [JsonDerivedType(typeof(StatusEndedEvent), "statusEnded")]
 [JsonDerivedType(typeof(OngoingAppliedEvent), "ongoingApplied")]
@@ -319,7 +320,7 @@ public sealed record CombatSnapshot(long Seq, long ReplyTo, MapDto Map, string E
 /// <see cref="CombatSnapshot"/> instead. <paramref name="Here"/> is the room the party is in.
 /// </summary>
 public sealed record DungeonSnapshot(long Seq, long ReplyTo, string Phase, int Level, bool FinalBoss, DungeonMapDto Map, string Here, int Pool, int PoolMax, int FreeSurges,
-    double Loot, double LootAtStake, int RoomsCleared, int BossDoorNeeded, bool BossDoorOpen, IReadOnlyList<HeroStateDto> Heroes, LevelResultDto? Result, double Essence = 0) : ServerMessage(Seq);
+    double Loot, double LootAtStake, int RoomsCleared, int BossDoorNeeded, bool BossDoorOpen, IReadOnlyList<HeroStateDto> Heroes, LevelResultDto? Result, double Essence = 0, LevelXpDto? Xp = null) : ServerMessage(Seq);
 
 // ---- the snapshot (world mode, M4.2)
 
@@ -328,7 +329,7 @@ public sealed record DungeonSnapshot(long Seq, long ReplyTo, string Phase, int L
 /// finished). Every level from <paramref name="ReplayFrom"/> to <paramref name="HighestCleared"/> can be played again (0: none). <paramref name="Dungeons"/> are in order; exactly one is the current one (the one holding the next level), unless the campaign is finished.
 /// </summary>
 public sealed record WorldSnapshot(long Seq, long ReplyTo, int HighestCleared, int NextLevel, bool Finished, double Loot, double Essence, IReadOnlyList<WorldDungeonDto> Dungeons,
-    IReadOnlyList<HeroWoundsDto> Heroes, int Rooms, int BossDoorNeeded, int PoolOnEntry, double VisitFee, double CureCost, bool NextIsFinalBoss, int Unlocked = 7, int ReplayFrom = 0) : ServerMessage(Seq);
+    IReadOnlyList<HeroWoundsDto> Heroes, int Rooms, int BossDoorNeeded, int PoolOnEntry, double VisitFee, double CureCost, bool NextIsFinalBoss, int Unlocked = 7, int ReplayFrom = 0, IReadOnlyList<LevelXpDto>? XpLevels = null) : ServerMessage(Seq);
 
 // ---- the snapshot (level-up mode, M5.3)
 
@@ -379,6 +380,8 @@ public sealed record DamageDealtEvent(long Seq, int? Source, int Target, string 
 public sealed record HealedEvent(long Seq, int Unit, int Amount, string Cause, int HpAfter) : EventMessage(Seq);
 public sealed record SurgeUsedEvent(long Seq, int Unit, int Target, int Amount, int PoolLeft, string Action) : EventMessage(Seq);
 public sealed record UnitDownedEvent(long Seq, int Unit, int? By) : EventMessage(Seq);
+/// <summary>Follows the fall of a monster in a dungeon fight (M6.7): what it is worth and who gets what. Changes nothing in the fight.</summary>
+public sealed record XpSharedEvent(long Seq, int Monster, int Worth, IReadOnlyList<XpShareDto> Shares) : EventMessage(Seq);
 public sealed record StatusAppliedEvent(long Seq, int Unit, string Status, int? Source, bool Brief) : EventMessage(Seq);
 /// <summary><paramref name="Roll"/> is the saving throw, null when the status simply ran out.</summary>
 public sealed record StatusEndedEvent(long Seq, int Unit, string Status, int? Roll) : EventMessage(Seq);

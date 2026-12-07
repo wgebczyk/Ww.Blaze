@@ -140,6 +140,7 @@ public sealed class BzCombatLog : UserControl
         {
             var r = m.Rows[i];
             if (r.RoundDivider) { rows.Children.Add(RoundDividerRow(r.Text)); continue; }
+            if (r.Xp is { Summary: not null } won) { rows.Children.Add(XpKit.LogLine(won)); continue; }
             var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 10 };
             var who = new TextBlock { FontSize = 14, LineHeight = 19, TextTrimming = TextTrimming.CharacterEllipsis };
             who.Inlines!.Add(new Run(r.Text));
@@ -155,6 +156,7 @@ public sealed class BzCombatLog : UserControl
             if (anyDivider && i < lastDivider) row.Opacity = 0.6;
             Hover.SetTip(row, r.HoverId);
             rows.Children.Add(row);
+            if (r.Xp is { } share) rows.Children.Add(XpKit.LogLine(share).With(l => l.Opacity = row.Opacity));
         }
 
         // The log takes the height the column leaves it and never more: the header stays, the rows scroll and keep the newest in view, so a long log cannot push the column around.
@@ -584,7 +586,7 @@ public sealed class BzCombatScreen : UserControl
     {
         var log = new BzCombatLog(m.Log, BzDock.Width - 36, framed: false, hint: "hover a row · hold for steps") { Margin = new Thickness(18, 12, 18, 0) };
         var footer = BzDock.Footer(new TextBlock { Text = "Newest at the bottom · scroll up for earlier rounds", Classes = { "tip-detail" }, FontSize = 13, LineHeight = 16 }, new Thickness(18, 8, 18, 12));
-        return BzDock.Create(menu, m.RoomLabel, m.RoomSubtitle, null, log, footer);
+        return BzDock.Create(menu, m.RoomLabel, m.RoomSubtitle, null, log, footer, m.Xp is { } warn ? XpKit.WarningIcon(warn) : null);
     }
 
     public CombatScreenModel Model { get; }

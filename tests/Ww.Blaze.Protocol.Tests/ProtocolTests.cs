@@ -64,6 +64,7 @@ public class ProtocolTests
         new UnitDownedEvent(20, 3, 0), new StatusAppliedEvent(21, 3, "Slowed", 0, false), new StatusEndedEvent(22, 3, "Slowed", 12), new OngoingAppliedEvent(23, 3, "Fire", 5, 0),
         new OngoingEndedEvent(24, 3, "Fire", null), new BuffAppliedEvent(25, 1, "AttackBonus", 2, 1, 0), new TriggeredEvent(26, 0, "riposte", "x"),
         new ReactionOfferedEvent(27, Prompt), new ReactionAnsweredEvent(28, 2, "slip-away", true), new FightEndedEvent(29, "HeroesWin", 7),
+        new XpSharedEvent(30, 4, 48, [new XpShareDto(0, 12, "full", 100), new XpShareDto(1, 5, "strong", 40)]),
     ];
 
     private static IEnumerable<Type> Concrete(Type root) => typeof(ClientMessage).Assembly.GetTypes().Where(t => root.IsAssignableFrom(t) && !t.IsAbstract);
@@ -105,7 +106,7 @@ public class ProtocolTests
     public async Task Every_engine_event_has_a_wire_event()
     {
         var engine = typeof(R.GameEvent).Assembly.GetTypes().Where(t => typeof(R.GameEvent).IsAssignableFrom(t) && !t.IsAbstract).Select(t => t.Name + "Event");
-        var wire = Concrete(typeof(EventMessage)).Select(t => t.Name).ToHashSet();
+        var wire = Concrete(typeof(EventMessage)).Where(t => t != typeof(XpSharedEvent)).Select(t => t.Name).ToHashSet();   // XP is the dungeon's, not the fight engine's (M6.7)
         foreach (var n in engine) await Assert.That(wire).Contains(n);
         await Assert.That(wire.Count).IsEqualTo(engine.Count());
     }

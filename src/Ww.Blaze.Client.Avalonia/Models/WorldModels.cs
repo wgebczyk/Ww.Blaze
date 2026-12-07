@@ -3,13 +3,14 @@ namespace Ww.Blaze.Client.Avalonia.Models;
 public enum WorldNodeState { Normal, Current, Locked }
 
 /// <summary>One medallion of the world map: the town first, then the dungeons in order.</summary>
-public sealed record WorldNodeModel(string Name, string Voice, WorldNodeState State);
+public sealed record WorldNodeModel(string Name, string Voice, WorldNodeState State, XpWarningModel? Xp = null);
 
 /// <summary>The panel beside the map: the current dungeon's progress and facts, the Wounds warning, and the two buttons.</summary>
 public sealed record WorldPanelModel(
     string Eyebrow, string Title, int Levels, int Cleared, string ProgressText, string Rooms, string BossDoor, string Pool,
     string? Warning, string EnterLabel, bool CanEnter, bool CanGoToTown, string TownText,
-    string? LevelChoice = null, bool CanEarlier = false, bool CanLater = false);
+    string? LevelChoice = null, bool CanEarlier = false, bool CanLater = false,
+    string? XpRate = null, XpWarningModel? Xp = null);
 
 public sealed record WorldScreenModel(IReadOnlyList<WorldNodeModel> Nodes, WorldPanelModel Panel);
 

@@ -38,7 +38,7 @@ public sealed record TargetsModel(string Heading, IReadOnlyList<TargetRowModel> 
 
 public enum LogTone { Hit, Miss, Hurt, Note, Good }
 
-public sealed record LogRowModel(string Text, string Result, LogTone Tone, string HoverId, string? Power = null, bool RoundDivider = false);
+public sealed record LogRowModel(string Text, string Result, LogTone Tone, string HoverId, string? Power = null, bool RoundDivider = false, XpLogModel? Xp = null);
 
 /// <summary>The combat log: rows of one round, newest last; the dice go in the tip, the consequence in the long hover.</summary>
 public sealed record CombatLogModel(int Round, IReadOnlyList<LogRowModel> Rows);
@@ -68,4 +68,5 @@ public sealed record CombatScreenModel(
     FightResultModel? Result = null,
     string? Notice = null,
     InitiativeModel? Initiative = null,
-    string? RoomSubtitle = null);
+    string? RoomSubtitle = null,
+    XpWarningModel? Xp = null);

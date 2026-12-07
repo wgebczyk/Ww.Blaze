@@ -137,6 +137,67 @@ public static class XpKit
         _ => ("In range of this level.", "Kills give full XP."),
     };
 
+    /// <summary>The server's warning for a level as the screens' model; null when nobody's XP is cut.</summary>
+    public static XpWarningModel? Warning(Ww.Blaze.Protocol.LevelXpDto? level) => level is not { Cuts.Count: > 0 } ? null
+        : new XpWarningModel(level.Expected, level.Cuts.Select(c => new XpCutModel(Live.CombatPresenter.DisplayName(c.Name).Split(' ').Last(), c.Level, Rate(c.Rate), c.Percent)).ToArray());
+
+    public static XpRateKind Rate(string word) => word switch { "strong" => XpRateKind.Strong, "weak" => XpRateKind.Weak, _ => XpRateKind.Full };
+
+    public static string Why(XpRateKind rate) => rate == XpRateKind.Strong ? "too strong" : "too weak";
+
+    /// <summary>The list behind a warning icon: who, how far from the level, and what their kills give.</summary>
+    public static Control CutsTooltip(XpWarningModel m)
+    {
+        var list = new StackPanel { Width = 320, Spacing = 4, Children = { CardUi.Text($"Reduced XP for {m.Cuts.Count} hero{(m.Cuts.Count == 1 ? "" : "es")}", 14, 19, null, FontWeight.Bold) } };
+        foreach (var c in m.Cuts)
+            list.Children.Add(new Grid
+            {
+                ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 8,
+                Children = { Coin(c.Rate, 20), CardUi.Place(CardUi.Text($"{c.Name} · level {c.Level}, this level expects {m.Expected}. Kills give about {c.Percent} % XP.", 13, 18, wrap: true), 1) },
+            });
+        return list;
+    }
+
+    /// <summary>The icon-only warning: the coin on its pill, with the list on hover.</summary>
+    public static Control WarningIcon(XpWarningModel m)
+    {
+        var icon = new Border
+        {
+            Height = 28, Padding = new Thickness(6, 0), CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(1), BorderBrush = CardUi.Hex(GiltInk), Background = CardUi.Hex("#e9dab4"),
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Child = Coin(m.Icon),
+        };
+        ToolTip.SetTip(icon, CutsTooltip(m));
+        return icon;
+    }
+
+    /// <summary>Under a kill row: "+12 XP each", with the coin when a share was cut. The summary form is the row that ends a fight.</summary>
+    public static Control LogLine(XpLogModel m)
+    {
+        var each = CardUi.Text(m.Each, 13, 17, CardUi.Hex(GiltInk), FontWeight.Bold);
+        each.VerticalAlignment = VerticalAlignment.Center;
+        if (m.Summary is not { } title)
+        {
+            var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 1, 6, 3), Children = { each } };
+            if (m.Cut != XpRateKind.Full) line.Children.Add(Coin(m.Cut, 18));
+            return line;
+        }
+        each.HorizontalAlignment = HorizontalAlignment.Right;
+        var rows = new StackPanel
+        {
+            Children =
+            {
+                new Border
+                {
+                    Margin = new Thickness(0, 6, 0, 0), Padding = new Thickness(8, 6), BorderBrush = CardUi.Hex(Ink), BorderThickness = new Thickness(0, 1, 0, 1), Background = new SolidColorBrush(Color.Parse(Gilt), 0.08),
+                    Child = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Children = { CardUi.Text(title, 15, 20, null, FontWeight.Bold, title: true), CardUi.Place(each, 1) } },
+                },
+            },
+        };
+        if (m.CutLine is { } cut)
+            rows.Children.Add(new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 6, Margin = new Thickness(8, 3, 8, 0), Children = { Coin(m.Cut, 18), CardUi.Place(CardUi.Text(cut, 13, 17, CardUi.Hex(Soft), wrap: true), 1) } });
+        return rows;
+    }
+
     /// <summary>The tooltip's content (also shown as it is on the gallery page).</summary>
     public static Control Tooltip(XpRateKind rate, int percent)
     {

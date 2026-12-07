@@ -317,7 +317,7 @@ public sealed class BzDungeonScreen : UserControl
         Grid.SetRow(scroll, 2);
         body.Children.Add(poolSection);
         body.Children.Add(scroll);
-        return BzDock.Create(menu, m.Map.Title, m.Subtitle, m.Map.Seed.Length > 0 ? $"Seed {m.Map.Seed}" : null, body, BzDock.Footer(footerRow, new Thickness(18, 10, 18, 14)));
+        return BzDock.Create(menu, m.Map.Title, m.Subtitle, m.Map.Seed.Length > 0 ? $"Seed {m.Map.Seed}" : null, body, BzDock.Footer(footerRow, new Thickness(18, 10, 18, 14)), m.Xp is { } warn ? XpKit.WarningIcon(warn) : null);
     }
 
     private static Control Legend(DungeonScreenModel m)

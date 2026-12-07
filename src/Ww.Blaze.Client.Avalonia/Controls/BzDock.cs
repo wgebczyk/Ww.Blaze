@@ -13,7 +13,7 @@ public static class BzDock
 {
     public const double Width = 360;
 
-    public static Control Create(Action? menu, string title, string? subtitle, string? caption, Control body, Control? footer = null)
+    public static Control Create(Action? menu, string title, string? subtitle, string? caption, Control body, Control? footer = null, Control? badge = null)
     {
         var font = (FontFamily)Application.Current!.FindResource("BzTitleFont")!;
         var menuIcon = new global::Avalonia.Controls.Shapes.Path
@@ -41,11 +41,18 @@ public static class BzDock
         if (subtitle is not null) name.Children.Add(new TextBlock { Text = subtitle, Classes = { "voice" }, FontSize = 13, LineHeight = 16 });
         var nameRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         nameRow.Children.Add(name);
+        if (badge is not null)   // beside the name, left of the caption: the XP warning (M6.7)
+        {
+            nameRow.ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto");
+            nameRow.ColumnSpacing = 8;
+            Grid.SetColumn(badge, 1);
+            nameRow.Children.Add(badge);
+        }
         if (caption is not null)
         {
             var cap = PanelText.Caps(caption);
             cap.VerticalAlignment = VerticalAlignment.Bottom;
-            Grid.SetColumn(cap, 1);
+            Grid.SetColumn(cap, badge is null ? 1 : 2);
             nameRow.Children.Add(cap);
         }
 

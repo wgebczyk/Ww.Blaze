@@ -24,3 +24,15 @@ public sealed record XpSpendRowModel(string Label, int Value, int Added, bool Ca
 /// disabled with <paramref name="WhyNotSpend"/>.
 /// </summary>
 public sealed record SheetXpModel(XpBarModel Bar, XpRateKind Rate, int Percent, string? Waiting, string? Unspent, string? WhyNotSpend, IReadOnlyList<XpSpendRowModel>? Rows);
+
+/// <summary>A hero whose XP is cut, as the warnings list it.</summary>
+public sealed record XpCutModel(string Name, int Level, XpRateKind Rate, int Percent);
+
+/// <summary>The XP warning of a dungeon level (world map, dungeon and combat headers): only made when someone's XP is cut. It never blocks anything.</summary>
+public sealed record XpWarningModel(int Expected, IReadOnlyList<XpCutModel> Cuts)
+{
+    public XpRateKind Icon => Cuts[0].Rate;
+}
+
+/// <summary>The XP line under a kill in the combat log, or the summary row that ends a fight (<paramref name="Summary"/> is its title).</summary>
+public sealed record XpLogModel(string Each, XpRateKind Cut = XpRateKind.Full, string? CutLine = null, string? Summary = null);

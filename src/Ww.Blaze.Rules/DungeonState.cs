@@ -356,6 +356,17 @@ public sealed class DungeonState
         return result;
     }
 
+    /// <summary>What the fall of a monster in the current (or just finished) fight is worth, and each hero's part of it; null for a hero or a monster still standing.</summary>
+    public (int Worth, (int Hero, int Xp)[] Shares)? KillXp(Encounter fight, int unit)
+    {
+        if (unit < _party.Length || unit >= fight.Combatants.Count || fight.Combatants[unit].HeroesAliveAtDeath is not { Length: > 0 } sharers) return null;
+        double weight = Map.Room(_fightRoom!).Kind == RoomKind.Boss && unit == _party.Length ? Progression.BossWeight : 1;   // the boss room lists its boss first
+        return ((int)Math.Round(Progression.CreatureXp(Config.Level, weight)), [.. sharers.Select(h => (h, Progression.KillShare(Config.Level, weight, sharers.Length, _heroLevels[h])))]);
+    }
+
+    /// <summary>The hero's level in this run (it does not change during one).</summary>
+    public int HeroLevel(int hero) => _heroLevels[hero];
+
     private void Settle()
     {
         var fight = Fight!;
@@ -390,11 +401,8 @@ public sealed class DungeonState
 
         // every fallen monster, in a lost fight too; the boss room lists its boss first
         for (int i = _party.Length; i < combatants.Count; i++)
-        {
-            if (combatants[i].HeroesAliveAtDeath is not { Length: > 0 } sharers) continue;
-            double weight = boss && i == _party.Length ? Progression.BossWeight : 1;
-            foreach (int hero in sharers) _xp[hero] += Progression.KillShare(Config.Level, weight, sharers.Length, _heroLevels[hero]);
-        }
+            foreach (var (hero, xp) in KillXp(fight, i)?.Shares ?? [])
+                _xp[hero] += xp;
 
         var room = Map.Room(_fightRoom!);
         LastFight = new FinishedFight(room.Id, _fightSeed, fight);

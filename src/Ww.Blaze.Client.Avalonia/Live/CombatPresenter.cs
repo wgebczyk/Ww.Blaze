@@ -70,7 +70,7 @@ public sealed class CombatPresenter : ICombatActions
         _seeds = seed is { } s ? new Random(s) : new Random();
         client.Player.Played += OnPlayed;
         client.Player.History += OnPlayed;   // what happened before the fight's first snapshot goes to the log too
-        client.Player.Reset += _ => { _log.Clear(); Mode = CombatMode.Idle; _aimed = null; };
+        client.Player.Reset += _ => { _log.Clear(); _fightXp.Clear(); Mode = CombatMode.Idle; _aimed = null; };
     }
 
     public CombatMode Mode { get; private set; }
@@ -426,6 +426,7 @@ public sealed class CombatPresenter : ICombatActions
         public bool Hit, Crit, HasDamage, Mine;
         public int Total, HpAfter;
         public string Id = "", Who2 = "";
+        public XpLogModel? Xp;
     }
 
     private LogAction? _cur;
@@ -445,7 +446,46 @@ public sealed class CombatPresenter : ICombatActions
         if (a.HasDamage) steps.Add("Damage   " + a.Damage);
         if (a.Then.Count > 0) steps.Add("Then   " + string.Join("; ", a.Then));
         UiStrings.Set(a.Id + ".detail", string.Join("\n", steps));
-        _log[a.Index] = new LogRowModel($"{a.Who} → {a.Who2}", result, tone, a.Id, a.Power);
+        _log[a.Index] = new LogRowModel($"{a.Who} → {a.Who2}", result, tone, a.Id, a.Power, Xp: a.Xp);
+    }
+
+    private readonly Dictionary<int, XpShareDto> _fightXp = [];   // what each hero has from this fight's kills so far
+
+    /// <summary>The XP hangs under the row of the kill; holding the row lists who shared it.</summary>
+    private void Share(XpSharedEvent x, CombatState st)
+    {
+        foreach (var s in x.Shares) _fightXp[s.Hero] = s with { Xp = s.Xp + (_fightXp.TryGetValue(s.Hero, out var had) ? had.Xp : 0) };
+        if (x.Shares.Count == 0 || _log.Count == 0) return;
+        var line = XpLine(x.Shares);
+        var cut = x.Shares.Where(s => s.Rate != "full").ToList();
+        var detail = new List<string> { $"Kill   {NameOf(st, x.Monster)}, worth {x.Worth} XP" };
+        var whole = x.Shares.Where(s => s.Rate == "full").ToList();
+        if (whole.Count > 0) detail.Add($"Share   {string.Join(", ", whole.Select(s => NameOf(st, s.Hero)))}: +{whole.Max(s => s.Xp)} each");
+        detail.AddRange(cut.Select(s => $"Cut   {NameOf(st, s.Hero)}, {XpKit.Why(XpKit.Rate(s.Rate))}, about {s.Percent} %: +{s.Xp}"));
+
+        int at = _cur is { } cur && cur.Target == x.Monster ? cur.Index : _log.Count - 1;
+        if (_cur is { } mine && mine.Target == x.Monster) { mine.Xp = line; Commit(mine, st); }
+        else _log[at] = _log[at] with { Xp = line };
+        string id = _log[at].HoverId + ".detail";
+        UiStrings.Set(id, string.Join("\n", (UiStrings.Has(id) ? new[] { UiStrings.Get(id) } : []).Concat(detail)));
+    }
+
+    private static XpLogModel XpLine(IReadOnlyCollection<XpShareDto> shares)
+    {
+        var cut = shares.FirstOrDefault(s => s.Rate != "full");
+        return new XpLogModel($"+{shares.Max(s => s.Xp)} XP each", cut is null ? XpRateKind.Full : XpKit.Rate(cut.Rate));
+    }
+
+    /// <summary>One row ends the fight: what the kills gave, and who got less.</summary>
+    private void Summarise(FightEndedEvent f, CombatState st)
+    {
+        _cur = null;
+        if (_fightXp.Count == 0) return;
+        var line = XpLine(_fightXp.Values.ToList()) with { Summary = f.Outcome == "HeroesWin" ? "Fight won" : "Fight over" };
+        var cut = _fightXp.Values.Where(s => s.Rate != "full").Select(s => $"{NameOf(st, s.Hero)} {s.Xp} (about {s.Percent} %)").ToList();
+        _log.Add(new LogRowModel("", "", LogTone.Note, "live.log.xp", Xp: cut.Count == 0 ? line : line with { CutLine = string.Join(", ", cut) }));
+        if (_log.Count > MaxLogKept) _log.RemoveAt(0);
+        _fightXp.Clear();
     }
 
     private static string Sum(IReadOnlyList<PartDto> parts) => string.Join(" ", parts.Select((p, i) => (i > 0 && p.Value >= 0 ? "+" : "") + p.Value + " " + p.Source));
@@ -494,6 +534,8 @@ public sealed class CombatPresenter : ICombatActions
                 cur.Then.Add($"Down: {NameOf(st, d.Unit)} is down");
                 Commit(cur, st);
                 break;
+            case XpSharedEvent x: Share(x, st); break;
+            case FightEndedEvent f: Summarise(f, st); break;
             case HealedEvent h: Row(NameOf(st, h.Unit), $"heals {h.Amount}", LogTone.Good, $"{NameOf(st, h.Unit)} heals {h.Amount} ({h.Cause}); {h.HpAfter} HP."); break;
             case SurgeUsedEvent s: Row(NameOf(st, s.Unit), $"surge +{s.Amount}", LogTone.Good, $"{NameOf(st, s.Unit)} uses a surge; {s.PoolLeft} left in the pool.", power: "surge"); break;
             case UnitDownedEvent d: Row(NameOf(st, d.Unit), "is down", st.Unit(d.Unit).IsHero ? LogTone.Hurt : LogTone.Good, $"{NameOf(st, d.Unit)} is down."); break;
@@ -550,7 +592,7 @@ public sealed class CombatPresenter : ICombatActions
         var st = State;
         return new CombatScreenModel(
             st?.Round ?? 1, "Sandbox room", BuildTurnBar(), BuildGrid(), BuildTargets(), new CombatLogModel(_logRound, _log.TakeLast(MaxLogRows).ToArray()),
-            BuildReaction(), BuildResult(), Notice, BuildInitiative());
+            BuildReaction(), BuildResult(), Notice, BuildInitiative(), Xp: LevelMode ? XpKit.Warning(_client.Dungeon?.Xp) : null);
     }
 
     private TurnBarModel BuildTurnBar()

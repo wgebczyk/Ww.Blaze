@@ -126,8 +126,24 @@ public static class Wire
             ? ResultOf(d)
             : null;
         return new P.DungeonSnapshot(seq, replyTo, result is null ? "map" : "result", d.Config.Level, d.Config.FinalBoss, new P.DungeonMapDto(R.LevelMap.Columns, R.LevelMap.Rows, rooms, links), d.Here,
-            d.Pool, d.PoolMax, d.FreeSurges, d.Loot, d.LootAtStake, d.RoomsCleared, d.Config.BossDoorAfter, d.BossDoorOpen, heroes, result, d.Essence);
+            d.Pool, d.PoolMax, d.FreeSurges, d.Loot, d.LootAtStake, d.RoomsCleared, d.Config.BossDoorAfter, d.BossDoorOpen, heroes, result, d.Essence,
+            LevelXp(d.Config.Level, Enumerable.Range(0, d.PartySize).Select(i => (d.HeroDefinition(i).Name, d.HeroLevel(i))).ToArray()));
     }
+
+    // ------------------------------------------------------------------ XP rates (M6.7)
+
+    private static string RateWord(R.XpRate rate) => rate switch { R.XpRate.TooStrong => "strong", R.XpRate.TooWeak => "weak", _ => "full" };
+
+    private static int Percent(int heroLevel, int dungeonLevel) => R.Progression.Rate(heroLevel, dungeonLevel) == R.XpRate.Full ? 100 : (int)Math.Round(100 * R.Progression.GapModifier(heroLevel, dungeonLevel));
+
+    private static P.LevelXpDto LevelXp(int dungeonLevel, IReadOnlyList<(string Name, int Level)> heroes) => new(dungeonLevel, (int)Math.Round(R.Progression.ExpectedLevel(dungeonLevel)),
+        heroes.Select((h, i) => (h, i)).Where(x => R.Progression.Rate(x.h.Level, dungeonLevel) != R.XpRate.Full)
+            .Select(x => new P.XpCutDto(x.i, x.h.Name, x.h.Level, RateWord(R.Progression.Rate(x.h.Level, dungeonLevel)), Percent(x.h.Level, dungeonLevel))).ToArray());
+
+    /// <summary>The XP of a fallen monster, to follow its event; null when the unit is not a monster that fell in this run's fight.</summary>
+    public static P.XpSharedEvent? XpShared(R.DungeonState d, R.Encounter fight, int unit, long seq) =>
+        d.KillXp(fight, unit) is not { } kill ? null : new P.XpSharedEvent(seq, unit, kill.Worth,
+            kill.Shares.Select(x => new P.XpShareDto(x.Hero, x.Xp, RateWord(R.Progression.Rate(d.HeroLevel(x.Hero), d.Config.Level)), Percent(d.HeroLevel(x.Hero), d.Config.Level))).ToArray());
 
     // ------------------------------------------------------------------ the world map (M4.2)
 
@@ -149,7 +165,8 @@ public static class Wire
         var wounds = heroes.Select((h, i) => new P.HeroWoundsDto(i, h.Id, h.Name, c.Wounds[i], R.DungeonRun.MaxHp(cfg, h.HitPoints, c.Wounds[i]), Armory.ClassOf(party, i), loadouts[i].Level)).ToArray();
         return new P.WorldSnapshot(seq, replyTo, c.HighestCleared, c.Finished ? 0 : c.NextLevel, c.Finished, c.Loot, c.Essence, dungeons, wounds, cfg.Rooms, cfg.BossDoorAfter,
             R.DungeonRun.PoolSize(cfg, heroes.Length), R.CampaignMachine.VisitFee(next), R.DungeonRun.CureCost(cfg, c.TotalWounds), !c.Finished && cfg.FinalBoss, (int)c.Unlocked,
-            c.IsReplay(R.Prologue.LastLevel + 1) ? R.Prologue.LastLevel + 1 : 0);
+            c.IsReplay(R.Prologue.LastLevel + 1) ? R.Prologue.LastLevel + 1 : 0,
+            Enumerable.Range(1, R.CampaignState.LastLevel).Where(c.CanEnter).Select(l => LevelXp(l, heroes.Select((h, i) => (h.Name, loadouts[i].Level)).ToArray())).ToArray());
     }
 
     /// <summary>The town for a campaign in the town or one of its screens. The cure price and the visit fee are those of the level the party is at.</summary>

@@ -151,6 +151,15 @@ public sealed record ForgeDto(double Essence, IReadOnlyList<RuneDto> Stash, IRea
 public sealed record WorldDungeonDto(string Id, string Name, string Flavour, int FirstLevel, int LastLevel, string State, int Cleared);
 
 /// <summary>A hero on the world map: his Wounds and his max HP with them (the party rail shows it).</summary>
+/// <summary>A hero whose XP is cut in a dungeon level: "strong" or "weak" for the level, and the percent kept.</summary>
+public sealed record XpCutDto(int Hero, string Name, int Level, string Rate, int Percent);
+
+/// <summary>What entering a dungeon level means for XP: the hero level it expects and the heroes whose XP is cut there (none: everyone earns in full).</summary>
+public sealed record LevelXpDto(int Level, int Expected, IReadOnlyList<XpCutDto> Cuts);
+
+/// <summary>One hero's part of a kill. <paramref name="Percent"/> is 100 and <paramref name="Rate"/> "full" when nothing is cut.</summary>
+public sealed record XpShareDto(int Hero, int Xp, string Rate, int Percent);
+
 public sealed record HeroWoundsDto(int Id, string DefinitionId, string Name, int Wounds, int MaxHp = 0, string ClassId = "", int Level = 0);
 
 /// <summary>A hero in the town: his Wounds, his max HP now and without them, and what curing him costs.</summary>

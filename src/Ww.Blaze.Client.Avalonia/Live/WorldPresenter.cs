@@ -160,8 +160,11 @@ public sealed class WorldPresenter : IWorldActions, IPrologueActions
 
         static string Voice(WorldDungeonDto d) =>
             $"levels {d.FirstLevel} to {d.LastLevel}, " + (d.State switch { "done" => "cleared", "locked" => "locked", _ => $"{d.Cleared} cleared" });
+        var entry = w.XpLevels?.FirstOrDefault(x => x.Level == Chosen(w));
+        var xp = XpKit.Warning(entry);
         var nodes = new List<WorldNodeModel> { new("Town", "temple, forge, party hall", WorldNodeState.Normal) };
-        nodes.AddRange(w.Dungeons.Select(d => new WorldNodeModel(d.Name, Voice(d), d.State == "current" ? WorldNodeState.Current : d.State == "locked" ? WorldNodeState.Locked : WorldNodeState.Normal)));
+        nodes.AddRange(w.Dungeons.Select(d => new WorldNodeModel(d.Name, Voice(d), d.State == "current" ? WorldNodeState.Current : d.State == "locked" ? WorldNodeState.Locked : WorldNodeState.Normal,
+            Chosen(w) >= d.FirstLevel && Chosen(w) <= d.LastLevel ? xp : null)));
 
         int level = Chosen(w);
         bool replay = level <= w.HighestCleared;
@@ -180,7 +183,8 @@ public sealed class WorldPresenter : IWorldActions, IPrologueActions
                       + "The fee is paid when you arrive. Wounds you do not cure keep your maximum HP lower.";
         var panel = new WorldPanelModel($"Dungeon {index + 1} of {w.Dungeons.Count} · levels {d0.FirstLevel} to {d0.LastLevel}", d0.Name, d0.LastLevel - d0.FirstLevel + 1, d0.Cleared, progress,
             w.Rooms.ToString(), $"{w.BossDoorNeeded} rooms", w.PoolOnEntry.ToString(), warning, replay ? $"Replay level {level}" : $"Enter level {level}", true, true, town,
-            w.ReplayFrom > 0 ? $"Level {level}" : null, level > w.ReplayFrom, level < Top(w));
+            w.ReplayFrom > 0 ? $"Level {level}" : null, level > w.ReplayFrom, level < Top(w),
+            entry is null ? null : xp is null ? "full" : $"{w.Heroes.Count - xp.Cuts.Count} full, {xp.Cuts.Count} reduced", xp);
         return new WorldScreenModel(nodes, panel);
     }
 }

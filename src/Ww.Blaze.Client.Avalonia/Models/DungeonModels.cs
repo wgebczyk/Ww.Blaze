@@ -77,4 +77,5 @@ public sealed record DungeonScreenModel(
     string? LevelLabel = null,
     string? Subtitle = null,
     int Loot = 0,
-    int Essence = 0);
+    int Essence = 0,
+    XpWarningModel? Xp = null);

@@ -120,6 +120,12 @@ public sealed class BzWorldMap : UserControl
             };
             Canvas.SetLeft(box, Spots[i].X - 80); Canvas.SetTop(box, Spots[i].Y - 28);
             canvas.Children.Add(box);
+            if (n.Xp is { } cut)
+            {
+                var icon = XpKit.WarningIcon(cut);
+                Canvas.SetLeft(icon, Spots[i].X + 18); Canvas.SetTop(icon, Spots[i].Y - 40);
+                canvas.Children.Add(icon);
+            }
         }
 
         var legend = new StackPanel
@@ -150,17 +156,13 @@ public sealed class BzWorldMap : UserControl
                 Parts.Title(p.Title, 30),
                 new StackPanel { Spacing = 6, Children = { CardUi.Caps("Progress"), segs, CardUi.Text(p.ProgressText, 15, 20, wrap: true) } },
                 new StackPanel { Children = { Parts.Kv("Rooms on this level", p.Rooms), Parts.Kv("Boss door opens after", p.BossDoor), Parts.Kv("Surge pool on entry", p.Pool), Parts.Kv("Loot if the level fails", "half kept") } },
-                Patterns.Detail("Clear " + p.BossDoor + " to open the way to the boss. You may clear more rooms for loot, but every fight costs surges and risks Wounds. You keep half the loot of the rooms you cleared if the level fails; the boss reward is paid only for a boss you defeat. Essence follows the same rule."),
             },
         };
-        if (p.Warning is { } warn)
-            stack.Children.Add(new Border
-            {
-                Background = new SolidColorBrush(Color.Parse("#9e2a1f"), 0.09), Padding = new Thickness(12, 8),
-                Child = CardUi.Text(warn, 14, 19, null, wrap: true),
-            });
+        if (p.Xp is null && p.Warning is null)   // the rules of a level give way to what is wrong with this one
+            stack.Children.Add(Patterns.Detail("Clear " + p.BossDoor + " to open the way to the boss. You may clear more rooms for loot, but every fight costs surges and risks Wounds. You keep half the loot of the rooms you cleared if the level fails; the boss reward is paid only for a boss you defeat. Essence follows the same rule."));
+        var buttons = new StackPanel { Spacing = 12, Margin = new Thickness(0, 12, 0, 0) };   // the warnings and buttons stay in reach; the facts above scroll when they do not fit
         Enter = new BzButton { Content = p.EnterLabel, Kind = ButtonKind.Primary, HorizontalAlignment = HorizontalAlignment.Stretch, IsEnabled = p.CanEnter };
-        Town = new BzButton { Content = "Go to town first", HorizontalAlignment = HorizontalAlignment.Left, IsEnabled = p.CanGoToTown };
+        Town = new BzButton { Content = "Go to town", HorizontalAlignment = HorizontalAlignment.Left, IsEnabled = p.CanGoToTown };
         if (actions is not null)
         {
             Enter.Click += (_, _) => actions.EnterLevelClicked();
@@ -173,19 +175,44 @@ public sealed class BzWorldMap : UserControl
             Earlier.Click += (_, _) => actions.LevelStepClicked(-1);
             Later.Click += (_, _) => actions.LevelStepClicked(1);
         }
+        if (p.XpRate is { } rate)
+        {
+            var value = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { CardUi.Text(rate, 15, 20, null, FontWeight.Bold) } };
+            if (p.Xp is { } cut) value.Children.Insert(0, XpKit.Coin(cut.Icon, 18));
+            value.HorizontalAlignment = HorizontalAlignment.Right;
+            buttons.Children.Add(new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Children = { CardUi.Text("XP rate", 15, 20, CardUi.Res("InkSoft")), CardUi.Place(value, 1) } });
+        }
+        if (p.Xp is { } xp)
+        {
+            var lines = new StackPanel { Spacing = 2 };
+            foreach (var same in xp.Cuts.GroupBy(c => (c.Rate, c.Percent)))   // heroes cut alike share a line, so a whole party reads as one
+                lines.Children.Add(CardUi.Text($"{string.Join(", ", same.Select(c => c.Name))}: {XpKit.Why(same.Key.Rate)} for this level. Their kills give about {same.Key.Percent} % XP.", 14, 19, wrap: true));
+            lines.Children.Add(CardUi.Text("You can still enter.", 14, 19, CardUi.Res("InkSoft"), style: FontStyle.Italic));
+            buttons.Children.Add(new Border { Padding = new Thickness(12, 8), BorderThickness = new Thickness(1), BorderBrush = CardUi.Hex(XpKit.GiltInk), Background = new SolidColorBrush(Color.Parse("#a8801f"), 0.08), Child = lines });
+        }
+        if (p.Warning is { } warn)
+            buttons.Children.Add(new Border
+            {
+                Background = new SolidColorBrush(Color.Parse("#9e2a1f"), 0.09), Padding = new Thickness(12, 8),
+                Child = CardUi.Text(warn, 14, 19, null, wrap: true),
+            });
         if (p.LevelChoice is { } choice)   // no board for this yet: a plain stepper over Enter
-            stack.Children.Add(new StackPanel
+            buttons.Children.Add(new StackPanel
             {
                 Orientation = Orientation.Horizontal, Spacing = 10,
                 Children = { Earlier, new Border { VerticalAlignment = VerticalAlignment.Center, Child = CardUi.Text(choice, 15, 20, null, FontWeight.Bold) }, Later },
             });
-        stack.Children.Add(Enter);
-        stack.Children.Add(new StackPanel { Spacing = 4, Children = { Town, Patterns.Detail(p.TownText) } });
+        buttons.Children.Add(Enter);
+        var other = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Children = { Town } };
         Sheets = new BzButton { Content = "Hero sheets", Kind = ButtonKind.Ghost, HorizontalAlignment = HorizontalAlignment.Left };
         if (actions is not null) Sheets.Click += (_, _) => actions.HeroSheetsClicked();
-        stack.Children.Add(Sheets);
+        Sheets.HorizontalAlignment = HorizontalAlignment.Right;
+        other.Children.Add(CardUi.Place(Sheets, 1));
+        buttons.Children.Add(new StackPanel { Spacing = 4, Children = { other, Patterns.Detail(p.TownText) } });
 
-        var details = new BzFrame { Level = 2, Padding = new Thickness(21, 17), Content = stack };
+        var facts = new ScrollViewer { HorizontalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, Content = stack };
+        DockPanel.SetDock(buttons, Dock.Bottom);
+        var details = new BzFrame { Level = 2, Padding = new Thickness(21, 17), Content = new DockPanel { Children = { buttons, facts } } };
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 16, Margin = new Thickness(20, 16) };
         row.Children.Add(map);
         row.Children.Add(CardUi.Place(details, 1));

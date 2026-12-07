@@ -412,7 +412,7 @@ Dungeon difficulty stays tied to the dungeon level.
 | M6.4 | Recruits and prologue joiners at the milestone level | done 2026-12-07 (user play pending) |
 | M6.5 | Replay of cleared levels | done 2026-12-07 (user play pending) |
 | M6.6 | Protocol, XP kit controls (bar, rate chip, tooltip), hero sheet | done 2026-12-07 (user play pending) |
-| M6.7 | Penalty warning on entry, rate icon in level and combat, XP in the combat log | todo |
+| M6.7 | Penalty warning on entry, rate icon in level and combat, XP in the combat log | done 2026-12-07 (check in the running app pending) |
 | M6.8 | Result, level-up and hero-joins screens | todo |
 | M6.9 | Balance: rebaseline for hero level 25 at dungeon level 30, tune the XP numbers | todo |
 
@@ -510,3 +510,4 @@ dungeon numbers and the reports, then tune the anchor table, the curve, the modi
 | 2026-12-07 | M6.4 done: a joiner gets a loadout at the milestone level with only the attribute floor placed (level 6: 9 of 24 points free, not the 15 on `XpRecruit`; M6.8 must show the real count), then goes to the level-up screen, which opens on them. The prologue balance was not rerun: BalanceRipper plays heroes at the level played with all points placed, which is unchanged. |
 | 2026-12-07 | M6.5 done: any cleared level after the prologue can be entered again; a replay pays a quarter of the loot and essence (D23, `DungeonConfig.PayFactor`). The world map has a plain Earlier / Later stepper above Enter (no board for it). |
 | 2026-12-07 | M6.6 done: `HeroXpDto` on the hero sheet, `Controls/XpKit.cs` (gallery page "XP"), the XP block on the sheet. Unspent points can be placed from the sheet anywhere between dungeon levels (moving points is still the party hall's); the spend steppers have no board. The world rail shows each hero's own level. The combat log rows of `XpKit` are M6.7. |
+| 2026-12-07 | M6.7 done: XP rate row, warning and node icon on the world map (never blocks), coin in the dungeon and combat headers, `XpSharedEvent` for the share under each kill and the fight's summary row. Heroes cut alike share one warning line; the world panel's facts scroll above its buttons. The prologue and town quest screens show no warning. |

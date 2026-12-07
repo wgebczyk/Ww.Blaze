@@ -800,7 +800,8 @@ public sealed class PlayerSession
     {
         var snap = Wire.Snapshot(_fight!, Next(), replyTo);
         _sentEvents = _fight!.Events.Count;
-        if (opening && _sentEvents > 0) snap = snap with { Opening = _fight.Events.Select(e => (ServerMessage)Wire.Event(e, 0)).ToArray() };
+        if (opening && _sentEvents > 0) snap = snap with { Opening = _fight.Events.SelectMany(e => e is R.UnitDowned down && _dungeon is { } run && Wire.XpShared(run, _fight, down.Unit, 0) is { } xp
+            ? new ServerMessage[] { Wire.Event(e, 0), xp } : [Wire.Event(e, 0)]).ToArray() };
         Send(snap);
     }
 
@@ -811,7 +812,11 @@ public sealed class PlayerSession
         if (replyTo is { } to) Send(Wire.Result(Next(), to, result));
         if (result.Ok)
         {
-            for (int i = _sentEvents; i < fight.Events.Count; i++) Send(Wire.Event(fight.Events[i], Next()));
+            for (int i = _sentEvents; i < fight.Events.Count; i++)
+            {
+                Send(Wire.Event(fight.Events[i], Next()));
+                if (fight.Events[i] is R.UnitDowned down && _dungeon is { } run && Wire.XpShared(run, fight, down.Unit, 0) is { } xp) Send(xp with { Seq = Next() });
+            }
             _sentEvents = fight.Events.Count;
             if (_dungeon is { Phase: not R.DungeonPhase.Fight }) AfterDungeonFight();
         }

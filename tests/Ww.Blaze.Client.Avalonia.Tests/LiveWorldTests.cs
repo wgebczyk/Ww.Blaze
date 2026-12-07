@@ -35,8 +35,10 @@ public class LiveWorldTests
         return new Running { App = app, Http = new Uri(app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First()) };
     }
 
-    private sealed class Game(Window window, LiveGameView view, DungeonPresenter dungeon, GameClient client, AppShell shell) : IAsyncDisposable
+    private sealed class Game(Window window, LiveGameView view, DungeonPresenter dungeon, GameClient client, AppShell shell, CombatPresenter combat) : IAsyncDisposable
     {
+        public CombatPresenter Combat => combat;
+        public GameClient Client => client;
         public Window Window => window;
         public LiveGameView View => view;
         public DungeonPresenter Dungeon => dungeon;
@@ -69,7 +71,7 @@ public class LiveWorldTests
         var window = new Window { Width = 1600, Height = 900, Content = shell };
         window.Show();
         await view.StartAsync(level, preset, campaign: true, loot: loot, wounds: wounds, essence: essence, runes: runes);
-        var game = new Game(window, view, dungeon, client, shell);
+        var game = new Game(window, view, dungeon, client, shell, combat);
         await game.SettleAsync();
         return game;
     }
@@ -139,6 +141,40 @@ public class LiveWorldTests
         g.View.World.EnterLevelClicked();
         await g.SettleAsync();
         await Assert.That(g.Dungeon.Snapshot!.Level).IsEqualTo(9);
+    }
+
+    /// <summary>M6.7: a level far below the party warns on the map and in the level, never blocks, and the log says what each kill gave.</summary>
+    [Test, TestExecutor<AvaloniaTestExecutor>]
+    public async Task A_level_below_the_party_warns_and_the_log_shows_the_cut_shares()
+    {
+        await using var server = await Start();
+        await using var g = await Open(server, level: 11);
+        var ct = TestContext.Current!.Execution.CancellationToken;
+        await Assert.That(g.View.World.BuildScreen().Panel.XpRate).IsEqualTo("full");   // the next level
+        await Assert.That(g.View.World.BuildScreen().Panel.Xp).IsNull();
+
+        for (int i = 0; i < 5; i++) g.View.World.LevelStepClicked(-1);   // level 6, far below the heroes
+        var screen = g.View.World.BuildScreen();
+        await Assert.That((screen.Panel.XpRate, screen.Panel.CanEnter)).IsEqualTo(("0 full, 4 reduced", true));
+        await Assert.That(screen.Panel.Xp!.Cuts.All(c => c.Rate == Ww.Blaze.Client.Avalonia.Models.XpRateKind.Strong && c.Percent < 100)).IsTrue();
+        await Assert.That(screen.Nodes.Count(n => n.Xp is not null)).IsEqualTo(1);
+        await g.SettleAsync();
+        await Save(g.Window, "live-world-xp.png");
+
+        g.View.World.EnterLevelClicked();
+        await g.SettleAsync();
+        await Assert.That(g.Dungeon.BuildScreen().Xp!.Cuts.Count).IsEqualTo(4);
+        await Save(g.Window, "live-dungeon-xp.png");
+
+        await new HeadlessLevelPlayer(g.Client, new Random(1)).PlayLevelAsync(6, "default", 10, 1, ct: ct);
+        await g.Client.FlushAsync(ct);
+        for (int i = 0; i < 400 && !g.Combat.BuildScreen().Log.Rows.Any(r => r.Xp?.Summary is not null); i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
+        var rows = g.Combat.BuildScreen().Log.Rows;
+        await Assert.That(rows.Any(r => r.Xp is { Summary: not null, CutLine: not null })).IsTrue();
+        var shot = new Window { Width = 470, Height = 640, Content = new Controls.BzCombatLog(g.Combat.BuildScreen().Log, 440) };
+        shot.Show();
+        await Save(shot, "live-combat-log-xp.png");
+        shot.Close();
     }
 
     [Test, TestExecutor<AvaloniaTestExecutor>]
