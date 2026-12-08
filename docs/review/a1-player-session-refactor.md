@@ -1,7 +1,7 @@
 # A1: splitting `PlayerSession` — analysis and proposal
 
 Review item: [code-review-2026-12-07.md](code-review-2026-12-07.md) §3.1 A1 (also independent review M2, S4, S6, W4).
-Status: step 0 done (`tests/Ww.Blaze.Server.Tests/SessionRouteTests.cs`, golden files in `golden/session-routes/`); steps 1–9 not started.
+Status: step 0 done (`tests/Ww.Blaze.Server.Tests/SessionRouteTests.cs`, golden files in `golden/session-routes/`); step 1 done (`Server/Outbox.cs`); steps 2–9 not started.
 
 ---
 
@@ -152,7 +152,7 @@ hand-over) will work behind.
 | Step | Change | Risk |
 |---|---|---|
 | 0 ✅ | **Characterization test**: for each session mode reachable in tests, send every client message type and record reply type + code + detail into a golden file. This pins R2's shapes before routing moves. | none |
-| 1 | Extract `Outbox` (`Next`, `Send`, reply helpers). Mechanical. | low |
+| 1 ✅ | Extract `Outbox` (`Next`, `Send`, reply helpers). Mechanical. | low |
 | 2 | Extract `FightController` (fight, timer, events). | medium: timer generation |
 | 3 | Extract `SessionSaves` (Commit, Checkpoint, Load, stale, combat log, the hand-built `WorldSave`). | medium: S2 ordering |
 | 4 | Extract `ScreenRenderer`; one `SessionMode` derivation used by both `Mode()` and `SyncCampaign`. | low |

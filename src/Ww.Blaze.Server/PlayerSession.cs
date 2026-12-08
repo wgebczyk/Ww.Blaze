@@ -38,8 +38,7 @@ public sealed class PlayerSession
     private readonly Task _loop;
 
     // owned by the loop
-    private Connection? _conn;
-    private long _seq;
+    private readonly Outbox _out = new();
     private R.Encounter? _fight;          // the fight on screen (a dungeon's, or a sandbox encounter); stays after it ends until the player continues
     private R.DungeonState? _dungeon;
     private PartySpec? _party;
@@ -90,7 +89,7 @@ public sealed class PlayerSession
             catch (Exception e)
             {
                 _log.LogError(e, "Session {Player}: {Work} failed", PlayerId, work.GetType().Name);
-                if (work is Message m && m.Conn == _conn) Send(new Refused(Next(), m.Msg.Seq, "InternalError"));
+                if (work is Message m && m.Conn == _out.Conn) _out.Refuse(m.Msg.Seq, "InternalError");
                 Recover();
             }
         }
@@ -98,7 +97,7 @@ public sealed class PlayerSession
         _idle?.Cancel();
         _fight?.Dispose();
         _dungeon?.Fight?.Dispose();
-        if (_conn is { } c) await c.CloseAsync(WebSocketCloseStatus.EndpointUnavailable, "Server stopping");
+        if (_out.Conn is { } c) await c.CloseAsync(WebSocketCloseStatus.EndpointUnavailable, "Server stopping");
     }
 
     /// <summary>After a failure: if memory cannot be trusted, go back to what is stored and show it. A store that is still failing leaves the session stale, and the next work tries again.</summary>
@@ -142,10 +141,6 @@ public sealed class PlayerSession
         _evicted?.Invoke(this);
     }
 
-    private long Next() => ++_seq;
-
-    private void Send(ServerMessage m) => _conn?.Send(ProtocolJson.Write(m));
-
     private void Handle(Work work)
     {
         if (_stale && work is Attach or Message) Reload();
@@ -154,29 +149,27 @@ public sealed class PlayerSession
             case Attach a:
                 _idle?.Cancel();
                 _idleGeneration++;
-                if (_conn is { } old) _ = old.CloseAsync(WebSocketCloseStatus.PolicyViolation, "Another connection took over");
-                _conn = a.Conn;
-                _seq = 0;
+                if (_out.Attach(a.Conn) is { } old) _ = old.CloseAsync(WebSocketCloseStatus.PolicyViolation, "Another connection took over");
                 if (_dungeon is null && _fight is null) ResumeLevel();
-                Send(new Welcome(Next(), a.Hello.Seq, ProtocolInfo.Version, CatalogBuilder.Build().Version, Mode()));
+                _out.Send(new Welcome(_out.Next(), a.Hello.Seq, ProtocolInfo.Version, CatalogBuilder.Build().Version, Mode()));
                 SendCurrent(a.Hello.Seq);
                 ArmTimeout();
                 break;
 
             case Detach d:
-                if (_conn == d.Conn) { _conn = null; ArmIdle(); }
+                if (_out.Conn == d.Conn) { _out.Detach(); ArmIdle(); }
                 break;
 
-            case Idle i when i.Generation == _idleGeneration && _conn is null:
+            case Idle i when i.Generation == _idleGeneration && _out.Conn is null:
                 Evict();
                 break;
 
-            case Message m when m.Conn == _conn:
+            case Message m when m.Conn == _out.Conn:
                 OnMessage(m.Msg);
                 break;
 
-            case Rejected r when r.Conn == _conn:
-                Send(new Refused(Next(), 0, r.Reason));
+            case Rejected r when r.Conn == _out.Conn:
+                _out.Refuse(0, r.Reason);
                 break;
 
             case Timeout t when t.Generation == _generation && _fight?.PendingReaction is { } p && p.Id == t.PromptId:
@@ -192,7 +185,7 @@ public sealed class PlayerSession
         switch (msg)
         {
             case Hello:
-                Send(new Refused(Next(), msg.Seq, "AlreadyHello"));
+                _out.Refuse(msg.Seq, "AlreadyHello");
                 return;
 
             case StartSandboxEncounter s:
@@ -240,9 +233,9 @@ public sealed class PlayerSession
                 return;
 
             case ForgeQuery q:
-                if (_campaign is not { Mode: R.GameMode.Forge or R.GameMode.Stash } || _party is null) { Send(new Refused(Next(), q.Seq, "WrongMode", Mode())); return; }
+                if (_campaign is not { Mode: R.GameMode.Forge or R.GameMode.Stash } || _party is null) { _out.Refuse(q.Seq, "WrongMode", Mode()); return; }
                 _campaign = Armory.Ensure(_campaign, _party);
-                Send(new ForgeReply(Next(), q.Seq, Armory.Forge(_campaign)));
+                _out.Send(new ForgeReply(_out.Next(), q.Seq, Armory.Forge(_campaign)));
                 return;
 
             case MoveToRoomCmd or EnterBossCmd or SpendSurgesCmd or LeaveLevelCmd:
@@ -254,7 +247,7 @@ public sealed class PlayerSession
                 return;
 
             case WorldSummaryQuery:
-                Send(WorldSummary(msg.Seq));
+                _out.Send(WorldSummary(msg.Seq));
                 return;
 
             case NewGameCmd:
@@ -262,13 +255,13 @@ public sealed class PlayerSession
                 return;
 
             case HeroOptionsQuery:
-                Send(HeroOptions.Reply(Next(), msg.Seq));
+                _out.Send(HeroOptions.Reply(_out.Next(), msg.Seq));
                 return;
 
             case HeroPreviewQuery q:
                 {
                     var (pick, problem) = HeroOptions.Read(q.Pick);
-                    Send(new HeroPreviewReply(Next(), q.Seq, problem, pick is null ? null : HeroOptions.Numbers(pick)));
+                    _out.Send(new HeroPreviewReply(_out.Next(), q.Seq, problem, pick is null ? null : HeroOptions.Numbers(pick)));
                 }
                 return;
 
@@ -283,28 +276,28 @@ public sealed class PlayerSession
 
         if (_fight is null)
         {
-            Send(new Refused(Next(), msg.Seq, "NoFight"));
+            _out.Refuse(msg.Seq, "NoFight");
             return;
         }
 
         if (Wire.ToEngine(msg) is { } cmd) Apply(cmd, msg.Seq);
-        else if (Wire.Answer(_fight, msg, Next()) is { } reply) Send(Armory.WithRunes(reply, _campaign, _party));
-        else Send(new Refused(Next(), msg.Seq, "UnknownMessage", msg.GetType().Name));
+        else if (Wire.Answer(_fight, msg, _out.Next()) is { } reply) _out.Send(Armory.WithRunes(reply, _campaign, _party));
+        else _out.Refuse(msg.Seq, "UnknownMessage", msg.GetType().Name);
     }
 
     private void StartSandbox(StartSandboxEncounter s)
     {
         if (!_options.Development)
         {
-            Send(new Refused(Next(), s.Seq, "NotAvailable", "Sandbox commands exist only in development."));
+            _out.Refuse(s.Seq, "NotAvailable", "Sandbox commands exist only in development.");
             return;
         }
         R.DoorSide entry;
         try { entry = Wire.ParseEntry(s.Entry); }
-        catch (ArgumentException) { Send(new Refused(Next(), s.Seq, "BadEntry", s.Entry)); return; }
+        catch (ArgumentException) { _out.Refuse(s.Seq, "BadEntry", s.Entry); return; }
 
         var (fight, why) = Sandbox.Create(s.Level, s.PartyPreset, s.RoomSeed, entry);
-        if (fight is null) { Send(new Refused(Next(), s.Seq, why!, s.PartyPreset)); return; }
+        if (fight is null) { _out.Refuse(s.Seq, why!, s.PartyPreset); return; }
 
         DropEverything();
         _fight = fight;
@@ -318,12 +311,12 @@ public sealed class PlayerSession
     {
         if (!_options.Development)
         {
-            Send(new Refused(Next(), s.Seq, "NotAvailable", "Sandbox commands exist only in development."));
+            _out.Refuse(s.Seq, "NotAvailable", "Sandbox commands exist only in development.");
             return;
         }
-        if (s.Level is < 1 or > 30) { Send(new Refused(Next(), s.Seq, "BadLevel")); return; }
-        if (s.Rooms is < 6 or > 12) { Send(new Refused(Next(), s.Seq, "BadRooms", s.Rooms.ToString())); return; }
-        if (!Sandbox.Presets.TryGetValue(s.PartyPreset, out var classes)) { Send(new Refused(Next(), s.Seq, "UnknownPreset", s.PartyPreset)); return; }
+        if (s.Level is < 1 or > 30) { _out.Refuse(s.Seq, "BadLevel"); return; }
+        if (s.Rooms is < 6 or > 12) { _out.Refuse(s.Seq, "BadRooms", s.Rooms.ToString()); return; }
+        if (!Sandbox.Presets.TryGetValue(s.PartyPreset, out var classes)) { _out.Refuse(s.Seq, "UnknownPreset", s.PartyPreset); return; }
 
         var party = new PartySpec(classes);
         var level = new LevelSpec(s.Level, s.Rooms, s.FinalBoss || Ww.Blaze.Content.ContentIds.HasFinalBoss(s.Level));   // levels 10, 14, 19, 24 and 30 always end in their final boss
@@ -362,44 +355,44 @@ public sealed class PlayerSession
     /// <summary>The hero sheet is an overlay of every mode of a campaign (M4.5): the numbers come from the rules, the HP from the level in progress when there is one.</summary>
     private void OnHeroSheet(HeroSheetQuery q)
     {
-        if (_campaign is null || _party is null) { Send(new Refused(Next(), q.Seq, "NoCampaign")); return; }
-        if (q.Hero < 0 || q.Hero >= _party.Classes.Length) { Send(new Refused(Next(), q.Seq, "UnknownHero")); return; }
+        if (_campaign is null || _party is null) { _out.Refuse(q.Seq, "NoCampaign"); return; }
+        if (q.Hero < 0 || q.Hero >= _party.Classes.Length) { _out.Refuse(q.Seq, "UnknownHero"); return; }
         _campaign = Armory.Ensure(_campaign, _party);
         (int, int)? live = _dungeon is { } d && q.Hero < d.PartySize ? (d.Hp(q.Hero), d.MaxHp(q.Hero)) : null;
         bool town = _campaign.Mode is R.GameMode.Town or R.GameMode.Temple or R.GameMode.PartyHall or R.GameMode.Forge or R.GameMode.Stash;
-        Send(new HeroSheetReply(Next(), q.Seq, Armory.Sheet(_campaign, _party, q.Hero, q.Target, town, live, _dungeon is { } run && q.Hero < run.PartySize ? (run.Config.Level, run.Xp(q.Hero)) : null)));
+        _out.Send(new HeroSheetReply(_out.Next(), q.Seq, Armory.Sheet(_campaign, _party, q.Hero, q.Target, town, live, _dungeon is { } run && q.Hero < run.PartySize ? (run.Config.Level, run.Xp(q.Hero)) : null)));
     }
 
     /// <summary>The respec preview (M4.6): in the party hall only, nothing changes.</summary>
     private void OnRespecPreview(RespecPreviewQuery q)
     {
-        if (_campaign is not { Mode: R.GameMode.PartyHall or R.GameMode.LevelUp } || _party is null) { Send(new Refused(Next(), q.Seq, "WrongMode", Mode())); return; }
-        if (q.Hero < 0 || q.Hero >= _party.Classes.Length) { Send(new Refused(Next(), q.Seq, "UnknownHero")); return; }
+        if (_campaign is not { Mode: R.GameMode.PartyHall or R.GameMode.LevelUp } || _party is null) { _out.Refuse(q.Seq, "WrongMode", Mode()); return; }
+        if (q.Hero < 0 || q.Hero >= _party.Classes.Length) { _out.Refuse(q.Seq, "UnknownHero"); return; }
         _campaign = Armory.Ensure(_campaign, _party);
         var cur = _campaign.Loadouts![q.Hero].Attributes;
-        Send(new RespecPreviewReply(Next(), q.Seq, Armory.RespecPreview(_campaign, _party, q.Hero, new Ww.Blaze.Content.HeroAttributes(q.Might ?? cur.Might, q.Agility ?? cur.Agility, q.Mind ?? cur.Mind))));
+        _out.Send(new RespecPreviewReply(_out.Next(), q.Seq, Armory.RespecPreview(_campaign, _party, q.Hero, new Ww.Blaze.Content.HeroAttributes(q.Might ?? cur.Might, q.Agility ?? cur.Agility, q.Mind ?? cur.Mind))));
     }
 
     private void OnLeaveEpilogue(long seq)
     {
-        if (_campaign is not { Mode: R.GameMode.Epilogue } c) { Send(new CommandResult(Next(), seq, false, "WrongMode", Mode())); return; }
+        if (_campaign is not { Mode: R.GameMode.Epilogue } c) { _out.Fail(seq, "WrongMode", Mode()); return; }
         var step = R.CampaignMachine.FinishEpilogue(c);
         if (step.Ok) Commit(step.State);
-        Send(new CommandResult(Next(), seq, step.Ok, step.Ok ? null : step.Refusal.ToString()));
+        _out.Send(new CommandResult(_out.Next(), seq, step.Ok, step.Ok ? null : step.Refusal.ToString()));
         SendCurrent(seq);
     }
 
     /// <summary>The level-up screen's commands (M5.3): the upgrade pick, and leaving for the world map.</summary>
     private void OnLevelUpCommand(ClientMessage msg)
     {
-        if (_campaign is not { Mode: R.GameMode.LevelUp or R.GameMode.HeroJoins } c || _party is null || (msg is WelcomeHeroCmd) != (c.Mode == R.GameMode.HeroJoins)) { Send(new CommandResult(Next(), msg.Seq, false, "WrongMode", Mode())); return; }
+        if (_campaign is not { Mode: R.GameMode.LevelUp or R.GameMode.HeroJoins } c || _party is null || (msg is WelcomeHeroCmd) != (c.Mode == R.GameMode.HeroJoins)) { _out.Fail(msg.Seq, "WrongMode", Mode()); return; }
         c = Armory.Ensure(c, _party);
         if (msg is PickUpgradeCmd pick)
         {
             var change = Armory.PickUpgrade(c, _party, pick.Hero, pick.PowerId);
-            if (!change.Ok) { Send(new CommandResult(Next(), msg.Seq, false, change.Refusal)); return; }
+            if (!change.Ok) { _out.Fail(msg.Seq, change.Refusal); return; }
             Commit(change.State);
-            Send(new CommandResult(Next(), msg.Seq, true));
+            _out.Ok(msg.Seq);
             SendCurrent(msg.Seq);
             return;
         }
@@ -407,28 +400,28 @@ public sealed class PlayerSession
         if (msg is WelcomeHeroCmd)
         {
             var done = R.CampaignMachine.FinishHeroJoins(c);
-            if (!done.Ok) { Send(new CommandResult(Next(), msg.Seq, false, done.Refusal.ToString())); return; }
+            if (!done.Ok) { _out.Fail(msg.Seq, done.Refusal.ToString()); return; }
             Commit(done.State);
-            Send(new CommandResult(Next(), msg.Seq, true));
+            _out.Ok(msg.Seq);
             SendCurrent(msg.Seq);
             return;
         }
         bool joins = R.CampaignMachine.HeroIsDue(c);
         var step = R.CampaignMachine.FinishLevelUp(c, joins);
-        if (!step.Ok) { Send(new CommandResult(Next(), msg.Seq, false, step.Refusal.ToString())); return; }
+        if (!step.Ok) { _out.Fail(msg.Seq, step.Refusal.ToString()); return; }
         var (party, next) = joins ? Armory.Join(_party, step.State) : (_party, step.State);
         Commit(next, party);
-        Send(new CommandResult(Next(), msg.Seq, true));
+        _out.Ok(msg.Seq);
         SendCurrent(msg.Seq);
     }
 
     /// <summary>Socketing, unsocketing, moving and breaking runes: in the town only (powers-and-runes.md 5.3). Every change is saved.</summary>
     private void OnRuneCommand(ClientMessage msg)
     {
-        if (_campaign is null || _party is null) { Send(new Refused(Next(), msg.Seq, "NoCampaign")); return; }
+        if (_campaign is null || _party is null) { _out.Refuse(msg.Seq, "NoCampaign"); return; }
         if (_campaign.Mode is not (R.GameMode.Town or R.GameMode.Temple or R.GameMode.PartyHall or R.GameMode.Forge or R.GameMode.Stash))
         {
-            Send(new CommandResult(Next(), msg.Seq, false, "WrongMode", Mode()));
+            _out.Fail(msg.Seq, "WrongMode", Mode());
             return;
         }
         var c = Armory.Ensure(_campaign, _party);
@@ -442,11 +435,11 @@ public sealed class PlayerSession
         };
         if (!change.Ok)
         {
-            Send(new CommandResult(Next(), msg.Seq, false, change.Refusal));
+            _out.Fail(msg.Seq, change.Refusal);
             return;
         }
         Commit(change.State);
-        Send(new CommandResult(Next(), msg.Seq, true));
+        _out.Ok(msg.Seq);
         if (_campaign.Mode is R.GameMode.Forge or R.GameMode.Stash) SendCurrent(0);   // the essence on the top bar
     }
 
@@ -455,7 +448,7 @@ public sealed class PlayerSession
     {
         if (_campaign is not { } c || _dungeon is not null || _fight is not null)
         {
-            Send(new Refused(Next(), msg.Seq, "WrongMode", Mode()));
+            _out.Refuse(msg.Seq, "WrongMode", Mode());
             return;
         }
         double price = R.CampaignMachine.CureFee(Math.Min(c.NextLevel, R.CampaignState.LastLevel));
@@ -488,7 +481,7 @@ public sealed class PlayerSession
                     case WireScreens.Forge: step = R.CampaignMachine.OpenTownScreen(c, R.GameMode.Forge); break;
                     case WireScreens.Stash: step = R.CampaignMachine.OpenTownScreen(c, R.GameMode.Stash); break;
                     default:
-                        Send(new CommandResult(Next(), msg.Seq, false, "UnknownScreen", o.Screen));
+                        _out.Fail(msg.Seq, "UnknownScreen", o.Screen);
                         return;
                 }
                 break;
@@ -503,7 +496,7 @@ public sealed class PlayerSession
                 if (c.Mode is not (R.GameMode.Forge or R.GameMode.Stash)) { step = new R.CampaignStep(c, R.CampaignRefusal.WrongMode); break; }
                 if (!c.Unlocked.HasFlag(R.TownFacility.Forge)) { step = new R.CampaignStep(c, R.CampaignRefusal.Locked); break; }   // the stash is open, the forge is not (prologue)
                 var made = Armory.Make(Armory.Ensure(c, _party!), f.Def, f.Tier);
-                if (!made.Ok) { Send(new CommandResult(Next(), msg.Seq, false, made.Refusal)); return; }
+                if (!made.Ok) { _out.Fail(msg.Seq, made.Refusal); return; }
                 step = new R.CampaignStep(made.State, R.CampaignRefusal.None, true);
                 break;
             }
@@ -516,12 +509,12 @@ public sealed class PlayerSession
         }
         if (!step.Ok)
         {
-            Send(new CommandResult(Next(), msg.Seq, false, step.Refusal.ToString()));
+            _out.Fail(msg.Seq, step.Refusal.ToString());
             return;
         }
         Commit(step.State);
         _feePaid = paid ?? _feePaid;
-        Send(new CommandResult(Next(), msg.Seq, true));
+        _out.Ok(msg.Seq);
         SendCurrent(0);
     }
 
@@ -530,14 +523,14 @@ public sealed class PlayerSession
     {
         if (!_options.Development)
         {
-            Send(new Refused(Next(), s.Seq, "NotAvailable", "Sandbox commands exist only in development."));
+            _out.Refuse(s.Seq, "NotAvailable", "Sandbox commands exist only in development.");
             return;
         }
-        if (s.HighestCleared is < 1 or >= R.CampaignState.LastLevel) { Send(new Refused(Next(), s.Seq, "BadLevel")); return; }   // 1 to 4: the prologue's town, its places locked
-        if (!Sandbox.Presets.TryGetValue(s.PartyPreset, out var classes)) { Send(new Refused(Next(), s.Seq, "UnknownPreset", s.PartyPreset)); return; }
-        if (s.Wounds is { } given && (given.Count != classes.Length || given.Any(w => w is < 0 or > R.CampaignState.MaxWounds))) { Send(new Refused(Next(), s.Seq, "BadWounds")); return; }
+        if (s.HighestCleared is < 1 or >= R.CampaignState.LastLevel) { _out.Refuse(s.Seq, "BadLevel"); return; }   // 1 to 4: the prologue's town, its places locked
+        if (!Sandbox.Presets.TryGetValue(s.PartyPreset, out var classes)) { _out.Refuse(s.Seq, "UnknownPreset", s.PartyPreset); return; }
+        if (s.Wounds is { } given && (given.Count != classes.Length || given.Any(w => w is < 0 or > R.CampaignState.MaxWounds))) { _out.Refuse(s.Seq, "BadWounds"); return; }
         bool prologue = s.HighestCleared < PrologueEnd;
-        if (prologue && classes.Length != R.Prologue.PartySize(s.HighestCleared + 1)) { Send(new Refused(Next(), s.Seq, "PartyNotReady")); return; }
+        if (prologue && classes.Length != R.Prologue.PartySize(s.HighestCleared + 1)) { _out.Refuse(s.Seq, "PartyNotReady"); return; }
         var party = new PartySpec(classes);
         var campaign = R.CampaignState.New(classes.Length) with { HighestCleared = s.HighestCleared, Loot = Math.Max(0, s.Loot), Unlocked = prologue ? R.TownFacility.None : R.TownFacility.All };   // past the prologue: every place is open
         if (prologue) campaign = campaign with { Mode = R.GameMode.Town, VisitFeePaid = true };   // the prologue's levels end in the town
@@ -552,7 +545,7 @@ public sealed class PlayerSession
         _savedVersion = 0;
         _generation++;
         if (prologue) SendCurrent(s.Seq);
-        else Send(Wire.World(campaign, party, Next(), s.Seq));
+        else _out.Send(Wire.World(campaign, party, _out.Next(), s.Seq));
     }
 
     private const int PrologueEnd = 5;   // the campaign (world map, town) starts after level 5
@@ -570,13 +563,13 @@ public sealed class PlayerSession
     {
         if (_campaign is not { Mode: R.GameMode.World } c || _dungeon is not null || _fight is not null)
         {
-            Send(new Refused(Next(), e.Seq, "WrongMode", Mode()));
+            _out.Refuse(e.Seq, "WrongMode", Mode());
             return;
         }
         var step = R.CampaignMachine.EnterLevel(c, e.Level);
         if (!step.Ok)
         {
-            Send(new CommandResult(Next(), e.Seq, false, step.Refusal.ToString()));
+            _out.Fail(e.Seq, step.Refusal.ToString());
             return;
         }
         BeginLevel(c, step.State, e.Level, e.Seq);
@@ -587,14 +580,14 @@ public sealed class PlayerSession
     {
         if (_campaign is not { Mode: R.GameMode.Town } c || _dungeon is not null || _fight is not null)
         {
-            Send(new Refused(Next(), e.Seq, "WrongMode", Mode()));
+            _out.Refuse(e.Seq, "WrongMode", Mode());
             return;
         }
         var place = e.Place switch { WireScreens.Temple => R.TownFacility.Temple, WireScreens.Forge => R.TownFacility.Forge, WireScreens.PartyHall => R.TownFacility.PartyHall, _ => R.TownFacility.None };
         var step = R.CampaignMachine.EnterQuest(c, place);
         if (!step.Ok)
         {
-            Send(new CommandResult(Next(), e.Seq, false, step.Refusal.ToString()));
+            _out.Fail(e.Seq, step.Refusal.ToString());
             return;
         }
         BeginLevel(c, step.State, step.State.Level, e.Seq);
@@ -604,7 +597,7 @@ public sealed class PlayerSession
     private void BeginLevel(R.CampaignState before, R.CampaignState entered, int level, long seq)
     {
         bool prologue = level <= R.Prologue.LastLevel;
-        if (prologue && _party!.Classes.Length != R.Prologue.PartySize(level)) { Send(new CommandResult(Next(), seq, false, "PartyNotReady")); return; }
+        if (prologue && _party!.Classes.Length != R.Prologue.PartySize(level)) { _out.Fail(seq, "PartyNotReady"); return; }
         var spec = new LevelSpec(level, 10, Ww.Blaze.Content.ContentIds.HasFinalBoss(level), prologue, prologue && entered.WoundsCount, entered.IsReplay(level));
         var campaign = Armory.Ensure(entered, _party!);   // the loadouts of the level being entered
         var dungeon = DungeonSaves.Start(_party!, spec, Random.Shared.NextInt64(), campaign.Wounds, campaign.Loadouts, campaign.HeroLevels());
@@ -613,8 +606,8 @@ public sealed class PlayerSession
         (_campaign, _level, _dungeon) = (campaign, spec, dungeon);
         _savedVersion = dungeon.Checkpoint.Version;
         _generation++;
-        Send(new CommandResult(Next(), seq, true));
-        Send(DungeonMessage(dungeon, 0));
+        _out.Ok(seq);
+        _out.Send(DungeonMessage(dungeon, 0));
     }
 
     /// <summary>Keeps the campaign's mode in step with what the session shows (map, fight, result), through the machine's legal moves.</summary>
@@ -668,8 +661,8 @@ public sealed class PlayerSession
         if (_campaign is not { } c)
         {
             // a sandbox level (development) has no campaign: say what is there, so the menu can offer to go back to it
-            if (_dungeon is { } d && _level is { } l) return new WorldSummaryReply(Next(), replyTo, true, $"Sandbox level {l.Level}", d.Phase == R.DungeonPhase.Over ? "The level is over." : "A level is in progress.", 0, d.Loot, 0);
-            return new WorldSummaryReply(Next(), replyTo, false, "", "", 0, 0, 0);
+            if (_dungeon is { } d && _level is { } l) return new WorldSummaryReply(_out.Next(), replyTo, true, $"Sandbox level {l.Level}", d.Phase == R.DungeonPhase.Over ? "The level is over." : "A level is in progress.", 0, d.Loot, 0);
+            return new WorldSummaryReply(_out.Next(), replyTo, false, "", "", 0, 0, 0);
         }
         int shown = c.Finished ? R.CampaignState.LastLevel : c.NextLevel;
         var dungeon = ContentIds.DungeonOfLevel(shown);
@@ -677,7 +670,7 @@ public sealed class PlayerSession
         string title = $"{name}, level {shown - dungeon.FirstLevel + 1} of {dungeon.LastLevel - dungeon.FirstLevel + 1}";
         string line = _dungeon is not null ? $"Level {_dungeon.Config.Level} is in progress."
             : c.Finished ? "Every dungeon is cleared." : $"Level {c.NextLevel} is next" + (ContentIds.HasFinalBoss(c.NextLevel) ? ", and it ends in the final boss." : ".");
-        return new WorldSummaryReply(Next(), replyTo, true, title, line, c.TotalWounds, c.Loot, c.Essence);
+        return new WorldSummaryReply(_out.Next(), replyTo, true, title, line, c.TotalWounds, c.Loot, c.Essence);
     }
 
     /// <summary>Recruits the first hero of a world with no party (M5.2): the party is that one hero at level 1 and stands on the world map. Heroes who join later come with the prologue (M5.4).</summary>
@@ -685,13 +678,13 @@ public sealed class PlayerSession
     {
         if (_party is not null || _campaign is not null || _dungeon is not null || _fight is not null)
         {
-            Send(new CommandResult(Next(), c.Seq, false, "HasParty"));
+            _out.Fail(c.Seq, "HasParty");
             return;
         }
         var (pick, problem) = HeroOptions.Read(c.Pick);
         if (pick is null)
         {
-            Send(new CommandResult(Next(), c.Seq, false, problem));
+            _out.Fail(c.Seq, problem);
             return;
         }
         var party = new PartySpec([Content.HeroCreation.Entry(pick)]);
@@ -699,7 +692,7 @@ public sealed class PlayerSession
         _level = new LevelSpec(1);
         _feePaid = 0;
         _log.LogInformation("Session {Player}: hero {Name} recruited", PlayerId, pick.Name);
-        Send(new CommandResult(Next(), c.Seq, true));
+        _out.Ok(c.Seq);
         SendCurrent(c.Seq);
     }
 
@@ -712,7 +705,7 @@ public sealed class PlayerSession
         _savedVersion = 0;
         _feePaid = 0;
         _log.LogInformation("Session {Player}: new game, the world was deleted", PlayerId);
-        Send(new CommandResult(Next(), seq, true));
+        _out.Ok(seq);
     }
 
     private void DropEverything()
@@ -739,19 +732,19 @@ public sealed class PlayerSession
     private void SendCurrent(long replyTo)
     {
         if (_fight is not null) SendSnapshot(replyTo);
-        else if (_dungeon is not null) Send(DungeonMessage(_dungeon, replyTo));
-        else if (_campaign is { Mode: R.GameMode.World } c) Send(Wire.World(c, _party!, Next(), replyTo));
-        else if (_campaign is { Mode: R.GameMode.Epilogue } ep) Send(Armory.Epilogue(ep, _party!, Next(), replyTo));
-        else if (_campaign is { Mode: R.GameMode.HeroJoins } hj) Send(Armory.HeroJoins(Armory.Ensure(hj, _party!), _party!, Next(), replyTo));
-        else if (_campaign is { Mode: R.GameMode.LevelUp } lu) Send(Armory.LevelUp(Armory.Ensure(lu, _party!), _party!, Next(), replyTo));
-        else if (_campaign is { Mode: R.GameMode.Town or R.GameMode.Temple or R.GameMode.PartyHall or R.GameMode.Forge or R.GameMode.Stash } t) Send(Wire.Town(t, _party!, _feePaid, Next(), replyTo));
+        else if (_dungeon is not null) _out.Send(DungeonMessage(_dungeon, replyTo));
+        else if (_campaign is { Mode: R.GameMode.World } c) _out.Send(Wire.World(c, _party!, _out.Next(), replyTo));
+        else if (_campaign is { Mode: R.GameMode.Epilogue } ep) _out.Send(Armory.Epilogue(ep, _party!, _out.Next(), replyTo));
+        else if (_campaign is { Mode: R.GameMode.HeroJoins } hj) _out.Send(Armory.HeroJoins(Armory.Ensure(hj, _party!), _party!, _out.Next(), replyTo));
+        else if (_campaign is { Mode: R.GameMode.LevelUp } lu) _out.Send(Armory.LevelUp(Armory.Ensure(lu, _party!), _party!, _out.Next(), replyTo));
+        else if (_campaign is { Mode: R.GameMode.Town or R.GameMode.Temple or R.GameMode.PartyHall or R.GameMode.Forge or R.GameMode.Stash } t) _out.Send(Wire.Town(t, _party!, _feePaid, _out.Next(), replyTo));
     }
 
     private void OnDungeonCommand(ClientMessage msg)
     {
         if (_dungeon is null || _fight is not null || _dungeon.Phase != R.DungeonPhase.Map)
         {
-            Send(new Refused(Next(), msg.Seq, _dungeon is null ? "NoLevel" : "WrongMode", Mode()));
+            _out.Refuse(msg.Seq, _dungeon is null ? "NoLevel" : "WrongMode", Mode());
             return;
         }
         var d = _dungeon;
@@ -784,7 +777,7 @@ public sealed class PlayerSession
                 break;
         }
 
-        Send(new CommandResult(Next(), msg.Seq, result.Ok, result.Ok ? null : result.Refusal.ToString(), result.Ok ? null : result.Detail ?? (done > 0 ? $"done {done}" : null)));
+        _out.Send(new CommandResult(_out.Next(), msg.Seq, result.Ok, result.Ok ? null : result.Refusal.ToString(), result.Ok ? null : result.Detail ?? (done > 0 ? $"done {done}" : null)));
         if (!result.Ok && done == 0) return;
 
         Checkpoint();
@@ -795,7 +788,7 @@ public sealed class PlayerSession
             SendSnapshot(0, opening: true);
             ArmTimeout();
         }
-        else Send(DungeonMessage(d, 0));
+        else _out.Send(DungeonMessage(d, 0));
     }
 
     /// <summary>The facts of the gate warning: only on the map, with an open boss door next to the party, on a final-boss level.</summary>
@@ -803,16 +796,16 @@ public sealed class PlayerSession
     {
         if (_dungeon is not { Phase: R.DungeonPhase.Map } d || _fight is not null || !d.Config.FinalBoss || !d.BossDoorOpen || !d.Map.Neighbours(d.Here).Any(r => r.Kind == R.RoomKind.Boss))
         {
-            Send(new Refused(Next(), seq, "NoBossWarning", Mode()));
+            _out.Refuse(seq, "NoBossWarning", Mode());
             return;
         }
-        Send(Wire.BossWarning(d, Next(), seq));
+        _out.Send(Wire.BossWarning(d, _out.Next(), seq));
     }
 
     /// <summary>The dungeon snapshot; a level that ended in a campaign also says what XP each hero takes from it (M6.8).</summary>
     private DungeonSnapshot DungeonMessage(R.DungeonState d, long replyTo)
     {
-        var message = Wire.Dungeon(d, Next(), replyTo);
+        var message = Wire.Dungeon(d, _out.Next(), replyTo);
         if (message.Result is not { } result || _campaign is null) return message;
         var awards = R.CampaignMachine.XpAwards(_campaign, d.Config.Level, d.Result.End == R.EndState.Completed, Enumerable.Range(0, d.PartySize).Select(d.Xp).ToArray());
         return message with { Result = result with { Gains = Wire.Gains(awards, d.Config.Level) } };
@@ -827,8 +820,8 @@ public sealed class PlayerSession
             _fight.Dispose();
             _fight = null;
             SyncCampaign();
-            Send(new CommandResult(Next(), seq, true));
-            if (_dungeon is not null) Send(DungeonMessage(_dungeon, 0));
+            _out.Ok(seq);
+            if (_dungeon is not null) _out.Send(DungeonMessage(_dungeon, 0));
             return;
         }
         if (_fight is null && _dungeon is { Phase: R.DungeonPhase.Over } over && _campaign is not null)
@@ -836,13 +829,13 @@ public sealed class PlayerSession
             SyncCampaign();
             var outcome = new R.LevelOutcome(over.Config.Level, over.Result.End == R.EndState.Completed, over.KeptLoot, Enumerable.Range(0, over.PartySize).Select(over.Wounds).ToArray(), over.KeptEssence, over.RoomsCleared, Enumerable.Range(0, over.PartySize).Select(over.Xp).ToArray());   // what the result screen shows is what the party keeps, the prologue too (only Wounds and the visit fee wait for the temple)
             var step = R.CampaignMachine.Continue(_campaign, outcome);
-            if (!step.Ok) { Send(new Refused(Next(), seq, "CampaignRefused", step.Refusal.ToString())); return; }
+            if (!step.Ok) { _out.Refuse(seq, "CampaignRefused", step.Refusal.ToString()); return; }
             var (party, next) = (_party!, Armory.Ensure(step.State, _party!));   // the loadouts reach the new levels before a screen asks
             if (next.Mode == R.GameMode.HeroJoins) (party, next) = Armory.Join(party, next);   // nobody went up, so no level-up screen stands in between
             Commit(next, party);
             _dungeon = null;
             _savedVersion = 0;
-            Send(new CommandResult(Next(), seq, true));
+            _out.Ok(seq);
             SendCurrent(0);
             return;
         }
@@ -851,10 +844,10 @@ public sealed class PlayerSession
             _store.SaveWorld(PlayerId, new WorldSave(SaveMigrations.CurrentVersion, CatalogBuilder.Build().Version, DungeonSaves.MenuMode, _party!, _level!, null));
             _dungeon = null;
             _savedVersion = 0;
-            Send(new CommandResult(Next(), seq, true));
+            _out.Ok(seq);
             return;
         }
-        Send(new Refused(Next(), seq, "NothingToContinue", Mode()));
+        _out.Refuse(seq, "NothingToContinue", Mode());
     }
 
     /// <summary>A fight of the level ended (the dungeon state has settled it): save the checkpoint and the combat log. The fight view stays until the player continues.</summary>
@@ -873,24 +866,24 @@ public sealed class PlayerSession
     /// <param name="opening">A new fight: the events that ran before the first snapshot (the monsters who act before the first hero) go along for the client's log only; the snapshot already includes their effects.</param>
     private void SendSnapshot(long replyTo, bool opening = false)
     {
-        var snap = Wire.Snapshot(_fight!, Next(), replyTo);
+        var snap = Wire.Snapshot(_fight!, _out.Next(), replyTo);
         _sentEvents = _fight!.Events.Count;
         if (opening && _sentEvents > 0) snap = snap with { Opening = _fight.Events.SelectMany(e => e is R.UnitDowned down && _dungeon is { } run && Wire.XpShared(run, _fight, down.Unit, 0) is { } xp
             ? new ServerMessage[] { Wire.Event(e, 0), xp } : [Wire.Event(e, 0)]).ToArray() };
-        Send(snap);
+        _out.Send(snap);
     }
 
     private void Apply(R.Command cmd, long? replyTo)
     {
         var fight = _fight!;
         var result = _dungeon is { Phase: R.DungeonPhase.Fight } d && ReferenceEquals(d.Fight, fight) ? d.ApplyFight(cmd) : fight.Apply(cmd);
-        if (replyTo is { } to) Send(Wire.Result(Next(), to, result));
+        if (replyTo is { } to) _out.Send(Wire.Result(_out.Next(), to, result));
         if (result.Ok)
         {
             for (int i = _sentEvents; i < fight.Events.Count; i++)
             {
-                Send(Wire.Event(fight.Events[i], Next()));
-                if (fight.Events[i] is R.UnitDowned down && _dungeon is { } run && Wire.XpShared(run, fight, down.Unit, 0) is { } xp) Send(xp with { Seq = Next() });
+                _out.Send(Wire.Event(fight.Events[i], _out.Next()));
+                if (fight.Events[i] is R.UnitDowned down && _dungeon is { } run && Wire.XpShared(run, fight, down.Unit, 0) is { } xp) _out.Send(xp with { Seq = _out.Next() });
             }
             _sentEvents = fight.Events.Count;
             if (_dungeon is { Phase: not R.DungeonPhase.Fight }) AfterDungeonFight();
