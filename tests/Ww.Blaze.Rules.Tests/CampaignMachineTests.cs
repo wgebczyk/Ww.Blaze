@@ -89,6 +89,22 @@ public class CampaignMachineTests
         await Assert.That(CampaignMachine.OpenTownScreen(In(GameMode.World), GameMode.Temple).Refusal).IsEqualTo(CampaignRefusal.WrongMode);
     }
 
+    /// <summary>The screens after a level lead to the world map through their own moves: leaving the town must not skip them (found by SessionRouteTests).</summary>
+    [Test]
+    [Arguments(GameMode.LevelUp)]
+    [Arguments(GameMode.HeroJoins)]
+    [Arguments(GameMode.Epilogue)]
+    [Arguments(GameMode.Temple)]
+    [Arguments(GameMode.World)]
+    public async Task Leaving_the_town_works_only_from_the_square(GameMode mode)
+    {
+        var s = In(mode, highest: 7);
+        var step = CampaignMachine.LeaveTown(s);
+        await Assert.That(step.Refusal).IsEqualTo(CampaignRefusal.WrongMode);
+        await Assert.That(step.State).IsEqualTo(s);
+        await Assert.That(CampaignMachine.LeaveTown(s with { Mode = GameMode.Town }).Ok).IsTrue();
+    }
+
     [Test]
     public async Task Town_screens_open_from_the_town_only_and_only_the_four_of_them()
     {

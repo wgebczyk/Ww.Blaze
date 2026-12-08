@@ -1,0 +1,48 @@
+# levelUp: setup Welcome levelUp, LevelUpSnapshot
+Hello                    -> Refused AlreadyHello
+StartSandboxEncounter    -> CombatSnapshot
+StartSandboxLevel        -> DungeonSnapshot
+StartSandboxCampaign     -> WorldSnapshot
+EnterLevelCmd            -> Refused WrongMode (levelUp)
+GoToTownCmd              -> CommandResult WrongMode
+EnterQuestCmd            -> Refused WrongMode (levelUp)
+LeaveTownCmd             -> CommandResult WrongMode
+OpenTownScreenCmd        -> CommandResult WrongMode
+OpenTownScreenCmd(bad)   -> CommandResult UnknownScreen (nowhere)
+CureCmd                  -> CommandResult WrongMode
+RespecPreviewQuery       -> RespecPreviewReply
+RespecCmd                -> CommandResult BadAttributes
+ForgeQuery               -> Refused WrongMode (levelUp)
+ForgeRuneCmd             -> CommandResult WrongMode
+SocketRuneCmd            -> CommandResult WrongMode (levelUp)
+UnsocketRuneCmd          -> CommandResult WrongMode (levelUp)
+MoveRuneCmd              -> CommandResult WrongMode (levelUp)
+BreakRuneCmd             -> CommandResult WrongMode (levelUp)
+MoveToRoomCmd            -> Refused NoLevel (levelUp)
+EnterBossCmd             -> Refused NoLevel (levelUp)
+SpendSurgesCmd           -> Refused NoLevel (levelUp)
+LeaveLevelCmd            -> Refused NoLevel (levelUp)
+ContinueCmd              -> Refused NothingToContinue (levelUp)
+MoveCmd                  -> Refused NoFight
+UsePowerCmd              -> Refused NoFight
+UseSurgeCmd              -> Refused NoFight
+EndTurnCmd               -> Refused NoFight
+ReactCmd                 -> Refused NoFight
+DeclineCmd               -> Refused NoFight
+PreviewMoveQuery         -> Refused NoFight
+PreviewPowerQuery        -> Refused NoFight
+PreviewApproachQuery     -> Refused NoFight
+LegalActionsQuery        -> Refused NoFight
+AuraZonesQuery           -> Refused NoFight
+HeroSheetQuery           -> HeroSheetReply
+HeroSheetQuery(bad)      -> Refused UnknownHero
+WorldSummaryQuery        -> WorldSummaryReply
+NewGameCmd               -> CommandResult ok
+HeroOptionsQuery         -> HeroOptionsReply
+HeroPreviewQuery         -> HeroPreviewReply
+CreateHeroCmd            -> CommandResult HasParty
+PickUpgradeCmd           -> CommandResult NoUpgradeToPick
+LeaveLevelUpCmd          -> CommandResult ok, WorldSnapshot
+WelcomeHeroCmd           -> CommandResult WrongMode (levelUp)
+LeaveEpilogueCmd         -> CommandResult WrongMode (levelUp)
+BossWarningQuery         -> Refused NoBossWarning (levelUp)

@@ -1,0 +1,48 @@
+# temple: setup Welcome menu, WorldSnapshot, CommandResult ok, TownSnapshot, CommandResult ok, TownSnapshot
+Hello                    -> Refused AlreadyHello
+StartSandboxEncounter    -> CombatSnapshot
+StartSandboxLevel        -> DungeonSnapshot
+StartSandboxCampaign     -> WorldSnapshot
+EnterLevelCmd            -> Refused WrongMode (temple)
+GoToTownCmd              -> CommandResult WrongMode
+EnterQuestCmd            -> Refused WrongMode (temple)
+LeaveTownCmd             -> CommandResult ok | WorldSnapshot
+OpenTownScreenCmd        -> CommandResult ok | TownSnapshot
+OpenTownScreenCmd(bad)   -> CommandResult UnknownScreen (nowhere)
+CureCmd                  -> CommandResult NothingToCure
+RespecPreviewQuery       -> Refused WrongMode (temple)
+RespecCmd                -> CommandResult BadAttributes
+ForgeQuery               -> Refused WrongMode (temple)
+ForgeRuneCmd             -> CommandResult WrongMode
+SocketRuneCmd            -> CommandResult NotInStash
+UnsocketRuneCmd          -> CommandResult NotSocketed
+MoveRuneCmd              -> CommandResult NotSocketed
+BreakRuneCmd             -> CommandResult NotInStash
+MoveToRoomCmd            -> Refused NoLevel (temple)
+EnterBossCmd             -> Refused NoLevel (temple)
+SpendSurgesCmd           -> Refused NoLevel (temple)
+LeaveLevelCmd            -> Refused NoLevel (temple)
+ContinueCmd              -> Refused NothingToContinue (temple)
+MoveCmd                  -> Refused NoFight
+UsePowerCmd              -> Refused NoFight
+UseSurgeCmd              -> Refused NoFight
+EndTurnCmd               -> Refused NoFight
+ReactCmd                 -> Refused NoFight
+DeclineCmd               -> Refused NoFight
+PreviewMoveQuery         -> Refused NoFight
+PreviewPowerQuery        -> Refused NoFight
+PreviewApproachQuery     -> Refused NoFight
+LegalActionsQuery        -> Refused NoFight
+AuraZonesQuery           -> Refused NoFight
+HeroSheetQuery           -> HeroSheetReply
+HeroSheetQuery(bad)      -> Refused UnknownHero
+WorldSummaryQuery        -> WorldSummaryReply
+NewGameCmd               -> CommandResult ok
+HeroOptionsQuery         -> HeroOptionsReply
+HeroPreviewQuery         -> HeroPreviewReply
+CreateHeroCmd            -> CommandResult HasParty
+PickUpgradeCmd           -> CommandResult WrongMode (temple)
+LeaveLevelUpCmd          -> CommandResult WrongMode (temple)
+WelcomeHeroCmd           -> CommandResult WrongMode (temple)
+LeaveEpilogueCmd         -> CommandResult WrongMode (temple)
+BossWarningQuery         -> Refused NoBossWarning (temple)

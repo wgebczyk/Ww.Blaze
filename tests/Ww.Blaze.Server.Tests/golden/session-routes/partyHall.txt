@@ -1,0 +1,48 @@
+# partyHall: setup Welcome menu, WorldSnapshot, CommandResult ok, TownSnapshot, CommandResult ok, TownSnapshot
+Hello                    -> Refused AlreadyHello
+StartSandboxEncounter    -> CombatSnapshot
+StartSandboxLevel        -> DungeonSnapshot
+StartSandboxCampaign     -> WorldSnapshot
+EnterLevelCmd            -> Refused WrongMode (partyHall)
+GoToTownCmd              -> CommandResult WrongMode
+EnterQuestCmd            -> Refused WrongMode (partyHall)
+LeaveTownCmd             -> CommandResult ok | WorldSnapshot
+OpenTownScreenCmd        -> CommandResult ok | TownSnapshot
+OpenTownScreenCmd(bad)   -> CommandResult UnknownScreen (nowhere)
+CureCmd                  -> CommandResult WrongMode
+RespecPreviewQuery       -> RespecPreviewReply
+RespecCmd                -> CommandResult BadAttributes
+ForgeQuery               -> Refused WrongMode (partyHall)
+ForgeRuneCmd             -> CommandResult WrongMode
+SocketRuneCmd            -> CommandResult NotInStash
+UnsocketRuneCmd          -> CommandResult NotSocketed
+MoveRuneCmd              -> CommandResult NotSocketed
+BreakRuneCmd             -> CommandResult NotInStash
+MoveToRoomCmd            -> Refused NoLevel (partyHall)
+EnterBossCmd             -> Refused NoLevel (partyHall)
+SpendSurgesCmd           -> Refused NoLevel (partyHall)
+LeaveLevelCmd            -> Refused NoLevel (partyHall)
+ContinueCmd              -> Refused NothingToContinue (partyHall)
+MoveCmd                  -> Refused NoFight
+UsePowerCmd              -> Refused NoFight
+UseSurgeCmd              -> Refused NoFight
+EndTurnCmd               -> Refused NoFight
+ReactCmd                 -> Refused NoFight
+DeclineCmd               -> Refused NoFight
+PreviewMoveQuery         -> Refused NoFight
+PreviewPowerQuery        -> Refused NoFight
+PreviewApproachQuery     -> Refused NoFight
+LegalActionsQuery        -> Refused NoFight
+AuraZonesQuery           -> Refused NoFight
+HeroSheetQuery           -> HeroSheetReply
+HeroSheetQuery(bad)      -> Refused UnknownHero
+WorldSummaryQuery        -> WorldSummaryReply
+NewGameCmd               -> CommandResult ok
+HeroOptionsQuery         -> HeroOptionsReply
+HeroPreviewQuery         -> HeroPreviewReply
+CreateHeroCmd            -> CommandResult HasParty
+PickUpgradeCmd           -> CommandResult WrongMode (partyHall)
+LeaveLevelUpCmd          -> CommandResult WrongMode (partyHall)
+WelcomeHeroCmd           -> CommandResult WrongMode (partyHall)
+LeaveEpilogueCmd         -> CommandResult WrongMode (partyHall)
+BossWarningQuery         -> Refused NoBossWarning (partyHall)

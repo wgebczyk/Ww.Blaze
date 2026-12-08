@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <None Include="saves\*.json" CopyToOutputDirectory="PreserveNewest" LinkBase="saves" />
+    <None Include="golden\session-routes\*.txt" CopyToOutputDirectory="PreserveNewest" LinkBase="golden\session-routes" />
   </ItemGroup>
 
   <ItemGroup>

@@ -243,9 +243,12 @@ public static class CampaignMachine
         return Go(s, GameMode.Town, s with { Loot = s.Loot - paid, VisitFeePaid = true }, checkpoint: true);
     }
 
-    /// <summary>Town to the world map. The fee stays paid until the next dungeon level starts.</summary>
+    /// <summary>Town to the world map. The fee stays paid until the next dungeon level starts. Only from the square: the level-up, hero-joins and epilogue screens
+    /// also lead to the world map, but through their own moves, so they cannot be skipped this way.</summary>
     public static CampaignStep LeaveTown(CampaignState s) =>
-        s.Mode == GameMode.Town && s.QuestsOpen ? Refuse(s, CampaignRefusal.QuestsOpen) : Go(s, GameMode.World, s, checkpoint: true);
+        s.Mode != GameMode.Town ? Refuse(s, CampaignRefusal.WrongMode)
+        : s.QuestsOpen ? Refuse(s, CampaignRefusal.QuestsOpen)
+        : Go(s, GameMode.World, s, checkpoint: true);
 
     /// <summary>The price of curing one Wound: the factor times the level-typical creature cost (boss-and-town.md 3, factor 0.5), rounded to whole loot.</summary>
     public static double CureFee(int level, double factor = 0.5) => Math.Max(1, Math.Round(factor * Baseline.Cost(Math.Max(1, level)), MidpointRounding.AwayFromZero));   // whole loot, so rows and totals add up on screen

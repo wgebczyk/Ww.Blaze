@@ -1,0 +1,48 @@
+# result: setup Welcome dungeon, DungeonSnapshot, CommandResult ok, DungeonSnapshot
+Hello                    -> Refused AlreadyHello
+StartSandboxEncounter    -> CombatSnapshot
+StartSandboxLevel        -> DungeonSnapshot
+StartSandboxCampaign     -> WorldSnapshot
+EnterLevelCmd            -> Refused WrongMode (result)
+GoToTownCmd              -> Refused WrongMode (result)
+EnterQuestCmd            -> Refused WrongMode (result)
+LeaveTownCmd             -> Refused WrongMode (result)
+OpenTownScreenCmd        -> Refused WrongMode (result)
+OpenTownScreenCmd(bad)   -> Refused WrongMode (result)
+CureCmd                  -> Refused WrongMode (result)
+RespecPreviewQuery       -> Refused WrongMode (result)
+RespecCmd                -> Refused WrongMode (result)
+ForgeQuery               -> Refused WrongMode (result)
+ForgeRuneCmd             -> Refused WrongMode (result)
+SocketRuneCmd            -> CommandResult WrongMode (result)
+UnsocketRuneCmd          -> CommandResult WrongMode (result)
+MoveRuneCmd              -> CommandResult WrongMode (result)
+BreakRuneCmd             -> CommandResult WrongMode (result)
+MoveToRoomCmd            -> Refused WrongMode (result)
+EnterBossCmd             -> Refused WrongMode (result)
+SpendSurgesCmd           -> Refused WrongMode (result)
+LeaveLevelCmd            -> Refused WrongMode (result)
+ContinueCmd              -> CommandResult ok | WorldSnapshot
+MoveCmd                  -> Refused NoFight
+UsePowerCmd              -> Refused NoFight
+UseSurgeCmd              -> Refused NoFight
+EndTurnCmd               -> Refused NoFight
+ReactCmd                 -> Refused NoFight
+DeclineCmd               -> Refused NoFight
+PreviewMoveQuery         -> Refused NoFight
+PreviewPowerQuery        -> Refused NoFight
+PreviewApproachQuery     -> Refused NoFight
+LegalActionsQuery        -> Refused NoFight
+AuraZonesQuery           -> Refused NoFight
+HeroSheetQuery           -> HeroSheetReply
+HeroSheetQuery(bad)      -> Refused UnknownHero
+WorldSummaryQuery        -> WorldSummaryReply
+NewGameCmd               -> CommandResult ok
+HeroOptionsQuery         -> HeroOptionsReply
+HeroPreviewQuery         -> HeroPreviewReply
+CreateHeroCmd            -> CommandResult HasParty
+PickUpgradeCmd           -> CommandResult WrongMode (result)
+LeaveLevelUpCmd          -> CommandResult WrongMode (result)
+WelcomeHeroCmd           -> CommandResult WrongMode (result)
+LeaveEpilogueCmd         -> CommandResult WrongMode (result)
+BossWarningQuery         -> Refused NoBossWarning (result)

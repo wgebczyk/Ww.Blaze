@@ -1,0 +1,48 @@
+# sandbox-map: setup Welcome menu, DungeonSnapshot
+Hello                    -> Refused AlreadyHello
+StartSandboxEncounter    -> CombatSnapshot
+StartSandboxLevel        -> DungeonSnapshot
+StartSandboxCampaign     -> WorldSnapshot
+EnterLevelCmd            -> Refused WrongMode (dungeon)
+GoToTownCmd              -> Refused WrongMode (dungeon)
+EnterQuestCmd            -> Refused WrongMode (dungeon)
+LeaveTownCmd             -> Refused WrongMode (dungeon)
+OpenTownScreenCmd        -> Refused WrongMode (dungeon)
+OpenTownScreenCmd(bad)   -> Refused WrongMode (dungeon)
+CureCmd                  -> Refused WrongMode (dungeon)
+RespecPreviewQuery       -> Refused WrongMode (dungeon)
+RespecCmd                -> Refused WrongMode (dungeon)
+ForgeQuery               -> Refused WrongMode (dungeon)
+ForgeRuneCmd             -> Refused WrongMode (dungeon)
+SocketRuneCmd            -> Refused NoCampaign
+UnsocketRuneCmd          -> Refused NoCampaign
+MoveRuneCmd              -> Refused NoCampaign
+BreakRuneCmd             -> Refused NoCampaign
+MoveToRoomCmd            -> CommandResult UnknownRoom
+EnterBossCmd             -> CommandResult NotNextDoor (NoBossHere)
+SpendSurgesCmd           -> CommandResult FullHp
+LeaveLevelCmd            -> CommandResult ok | DungeonSnapshot
+ContinueCmd              -> Refused NothingToContinue (dungeon)
+MoveCmd                  -> Refused NoFight
+UsePowerCmd              -> Refused NoFight
+UseSurgeCmd              -> Refused NoFight
+EndTurnCmd               -> Refused NoFight
+ReactCmd                 -> Refused NoFight
+DeclineCmd               -> Refused NoFight
+PreviewMoveQuery         -> Refused NoFight
+PreviewPowerQuery        -> Refused NoFight
+PreviewApproachQuery     -> Refused NoFight
+LegalActionsQuery        -> Refused NoFight
+AuraZonesQuery           -> Refused NoFight
+HeroSheetQuery           -> Refused NoCampaign
+HeroSheetQuery(bad)      -> Refused NoCampaign
+WorldSummaryQuery        -> WorldSummaryReply
+NewGameCmd               -> CommandResult ok
+HeroOptionsQuery         -> HeroOptionsReply
+HeroPreviewQuery         -> HeroPreviewReply
+CreateHeroCmd            -> CommandResult HasParty
+PickUpgradeCmd           -> CommandResult WrongMode (dungeon)
+LeaveLevelUpCmd          -> CommandResult WrongMode (dungeon)
+WelcomeHeroCmd           -> CommandResult WrongMode (dungeon)
+LeaveEpilogueCmd         -> CommandResult WrongMode (dungeon)
+BossWarningQuery         -> Refused NoBossWarning (dungeon)

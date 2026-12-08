@@ -1,0 +1,48 @@
+# combat: setup Welcome dungeon, DungeonSnapshot, (walked to a fight)
+Hello                    -> Refused AlreadyHello
+StartSandboxEncounter    -> CombatSnapshot
+StartSandboxLevel        -> DungeonSnapshot
+StartSandboxCampaign     -> WorldSnapshot
+EnterLevelCmd            -> Refused WrongMode (combat)
+GoToTownCmd              -> Refused WrongMode (combat)
+EnterQuestCmd            -> Refused WrongMode (combat)
+LeaveTownCmd             -> Refused WrongMode (combat)
+OpenTownScreenCmd        -> Refused WrongMode (combat)
+OpenTownScreenCmd(bad)   -> Refused WrongMode (combat)
+CureCmd                  -> Refused WrongMode (combat)
+RespecPreviewQuery       -> Refused WrongMode (combat)
+RespecCmd                -> Refused WrongMode (combat)
+ForgeQuery               -> Refused WrongMode (combat)
+ForgeRuneCmd             -> Refused WrongMode (combat)
+SocketRuneCmd            -> CommandResult WrongMode (combat)
+UnsocketRuneCmd          -> CommandResult WrongMode (combat)
+MoveRuneCmd              -> CommandResult WrongMode (combat)
+BreakRuneCmd             -> CommandResult WrongMode (combat)
+MoveToRoomCmd            -> Refused WrongMode (combat)
+EnterBossCmd             -> Refused WrongMode (combat)
+SpendSurgesCmd           -> Refused WrongMode (combat)
+LeaveLevelCmd            -> Refused WrongMode (combat)
+ContinueCmd              -> Refused NothingToContinue (combat)
+MoveCmd                  -> CommandResult BadPath (empty path)
+UsePowerCmd              -> CommandResult UnknownPower
+UseSurgeCmd              -> CommandResult NotAllowed
+EndTurnCmd               -> CommandResult ok | events
+ReactCmd                 -> CommandResult NoReactionPending
+DeclineCmd               -> CommandResult NoReactionPending
+PreviewMoveQuery         -> MovePreviewReply
+PreviewPowerQuery        -> Refused UnknownPower (nothing)
+PreviewApproachQuery     -> Refused NoApproach (nothing)
+LegalActionsQuery        -> LegalActionsReply
+AuraZonesQuery           -> AuraZonesReply
+HeroSheetQuery           -> HeroSheetReply
+HeroSheetQuery(bad)      -> Refused UnknownHero
+WorldSummaryQuery        -> WorldSummaryReply
+NewGameCmd               -> CommandResult ok
+HeroOptionsQuery         -> HeroOptionsReply
+HeroPreviewQuery         -> HeroPreviewReply
+CreateHeroCmd            -> CommandResult HasParty
+PickUpgradeCmd           -> CommandResult WrongMode (combat)
+LeaveLevelUpCmd          -> CommandResult WrongMode (combat)
+WelcomeHeroCmd           -> CommandResult WrongMode (combat)
+LeaveEpilogueCmd         -> CommandResult WrongMode (combat)
+BossWarningQuery         -> Refused NoBossWarning (combat)

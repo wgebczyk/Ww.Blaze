@@ -1,7 +1,7 @@
 # A1: splitting `PlayerSession` — analysis and proposal
 
 Review item: [code-review-2026-12-07.md](code-review-2026-12-07.md) §3.1 A1 (also independent review M2, S4, S6, W4).
-Status: proposal, nothing changed yet.
+Status: step 0 done (`tests/Ww.Blaze.Server.Tests/SessionRouteTests.cs`, golden files in `golden/session-routes/`); steps 1–9 not started.
 
 ---
 
@@ -151,7 +151,7 @@ hand-over) will work behind.
 
 | Step | Change | Risk |
 |---|---|---|
-| 0 | **Characterization test**: for each session mode reachable in tests, send every client message type and record reply type + code + detail into a golden file. This pins R2's shapes before routing moves. | none |
+| 0 ✅ | **Characterization test**: for each session mode reachable in tests, send every client message type and record reply type + code + detail into a golden file. This pins R2's shapes before routing moves. | none |
 | 1 | Extract `Outbox` (`Next`, `Send`, reply helpers). Mechanical. | low |
 | 2 | Extract `FightController` (fight, timer, events). | medium: timer generation |
 | 3 | Extract `SessionSaves` (Commit, Checkpoint, Load, stale, combat log, the hand-built `WorldSave`). | medium: S2 ordering |
@@ -165,6 +165,13 @@ hand-over) will work behind.
 Steps 1–8 change no wire behavior. Effort: steps 0–8 about 3 days, step 9 half a day plus client.
 
 ## 7. Things found along the way (fix separately or inside the matching step)
+
+- ✅ **Fixed** (`CampaignMachine.LeaveTown` now refuses outside the square; rules test `Leaving_the_town_works_only_from_the_square`). **Bug (found by step 0): `LeaveTownCmd` is accepted on the level-up, hero-joins and epilogue screens** and goes straight to the world map
+  (`golden/session-routes/levelUp.txt`, `heroJoins.txt`, `epilogue.txt`). `CampaignMachine.LeaveTown` checks the source mode only for the
+  quests rule, and `Go` allows LevelUp/HeroJoins/Epilogue → World because their own Finish moves use that edge. So a client can skip a
+  pending upgrade screen, a joiner's level-up, or (in the prologue) the hero joining at all, and land on the world map instead of the
+  town. Fix in Rules: `LeaveTown` refuses unless `Mode == Town` (the session already closes a town screen first); then regenerate those
+  three golden files.
 
 - **A4** is in `BeginLevel` (`Random.Shared.NextInt64()`), which lands in `ProgressHandlers`; derive the seed there when A4 is done.
 - `OnTownCommand` re-checks `_dungeon`/`_fight` but not the campaign mode; it relies on `CampaignMachine` to refuse. Fine, but the route
