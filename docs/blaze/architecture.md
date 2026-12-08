@@ -114,8 +114,8 @@ loot penalty. Hero sheet is an overlay available in every mode.
 - **Combat logs are stored** in the database when a battle ends (the full event stream with explain data). They are kept for
   initial play and diagnostics, and reference the save, the seed and the content version, so a fight can be replayed or inspected
   later.
-- **Checkpoint** at safe points: room cleared, level ended, town entered, level up. A crash mid-fight resumes from the last
-  checkpoint.
+- **Checkpoint** at safe points: room cleared, level ended, town entered, level up, and in a fight its start and every command
+  (the fight's state, a pending reaction prompt included, is part of the checkpoint). A crash mid-fight resumes the fight where it was.
 - **Save content:** choices (race, class, attributes, picks, runes, gear, stash), progress (level, rooms cleared, discovered map),
   resources (surges, loot, essence, wounds, HP), the mode, the world seed and RNG state, and the content version.
 - **Save migrations:** a versioned hook for renamed ids and removed content. This matters while balance is still being tuned.

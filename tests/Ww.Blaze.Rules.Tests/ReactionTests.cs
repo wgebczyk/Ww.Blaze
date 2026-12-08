@@ -4,7 +4,7 @@ using System.Threading.Tasks;
 
 namespace Ww.Blaze.Rules.Tests;
 
-/// <summary>M2.5: reactions asked of the player. The engine parks inside a monster's action, waits for React or Decline, and goes on.</summary>
+/// <summary>M2.5: reactions asked of the player. The engine stops inside a monster's action (its frames wait), takes React or Decline, and goes on.</summary>
 public class ReactionTests
 {
     private static Encounter Fight(int seed, bool ask, int monsters = 3, int actions = 1, int level = 5)
@@ -44,7 +44,7 @@ public class ReactionTests
         {
             var auto = Fight(seed, ask: false);
             auto.Run();
-            using var ask = Fight(seed, ask: true);
+            var ask = Fight(seed, ask: true);
             await Drive(ask, _ => true, _ => prompts++);
 
             await Assert.That(ask.FightOutcome).IsEqualTo(auto.FightOutcome);
@@ -61,7 +61,7 @@ public class ReactionTests
     {
         for (int seed = 1; seed <= 100; seed++)
         {
-            using var e = Fight(seed, ask: true);
+            var e = Fight(seed, ask: true);
             while (!e.IsOver && e.PendingReaction is null) await Assert.That(e.Apply(e.BotCommand()!).Ok).IsTrue();
             if (e.PendingReaction is not { } p || e.CurrentActor is not null) continue;   // want a prompt in the middle of a monster's turn
 
@@ -86,7 +86,7 @@ public class ReactionTests
     [Test]
     public async Task A_declined_reaction_is_not_spent_and_the_fight_goes_on()
     {
-        using var e = Fight(3, ask: true);
+        var e = Fight(3, ask: true);
         int declined = 0;
         await Drive(e, _ => false, _ => declined++);
         await Assert.That(e.IsOver).IsTrue();
@@ -100,7 +100,7 @@ public class ReactionTests
     {
         for (int seed = 1; seed <= 600; seed++)
         {
-            using var e = Fight(seed, ask: true, monsters: 4);
+            var e = Fight(seed, ask: true, monsters: 4);
             var offered = new List<ReactionPrompt>();
             bool secondTaken = false;
             await Drive(e, p =>
@@ -130,7 +130,7 @@ public class ReactionTests
         bool twoInOneTurn = false;
         for (int seed = 1; seed <= 400 && !twoInOneTurn; seed++)
         {
-            using var e = Fight(seed, ask: true, monsters: 2, actions: 2);
+            var e = Fight(seed, ask: true, monsters: 2, actions: 2);
             var takenRounds = new HashSet<(int, int)>();
             await Drive(e, _ => true);
 
@@ -165,21 +165,5 @@ public class ReactionTests
         await Assert.That(e.PendingReaction).IsNull();
         await Assert.That(e.Apply(new DeclineCommand()).Refusal).IsEqualTo(Refusal.FightOver);
         Assert.Throws<InvalidOperationException>(() => e.HeroReactions = HeroReactionMode.Ask);
-    }
-
-    [Test]
-    public async Task An_abandoned_fight_with_a_pending_prompt_can_be_disposed()
-    {
-        Encounter e = null!;
-        for (int seed = 1; seed < 30; seed++)       // the first seed whose fight asks a hero within 400 steps
-        {
-            e = Fight(seed, ask: true);
-            for (int i = 0; i < 400 && !e.IsOver && e.PendingReaction is null; i++) e.Apply(e.BotCommand()!);
-            if (e.PendingReaction is not null) break;
-            e.Dispose();
-        }
-        await Assert.That(e.PendingReaction).IsNotNull();
-        e.Dispose();
-        e.Dispose();
     }
 }

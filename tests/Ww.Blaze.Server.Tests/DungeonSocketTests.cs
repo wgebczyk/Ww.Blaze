@@ -189,40 +189,40 @@ public sealed class DungeonSocketTests
     }
 
     [Test]
-    public async Task Killing_the_server_in_the_middle_of_a_level_resumes_the_map_at_the_last_checkpoint()
+    public async Task Killing_the_server_in_the_middle_of_a_fight_resumes_the_fight_where_it_was()
     {
         var file = Path.Combine(Path.GetTempPath(), $"blaze-socket-{Guid.NewGuid():N}.db");
         try
         {
             string token;
-            DungeonSnapshot before;
+            CombatSnapshot before;
             await using (var first = await Start(saveFile: file))
             {
                 token = await first.RegisterAsync();
                 var (c, map) = await Enter(first, token, seed: 5);
                 await using var _ = c;
-                before = map;
-                before = (await c.WalkToFight(map)).LastMap;     // a fight is on (corridors on the way are saved); the fight itself is not
-            }                                              // the server stops here
+                var fight = (await c.WalkToFight(map)).Fight;   // a fight is on, and it is saved with the level
+                await c.Send(q => new EndTurnCmd(q));             // one command into it: the monsters play their turns
+                await Assert.That((await c.Until<CommandResult>()).Ok).IsTrue();
+                await using var look = await Client.Open(first);    // a second connection takes over and is sent the fight as it stands
+                await look.Hello(token);
+                await look.Expect<Welcome>();
+                before = await look.Expect<CombatSnapshot>();
+            }                                                    // the server stops here
 
             await using var second = await Start(saveFile: file);
             await using var again = await Client.Open(second);
             await again.Hello(token);
             var welcome = await again.Expect<Welcome>();
-            await Assert.That(welcome.Mode).IsEqualTo("dungeon");
-            var resumed = await again.Expect<DungeonSnapshot>();
+            await Assert.That(welcome.Mode).IsEqualTo("combat");
+            var resumed = await again.Expect<CombatSnapshot>();
 
-            await Assert.That(resumed.Phase).IsEqualTo("map");
-            await Assert.That(resumed.Here).IsEqualTo(before.Here);
-            await Assert.That(resumed.Pool).IsEqualTo(before.Pool);
-            await Assert.That(resumed.Heroes).IsEquivalentTo(before.Heroes, CollectionOrdering.Matching);
-            await Assert.That(resumed.Map.Rooms.Select(r => (r.Id, r.Col, r.Row, r.Kind, r.Visibility))).IsEquivalentTo(before.Map.Rooms.Select(r => (r.Id, r.Col, r.Row, r.Kind, r.Visibility)), CollectionOrdering.Matching);
+            // the same fight at the same moment: what the snapshot shows, apart from its numbering
+            static string Shown(CombatSnapshot s) => ProtocolJson.Write(s with { Seq = 0, ReplyTo = 0, Opening = null });
+            await Assert.That(Shown(resumed)).IsEqualTo(Shown(before));
 
-            // and the level goes on: leave it, then the result is stored and the next connect finds the menu
-            await again.Send(q => new LeaveLevelCmd(q));
-            await Assert.That((await again.Until<CommandResult>()).Ok).IsTrue();
-            await again.Until<DungeonSnapshot>(d => d.Phase == "result");
-            await again.Send(q => new ContinueCmd(q));
+            // and it goes on
+            await again.Send(q => new EndTurnCmd(q));
             await Assert.That((await again.Until<CommandResult>()).Ok).IsTrue();
         }
         finally

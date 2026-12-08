@@ -42,7 +42,11 @@ public enum DungeonRefusal
 }
 
 /// <summary>A saved moment of a run (plan M3.3): everything that is a choice or a result, nothing that can be derived. The party and the configuration come from the player's choices.</summary>
-public sealed record DungeonCheckpoint(long Seed, RngState Rng, string Here, int Pool, int FreeSurges, int[] Hp, int[] Wounds, bool[] Out, string[] Cleared, bool Over, RunFigures Figures, long Version, string[]? Visited = null, int[]? StartWounds = null, double BossLoot = 0, string? LastFightRoom = null, double Essence = 0, double BossEssence = 0, int[]? Xp = null);
+public sealed record DungeonCheckpoint(long Seed, RngState Rng, string Here, int Pool, int FreeSurges, int[] Hp, int[] Wounds, bool[] Out, string[] Cleared, bool Over, RunFigures Figures, long Version, string[]? Visited = null, int[]? StartWounds = null, double BossLoot = 0, string? LastFightRoom = null, double Essence = 0, double BossEssence = 0, int[]? Xp = null, FightCheckpoint? Fight = null);
+
+/// <summary>The fight in progress at a checkpoint (review E1, mid-fight saves): its seed, the room the party came from (the door it entered by), and the fight's own state.
+/// <paramref name="State"/> null: the fight starts again from its seed (a save whose content changed, or one that could not be read back).</summary>
+public sealed record FightCheckpoint(long Seed, string? CameFrom, FightState? State);
 
 /// <summary>The counters of <see cref="RunResult"/> that a snapshot keeps.</summary>
 public sealed record RunFigures(EndState End, int RoomsCleared, double Reward, bool BossReached, int PoolUsed, int FreeUsed, int WindUsed, int Downs, int BossDowns, int WoundsGained, int BossWounds, int HeroesOut, long HpLost);
@@ -114,7 +118,8 @@ public sealed class DungeonState
 
     /// <summary>Picks a run up again from a checkpoint. The party and the configuration are rebuilt from the player's choices (derived stats are never saved); the level is
     /// generated again from the seed, and the random stream continues where the checkpoint left it, so the run goes on exactly as it would have.</summary>
-    public static DungeonState Restore(IReadOnlyList<CreatureDefinition> party, DungeonConfig cfg, DungeonCheckpoint snap, int[]? heroLevels = null)
+    /// <param name="prepare">Sets the state's switches (<see cref="RecordFightEvents"/>, <see cref="HeroReactions"/>, <see cref="CheckpointFights"/>) before a saved fight is rebuilt with them.</param>
+    public static DungeonState Restore(IReadOnlyList<CreatureDefinition> party, DungeonConfig cfg, DungeonCheckpoint snap, int[]? heroLevels = null, Action<DungeonState>? prepare = null)
     {
         if (snap.Hp.Length != party.Count) throw new ArgumentException("The saved party does not match the party.", nameof(snap));
         var map = LevelGenerator.Generate(cfg, party.Count, new Rng(snap.Seed));
@@ -138,6 +143,8 @@ public sealed class DungeonState
         state.Pool = snap.Pool;
         state.FreeSurges = snap.FreeSurges;
         state.Phase = snap.Over ? DungeonPhase.Over : DungeonPhase.Map;
+        prepare?.Invoke(state);
+        if (snap.Fight is { } fight && !snap.Over) state.ResumeFight(fight);
         var f = snap.Figures;
         var r = state._res;
         (r.End, r.RoomsCleared, r.Reward, r.BossReached, r.PoolUsed, r.FreeUsed, r.WindUsed, r.Downs, r.BossDowns, r.WoundsGained, r.BossWounds, r.HeroesOut, r.HpLost) =
@@ -145,6 +152,37 @@ public sealed class DungeonState
         state.Checkpoint = snap;   // versions keep counting from the saved one
         state.Mark();
         return state;
+    }
+
+    /// <summary>The fight of a checkpoint taken in the middle of it: rebuilt from its seed and the room, then set to its saved state (or played again from the start when
+    /// there is none, or it does not fit the fight the seed builds now).</summary>
+    private void ResumeFight(FightCheckpoint saved)
+    {
+        _fightRoom = Here;
+        _cameFrom = saved.CameFrom;
+        _fightSeed = saved.Seed;
+        Fight = null;
+        if (saved.State is { } state)
+        {
+            try { Fight = Encounter.Restore(saved.Seed, NewFightSetup(), state, RecordFightEvents, HeroReactions); }
+            catch (Exception e) when (e is ArgumentException or InvalidOperationException or IndexOutOfRangeException or ArgumentOutOfRangeException) { Fight = null; }
+        }
+        if (Fight is null)
+        {
+            Fight = Encounter.Create(saved.Seed, NewFightSetup());
+            Fight.RecordEvents = RecordFightEvents;
+            Fight.HeroReactions = HeroReactions;
+        }
+        LastFight = null;
+        Phase = DungeonPhase.Fight;
+    }
+
+    /// <summary>The setup of the fight in the room the party stands in: the heroes at their HP when they came in, a fresh surge budget from the pool.</summary>
+    private FightSetup NewFightSetup()
+    {
+        _budget = new SurgeBudget { Left = Pool };
+        var heroes = Enumerable.Range(0, _party.Length).Select(i => _party[i] with { HitPoints = _maxHp[i] }).ToArray();
+        return new FightSetup(heroes, Map.Room(Here).Content!.Enemies, Config.Rules, _hp.ToArray(), _budget, null, Map.DoorTowards(Here, _cameFrom ?? Map.Start.Id));
     }
 
     /// <summary>Does every room the checkpoint names exist on the map that its seed generates now?</summary>
@@ -157,8 +195,9 @@ public sealed class DungeonState
     /// <summary>The seed the level was generated from.</summary>
     public long Seed { get; }
 
-    /// <summary>The last safe point (architecture 6.3): the start, every command between fights, the end of each fight, the end of the level. A crash in the middle of a fight
-    /// resumes from this snapshot, so the fight is played again from its beginning, the same way if the player decides the same.</summary>
+    /// <summary>The last safe point (architecture 6.3): the start, every command between fights, the end of each fight, the end of the level. With
+    /// <see cref="CheckpointFights"/> also the start of a fight and every command in it, so a crash resumes the fight where it was; without, the fight is played
+    /// again from its beginning, the same way if the player decides the same.</summary>
     public DungeonCheckpoint Checkpoint { get; private set; } = null!;
 
     /// <summary>The fight that ended last (its events, when recorded, make the combat log), until the next fight starts.</summary>
@@ -168,7 +207,8 @@ public sealed class DungeonState
 
     private DungeonCheckpoint Snapshot() => new(Seed, _rng.State, Here, Pool, FreeSurges, _hp.ToArray(), _wounds.ToArray(), _out.ToArray(), _cleared.Order().ToArray(),
         Phase == DungeonPhase.Over, new RunFigures(_res.End, _res.RoomsCleared, _res.Reward, _res.BossReached, _res.PoolUsed, _res.FreeUsed, _res.WindUsed, _res.Downs,
-            _res.BossDowns, _res.WoundsGained, _res.BossWounds, _res.HeroesOut, _res.HpLost), (Checkpoint?.Version ?? 0) + 1, _visited.Order().ToArray(), _startWounds.ToArray(), _bossLoot, _fightRoom, _essence, _bossEssence, _xp.ToArray());
+            _res.BossDowns, _res.WoundsGained, _res.BossWounds, _res.HeroesOut, _res.HpLost), (Checkpoint?.Version ?? 0) + 1, _visited.Order().ToArray(), _startWounds.ToArray(), _bossLoot, _fightRoom, _essence, _bossEssence, _xp.ToArray(),
+            CheckpointFights && Phase == DungeonPhase.Fight && Fight is { Failed: false } f ? new FightCheckpoint(_fightSeed, _cameFrom, f.Save()) : null);
 
     public DungeonConfig Config { get; }
     public LevelMap Map { get; }
@@ -292,15 +332,14 @@ public sealed class DungeonState
         _visited.Add(roomId);
         _fightRoom = roomId;
         FreeSurges = 0;
-        _budget = new SurgeBudget { Left = Pool };
-        var heroes = Enumerable.Range(0, _party.Length).Select(i => _party[i] with { HitPoints = _maxHp[i] }).ToArray();
-        var setup = new FightSetup(heroes, target.Content!.Enemies, Config.Rules, _hp.ToArray(), _budget, null, Map.DoorTowards(roomId, _cameFrom));
+        var setup = NewFightSetup();
         _fightSeed = (long)_rng.NextUInt64();
         LastFight = null;
         Fight = Encounter.Create(_fightSeed, setup);
         Fight.RecordEvents = RecordFightEvents;
         Fight.HeroReactions = HeroReactions;
         Phase = DungeonPhase.Fight;
+        if (CheckpointFights) Mark();
         return new(DungeonRefusal.None);
     }
 
@@ -309,6 +348,9 @@ public sealed class DungeonState
 
     /// <summary>Set before the first move: who answers the heroes' reactions (the player, or the bot).</summary>
     public HeroReactionMode HeroReactions { get; set; } = HeroReactionMode.Automatic;
+
+    /// <summary>Set before the first move: checkpoints include the fight in progress, and every command of a fight makes one (the server; the simulator has no use for them).</summary>
+    public bool CheckpointFights { get; set; }
 
     private DungeonResult Spend(int? hero)
     {
@@ -360,6 +402,7 @@ public sealed class DungeonState
         if (Fight.IsOver) { Settle(); return new CommandResult(Refusal.None, []); }   // decided by the monsters' opening turns, before any hero command: settle it now, the command has nothing to do
         var result = Fight.Apply(command);
         if (result.Ok && Fight.IsOver) Settle();
+        else if (result.Ok && CheckpointFights) Mark();
         return result;
     }
 

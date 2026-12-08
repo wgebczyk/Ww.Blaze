@@ -32,6 +32,13 @@ public sealed class Rng
 
     public RngState State => new(_s0, _s1, _s2, _s3);
 
+    /// <summary>Continues from a saved state (a fight restored in the middle).</summary>
+    public void Load(RngState state)
+    {
+        if (state is { S0: 0, S1: 0, S2: 0, S3: 0 }) throw new ArgumentException("The all-zero state is not valid.", nameof(state));
+        (_s0, _s1, _s2, _s3) = (state.S0, state.S1, state.S2, state.S3);
+    }
+
     /// <summary>A seed derived from <paramref name="seed"/> and the parts, in order (A4): the same inputs give the same seed on every platform; any change in one part gives an unrelated one.</summary>
     public static long Derive(long seed, params ReadOnlySpan<long> parts)
     {

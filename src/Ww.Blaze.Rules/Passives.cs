@@ -117,23 +117,38 @@ public static class Passives
             if (a.ConditionalTurnSeq == a.Clock.Seq) b = 0;
             else if (b > 0) a.ConditionalTurnSeq = a.Clock.Seq;
         }
-        int total = (cfg.OncePerTurn ? b + focus * hits : (b + focus) * hits) + once;
-        if (consume)
-            foreach (var m in a.Allies())
-                if (m.Has(InspireGreatness) && m.Pos.DistanceTo(a.Pos) <= AllyRange
-                    && (cfg.Inspire is not (InspireMode.Fight or InspireMode.FlatFight) || !m.UsedInFight(InspireGreatness))
-                    && m.TryUseReaction(InspireGreatness)
-                    && (cfg.Inspire is not (InspireMode.Fight or InspireMode.FlatFight) || m.TryUseOncePerFight(InspireGreatness)))
-                { total += cfg.Inspire is InspireMode.Flat or InspireMode.FlatFight ? 5 : Step(m.Def.Level); break; }
-        return total;
+        return (cfg.OncePerTurn ? b + focus * hits : (b + focus) * hits) + once;
+    }
+
+    /// <summary>Inspire Greatness: the allies who could add their bonus to a hit now, in the order they are asked (the first one who takes it adds it, see <see cref="InspireBonus"/>).</summary>
+    public static List<Reaction>? InspireReactions(in AttackContext c)
+    {
+        var (a, cfg) = (c.Attacker, c.Attacker.Config);
+        List<Reaction>? list = null;
+        foreach (var m in a.Allies())
+            if (m.Has(InspireGreatness) && m.Pos.DistanceTo(a.Pos) <= AllyRange
+                && (cfg.Inspire is not (InspireMode.Fight or InspireMode.FlatFight) || !m.UsedInFight(InspireGreatness))
+                && m.CanReact(InspireGreatness))
+                (list ??= []).Add(new Reaction(m, InspireGreatness, ReactionUse.Round));
+        return list;
+    }
+
+    /// <summary>The bonus of an Inspire Greatness that was taken (in the once-per-fight modes it is also spent for the fight).</summary>
+    public static int InspireBonus(Combatant m)
+    {
+        var cfg = m.Config;
+        if (cfg.Inspire is InspireMode.Fight or InspireMode.FlatFight) m.TryUseOncePerFight(InspireGreatness);
+        return cfg.Inspire is InspireMode.Flat or InspireMode.FlatFight ? 5 : Step(m.Def.Level);
     }
 
     /// <summary>Ongoing damage the attacker's powers add per tick (Smoldering Core).</summary>
     public static int OngoingBonus(Combatant a) => a.Has(SmolderingCore) ? 5 : 0;
 
-    /// <summary>Perfect Parry: once per fight, one hit against you is reduced by 20 (spent on the first hit of 10 or more).</summary>
-    public static int ReduceHit(Combatant t, int damage) =>
-        damage >= 10 && t.Has(PerfectParry) && t.TryUseOncePerFightReaction(PerfectParry) ? Math.Max(0, damage - 20) : damage;
+    /// <summary>Perfect Parry: once per fight, one hit against you is reduced by 20 (offered on a hit of 10 or more).</summary>
+    public static Reaction? ParryReaction(Combatant t, int damage) =>
+        damage >= 10 && t.Has(PerfectParry) && t.CanReactOncePerFight(PerfectParry) ? new Reaction(t, PerfectParry, ReactionUse.OncePerFight) : null;
+
+    public static int Parried(int damage) => Math.Max(0, damage - 20);
 
     // ------------------------------------------------------------------ reactions
 
@@ -142,31 +157,34 @@ public static class Passives
     /// Prayer for an ally, +4 with Beacon of Faith), or -2 on an attack against an ally of a Bard (Counterpoint). Spent only when it
     /// decides the attack (the hit beat the defense by less than the bonus), once per round for each reacting hero.
     /// </summary>
-    public static bool TryDeflect(in AttackContext c, int margin)
+    /// <summary>The reactions that could turn this hit into a miss, in the order they are offered (the first one taken does it; null = none).</summary>
+    public static List<Reaction>? DeflectReactions(in AttackContext c, int margin)
     {
         var t = c.Target;
+        List<Reaction>? list = null;
         if (c.Attack.AttackHit.Defense == Content.Defense.ArmorClass)
         {
-            if (t.Has(SlipAway) && margin < 2 && t.TryUseReaction(SlipAway)) return true;
-            if (t.Has(ArcaneWard) && margin < (t.Def.Level >= 10 ? 4 : 2) && t.TryUseReaction(ArcaneWard)) return true;
+            if (t.Has(SlipAway) && margin < 2 && t.CanReact(SlipAway)) (list ??= []).Add(new Reaction(t, SlipAway, ReactionUse.Round));
+            if (t.Has(ArcaneWard) && margin < (t.Def.Level >= 10 ? 4 : 2) && t.CanReact(ArcaneWard)) (list ??= []).Add(new Reaction(t, ArcaneWard, ReactionUse.Round));
             foreach (var m in t.Allies())
-                if (m.Has(WardingPrayer) && m.Pos.DistanceTo(t.Pos) <= AllyRange && margin < (m.Has(BeaconOfFaith) ? 4 : 2) && m.TryUseReaction(WardingPrayer))
-                {
-                    if (Diagnostics.Tracks(m)) Diagnostics.Add("Warding Prayer: hits turned into misses");
-                    return true;
-                }
+                if (m.Has(WardingPrayer) && m.Pos.DistanceTo(t.Pos) <= AllyRange && margin < (m.Has(BeaconOfFaith) ? 4 : 2) && m.CanReact(WardingPrayer))
+                    (list ??= []).Add(new Reaction(m, WardingPrayer, ReactionUse.Round));
         }
         if (margin < 2)
             foreach (var m in t.Allies())
-                if (m.Has(Counterpoint) && m.Pos.DistanceTo(t.Pos) <= AllyRange && m.TryUseReaction(Counterpoint)) return true;
-        return false;
+                if (m.Has(Counterpoint) && m.Pos.DistanceTo(t.Pos) <= AllyRange && m.CanReact(Counterpoint)) (list ??= []).Add(new Reaction(m, Counterpoint, ReactionUse.Round));
+        return list;
+    }
+
+    /// <summary>A deflecting reaction was taken.</summary>
+    public static void Deflected(Reaction r)
+    {
+        if (r.Id == WardingPrayer && Diagnostics.Tracks(r.Reactor)) Diagnostics.Add("Warding Prayer: hits turned into misses");
     }
 
     /// <summary>Riposte: a melee attack that misses you costs the attacker 5 (10 from level 9), once per round.</summary>
-    public static void OnMiss(in AttackContext c)
-    {
-        var t = c.Target;
-        if (c.Attack.Kind == AttackKind.Melee && t.Has(Riposte) && t.TryUseReaction(Riposte))
-            c.Attacker.TakeDamageNoted(Step(t.Def.Level), t, Riposte);
-    }
+    public static Reaction? RiposteReaction(in AttackContext c) =>
+        c.Attack.Kind == AttackKind.Melee && c.Target.Has(Riposte) && c.Target.CanReact(Riposte) ? new Reaction(c.Target, Riposte, ReactionUse.Round) : null;
+
+    public static int RiposteDamage(Combatant t) => Step(t.Def.Level);
 }

@@ -12,6 +12,10 @@ public readonly record struct AttackContext(Combatant Attacker, Combatant Target
 /// </summary>
 public sealed record Modifier(string Source)
 {
+    /// <summary>The creature whose aura gives this modifier (-1 when not an aura's), and the aura: a saved fight rebuilds the modifier from them.</summary>
+    public int Bearer { get; init; } = -1;
+    public string? Aura { get; init; }
+
     /// <summary>Added to this combatant's attack roll when it is the attacker.</summary>
     public Func<AttackContext, int>? Attack { get; init; }
     /// <summary>Added to the defense this combatant is attacked against when it is the target.</summary>

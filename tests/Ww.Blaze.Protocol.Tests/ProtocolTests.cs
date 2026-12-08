@@ -128,7 +128,7 @@ public class ProtocolTests
         var kinds = new HashSet<string>();
         for (int seed = 1; seed <= 30; seed++)
         {
-            using var e = Fight(seed, ask: true);
+            var e = Fight(seed, ask: true);
             long server = 0, client = 0;
             int seen = 0;
             async Task SendEvents(IEnumerable<R.GameEvent> events)
@@ -197,7 +197,7 @@ public class ProtocolTests
     {
         for (int seed = 1; seed <= 100; seed++)
         {
-            using var e = Fight(seed, ask: true);
+            var e = Fight(seed, ask: true);
             while (!e.IsOver && e.PendingReaction is null) await Assert.That(e.Apply(e.BotCommand()!).Ok).IsTrue();
             if (e.PendingReaction is null) continue;
             var snap = Wire.Snapshot(e, 1);
@@ -219,7 +219,7 @@ public class ProtocolTests
     [Test]
     public async Task Queries_without_a_hero_turn_or_with_an_unknown_power_are_refused()
     {
-        using var e = Fight(3, ask: true);
+        var e = Fight(3, ask: true);
         await Assert.That(Wire.Answer(e, new PreviewPowerQuery(1, "no-such-power"), 1)).IsTypeOf<Refused>();
         await Assert.That(Wire.Answer(e, new EndTurnCmd(2), 2)).IsNull();                     // not a query
         await Assert.That(Wire.ToEngine(new LegalActionsQuery(3))).IsNull();                  // not a command
@@ -261,7 +261,7 @@ public class ProtocolTests
     public async Task Units_in_a_fight_name_things_the_catalog_knows()
     {
         var cat = CatalogBuilder.Build();
-        using var e = Fight(1, ask: false);
+        var e = Fight(1, ask: false);
         var snap = Wire.Snapshot(e, 1);
         // every passive on a unit is in the catalog
         foreach (var id in snap.Units.SelectMany(u => u.Passives)) await Assert.That(cat.Passives.Any(p => p.Id == id)).IsTrue();

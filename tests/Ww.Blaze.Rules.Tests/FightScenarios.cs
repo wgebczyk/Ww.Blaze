@@ -20,9 +20,31 @@ public static class FightScenarios
 
     public static string Play(int n, bool recordEvents = false)
     {
+        var (encounter, rng, surges, _) = Build(n, recordEvents);
+        var fight = encounter.Run();
+
+        var sb = new StringBuilder();
+        sb.Append(n).Append('|').Append(fight.Outcome).Append('|').Append(fight.Rounds).Append('|');
+        sb.Append(string.Join(",", fight.Combatants.Select(c => c.Hp))).Append('|');
+        sb.Append(string.Join(",", fight.Combatants.Select(c => $"{c.Pos.X}:{c.Pos.Y}"))).Append('|');
+        sb.Append(surges is null ? "-" : $"{surges.Left}/{surges.Used}").Append('|');
+        sb.Append(RngText(rng));
+        return sb.ToString();
+    }
+
+    public static string RngText(Rng rng)
+    {
+        var s = rng.State;
+        return $"{s.S0:x16}{s.S1:x16}{s.S2:x16}{s.S3:x16}";
+    }
+
+    /// <summary>The fight of scenario <paramref name="n"/>, not yet started. <paramref name="currentRules"/>: today's default rules (engagement, screening, criticals) instead of the ones the golden file was recorded with.</summary>
+    /// <returns>The fight, its random stream, its surge pool, and the setup that <see cref="Encounter.Create"/> with seed <paramref name="n"/> builds the same fight from.</returns>
+    public static (Encounter Fight, Rng Rng, SurgeBudget? Surges, FightSetup Setup) Build(int n, bool recordEvents = false, bool currentRules = false)
+    {
         var pick = new Rng(unchecked(n * 7919L + 17));
         int level = Levels[pick.Next(Levels.Length)];
-        var rules = new RulesConfig { Engage = "none", EnemiesScreen = false, EngagePenalty = 0, DiagonalExtra = 0, SpeedShift = 0, RangeScale = 1, CritMultiplier = 1, FlankBonus = 0 };   // the golden file was recorded before engagement (rules.md 2.0); the engine's other rules are what it proves
+        var rules = currentRules ? new RulesConfig() : new RulesConfig { Engage = "none", EnemiesScreen = false, EngagePenalty = 0, DiagonalExtra = 0, SpeedShift = 0, RangeScale = 1, CritMultiplier = 1, FlankBonus = 0 };   // the golden file was recorded before engagement (rules.md 2.0); the engine's other rules are what it proves
         switch (n % 7)
         {
             case 1: rules.WindMode = "minor"; break;
@@ -50,15 +72,6 @@ public static class FightScenarios
         var surges = n % 3 == 0 ? new SurgeBudget { Left = 2 + pick.Next(5) } : null;
 
         var rng = new Rng(n);
-        var fight = new Encounter(party, room.Enemies, rng, rules, heroHp) { Surges = surges, RecordEvents = recordEvents }.Run();
-
-        var sb = new StringBuilder();
-        sb.Append(n).Append('|').Append(fight.Outcome).Append('|').Append(fight.Rounds).Append('|');
-        sb.Append(string.Join(",", fight.Combatants.Select(c => c.Hp))).Append('|');
-        sb.Append(string.Join(",", fight.Combatants.Select(c => $"{c.Pos.X}:{c.Pos.Y}"))).Append('|');
-        sb.Append(surges is null ? "-" : $"{surges.Left}/{surges.Used}").Append('|');
-        var s = rng.State;
-        sb.Append($"{s.S0:x16}{s.S1:x16}{s.S2:x16}{s.S3:x16}");
-        return sb.ToString();
+        return (new Encounter(party, room.Enemies, rng, rules, heroHp) { Surges = surges, RecordEvents = recordEvents }, rng, surges, new FightSetup(party, room.Enemies, rules, heroHp, surges));
     }
 }

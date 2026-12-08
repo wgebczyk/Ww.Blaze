@@ -23,9 +23,15 @@ public readonly record struct Pos(int X, int Y)
     public int DistanceTo(Pos o) => Math.Max(Math.Abs(X - o.X), Math.Abs(Y - o.Y)); // Chebyshev
 }
 
+/// <summary>How a reaction is spent: once per round, once per fight, or not at all (Iron Counter is spent by arming it).</summary>
+public enum ReactionUse { Round, OncePerFight, Free }
+
+/// <summary>A reaction that is legal now and waits to be offered to whoever decides for <paramref name="Reactor"/>.</summary>
+public readonly record struct Reaction(Combatant Reactor, string Id, ReactionUse Use);
+
 public sealed class Combatant
 {
-    private readonly Dictionary<string, (int Value, Combatant Source, bool AtWill)> _ongoing = new();
+    private readonly SlotMap<string, (int Value, Combatant Source, bool AtWill)> _ongoing = new();
     private readonly HashSet<string> _usedEncounter = new();
 
     /// <param name="startHp">Hit points at the start of the fight (default: full). 0 = already down, takes no part.</param>
@@ -71,36 +77,29 @@ public sealed class Combatant
     /// <summary>True when a side-mate of <paramref name="viewer"/> (not the viewer) damaged this combatant since the viewer's previous turn.</summary>
     public bool HitByAllySince(Combatant viewer) => _hitBy.Any(kv => kv.Key != viewer && kv.Key.IsHero == viewer.IsHero && kv.Value > viewer.LastTurnSeq);
     /// <summary>Ongoing damage from <paramref name="source"/>; with <paramref name="countAtWill"/> false (--gate) ongoing applied by the source's own at-will attack does not count.</summary>
-    public bool HasOngoingFrom(Combatant source, bool countAtWill = true) => _ongoing.Values.Any(o => o.Source == source && (countAtWill || !o.AtWill));
+    public bool HasOngoingFrom(Combatant source, bool countAtWill = true) => _ongoing.Entries().Any(o => o.Value.Source == source && (countAtWill || !o.Value.AtWill));
 
-    /// <summary>Once per round: true and spent if the reaction is still free this round.</summary>
-    public bool TryUseReaction(string id)
+    // A reaction is found legal (CanReact), offered (the encounter asks a player's hero in ask mode, see Encounter.Offer), and spent only when taken (Commit):
+    // a decline spends nothing.
+
+    /// <summary>A once-per-round reaction is still free this round.</summary>
+    public bool CanReact(string id) =>
+        !(Config.OneReactionPerRound && _anyReactionRound == Clock.Round) && !(_reactionRound.TryGetValue(id, out var r) && r == Clock.Round);
+
+    /// <summary>A once-per-fight reaction (Perfect Parry, Last Rite, Encouraging Word) is unused; it also needs the round's reaction under <see cref="RulesConfig.OneReactionPerRound"/>.</summary>
+    public bool CanReactOncePerFight(string id) => !(Config.OneReactionPerRound && _anyReactionRound == Clock.Round) && !_usedInFight.Contains(id);
+
+    /// <summary>Spends a reaction that was taken.</summary>
+    public void Commit(Reaction r)
     {
-        if (Config.OneReactionPerRound && _anyReactionRound == Clock.Round) return false;
-        if (_reactionRound.TryGetValue(id, out var r) && r == Clock.Round) return false;
-        if (!OfferReaction(id)) return false;   // a player's hero is asked here (M2.5); a decline spends nothing
-        _reactionRound[id] = Clock.Round;
-        _anyReactionRound = Clock.Round;
-        return true;
+        switch (r.Use)
+        {
+            case ReactionUse.Round: _reactionRound[r.Id] = Clock.Round; _anyReactionRound = Clock.Round; break;
+            case ReactionUse.OncePerFight: _usedInFight.Add(r.Id); _anyReactionRound = Clock.Round; break;
+        }
     }
 
     private int _anyReactionRound = -1;
-
-    /// <summary>Asks whoever decides for this creature whether it takes a reaction that is legal now (set by the encounter; null = always yes).</summary>
-    public Func<Combatant, string, bool>? ReactionGate { get; set; }
-    /// <summary>True when the reaction is taken: always for a creature the engine plays, the player's answer for a hero in ask mode.</summary>
-    public bool OfferReaction(string id) => ReactionGate is null || ReactionGate(this, id);
-
-    /// <summary>A once-per-fight reaction (Perfect Parry, Last Rite, Encouraging Word): also spends the round's reaction under <see cref="RulesConfig.OneReactionPerRound"/>.</summary>
-    public bool TryUseOncePerFightReaction(string id)
-    {
-        if (Config.OneReactionPerRound && _anyReactionRound == Clock.Round) return false;
-        if (_usedInFight.Contains(id)) return false;
-        if (!OfferReaction(id)) return false;
-        _usedInFight.Add(id);
-        _anyReactionRound = Clock.Round;
-        return true;
-    }
 
     public bool TryUseOncePerFight(string id) => _usedInFight.Add(id);
     public bool UsedInFight(string id) => _usedInFight.Contains(id);
@@ -119,19 +118,19 @@ public sealed class Combatant
 
     // ---------------------------------------------------------------- statuses (see Statuses)
 
-    private readonly Dictionary<Status, (Combatant Source, bool AtWill)> _status = new();
+    private readonly SlotMap<Status, (Combatant Source, bool AtWill)> _status = new();
     public bool HasStatus(Status s) => _status.ContainsKey(s) || (_modifiers.Count > 0 && _modifiers.Any(m => m.Statuses is not null && m.Statuses.Contains(s)));
-    public bool HasStatusFrom(Combatant source, bool countAtWill = true) => _status.Values.Any(v => v.Source == source && (countAtWill || !v.AtWill));
+    public bool HasStatusFrom(Combatant source, bool countAtWill = true) => _status.Entries().Any(v => v.Value.Source == source && (countAtWill || !v.Value.AtWill));
     /// <summary>Slowed or immobilized from any source; with <paramref name="countAtWill"/> false, not when applied by <paramref name="viewer"/>'s own at-will attack.</summary>
     public bool HasSlowOrImmobilize(Combatant viewer, bool countAtWill) =>
-        _status.Any(kv => kv.Key is Status.Slowed or Status.Immobilized && (countAtWill || kv.Value.Source != viewer || !kv.Value.AtWill));
+        _status.Entries().Any(kv => kv.Key is Status.Slowed or Status.Immobilized && (countAtWill || kv.Value.Source != viewer || !kv.Value.AtWill));
     public bool LosesTurn => HasStatus(Status.Stunned) || HasStatus(Status.Dominated);
     /// <summary>The statuses on this creature (from creatures and from aura modifiers), with the creature that applied each (null for an aura) and whether it ends without a save.</summary>
     public IReadOnlyList<(Status Status, int? Source, bool Brief)> StatusList() =>
-        _status.Select(kv => (kv.Key, (int?)kv.Value.Source.Index, _brief.Contains(kv.Key)))
+        _status.Entries().Select(kv => (kv.Key, (int?)kv.Value.Source.Index, _brief.Contains(kv.Key)))
             .Concat(_modifiers.Where(m => m.Statuses is not null).SelectMany(m => m.Statuses!).Where(x => !_status.ContainsKey(x)).Distinct().Select(x => (x, (int?)null, false))).ToList();
     /// <summary>The ongoing damage on this creature: kind, damage per turn, who applied it.</summary>
-    public IReadOnlyList<(string Kind, int Value, int Source)> OngoingList() => _ongoing.Select(kv => (kv.Key, kv.Value.Value, kv.Value.Source.Index)).ToList();
+    public IReadOnlyList<(string Kind, int Value, int Source)> OngoingList() => _ongoing.Entries().Select(kv => (kv.Key, kv.Value.Value, kv.Value.Source.Index)).ToList();
     /// <summary>The bonuses and resist given by allies: kind, value, turns left, who gave it.</summary>
     public IReadOnlyList<(AllyEffectKind Kind, int Value, int Turns, int Source)> BuffList() => _buffs.Select(b => (b.Kind, b.Value, b.Turns, b.Source.Index)).ToList();
     /// <summary>True when this creature has used its reaction this round (one per round in all, rules.md 2.0).</summary>
@@ -160,7 +159,7 @@ public sealed class Combatant
     /// <summary>Start of turn (bosses with <see cref="CreatureDefinition.SaveAtStart"/>): a saving throw against each status except Marked, so Stunned and Dominated cost the boss less than a whole turn.</summary>
     public void SaveAgainstStatusesAtStart(Rng rng)
     {
-        foreach (var key in _status.Keys.ToArray())
+        foreach (var key in _status.KeysArray())
         {
             if (key == Status.Marked || _brief.Contains(key)) continue;
             int roll = rng.Next(1, 21);
@@ -175,7 +174,7 @@ public sealed class Combatant
         if (_status.Remove(Status.Marked)) Emit(new StatusEnded(Index, nameof(Status.Marked), null));
         foreach (var b in _brief) if (_status.Remove(b)) Emit(new StatusEnded(Index, b.ToString(), null));
         _brief.Clear();
-        foreach (var key in _status.Keys.ToArray())
+        foreach (var key in _status.KeysArray())
         {
             int roll = rng.Next(1, 21);
             if (roll - SavePenaltyOf(key) >= Rules.SaveThreshold) { _status.Remove(key); _savePenalty.Remove(key); Emit(new StatusEnded(Index, key.ToString(), roll)); }
@@ -305,16 +304,11 @@ public sealed class Combatant
     public static int DefenseValue(in AttackContext c) => c.Target.Def.Defenses.Get(c.Attack.AttackHit.Defense) + c.Target.DefenseBonus(c) + Passives.Defense(c) + c.Target.BuffValue(AllyEffectKind.AllDefensesBonus)
         + (c.Attack.AttackHit.Defense == Defense.ArmorClass ? c.Target.BuffValue(AllyEffectKind.ArmorClassBonus) : 0);
 
-    /// <summary>Start of turn: regeneration, then damage from start-of-turn effects.</summary>
-    public void ApplyStartOfTurnEffects()
+    /// <summary>Start of turn: regeneration. The damage of start-of-turn effects follows (the encounter deals it, see <see cref="Modifier.StartDamage"/>).</summary>
+    public void StartOfTurnHeals()
     {
         foreach (var m in _modifiers)
             if (m.Heal > 0 && (!m.HealOnlyBloodied || Bloodied)) Heal(m.Heal, m.Source);
-        foreach (var m in _modifiers)
-        {
-            if (!Alive) break;
-            if (m.StartDamage > 0) { TakeDamage(m.StartDamage, null); Emit(new DamageDealt(null, Index, m.Source, [new Part(m.Source, m.StartDamage)], 0, m.StartDamage, Hp)); }
-        }
     }
 
     public bool CanUse(AttackDefinition a) => a.Usage == AttackUsage.AtWill || !_usedEncounter.Contains(a.Id);
@@ -336,15 +330,19 @@ public sealed class Combatant
         }
     }
 
-    /// <summary>Damage from a passive (Riposte): the same as <see cref="TakeDamage"/>, and the fight's event stream says so (the client mirrors HP from events).</summary>
-    public void TakeDamageNoted(int amount, Combatant source, string cause)
+    /// <summary>Damage with every reaction it sets off taken (outside a fight's step machine: tests, tools).</summary>
+    public void TakeDamage(int amount, Combatant? source)
     {
-        int before = Hp;
-        TakeDamage(amount, source);
-        Emit(new DamageDealt(source.Index, Index, cause, [new Part(cause, amount)], amount - (before - Hp), before - Hp, Hp));
+        if (BeginDamage(amount, source) is not { } r) return;
+        r.Reactor.Commit(r);
+        EndDamage(r, taken: true, source);
     }
 
-    public void TakeDamage(int amount, Combatant? source)
+    /// <summary>
+    /// Takes the hit points. When the damage sets off a reaction (Last Rite on a downed hero, Encouraging Word on a first bloodied one) it returns that
+    /// reaction and stops: the encounter offers it, then calls <see cref="EndDamage"/> with the answer. Otherwise the damage is complete and the result is null.
+    /// </summary>
+    public Reaction? BeginDamage(int amount, Combatant? source)
     {
         bool wasBloodied = Bloodied;
         int real = Math.Min(amount, Hp);
@@ -355,22 +353,37 @@ public sealed class Combatant
         {
             // Last Rite: once per fight a Cleric within 5 squares brings a downed ally back (the heal amount, 20 from level 13)
             var cleric = Field.FirstOrDefault(m => m != this && m.IsHero == IsHero && m.Alive && m.Has(PassiveIds.LastRite) && m.Pos.DistanceTo(Pos) <= Passives.AllyRange);
-            if (cleric is not null && cleric.TryUseOncePerFightReaction(PassiveIds.LastRite))
-            {
-                Hp = Math.Min(MaxHp, Passives.HealAmount(cleric.Def.Level));
-                Emit(new Triggered(cleric.Index, PassiveIds.LastRite, "brings " + Index + " back"));
-                Emit(new Healed(Index, Hp, PassiveIds.LastRite, Hp));
-                if (Diagnostics.Tracks(cleric)) Diagnostics.Add("Last Rite: allies brought back");
-                return;
-            }
+            if (cleric is not null && cleric.CanReactOncePerFight(PassiveIds.LastRite)) return new Reaction(cleric, PassiveIds.LastRite, ReactionUse.OncePerFight);
         }
         else if (Alive && !wasBloodied && Bloodied)
         {
             if (Has(PassiveIds.AdrenalineRush) && TryUseOncePerFight(PassiveIds.AdrenalineRush)) { Emit(new Triggered(Index, PassiveIds.AdrenalineRush, "first bloodied")); Heal(Passives.HealAmount(Def.Level), PassiveIds.AdrenalineRush); }
             // Encouraging Word: once per fight a Bard within 5 squares gives an ally that is first bloodied +2 to all defenses
             var bard = Allies().FirstOrDefault(m => m.Has(PassiveIds.EncouragingWord) && m.Pos.DistanceTo(Pos) <= Passives.AllyRange);
-            if (bard is not null && bard.TryUseOncePerFightReaction(PassiveIds.EncouragingWord)) { AddBuff(AllyEffectKind.AllDefensesBonus, 2, 1, bard); Emit(new Triggered(bard.Index, PassiveIds.EncouragingWord, "+2 defenses to " + Index)); }
+            if (bard is not null && bard.CanReactOncePerFight(PassiveIds.EncouragingWord)) return new Reaction(bard, PassiveIds.EncouragingWord, ReactionUse.OncePerFight);
         }
+        FinishDamage(source);
+        return null;
+    }
+
+    /// <summary>The rest of the damage after the answer to the reaction <see cref="BeginDamage"/> returned (the reaction is already spent when taken).</summary>
+    public void EndDamage(Reaction r, bool taken, Combatant? source)
+    {
+        if (taken && r.Id == PassiveIds.LastRite)
+        {
+            var cleric = r.Reactor;
+            Hp = Math.Min(MaxHp, Passives.HealAmount(cleric.Def.Level));
+            Emit(new Triggered(cleric.Index, PassiveIds.LastRite, "brings " + Index + " back"));
+            Emit(new Healed(Index, Hp, PassiveIds.LastRite, Hp));
+            if (Diagnostics.Tracks(cleric)) Diagnostics.Add("Last Rite: allies brought back");
+            return;
+        }
+        if (taken && r.Id == PassiveIds.EncouragingWord) { AddBuff(AllyEffectKind.AllDefensesBonus, 2, 1, r.Reactor); Emit(new Triggered(r.Reactor.Index, PassiveIds.EncouragingWord, "+2 defenses to " + Index)); }
+        FinishDamage(source);
+    }
+
+    private void FinishDamage(Combatant? source)
+    {
         if (!Alive && !IsHero) HeroesAliveAtDeath ??= Field.Where(m => m.IsHero && m.Alive).Select(m => m.Index).ToArray();
         if (!Alive) { _ongoing.Clear(); _status.Clear(); DownedInFight = true; Emit(new UnitDowned(Index, source?.Index)); }
     }
@@ -381,28 +394,79 @@ public sealed class Combatant
     /// <summary>For a monster that fell: the heroes standing at that moment, who share its XP (plan M6.2). Null while it lives.</summary>
     public int[]? HeroesAliveAtDeath { get; private set; }
 
-    /// <summary>Start of turn: all ongoing effects deal damage.</summary>
-    public void TickOngoing()
-    {
-        if (_ongoing.Count == 0) return;
-        foreach (var (kind, (value, source, _)) in _ongoing.ToArray())
-        {
-            if (!Alive) break;
-            int tick = Math.Max(0, value - ResistOngoing);
-            TakeDamage(tick, source);
-            Emit(new DamageDealt(source.Index, Index, "ongoing:" + kind, [new Part("ongoing", value)], value - tick, tick, Hp));
-        }
-    }
+    /// <summary>The ongoing effects as they are now, in order (the encounter ticks them at the start of the turn).</summary>
+    public (string Kind, int Value, Combatant Source)[] OngoingSnapshot() =>
+        _ongoing.Count == 0 ? [] : _ongoing.Entries().Select(kv => (kv.Key, kv.Value.Value, kv.Value.Source)).ToArray();
 
     /// <summary>End of turn: saving throw against each ongoing effect.</summary>
     public void SaveAgainstOngoing(Rng rng)
     {
         if (_ongoing.Count == 0) return;
-        foreach (var key in _ongoing.Keys.ToArray())
+        foreach (var key in _ongoing.KeysArray())
         {
             if (_ongoingBrief.Remove(key)) { _ongoing.Remove(key); Emit(new OngoingEnded(Index, key, null)); continue; }
             int roll = rng.Next(1, 21);
             if (roll >= Rules.SaveThreshold) { _ongoing.Remove(key); Emit(new OngoingEnded(Index, key, roll)); }
         }
     }
+
+    // ---------------------------------------------------------------- saving in the middle of a fight
+
+    /// <summary>Everything about this creature that changes during a fight (what the definition and the setup give is rebuilt, not saved).</summary>
+    public UnitState Save()
+    {
+        var (status, statusFree) = _status.Layout();
+        var (ongoing, ongoingFree) = _ongoing.Layout();
+        return new UnitState(Pos, Hp, Initiative, DamageDealt, DamageTaken, LastTurnSeq, ConditionalTurnSeq, _anyReactionRound, CounterArmed, TurnsTaken, DownedInFight, HeroesAliveAtDeath,
+            [.. _usedEncounter], [.. _hitBy.Select(kv => new HitMark(kv.Key.Index, kv.Value))], [.. _reactionRound.Select(kv => new RoundUse(kv.Key, kv.Value))], [.. _usedInFight],
+            [.. _auraRuneFrom.Select(c => c.Index)],
+            [.. status.Select(x => x is { } e ? new StatusSlot(e.Key, e.Value.Source.Index, e.Value.AtWill) : null)], [.. statusFree], [.. _brief],
+            [.. _savePenalty.Select(kv => new StatusPenalty(kv.Key, kv.Value))],
+            [.. ongoing.Select(x => x is { } e ? new OngoingSlot(e.Key, e.Value.Value, e.Value.Source.Index, e.Value.AtWill) : null)], [.. ongoingFree], [.. _ongoingBrief],
+            [.. _buffs.Select(b => new BuffState(b.Kind, b.Value, b.Turns, b.Source.Index))], [.. _focus.Select(f => new FocusState(f.Value, f.Owner.Index, f.ExpireAtOwnTurns))],
+            [.. _modifiers.Select(m => m.Bearer >= 0 && m.Aura is { } aura ? new ModifierRef(m.Bearer, aura) : throw new InvalidOperationException("A modifier that is not an aura's cannot be saved."))]);
+    }
+
+    /// <summary>Puts a saved state back; <see cref="Field"/> must already hold every creature of the fight (sources and owners are found there by index).</summary>
+    public void Load(UnitState u)
+    {
+        var all = Field;
+        Pos = u.Pos; Hp = u.Hp; Initiative = u.Initiative; DamageDealt = u.DamageDealt; DamageTaken = u.DamageTaken; LastTurnSeq = u.LastTurnSeq;
+        ConditionalTurnSeq = u.ConditionalTurnSeq; _anyReactionRound = u.AnyReactionRound; CounterArmed = u.CounterArmed; TurnsTaken = u.TurnsTaken;
+        DownedInFight = u.DownedInFight; HeroesAliveAtDeath = u.HeroesAliveAtDeath;
+        _usedEncounter.Clear(); _usedEncounter.UnionWith(u.UsedEncounter);
+        _hitBy.Clear(); foreach (var h in u.HitBy) _hitBy[all[h.Unit]] = h.Seq;
+        _reactionRound.Clear(); foreach (var r in u.ReactionRound) _reactionRound[r.Id] = r.Round;
+        _usedInFight.Clear(); _usedInFight.UnionWith(u.UsedInFight);
+        _auraRuneFrom.Clear(); foreach (var i in u.AuraRuneFrom) _auraRuneFrom.Add(all[i]);
+        _status.Load(u.Status.Select(x => x is null ? ((Status, (Combatant, bool))?)null : (x.Status, (all[x.Source], x.AtWill))), u.StatusFree);
+        _brief.Clear(); foreach (var b in u.Brief) _brief.Add(b);
+        _savePenalty.Clear(); foreach (var p in u.SavePenalty) _savePenalty[p.Status] = p.Penalty;
+        _ongoing.Load(u.Ongoing.Select(x => x is null ? ((string, (int, Combatant, bool))?)null : (x.Kind, (x.Value, all[x.Source], x.AtWill))), u.OngoingFree);
+        _ongoingBrief.Clear(); _ongoingBrief.UnionWith(u.OngoingBrief);
+        _buffs.Clear(); foreach (var b in u.Buffs) _buffs.Add((b.Kind, b.Value, b.Turns, all[b.Source]));
+        _focus.Clear(); foreach (var f in u.Focus) _focus.Add((f.Value, all[f.Owner], f.ExpireAtOwnTurns));
+        _modifiers.Clear();
+        foreach (var m in u.Modifiers)
+            _modifiers.Add((AuraEngine.Effect(m.Aura, all[m.Bearer]) ?? throw new InvalidOperationException("Unknown aura " + m.Aura)) with { Bearer = m.Bearer, Aura = m.Aura });
+    }
 }
+
+/// <summary>A creature in the middle of a fight (<see cref="Combatant.Save"/>). Creatures are named by their index in the fight. The two slot lists keep the layout of
+/// <see cref="SlotMap{TKey,TValue}"/> (null = a free slot), which decides the order of saving throws and ongoing ticks.</summary>
+public sealed record UnitState(Pos Pos, int Hp, int Initiative, int DamageDealt, int DamageTaken, int LastTurnSeq, int ConditionalTurnSeq, int AnyReactionRound,
+    bool CounterArmed, int TurnsTaken, bool DownedInFight, int[]? HeroesAliveAtDeath,
+    string[] UsedEncounter, HitMark[] HitBy, RoundUse[] ReactionRound, string[] UsedInFight, int[] AuraRuneFrom,
+    StatusSlot?[] Status, int[] StatusFree, Status[] Brief, StatusPenalty[] SavePenalty,
+    OngoingSlot?[] Ongoing, int[] OngoingFree, string[] OngoingBrief,
+    BuffState[] Buffs, FocusState[] Focus, ModifierRef[] Modifiers);
+
+public sealed record HitMark(int Unit, int Seq);
+public sealed record RoundUse(string Id, int Round);
+public sealed record StatusSlot(Status Status, int Source, bool AtWill);
+public sealed record StatusPenalty(Status Status, int Penalty);
+public sealed record OngoingSlot(string Kind, int Value, int Source, bool AtWill);
+public sealed record BuffState(AllyEffectKind Kind, int Value, int Turns, int Source);
+public sealed record FocusState(int Value, int Owner, int ExpireAtOwnTurns);
+/// <summary>An aura's effect on a creature: rebuilt from the aura and its bearer.</summary>
+public sealed record ModifierRef(int Bearer, string Aura);

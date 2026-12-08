@@ -88,6 +88,7 @@ internal sealed class SessionContext
     {
         if (Saves.Load() is not { } found) return;
         (State.Party, State.Level, State.Campaign, State.Dungeon) = (found.Party, found.Level, found.Campaign, found.Run);
+        if (found.Run is { Phase: R.DungeonPhase.Fight, Fight: { } fight }) Fight.Resume(fight);   // a fight saved in the middle goes back on screen (the caller sends it)
         SyncCampaign();
     }
 
@@ -103,7 +104,6 @@ internal sealed class SessionContext
     public void DropEverything()
     {
         Fight.Drop();
-        State.Dungeon?.Fight?.Dispose();
         State.Dungeon = null;
     }
 
@@ -126,7 +126,11 @@ internal sealed class SessionContext
     /// <summary>A command for the fight on screen, from the player or the reaction timeout; then the timer is armed for what the fight waits on next.</summary>
     public void Apply(R.Command cmd, long? replyTo)
     {
-        if (Fight.Apply(cmd, replyTo, State.Dungeon) && State.Dungeon is { Phase: not R.DungeonPhase.Fight }) AfterDungeonFight();
+        if (Fight.Apply(cmd, replyTo, State.Dungeon))
+        {
+            if (State.Dungeon is { Phase: not R.DungeonPhase.Fight }) AfterDungeonFight();
+            else if (State.Dungeon is not null) Checkpoint();   // the fight's new state (a level's fight checkpoints every command)
+        }
         Fight.ArmTimeout();
     }
 }

@@ -84,7 +84,6 @@ public sealed class PlayerSession
         }
         _idle?.Cancel();
         _ctx.Fight.Drop();
-        _ctx.State.Dungeon?.Fight?.Dispose();
         if (Out.Conn is { } c) await c.CloseAsync(WebSocketCloseStatus.EndpointUnavailable, "Server stopping");
     }
 

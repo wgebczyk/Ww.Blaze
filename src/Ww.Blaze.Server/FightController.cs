@@ -27,11 +27,19 @@ internal sealed class FightController(Outbox output, TimeSpan reactionTimeout, A
         ArmTimeout();
     }
 
+    /// <summary>A fight restored from a save goes on screen without a message: the caller sends the screen (its snapshot) and arms the timer.</summary>
+    public void Resume(R.Encounter fight)
+    {
+        CancelTimer();
+        Current = fight;
+        _generation++;
+        _sentEvents = fight.Events.Count;
+    }
+
     /// <summary>The fight leaves the screen (continued past, replaced, or the session ends). Its timer stops; a timeout already queued will not match.</summary>
     public void Drop()
     {
         CancelTimer();
-        Current?.Dispose();
         Current = null;
         _generation++;
     }

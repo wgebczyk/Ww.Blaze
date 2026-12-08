@@ -130,8 +130,7 @@ public sealed class GearInFightsSocketTests
             await using var _ = again;
             await again.Hello(token);
             await again.Expect<Welcome>();
-            var map = await again.Until<DungeonSnapshot>();                              // the level comes back on its map
-            var resumed = (await again.WalkToFight(map)).Fight.Units;
+            var resumed = (await again.Until<CombatSnapshot>()).Units;                  // the level comes back in the fight it was in
             await Assert.That(resumed.First(u => u.IsHero && u.Id == 0).Defenses.ArmorClass).IsEqualTo(ac);
         }
         finally

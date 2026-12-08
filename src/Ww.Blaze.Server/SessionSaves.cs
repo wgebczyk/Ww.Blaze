@@ -37,11 +37,13 @@ internal sealed class SessionSaves(string playerId, ISaveStore store, ILogger lo
         return seed;
     }
 
-    /// <summary>What a fresh dungeon state needs before the session drives it: the fight events recorded for the wire, and hero reactions asked of the player.</summary>
+    /// <summary>What a fresh dungeon state needs before the session drives it: the fight events recorded for the wire, hero reactions asked of the player,
+    /// and fights checkpointed command by command, so a restart resumes a fight where it was.</summary>
     public static void Prepare(R.DungeonState d)
     {
         d.RecordFightEvents = true;
         d.HeroReactions = R.HeroReactionMode.Ask;
+        d.CheckpointFights = true;
     }
 
     /// <summary>A change to the campaign between levels (no run stored).</summary>
@@ -106,12 +108,12 @@ internal sealed class SessionSaves(string playerId, ISaveStore store, ILogger lo
         Loaded? found = null;
         try
         {
-            if (DungeonSaves.Resume(store, playerId, log) is { } r)
+            if (DungeonSaves.Resume(store, playerId, log, Prepare) is { } r)
             {
                 Prepare(r.State);
                 found = new Loaded(r.Party, r.Level, store.LoadWorld(playerId)?.Campaign is { } k ? Normalize(k, r.Party) : null, r.State);
                 SavedVersion = r.State.Checkpoint.Version;
-                log.LogInformation("Session {Player}: level resumed at checkpoint {Version}", playerId, SavedVersion);
+                log.LogInformation("Session {Player}: level resumed at checkpoint {Version}{Fight}", playerId, SavedVersion, r.State.Phase == R.DungeonPhase.Fight ? ", in a fight" : "");
             }
             else if (store.LoadWorld(playerId) is { Mode: DungeonSaves.WorldMode, Campaign: { } c } save)
             {

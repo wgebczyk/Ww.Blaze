@@ -178,6 +178,60 @@ public class PersistenceTests
     }
 
     [Test]
+    [Arguments(21, 2, 3)]
+    [Arguments(22, 4, 9)]
+    [Arguments(23, 1, 4)]
+    public async Task Killing_the_server_in_the_middle_of_a_fight_resumes_the_fight_where_it_was(long seed, int clearedAtCrash, int commandsBeforeCrash)
+    {
+        // the level played without any interruption, and without fight checkpoints: they must not change the play
+        var plain = DungeonSaves.Start(Party, Level, seed);
+        DungeonBot.Play(plain, Policy);
+
+        using var file = new TempFile();
+        string player;
+        int roundAtCrash;
+        {
+            var store = new SqliteSaveStore(file.Path);
+            player = store.PlayerOf(store.Register())!;
+            var live = DungeonSaves.Start(Party, Level, seed);
+            live.CheckpointFights = true;
+            try
+            {
+                DungeonBot.Play(live, Policy, s =>
+                {
+                    DungeonSaves.Checkpoint(store, player, s, Party, Level);
+                    if (s.Phase != DungeonPhase.Fight || s.RoomsCleared != clearedAtCrash) return;
+                    for (int i = 0; i < commandsBeforeCrash && s.Phase == DungeonPhase.Fight && !s.Fight!.IsOver; i++)
+                    {
+                        s.ApplyFight(s.Fight!.BotCommand()!);
+                        DungeonSaves.Checkpoint(store, player, s, Party, Level);
+                    }
+                    throw new Crash();
+                });
+            }
+            catch (Crash) { }
+            await Assert.That(live.Phase).IsEqualTo(DungeonPhase.Fight);   // the seeds are chosen so that the crash comes in the middle of a fight
+            roundAtCrash = live.Fight!.Round;
+        }
+
+        var reopened = new SqliteSaveStore(file.Path);
+        var (resumed, _, _) = DungeonSaves.Resume(reopened, player, prepare: d => d.CheckpointFights = true)!.Value;
+        await Assert.That(resumed.Phase).IsEqualTo(DungeonPhase.Fight);        // in the fight, not back on the map
+        await Assert.That(resumed.RoomsCleared).IsEqualTo(clearedAtCrash);
+        await Assert.That(resumed.Fight!.Round).IsEqualTo(roundAtCrash);
+
+        PlayWithCheckpoints(reopened, player, resumed, _ => false);
+
+        await Assert.That(resumed.Result.End).IsEqualTo(plain.Result.End);
+        await Assert.That(resumed.Result.RoomsCleared).IsEqualTo(plain.Result.RoomsCleared);
+        await Assert.That(resumed.Result.Reward).IsEqualTo(plain.Result.Reward);
+        await Assert.That(resumed.Result.WoundsGained).IsEqualTo(plain.Result.WoundsGained);
+        await Assert.That(resumed.Result.HpLost).IsEqualTo(plain.Result.HpLost);
+        await Assert.That(resumed.Pool).IsEqualTo(plain.Pool);
+        for (int i = 0; i < plain.PartySize; i++) await Assert.That(resumed.Hp(i)).IsEqualTo(plain.Hp(i));
+    }
+
+    [Test]
     [Arguments(21, 2)]
     [Arguments(22, 4)]
     [Arguments(23, 5)]

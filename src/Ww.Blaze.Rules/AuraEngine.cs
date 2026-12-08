@@ -46,7 +46,7 @@ public static class AuraEngine
                 bool onSide = aura.Side == AuraSide.Ally ? target.IsHero == bearer.IsHero : target.IsHero != bearer.IsHero;
                 if (!onSide || bearer.Pos.DistanceTo(target.Pos) > radius) continue;
                 if (Effect(aura.Name, bearer) is not { } modifier || !given.Add((target, aura.Name))) continue;
-                target.AddModifier(modifier);
+                target.AddModifier(modifier with { Bearer = bearer.Index, Aura = aura.Name });
                 if (cfg.EnemyRuneOnce && cfg.EnemyRune is { } rune && cfg.StatusesEnabled && aura.Side == AuraSide.Enemy && target.TryUseAuraRune(bearer))
                     target.ApplyStatus(rune, bearer);
             }

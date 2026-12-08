@@ -76,7 +76,7 @@ public sealed partial class Encounter
     {
         if (squares.Count < defs.Count) throw new InvalidOperationException($"Map has room for {squares.Count} of {defs.Count} creatures.");
         for (int i = 0; i < defs.Count; i++)
-            _all.Add(new Combatant(defs[i], isHero, squares[i], startHp?[i]) { Field = _all, Clock = _clock, Config = _config, Index = _all.Count, ReactionGate = OfferReaction });
+            _all.Add(new Combatant(defs[i], isHero, squares[i], startHp?[i]) { Field = _all, Clock = _clock, Config = _config, Index = _all.Count, });
     }
 
     private Outcome? Check()
@@ -106,13 +106,6 @@ public sealed partial class Encounter
         public int Mask { get; set; }
         public Pos? Origin { get; set; }
         public bool Mastery { get; set; }
-    }
-
-    /// <summary>A monster's action: decide, then do it (heroes are driven through commands, see <see cref="BotCommand"/>).</summary>
-    private void TakeTurn(Combatant self, bool extraAction = false, bool minorOnly = false)
-    {
-        var plan = PlanTurn(self, extraAction, minorOnly);
-        if (plan is not null) ExecuteTurn(plan);
     }
 
     /// <summary>The bot's decision for one action: the best square within reach and the best attack from it (null = nobody to fight or nothing to use).</summary>
@@ -219,76 +212,6 @@ public sealed partial class Encounter
             Self = self, Attacks = attacks, Foes = foes, Value = value, Dazed = dazed, Speed = speed,
             Dest = bestDest, DestCost = bestCost, Attack = bestAttack, Mask = bestMask, Origin = bestOrigin, Mastery = bestMastery
         };
-    }
-
-    /// <summary>Does what a monster's plan says: walk, let Evasive Roll react, attack.</summary>
-    private void ExecuteTurn(TurnPlan plan)
-    {
-        var (self, attacks, foes, value) = (plan.Self, plan.Attacks, plan.Foes, plan.Value);
-        var from = self.Pos;
-        int bestAttack = plan.Attack, bestMask = plan.Mask;
-        bool bestMastery = plan.Mastery;
-        Pos? bestOrigin = plan.Origin;
-
-        if (plan.Dest != from)
-        {
-            bool shifted = MoveCreature(self, plan.Dest, null, plan.DestCost, "walk");
-            if (shifted && bestAttack >= 0)
-            {
-                (bestAttack, bestMask, bestMastery, bestOrigin) = (-1, 0, false, null);
-                double best = 0;
-                for (int a = 0; a < attacks.Length && !plan.Dazed; a++)
-                {
-                    var (s, m, o) = BestTargets(_map, attacks[a], self.Def.Reach, plan.Dest, foes, value, a, Screen(self));
-                    if (m != 0 && (bestAttack < 0 || s > best)) { best = s; bestAttack = a; bestMask = m; bestOrigin = o; }
-                }
-            }
-        }
-        if (bestAttack < 0) return;
-        ApplyPower(self, attacks[bestAttack], foes, bestMask, bestMastery, bestOrigin);
-    }
-
-    /// <summary>Puts a creature on a square, then lets enemies react to it: Evasive Roll (Scout, level 29): when an enemy ends its move next to the Scout, the Scout shifts 2
-    /// (once per round). Returns true when a creature shifted (the mover may then have lost its target).</summary>
-    private bool MoveCreature(Combatant self, Pos dest, IReadOnlyList<Pos>? path, int cost, string kind)
-    {
-        var from = self.Pos;
-        self.Pos = dest;
-        Note("move", self.Index, null);
-        if (_recording) Emit(new UnitMoved(self.Index, path ?? PathForEvent(from, dest, self), cost, kind));
-        bool shifted = false;
-        foreach (var f in _all)
-            if (f.Alive && f.IsHero != self.IsHero && f.Has(PassiveIds.EvasiveRoll) && !f.LosesTurn && dest.DistanceTo(f.Pos) <= 1)
-            {
-                var square = SafestSquare(f, 2);
-                if (square != f.Pos && f.TryUseReaction(PassiveIds.EvasiveRoll))
-                {
-                    var was = f.Pos;
-                    f.Pos = square; shifted = true;
-                    if (_recording) { Emit(new Triggered(f.Index, PassiveIds.EvasiveRoll, "shifts away from " + self.Index)); Emit(new UnitMoved(f.Index, PathForEvent(was, square, f), 2, "shift")); }
-                }
-            }
-        return shifted;
-    }
-
-    /// <summary>Spends the attack and resolves it against the foes of the mask, then the ally effects, the counter and the shift after.</summary>
-    private void ApplyPower(Combatant self, AttackDefinition attack, Combatant[] foes, int mask, bool mastery, Pos? origin)
-    {
-        self.MarkUsed(attack);
-        if (mastery) self.TryUseOncePerFight(PassiveIds.SpellMastery);
-        if (_recording)
-            Emit(new PowerUsed(self.Index, attack.Id, attack.PowerId, foes.Where((_, f) => (mask & (1 << f)) != 0).Select(x => x.Index).ToArray(), origin, mastery, attack.MinorAction ? "minor" : "standard"));
-        Combatant? firstHit = null;
-        for (int f = 0; f < foes.Length; f++)
-            if ((mask & (1 << f)) != 0 && Resolve(self, attack, foes[f])) firstHit ??= foes[f];
-        if (firstHit is not null && attack.AllyEffects is not null) ApplyAllyEffects(self, attack, firstHit);
-        if (attack.CounterBasic && self.Alive) self.ArmCounter();
-        if (attack.ShiftAfter > 0 && self.Alive)
-        {
-            var was = self.Pos;
-            self.Pos = SafestSquare(self, attack.ShiftAfter); // Vanishing Strike
-            if (_recording && self.Pos != was) Emit(new UnitMoved(self.Index, PathForEvent(was, self.Pos, self), attack.ShiftAfter, "shift"));
-        }
     }
 
     /// <summary>A path for a move event: the cheapest one that exists (heroes give their own).</summary>
@@ -510,37 +433,6 @@ public sealed partial class Encounter
         return v;
     }
 
-    private void ApplyAllyEffects(Combatant self, AttackDefinition attack, Combatant foe)
-    {
-        foreach (var e in attack.AllyEffects!)
-        {
-            if (e.Kind == AllyEffectKind.DamageOnTarget) { foe.AddFocus(self, e.Value > 0 ? e.Value : Passives.Step(self.Def.Level)); continue; }
-            foreach (var t in AllyTargets(self, e, foe))
-                switch (e.Kind)
-                {
-                    case AllyEffectKind.Heal:
-                    {
-                        int before = t.Hp;
-                        t.Heal(HealOf(e, self), "power:" + attack.Id);
-                        if (Diagnostics.Tracks(self)) { Diagnostics.Add($"heal {attack.Id}: allies healed (any HP)", t.Hp > before ? 1 : 0); Diagnostics.Add($"heal {attack.Id}: HP restored", t.Hp - before); Diagnostics.Add($"heal {attack.Id}: HP wasted (full)", HealOf(e, self) - (t.Hp - before)); }
-                        break;
-                    }
-                    case AllyEffectKind.Shift: ShiftAlly(t, e.Value > 0 ? e.Value : 2); break;
-                    case AllyEffectKind.BasicAttack:
-                        if (foe.Alive && BasicAttackOf(t) is { } basic) Resolve(t, basic, foe);
-                        break;
-                    default:
-                        // Lasting Refrain: a Bard's attack and defense bonuses last one more round
-                        bool bonus = e.Kind != AllyEffectKind.Resist;
-                        int buffValue = e.Kind == AllyEffectKind.Resist ? (int)Math.Round(e.Value * self.Config.ResistMultiplier) : e.Value, buffTurns = bonus && self.Has(PassiveIds.LastingRefrain) ? 2 : 1;
-                        t.AddBuff(e.Kind, buffValue, buffTurns, self);
-                        if (_recording) Emit(new BuffApplied(t.Index, e.Kind.ToString(), buffValue, buffTurns, self.Index));
-                        if (Diagnostics.Tracks(self)) Diagnostics.Add($"buff {e.Kind}: allies given");
-                        break;
-                }
-        }
-    }
-
     /// <summary>Best target set (bitmask over foes) and its summed value for an attack used from <paramref name="from"/>.</summary>
     private static (double Score, int Mask, Pos? Origin) BestTargets(BattleMap map, AttackDefinition atk, int reach, Pos from, Combatant[] foes, double[,] value, int a, bool[]? screen = null)
     {
@@ -636,68 +528,6 @@ public sealed partial class Encounter
         expected += p * Passives.ComboValue(c);
         if (direct >= target.Hp) expected += p * Rules.KillBonus;
         return expected;
-    }
-
-    /// <summary>Resolves one attack. If the target has Iron Counter armed it then makes a basic attack against the attacker (the first enemy that attacks it),
-    /// when the attacker is within its reach; the reaction itself cannot trigger another one.</summary>
-    private bool Resolve(Combatant self, AttackDefinition atk, Combatant target, bool reaction = false)
-    {
-        int dealt0 = self.DamageDealt;
-        bool hit = ResolveRoll(self, atk, target);
-        if (Diagnostics.Tracks(self))
-        {
-            Diagnostics.Add($"attack {atk.Id}: rolls");
-            if (hit) Diagnostics.Add($"attack {atk.Id}: hits");
-            Diagnostics.Add($"attack {atk.Id}: damage", self.DamageDealt - dealt0);
-        }
-        if (!reaction && target.CounterArmed)
-        {
-            target.DisarmCounter();   // fires once: a declined counter is gone too
-            if (target.Alive && !target.LosesTurn && self.Alive && BasicAttackOf(target) is { } basic && InReach(target, basic, self)
-                && target.OfferReaction(IronCounterId))
-                Resolve(target, basic, self, reaction: true);
-        }
-        return hit;
-    }
-
-    private bool ResolveRoll(Combatant self, AttackDefinition atk, Combatant target)
-    {
-        int roll = _rng.Next(1, 21);
-        var ctx = new AttackContext(self, target, atk, self.Pos.DistanceTo(target.Pos));
-        bool hit = roll == 20 || (roll != 1 && roll + Combatant.AttackRoll(ctx) >= Combatant.DefenseValue(ctx));
-        bool deflected = false;
-        Note("attack", self.Index, target.Index, atk.Id, roll);
-        if (hit && roll != 20 && Passives.TryDeflect(ctx, Combatant.AttackRoll(ctx) + roll - Combatant.DefenseValue(ctx))) { hit = false; deflected = true; }
-        if (_recording) EmitRoll(ctx, roll, hit, deflected);
-        if (!hit) { Passives.OnMiss(ctx); return false; }
-        target.NoteHit(self);
-        int extra = Passives.Damage(ctx, consume: true);
-        foreach (var r in atk.Results)
-        {
-            if (r.Kind == ResultKind.Damage)
-            {
-                int hitDamage = r.Value + extra;
-                var parts = _recording ? new List<Part> { new("hit", r.Value) } : null;
-                if (extra != 0) parts?.Add(new Part("package", extra));
-                if (roll == 20 && self.Config.CritMultiplier > 1)   // a natural 20: the hit's damage is multiplied (rolled before Weakened and resist)
-                {
-                    parts?.Add(new Part("critical", hitDamage * (self.Config.CritMultiplier - 1)));
-                    hitDamage *= self.Config.CritMultiplier;
-                }
-                if (self.HasStatus(Status.Weakened)) { parts?.Add(new Part(nameof(Status.Weakened), hitDamage / 2 - hitDamage)); hitDamage /= 2; }
-                int dmg = Math.Max(0, hitDamage - target.DamageReduction);
-                int hpBefore = target.Hp;
-                int applied = Passives.ReduceHit(target, dmg);
-                target.TakeDamage(applied, self);
-                if (_recording) Emit(new DamageDealt(self.Index, target.Index, atk.Id, parts!, hitDamage - applied, Math.Max(0, hpBefore - target.Hp), target.Hp));
-                extra = 0; // the package is added once, to the attack's damage
-            }
-            else if (r.Kind == ResultKind.Status) target.ApplyStatus(Enum.Parse<Status>(r.DamageKind!), self, atk.Usage == AttackUsage.AtWill, brief: r.EndOn == "EndOfNextTurn", savePenalty: r.Value);
-            else target.ApplyOngoing(r.DamageKind ?? "", r.Value + Passives.OngoingBonus(self), self, atk.Usage == AttackUsage.AtWill, brief: r.EndOn == "EndOfNextTurn");
-            if (!target.Alive) break;
-        }
-        if (atk.Forced is { } forced && target.Alive) ForceMove(self, target, forced);
-        return true;
     }
 
     // ---------------------------------------------------------------- forced movement (push, pull, slide)

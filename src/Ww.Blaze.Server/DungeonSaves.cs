@@ -59,15 +59,19 @@ public static class DungeonSaves
 
     /// <summary>The run a player left (a crash, a restart, a closed window), at its last checkpoint; null when there is none.</summary>
     /// <remarks>The level map is generated again from the seed. If the saved rooms are not in it (the generator or the content changed), the level starts over.</remarks>
-    public static (DungeonState State, PartySpec Party, LevelSpec Level)? Resume(ISaveStore store, string playerId, ILogger? log = null)
+    /// <param name="prepare">The state's switches, set before a fight saved in the middle is rebuilt (see <see cref="DungeonState.Restore"/>).</param>
+    public static (DungeonState State, PartySpec Party, LevelSpec Level)? Resume(ISaveStore store, string playerId, ILogger? log = null, Action<DungeonState>? prepare = null)
     {
         var save = store.LoadWorld(playerId);
         if (save is not { Mode: DungeonMode, Dungeon: { } snapshot }) return null;
         var (heroes, cfg) = Build(save.Party, save.Level, save.Campaign?.Loadouts);
         var levels = save.Campaign?.HeroLevels();
         if (save.ContentVersion != CatalogBuilder.Build().Version)
+        {
             log?.LogWarning("Player {Player}: the level was saved with content {Saved}, this is {Current}", playerId, save.ContentVersion, CatalogBuilder.Build().Version);
-        if (DungeonState.Fits(heroes.Length, cfg, snapshot)) return (DungeonState.Restore(heroes, cfg, snapshot, levels), save.Party, save.Level);
+            if (snapshot.Fight is { State: not null } fight) snapshot = snapshot with { Fight = fight with { State = null } };   // the fight's creatures may differ now: it starts again from its seed
+        }
+        if (DungeonState.Fits(heroes.Length, cfg, snapshot)) return (DungeonState.Restore(heroes, cfg, snapshot, levels, prepare), save.Party, save.Level);
         log?.LogWarning("Player {Player}: the saved rooms are not on the level's map any more; the level starts over", playerId);
         return (DungeonState.Start(heroes, cfg, snapshot.Seed, snapshot.StartWounds ?? snapshot.Wounds, levels), save.Party, save.Level);
     }

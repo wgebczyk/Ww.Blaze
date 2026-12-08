@@ -27,7 +27,7 @@ public sealed record ReactionOffered(ReactionPrompt Prompt) : GameEvent;
 /// <summary>The answer to a prompt.</summary>
 public sealed record ReactionAnswered(int Reactor, string ReactionId, bool Taken) : GameEvent;
 
-public sealed partial class Encounter : IDisposable
+public sealed partial class Encounter
 {
     private const string IronCounterId = "iron-counter";
 
@@ -50,92 +50,13 @@ public sealed partial class Encounter : IDisposable
     /// <summary>The reaction that waits for an answer (null when none). While it is set only <see cref="ReactCommand"/> and <see cref="DeclineCommand"/> are accepted.</summary>
     public ReactionPrompt? PendingReaction { get { EnsureStarted(); return _pending; } }
 
+    /// <summary>The engine threw: the fight is half applied and must be thrown away.</summary>
+    public bool Failed { get; private set; }
+
     private void Note(string trigger, int? attacker, int? target, string? attackId = null, int? d20 = null) =>
         _trigger = new ReactionPrompt(0, -1, "", trigger, attacker, target, attackId, d20);
 
-    /// <summary>The creatures' reaction gate: a hero's reaction is put to the player in ask mode, everything else is taken.</summary>
-    private bool OfferReaction(Combatant reactor, string reactionId)
-    {
-        if (_reactionMode != HeroReactionMode.Ask || !reactor.IsHero) return true;
-        var t = _trigger;
-        var prompt = new ReactionPrompt(++_promptSeq, reactor.Index, reactionId, t?.Trigger ?? "damage", t?.Attacker, t?.Target, t?.AttackId, t?.D20);
-        Emit(new ReactionOffered(prompt));
-        bool taken = WaitForAnswer(prompt);
-        Emit(new ReactionAnswered(reactor.Index, reactionId, taken));
-        return taken;
-    }
-
-    // ---------------------------------------------------------------- the pause: the engine runs on its own thread while a player is asked
-    //
-    // The engine is plain nested calls (a monster's action resolves an attack, which may ask a hero, which ...), so "stop in the middle and continue"
-    // is done by parking the thread that runs it. Only one of the two threads runs at a time (hand-over with two semaphores), so the fight needs no locks.
-    // In automatic mode no thread exists and everything runs on the caller's thread as before.
-
-    private Thread? _worker;
-    private readonly SemaphoreSlim _toWorker = new(0), _toCaller = new(0);
-    private Action? _job;
-    private Exception? _failure;
-    private bool? _answer;
-    private volatile bool _disposed;
-
-    /// <summary>How long the caller waits for the engine thread to finish or to ask. Past it the fight counts as broken (an engine bug must not hang the caller).</summary>
-    public TimeSpan HandOverTimeout { get; set; } = TimeSpan.FromSeconds(30);
-
-    /// <summary>The engine threw or never came back: the fight is half applied and must be thrown away.</summary>
-    public bool Failed { get; private set; }
-
-    /// <summary>Runs engine code until it is done or until it asks the player something.</summary>
-    private void RunEngine(Action job)
-    {
-        if (Failed) throw new InvalidOperationException("The fight failed earlier.");
-        if (_reactionMode != HeroReactionMode.Ask) { job(); return; }
-        if (_worker is null)
-        {
-            _worker = new Thread(WorkerLoop) { IsBackground = true, Name = "Encounter" };
-            _worker.Start();
-        }
-        _job = job;
-        HandOver();
-    }
-
-    private void HandOver()
-    {
-        _toWorker.Release();
-        if (!_toCaller.Wait(HandOverTimeout))
-        {
-            Failed = true;
-            Dispose();   // a worker that does come back finds the fight gone and leaves
-            throw new InvalidOperationException("The fight failed: the engine did not answer in time.");
-        }
-        if (_failure is { } f) { _failure = null; Failed = true; throw new InvalidOperationException("The fight failed: " + f.Message, f); }
-    }
-
-    private void WorkerLoop()
-    {
-        while (true)
-        {
-            _toWorker.Wait();
-            if (_disposed) return;
-            try { _job!(); }
-            catch (OperationCanceledException) when (_disposed) { return; }
-            catch (Exception ex) { _failure = ex; }
-            _job = null;
-            _toCaller.Release();
-        }
-    }
-
-    /// <summary>Called on the engine thread: parks it until the player answers.</summary>
-    private bool WaitForAnswer(ReactionPrompt prompt)
-    {
-        _pending = prompt;
-        _answer = null;
-        _toCaller.Release();
-        _toWorker.Wait();
-        if (_disposed) throw new OperationCanceledException();
-        _pending = null;
-        return _answer == true;
-    }
-
+    /// <summary>The answer to the pending prompt: the frame that asked goes on (see <see cref="OfferFrame"/>).</summary>
     private CommandResult Answer(Command command, ReactionPrompt p)
     {
         if (Failed) throw new InvalidOperationException("The fight failed earlier.");
@@ -149,15 +70,8 @@ public sealed partial class Encounter : IDisposable
         }
         _pendingFrom = _events.Count;
         _answer = taken;
-        HandOver();
+        _pending = null;
+        Pump();
         return new CommandResult(Refusal.None, _recording ? _events.Skip(_pendingFrom).ToArray() : []);
-    }
-
-    /// <summary>Ends a fight that is abandoned while a prompt waits (the parked thread leaves).</summary>
-    public void Dispose()
-    {
-        if (_disposed) return;
-        _disposed = true;
-        _toWorker.Release();
     }
 }

@@ -31,6 +31,7 @@ public sealed partial class Encounter
     private bool _recording;
     private readonly List<GameEvent> _events = new();
     private int _pendingFrom;
+    private int _eventBase;   // events before a restore (they are not kept): the numbering goes on from there
 
     /// <summary>A fight from a seed and a setup. The seed decides the map, the placement, the initiative and every roll.</summary>
     public static Encounter Create(long seed, FightSetup setup) =>
@@ -94,7 +95,7 @@ public sealed partial class Encounter
 
     private void Emit(GameEvent e)
     {
-        if (_recording) _events.Add(e with { Seq = _events.Count });
+        if (_recording) _events.Add(e with { Seq = _eventBase + _events.Count });
     }
 
     // ---------------------------------------------------------------- the fight
@@ -103,7 +104,9 @@ public sealed partial class Encounter
     {
         if (_started) return;
         _started = true;
-        RunEngine(StartFight);
+        StartFight();
+        Push(new TurnLoopFrame());
+        Pump();
     }
 
     private void StartFight()
@@ -115,58 +118,6 @@ public sealed partial class Encounter
         {
             foreach (var c in _all) c.Sink = Emit;
             Emit(new FightStarted(_all.Select(c => new UnitStart(c.Index, c.IsHero, c.Def.Id, c.Def.Name, c.Pos, c.Hp, c.MaxHp)).ToArray(), _order.Select(c => c.Index).ToArray(), _map.Size));
-        }
-        Advance();
-    }
-
-    /// <summary>Plays on until a hero has to decide or the fight ends. A monster's whole turn happens here.</summary>
-    private void Advance()
-    {
-        _current = null;
-        while (_outcome is null)
-        {
-            if (_idx >= _order.Length) _idx = 0;
-            if (_idx == 0)
-            {
-                if (_round >= Rules.MaxRounds) { Finish(Ww.Blaze.Rules.Outcome.Draw); break; }
-                _round++;
-                _clock.Round = _round;
-                Emit(new RoundStarted(_round));
-            }
-            var c = _order[_idx];
-            if (!c.Alive) { _idx++; continue; }
-
-            Emit(new TurnStarted(c.Index, _round));
-            c.DisarmCounter(); // Iron Counter lasts until the start of its owner's next turn
-            _clock.Seq++;
-            RefreshModifiers?.Invoke(_all);
-            c.ApplyStartOfTurnEffects();
-            if (c.Alive) c.TickOngoing();
-            if (c.Alive && c.Def.SaveAtStart) c.SaveAgainstStatusesAtStart(_rng);
-
-            if (c.IsHero)
-            {
-                if (c.Alive && !c.LosesTurn)
-                {
-                    _current = c;
-                    _turn = new TurnState();
-                    return;
-                }
-                Emit(new TurnSkipped(c.Index, c.Alive ? (c.HasStatus(Status.Stunned) ? "stunned" : "dominated") : "down"));
-            }
-            else
-            {
-                bool stunnedBoss = c.Def.Actions > 1 && c.HasStatus(Status.Stunned) && !c.HasStatus(Status.Dominated); // a Stun costs it one action, not the turn
-                if (c.Alive && (!c.LosesTurn || stunnedBoss))
-                {
-                    if (c.Def.Attacks.Any(a => a.MinorAction && c.CanUse(a)) && !c.HasStatus(Status.Dominated)) TakeTurn(c, extraAction: true, minorOnly: true); // the minor action first, without moving
-                    TakeTurn(c);
-                    for (int extra = 1; extra < c.Def.Actions && c.Alive && !c.LosesTurn && Check() is null; extra++) TakeTurn(c, extraAction: true);
-                }
-                else if (c.Alive) Emit(new TurnSkipped(c.Index, c.HasStatus(Status.Stunned) ? "stunned" : "dominated"));
-            }
-            EndTurnProcessing(c);
-            _idx++;
         }
     }
 
@@ -187,15 +138,6 @@ public sealed partial class Encounter
         Emit(new FightEnded(outcome, _round));
     }
 
-    private void FinishHeroTurn()
-    {
-        var c = _current!;
-        _current = null;
-        EndTurnProcessing(c);
-        _idx++;
-        Advance();
-    }
-
     // ---------------------------------------------------------------- commands
 
     /// <summary>Applies one command of the current hero. A refused command changes nothing. The events of an accepted command are in the result (when recording).</summary>
@@ -208,28 +150,35 @@ public sealed partial class Encounter
         if (_current is not { } hero) return new CommandResult(Refusal.NotAHeroTurn, []);
         _pendingFrom = _events.Count;
 
-        // The whole command runs as one job: in ask mode it may stop at a reaction prompt and finish after the answer (Answer).
-        Refusal refusal = Refusal.None;
+        // A command is checked first (a refused one changes nothing); what it does then runs as frames, which may stop at a reaction prompt (see Answer).
+        if (Failed) throw new InvalidOperationException("The fight failed earlier.");
+        Frame? work = null;
         string? detail = null;
-        RunEngine(() =>
+        var refusal = command switch
         {
-            switch (command)
-            {
-                case MoveCommand m: refusal = DoMove(hero, m, out detail); break;
-                case UsePowerCommand u: refusal = DoPower(hero, u, out detail); break;
-                case UseSurgeCommand s: refusal = DoSurge(hero, s, out detail); break;
-                case EndTurnCommand: refusal = Refusal.None; break;
-                default: refusal = Refusal.NotAllowed; detail = "unknown command"; break;
-            }
-            if (refusal == Refusal.None && (command is EndTurnCommand || !hero.Alive || Check() is not null)) FinishHeroTurn();
-        });
+            MoveCommand m => DoMove(hero, m, out detail, out work),
+            UsePowerCommand u => DoPower(hero, u, out detail, out work),
+            UseSurgeCommand s => DoSurge(hero, s, out detail),
+            EndTurnCommand => Refusal.None,
+            _ => Unknown(out detail)
+        };
         if (refusal != Refusal.None) return new CommandResult(refusal, [], detail);
+        Push(new AfterCommandFrame(hero, command is EndTurnCommand));
+        if (work is not null) Push(work);
+        Pump();
         return new CommandResult(Refusal.None, _recording ? _events.Skip(_pendingFrom).ToArray() : []);
     }
 
-    private Refusal DoMove(Combatant c, MoveCommand m, out string? detail)
+    private static Refusal Unknown(out string? detail)
+    {
+        detail = "unknown command";
+        return Refusal.NotAllowed;
+    }
+
+    private Refusal DoMove(Combatant c, MoveCommand m, out string? detail, out Frame? work)
     {
         detail = null;
+        work = null;
         if (m.Path.Count == 0) { detail = "empty path"; return Refusal.BadPath; }
         if (_turn.PendingShift is not null && m.ShiftForPower is not null) return Refusal.NotAllowed;
         if (m.Dash)
@@ -292,7 +241,7 @@ public sealed partial class Encounter
         _turn.DiagK = diagK;
         _turn.Walked += Math.Max(0, cost - shift);          // the shift of the power comes first and costs no speed
         if (shiftPower is null) _turn.Moved = true; else _turn.PendingShift = shiftPower.Id;
-        MoveCreature(c, prev, m.Path, cost, shiftPower is not null ? "shift" : m.Dash ? "dash" : "walk");
+        work = new MoveFrame(c, prev, m.Path, cost, shiftPower is not null ? "shift" : m.Dash ? "dash" : "walk");
         return Refusal.None;
     }
 
@@ -311,9 +260,10 @@ public sealed partial class Encounter
 
     private bool SlotUsed(AttackDefinition a) => a.MinorAction ? _turn.MinorUsed : _turn.StandardUsed;
 
-    private Refusal DoPower(Combatant c, UsePowerCommand u, out string? detail)
+    private Refusal DoPower(Combatant c, UsePowerCommand u, out string? detail, out Frame? work)
     {
         detail = null;
+        work = null;
         var attack = FindAttack(c, u.AttackId);
         if (attack is null) return Refusal.UnknownPower;
         var check = CheckPower(c, attack, u.Mastery);
@@ -331,7 +281,7 @@ public sealed partial class Encounter
         if (attack.MinorAction) _turn.MinorUsed = true; else _turn.StandardUsed = true;
         _turn.Attacked = true;
         _turn.PendingShift = null;
-        ApplyPower(c, attack, foes, mask, u.Mastery, u.Origin);
+        work = new PowerFrame(c, attack, foes, mask, u.Mastery, u.Origin);
         return Refusal.None;
     }
 
