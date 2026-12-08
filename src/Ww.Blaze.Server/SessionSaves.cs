@@ -1,0 +1,113 @@
+using Microsoft.Extensions.Logging;
+using R = Ww.Blaze.Rules;
+
+namespace Ww.Blaze.Server;
+
+/// <summary>
+/// One player's side of the store (A1 step 3): what is written, when, and what the session knows about it. Memory never runs ahead of the store:
+/// the session saves first and takes the change over after. Where the engine has already moved on (a level's checkpoint) the session is <see cref="Stale"/>
+/// until the save lands, and reloads if it does not. Used by the session actor's loop only.
+/// </summary>
+internal sealed class SessionSaves(string playerId, ISaveStore store, ILogger log)
+{
+    private long _loggedSeed = long.MinValue;
+
+    /// <summary>Memory may be ahead of the store: the session reloads before doing anything else.</summary>
+    public bool Stale { get; private set; }
+
+    /// <summary>The checkpoint version of the run that is stored; 0 when no run is.</summary>
+    public long SavedVersion { get; private set; }
+
+    public void MarkStale() => Stale = true;
+
+    /// <summary>What a fresh dungeon state needs before the session drives it: the fight events recorded for the wire, and hero reactions asked of the player.</summary>
+    public static void Prepare(R.DungeonState d)
+    {
+        d.RecordFightEvents = true;
+        d.HeroReactions = R.HeroReactionMode.Ask;
+    }
+
+    /// <summary>A change to the campaign between levels (no run stored).</summary>
+    public void SaveCampaign(PartySpec party, R.CampaignState campaign) => store.SaveWorld(playerId, DungeonSaves.CaptureWorld(party, campaign));
+
+    /// <summary>A new run starts: stored at its first checkpoint.</summary>
+    public void StartRun(R.DungeonState run, PartySpec party, LevelSpec level, R.CampaignState? campaign = null)
+    {
+        store.SaveWorld(playerId, DungeonSaves.Capture(run, party, level, campaign));
+        SavedVersion = run.Checkpoint.Version;
+    }
+
+    /// <summary>The run has a checkpoint the store does not have yet.</summary>
+    public bool IsBehind(R.DungeonState run) => run.Checkpoint.Version > SavedVersion;
+
+    /// <summary>Stores the run's checkpoint. The engine has moved on already, so until this lands the store is the truth: a failure leaves the session stale.</summary>
+    public void Checkpoint(R.DungeonState run, PartySpec party, LevelSpec level, R.CampaignState? campaign)
+    {
+        Stale = true;
+        store.SaveWorld(playerId, DungeonSaves.Capture(run, party, level, campaign));
+        Stale = false;
+        SavedVersion = run.Checkpoint.Version;
+    }
+
+    /// <summary>The run is over and something else is stored in its place (the caller saved the campaign, or calls <see cref="SaveMenu"/>).</summary>
+    public void EndRun() => SavedVersion = 0;
+
+    /// <summary>A sandbox level that was left: a world with nothing to go back to.</summary>
+    public void SaveMenu(PartySpec party, LevelSpec level)
+    {
+        store.SaveWorld(playerId, new WorldSave(SaveMigrations.CurrentVersion, CatalogBuilder.Build().Version, DungeonSaves.MenuMode, party, level, null));
+        SavedVersion = 0;
+    }
+
+    /// <summary>A new game: the world is thrown away. The combat logs stay.</summary>
+    public void Delete()
+    {
+        store.DeleteWorld(playerId);
+        SavedVersion = 0;
+    }
+
+    /// <summary>Stores the log of the run's last fight, once.</summary>
+    public void LogFight(R.DungeonState run)
+    {
+        if (run.LastFight is not { } done || done.Seed == _loggedSeed) return;
+        _loggedSeed = done.Seed;
+        if (DungeonSaves.LogOf(playerId, run) is { } entry) store.AddCombatLog(playerId, entry);
+    }
+
+    /// <summary>What the store holds for the player.</summary>
+    /// <param name="Run">The level in progress, prepared, at its last checkpoint; null when the campaign stands between levels.</param>
+    public sealed record Loaded(PartySpec Party, LevelSpec Level, R.CampaignState? Campaign, R.DungeonState? Run);
+
+    /// <summary>
+    /// Picks up what the player left (a restart, a crash, a reload): the level at its last checkpoint, or a campaign standing on the world map or in the town (a visit's fee
+    /// is not remembered across a restart). Null when there is nothing to pick up, or the save cannot be read (logged). Clears <see cref="Stale"/> unless the store throws.
+    /// </summary>
+    public Loaded? Load()
+    {
+        SavedVersion = 0;
+        Loaded? found = null;
+        try
+        {
+            if (DungeonSaves.Resume(store, playerId, log) is { } r)
+            {
+                Prepare(r.State);
+                found = new Loaded(r.Party, r.Level, store.LoadWorld(playerId)?.Campaign, r.State);
+                SavedVersion = r.State.Checkpoint.Version;
+                log.LogInformation("Session {Player}: level resumed at checkpoint {Version}", playerId, SavedVersion);
+            }
+            else if (store.LoadWorld(playerId) is { Mode: DungeonSaves.WorldMode, Campaign: { } c } save)
+            {
+                found = new Loaded(save.Party, save.Level, c, null);
+                if (save.ContentVersion != CatalogBuilder.Build().Version) log.LogWarning("Session {Player}: the world was saved with content {Saved}", playerId, save.ContentVersion);
+                log.LogInformation("Session {Player}: campaign resumed on the world map", playerId);
+            }
+        }
+        catch (Exception e) when (e is System.Text.Json.JsonException or InvalidOperationException or ArgumentException)
+        {
+            log.LogError(e, "Session {Player}: the saved level could not be read", playerId);
+            found = null;
+        }
+        Stale = false;
+        return found;
+    }
+}

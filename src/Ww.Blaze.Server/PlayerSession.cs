@@ -31,30 +31,27 @@ public sealed class PlayerSession
     private readonly Action<PlayerSession>? _evicted;
     private CancellationTokenSource? _idle;
     private int _idleGeneration;
-    private bool _stale;                  // memory may be ahead of the store: reload before doing anything else
     private readonly ServerOptions _options;
-    private readonly ISaveStore _store;
     private readonly ILogger _log;
     private readonly Task _loop;
 
     // owned by the loop
     private readonly Outbox _out = new();
     private readonly FightController _combat;   // the fight on screen and its reaction timer
+    private readonly SessionSaves _saves;       // what is stored, and whether memory is ahead of it
     private R.DungeonState? _dungeon;
     private PartySpec? _party;
     private LevelSpec? _level;
     private double _feePaid;               // what the arrival in the current town visit cost (shown in the temple)
     private R.CampaignState? _campaign;   // set when the player is in a campaign (M4); null in a sandbox level or fight
-    private long _savedVersion;
-    private long _loggedSeed = long.MinValue;
 
     public PlayerSession(string playerId, ServerOptions options, ISaveStore store, ILogger log, Action<PlayerSession>? evicted = null)
     {
         _evicted = evicted;
         PlayerId = playerId;
         _options = options;
-        _store = store;
         _log = log;
+        _saves = new SessionSaves(playerId, store, log);
         _combat = new FightController(_out, options.ReactionTimeout, (generation, prompt) => _inbox.Writer.TryWrite(new Timeout(generation, prompt)));
         _loop = Task.Run(Loop);
     }
@@ -100,8 +97,8 @@ public sealed class PlayerSession
     /// <summary>After a failure: if memory cannot be trusted, go back to what is stored and show it. A store that is still failing leaves the session stale, and the next work tries again.</summary>
     private void Recover()
     {
-        if (!_stale && _combat.Current?.Failed != true) return;
-        _stale = true;
+        if (!_saves.Stale && _combat.Current?.Failed != true) return;
+        _saves.MarkStale();
         try { Reload(); SendCurrent(0); }
         catch (Exception e) { _log.LogError(e, "Session {Player}: could not reload", PlayerId); }
     }
@@ -110,9 +107,7 @@ public sealed class PlayerSession
     {
         DropEverything();
         (_campaign, _party, _level) = (null, null, null);
-        _savedVersion = 0;
         ResumeLevel();
-        _stale = false;
     }
 
     private void ArmIdle()
@@ -139,7 +134,7 @@ public sealed class PlayerSession
 
     private void Handle(Work work)
     {
-        if (_stale && work is Attach or Message) Reload();
+        if (_saves.Stale && work is Attach or Message) Reload();
         switch (work)
         {
             case Attach a:
@@ -313,18 +308,11 @@ public sealed class PlayerSession
         var party = new PartySpec(classes);
         var level = new LevelSpec(s.Level, s.Rooms, s.FinalBoss || Ww.Blaze.Content.ContentIds.HasFinalBoss(s.Level));   // levels 10, 14, 19, 24 and 30 always end in their final boss
         var dungeon = DungeonSaves.Start(party, level, s.Seed);
-        Prepare(dungeon);
-        _store.SaveWorld(PlayerId, DungeonSaves.Capture(dungeon, party, level));
+        SessionSaves.Prepare(dungeon);
+        _saves.StartRun(dungeon, party, level);
         DropEverything();
         (_campaign, _party, _level, _dungeon) = (null, party, level, dungeon);
-        _savedVersion = dungeon.Checkpoint.Version;
         SendCurrent(s.Seq);
-    }
-
-    private static void Prepare(R.DungeonState d)
-    {
-        d.RecordFightEvents = true;
-        d.HeroReactions = R.HeroReactionMode.Ask;
     }
 
     private string Mode() => _combat.Current is not null ? WireModes.Combat : _dungeon is null ? CampaignMode() : _dungeon.Phase == R.DungeonPhase.Over ? WireModes.Result : WireModes.Dungeon;
@@ -533,7 +521,7 @@ public sealed class PlayerSession
         Commit(campaign, party);
         DropEverything();
         _level = new LevelSpec(campaign.NextLevel);
-        _savedVersion = 0;
+        _saves.EndRun();
         if (prologue) SendCurrent(s.Seq);
         else _out.Send(Wire.World(campaign, party, _out.Next(), s.Seq));
     }
@@ -544,7 +532,7 @@ public sealed class PlayerSession
     private void Commit(R.CampaignState campaign, PartySpec? party = null)
     {
         party ??= _party!;
-        _store.SaveWorld(PlayerId, DungeonSaves.CaptureWorld(party, campaign));
+        _saves.SaveCampaign(party, campaign);
         (_campaign, _party) = (campaign, party);
     }
 
@@ -591,10 +579,9 @@ public sealed class PlayerSession
         var spec = new LevelSpec(level, 10, Ww.Blaze.Content.ContentIds.HasFinalBoss(level), prologue, prologue && entered.WoundsCount, entered.IsReplay(level));
         var campaign = Armory.Ensure(entered, _party!);   // the loadouts of the level being entered
         var dungeon = DungeonSaves.Start(_party!, spec, Random.Shared.NextInt64(), campaign.Wounds, campaign.Loadouts, campaign.HeroLevels());
-        Prepare(dungeon);
-        _store.SaveWorld(PlayerId, DungeonSaves.Capture(dungeon, _party!, spec, campaign));
+        SessionSaves.Prepare(dungeon);
+        _saves.StartRun(dungeon, _party!, spec, campaign);
         (_campaign, _level, _dungeon) = (campaign, spec, dungeon);
-        _savedVersion = dungeon.Checkpoint.Version;
         _out.Ok(seq);
         _out.Send(DungeonMessage(dungeon, 0));
     }
@@ -615,33 +602,12 @@ public sealed class PlayerSession
         else _log.LogWarning("Session {Player}: campaign could not go from {From} to {To}", PlayerId, c.Mode, want);
     }
 
-    /// <summary>Picks up the level the player left (a restart, a crash): back on the map at the last checkpoint.</summary>
+    /// <summary>Picks up what the player left (a restart, a crash, a reload): the level at its last checkpoint, back on the map, or the campaign between levels. Nothing stored leaves memory as it is.</summary>
     private void ResumeLevel()
     {
-        try
-        {
-            if (DungeonSaves.Resume(_store, PlayerId, _log) is not { } r)
-            {
-                // no level in progress: a campaign standing on the world map
-                if (_store.LoadWorld(PlayerId) is { Mode: DungeonSaves.WorldMode, Campaign: { } c } save)   // the world map, or the town (a visit's fee is not remembered across a restart)
-                {
-                    (_campaign, _party, _level) = (c, save.Party, save.Level);
-                    if (save.ContentVersion != CatalogBuilder.Build().Version) _log.LogWarning("Session {Player}: the world was saved with content {Saved}", PlayerId, save.ContentVersion);
-                    _log.LogInformation("Session {Player}: campaign resumed on the world map", PlayerId);
-                }
-                return;
-            }
-            (_dungeon, _party, _level) = r;
-            _campaign = _store.LoadWorld(PlayerId)?.Campaign;
-            Prepare(_dungeon);
-            SyncCampaign();
-            _savedVersion = _dungeon.Checkpoint.Version;
-            _log.LogInformation("Session {Player}: level resumed at checkpoint {Version}", PlayerId, _savedVersion);
-        }
-        catch (Exception e) when (e is System.Text.Json.JsonException or InvalidOperationException or ArgumentException)
-        {
-            _log.LogError(e, "Session {Player}: the saved level could not be read", PlayerId);
-        }
+        if (_saves.Load() is not { } found) return;
+        (_party, _level, _campaign, _dungeon) = (found.Party, found.Level, found.Campaign, found.Run);
+        SyncCampaign();
     }
 
     /// <summary>The world card of the main menu (M5.1): where the campaign stands, or that there is nothing to continue.</summary>
@@ -688,10 +654,9 @@ public sealed class PlayerSession
     /// <summary>A new game (M5.1): the player's world is thrown away, in memory and in the store. The client has asked the player to confirm.</summary>
     private void OnNewGame(long seq)
     {
-        _store.DeleteWorld(PlayerId);
+        _saves.Delete();
         DropEverything();
         (_campaign, _party, _level) = (null, null, null);
-        _savedVersion = 0;
         _feePaid = 0;
         _log.LogInformation("Session {Player}: new game, the world was deleted", PlayerId);
         _out.Ok(seq);
@@ -707,12 +672,9 @@ public sealed class PlayerSession
     /// <summary>Writes the run's last checkpoint when it is newer than the one stored.</summary>
     private void Checkpoint()
     {
-        if (_dungeon is null || _party is null || _level is null || _dungeon.Checkpoint.Version <= _savedVersion) return;
+        if (_dungeon is null || _party is null || _level is null || !_saves.IsBehind(_dungeon)) return;
         SyncCampaign();
-        _stale = true;   // the engine has moved on: until this is stored, the store is the truth
-        _store.SaveWorld(PlayerId, DungeonSaves.Capture(_dungeon, _party, _level, _campaign));
-        _stale = false;
-        _savedVersion = _dungeon.Checkpoint.Version;
+        _saves.Checkpoint(_dungeon, _party, _level, _campaign);
     }
 
     /// <summary>The state the player's screen needs now: the fight, or the dungeon map or result. Nothing in the menu.</summary>
@@ -816,16 +778,15 @@ public sealed class PlayerSession
             if (next.Mode == R.GameMode.HeroJoins) (party, next) = Armory.Join(party, next);   // nobody went up, so no level-up screen stands in between
             Commit(next, party);
             _dungeon = null;
-            _savedVersion = 0;
+            _saves.EndRun();
             _out.Ok(seq);
             SendCurrent(0);
             return;
         }
         if (_combat.Current is null && _dungeon is { Phase: R.DungeonPhase.Over })
         {
-            _store.SaveWorld(PlayerId, new WorldSave(SaveMigrations.CurrentVersion, CatalogBuilder.Build().Version, DungeonSaves.MenuMode, _party!, _level!, null));
+            _saves.SaveMenu(_party!, _level!);
             _dungeon = null;
-            _savedVersion = 0;
             _out.Ok(seq);
             return;
         }
@@ -837,11 +798,7 @@ public sealed class PlayerSession
     {
         if (_dungeon is not { } d) return;
         Checkpoint();
-        if (d.LastFight is { } done && done.Seed != _loggedSeed)
-        {
-            _loggedSeed = done.Seed;
-            if (DungeonSaves.LogOf(PlayerId, d) is { } log) _store.AddCombatLog(PlayerId, log);
-        }
+        _saves.LogFight(d);
     }
 
     private void Apply(R.Command cmd, long? replyTo)
