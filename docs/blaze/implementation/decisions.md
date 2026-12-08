@@ -35,6 +35,7 @@ New questions found during a step are added at the end with the next free id. Id
 | D21 | Respec rules M4.6 had to assume | M4.6, M5.3 | open (defaults built, see below) |
 | D22 | Leveling by combat XP | M6 | integrated: per-hero XP (M6.1 to M6.9) |
 | D23 | What a hero level cap of 25 and replays leave open | M6.5, M6.9 | open |
+| D24 | UI review: shell, Floor naming, wound glyph | M7 | integrated: right panel in dungeon and combat, "Floor", cracked heart (M7.1 to M7.4) |
 
 ## D1. Where M1 data comes from
 
@@ -253,3 +254,13 @@ tiles; entering a level warns about a penalty. Integrated in M6.
 - **Content above level 25.** level-progression.md gives attack 6 at level 26, passive 4 at 29 and an armor tier at 28; with 25 as the top they are never reached. A. Move them to 25 or below. B. Keep them for the endless dungeon, which raises the cap.
 - **Loot and essence on a replay.** A. Reduced like the XP. B. Paid in full (farming money is then possible). C. Reduced clear reward only. **Answered 2026-12-07: A, a quarter.** Integrated in M6.5.
 - **Anchor and milestone tables.** Dungeon level to expected hero level to recruit level; placeholders until the designer gives them.
+
+## D24. UI review: shell, naming, wound glyph
+
+**Answered 2026-12-08.**
+
+- **Shell.** Dungeon and combat have no top bar. Their right panel's head carries the brand, Menu, the place, and the floor's Loot and Essence. The other screens keep the top bar and the party rail.
+- **Naming.** A dungeon level is a **Floor**. "Level" means hero level only. The respec attribute "floor" becomes "minimum".
+- **Wound glyph.** The designer's choice: a cracked heart pip. Diamonds never mean wounds.
+
+The design is on the "Blaze - Iso Parchment" canvas. Integrated in M7 ([ui-review-fix-plan.md](ui-review-fix-plan.md)).

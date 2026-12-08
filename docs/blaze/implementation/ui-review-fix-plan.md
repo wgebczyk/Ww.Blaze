@@ -1,0 +1,170 @@
+# Blaze: UI review fix plan (milestone M7)
+
+Status: **draft**, written 2026-12-08. Part of [plan.md](plan.md) (milestone **M7**). It follows the same working rules (plan.md 0):
+one step per session, the status is set in the table below, problems go to [problems.md](problems.md), questions go to
+[decisions.md](decisions.md) and assets go to [assets.md](assets.md).
+
+Sources:
+
+- **Design (target):** the claude.ai Design canvas **"Blaze - Iso Parchment"**,
+  https://claude.ai/artifact/L9AYQ8mKehHytw3oZSKR4v#page-d2985ff9c88f. It holds every current page: the kit, screens, XP and
+  power icons, already updated with the review fixes. Older canvases ("Blaze UI", the Parchment kit, the XP boards, the edge HUD
+  canvas) are **superseded**. Pages there are marked SUPERSEDED. Read the canvas in each session (D10) and record its version
+  id in the step's status cell.
+- **Findings:**
+  - [../../design/ui-review-2026-12-07.md](../../design/ui-review-2026-12-07.md) is the client review. Its ids are S, H, N, C, L, V and K, plus section 4 for dev leaks.
+  - [../../design/ui-review-canvas-2026-12-07.md](../../design/ui-review-canvas-2026-12-07.md) is the canvas review. Its section 8 cross-checks the two reviews.
+- **Decisions:** D24 (below and in decisions.md).
+
+**The canvas text and numbers are still placeholders.** Place ranges ("heroes 6–10"), prices, names and counts come from rules
+and content, never from the boards. Take only layout, wording patterns, glyphs and states from the design.
+
+## D24. Answers that shape this plan (2026-12-08)
+
+- **Shell:** dungeon and combat get no top bar. Their right panel's head holds the brand, Menu, the place, and this floor's
+  Loot and Essence. Every other screen keeps the top bar and the left party rail.
+- **Naming:** a dungeon level is a **Floor**. Use "Floor N of 5", "Enter floor 5", "Leave floor", "Floor bonus" and "XP this
+  floor". **Level** means hero level only. Places read "for heroes 6–10". The respec attribute "floor" becomes **minimum**.
+- **Wound glyph:** a cracked heart pip, filled when the hero has the wound and empty when not, with a tooltip. Diamonds never
+  mean wounds; they stay for sockets and runes.
+
+## Steps
+
+| Step | Title | Findings | Status |
+|---|---|---|---|
+| M7.1 | Shared hero view: class from data, one tint list, identity line | H1–H4, K5 | todo |
+| M7.2 | Words: Floor/level, dismiss labels, dev leaks, glossary into UiStrings | §2.3, C1, §4, K1 (part) | todo |
+| M7.3 | Shell: right-panel head in dungeon and combat, Menu fixed, rail footer | S1–S8 | todo |
+| M7.4 | Kit states: wound pip, Disabled vs Spent, one stepper, deltas, counts | N1, N2, N4–N8, C2 | todo |
+| M7.5 | Kit chrome: themed ScrollBar, one tab style, initiative legend, zoom place | C3–C7 | todo |
+| M7.6 | Power icons: encounter glyphs, at-will notch, Movement badge colour | canvas 4 | todo |
+| M7.7 | XP display: rate chip rules, kill row, town loot after fee | canvas 5, V15, V18 | todo |
+| M7.8 | Text cuts, screen by screen (rules to tips, duplicates gone) | V1–V20 | todo |
+| M7.9 | Layout defects: truncation, overflow, overlaps, frame sizes | L1–L7, N3 | todo |
+| M7.10 | Tokens: type scale, colours out of controls, padding | K2–K4 | todo |
+| M7.11 | Check against the canvas, render tests, user play-through | all | todo |
+
+Order: M7.1 and M7.2 come first because they remove the copies that the later steps would otherwise fix five times. M7.3 then
+changes the frame every screen sits in. M7.4–M7.7 are kit work: each fixes a control once and the screens follow. M7.8 and M7.9
+go screen by screen. M7.10 is a sweep, done last so it does not fight the earlier steps. M7.6 does not depend on anything
+before it *(parallel)*.
+
+---
+
+**M7.1 Shared hero view.** Remove `ClassOf(name)`, which splits the display name and falls back to "Hero". It has copies in
+`Live/CombatPresenter.cs:568`, `Live/DungeonPresenter.cs:262` and `Live/TownPresenter.cs:167`. Remove the tint list copied in
+`CombatPresenter.cs:22`, `DungeonPresenter.cs:18`, `HeroSheetPresenter.cs:14`, `TownPresenter.cs:14` and
+`WorldPresenter.cs:144`. Replace both with one `HeroView` helper in `Live/`:
+- It takes race, class and level from the snapshot DTOs. Add them to the protocol if a snapshot lacks them.
+- It gives the tint from the theme, `BzHeroTint1..6` in `Theme/`. No tint is rubric, because rubric means danger.
+
+The identity pattern everywhere is the name, then "Race Class · level N". The party rail drops the level, because the rail
+header has it. Use one avatar form, the monogram tile, for every screen that shows heroes: rail, dungeon, combat, temple rows,
+result, prologue, level up and hero joins (H1). **Done when:** a grep finds no `ClassOf` and no tint literal in presenters, and
+the render tests show the same identity line on the rail, the hero sheet, the result and level up.
+
+**M7.2 Words.**
+- Floor/level pass over presenters and controls. Places say "for heroes a–b". The "Level N" strings in `Shell.cs:90`,
+  `LevelUp.cs:188` and `PrologueScreens.cs:192` stay or change by whether they mean a hero level or a floor.
+- Respec "floor" becomes "minimum". `CreateHero.cs:108` is one of these.
+- Dismiss labels (C1): **Cancel** abandons a change, **Later** defers, **Leave** navigates, **Pass** declines a reaction. Use
+  nothing else: no "Back", "Not now" or "Decide later".
+- Dev leaks (review 4): "Back to the sandbox" becomes "Back to the map", "D2" becomes "tier 2", and bracketed placeholders go.
+- Glossary: At-will, Armor Class, Wound(s), Loot, Essence, Surge, Floor.
+- Every string touched moves to `Text/UiStrings` (K1). A full move of all text is not required in this step.
+
+**Done when:** a grep for "sandbox", "Decide later", "Not now" and "Close sheet" in client text finds nothing, and
+"level" in client text refers to heroes only.
+
+**M7.3 Shell.** In `Controls/Shell.cs` (`AppShell`, `BzTopBar`), dungeon and combat run without the top bar.
+- `BzDungeonScreen` and `BzCombatScreen` get a panel head: brand, Menu, place ("Floor N of 5" under the dungeon name), and
+  Loot and Essence for this floor. The essence icon is the same on the head and the result (N4).
+- The floating party card in combat goes, so there is one party panel per screen (S2).
+- Menu always stays Menu (S3). An overlay no longer brings its own top bar, so `SetOverlay(..., topBar, onTopBarAction)` loses
+  those arguments. The hero sheet closes from a Close button inside its own frame. No board draws that button yet: put it at the
+  frame's top right, the same place as the gate boss dialog's dismiss, and note it in problems.md for the designer.
+- One meaning for the rail footer per screen kind (S4). The rail shows on level up and on hero joins, and the hero tabs on
+  respec select the rail hero instead of a second selection (S5, S6).
+- The main menu hides its own Menu link (S7). Breadcrumbs are "Place / Screen" (S8).
+- `AppShell.HostHeight` depends on the top bar. Check the 1600 × 900 scaling of both table screens.
+
+**Done when:** the render tests and the running app match the canvas for dungeon, combat, town, hero sheet and level up. Menu
+is reachable from every screen.
+
+**M7.4 Kit states** (`Controls/Kit.cs`, `Status.cs`, `Cards.cs`, `HeroScreens.cs`, `LevelUp.cs`, the gallery `KitPage`):
+- **Wound pip:** a new `BzWoundPip`, a cracked heart that is filled with a crack line or empty, with a tooltip. Its path is on
+  the canvas kit. It replaces the diamond pips for wounds everywhere (N5).
+- **Counts:** "a / b" everywhere. That covers HP, Move 4 / 7, Surge 14 / 20, boss door 4 / 6 and points to place (N1, N2).
+  Percent has no space before the sign.
+- **Before and after:** ▲ or ▼ plus colour, so colour never carries the meaning alone. Hide unchanged rows (N6, N7).
+- **Disabled vs Spent:** Disabled has a dashed outline. Spent is faded and keeps its name. Nothing is struck through (N8).
+- **One stepper (C2).** `BzStepper` gets fixed columns for "was" and the delta. +5 is shown only when at least 5 points are
+  free. Respec, level up and the hero sheet's spend all use it.
+
+**Done when:** the gallery Kit page shows each state as the canvas kit does, and no screen draws its own variant.
+
+**M7.5 Kit chrome.**
+- A themed `ScrollBar` style in `Theme/` (C4): forge list and the hero sheet columns.
+- One tab style for hero tabs, rune kinds and tiers, and one segmented control for choices (C3).
+- The initiative legend's "Hero" swatch is no longer a checkbox look (C6).
+- Zoom controls in the same corner on the dungeon map and in combat (C5).
+- Fix the Kit gallery heading (C7).
+
+**Done when:** gallery and render tests match.
+
+**M7.6 Power icons** *(parallel)*, in `Controls/PowerIconData.cs` and `PowerIcons.cs` (`BzPowerTile`):
+- Encounter powers get their own glyphs from the canvas power icons page, instead of reusing at-will glyphs.
+- At-will tiles have a notched top-left corner.
+- The Movement badge is light lapis `#5a86bf`, so it no longer reads like Status `#5b3f7a`. The kit's Movement rune colour
+  stays.
+- Move the colours into `Pigments.cs`. That is 64 hex literals, part of K3.
+
+**Done when:** the gallery power page matches the canvas page for every power in content.
+
+**M7.7 XP display** (`Controls/XpKit.cs`, `CombatLog`, `LevelResult.cs`, `PrologueScreens.cs`, `HeroSheet.cs`):
+- No rate chip at full rate or at the hero's max level.
+- The kill row reads "+12 XP · Brann +5", with the shares under it.
+- Hero joins shows XP once (V18). The hero sheet shows XP once: bar plus "a / b XP" (V15).
+- "XP this floor".
+- Town loot is shown after the visit fee.
+
+**Done when:** render tests for the XP gallery page, the result, and hero joins match the canvas XP pages.
+
+**M7.8 Text cuts, screen by screen.** Apply V1–V20 as the canvas shows them. Rule paragraphs move into tooltips on the label
+they explain, or go:
+- Screens: world (V6), temple (V12), forge (V14), dungeon (V7, V8), respec (V13), level up (V16), hero sheet (V15), result
+  (V17), main menu (V1, V2), prologue and quests (V3–V5), combat log and target (V9, V10), reaction (V11), creature card (V19),
+  epilogue (V20).
+- Control hints show until first use, then hide.
+- Empty sections hide.
+
+Work one screen per commit. Every new tooltip string goes to `UiStrings`. **Done when:** each screen's text matches its
+canvas board, with placeholder numbers excepted.
+
+**M7.9 Layout defects.**
+- L1, truncation: rune tiles, power rows and the combat log get wrapping, or ellipsis with a tooltip.
+- L2: gate boss cards inside the column.
+- L3: the creature card stays above the turn bar, so Surge stays visible.
+- L4: map labels are kept clear of trails, and the stray squiggle goes.
+- L5: lone buttons go inside their frame.
+- L6: frames sized to content.
+- L7: a wider stash column.
+- N3: one damage number per power on the hero sheet, with the rune and gear breakdown on hover. Check that the numbers agree
+  with `HeroSheets.Compute`.
+
+**Done when:** the render tests at 1600 × 900 show no cut text on the review's screen list.
+
+**M7.10 Tokens.**
+- K2: font sizes only from the token scale, so 12, 12.5 and 18–28 map to the nearest token.
+- K3: hex literals move out of the controls (`BzDungeonMap`, `BzCombatGrid`, `LevelMap`, `CombatScreen`, `PartyPanel`, `TurnBar`) into `Pigments.cs` or theme resources.
+- K4: padding uses the token `Thickness` values.
+
+Pixel diffs in the render tests are expected. Review them, don't just accept them. **Done when:** a grep for `Color.Parse("#`
+outside `Pigments.cs` and `Theme/` finds nothing, and the font sizes in use are only token sizes.
+
+**M7.11 Check.**
+- Go through every board of the Iso Parchment canvas against the running app and the render tests
+  (`Ww.Blaze.Client.Avalonia.Tests`). List what is left in problems.md.
+- The user plays world → floor → result → town once.
+
+**Done when:** the user accepts M7.
