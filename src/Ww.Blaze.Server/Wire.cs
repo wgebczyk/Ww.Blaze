@@ -125,7 +125,7 @@ public static class Wire
         var result = d.Phase == R.DungeonPhase.Over
             ? ResultOf(d)
             : null;
-        return new P.DungeonSnapshot(seq, replyTo, result is null ? "map" : "result", d.Config.Level, d.Config.FinalBoss, new P.DungeonMapDto(R.LevelMap.Columns, R.LevelMap.Rows, rooms, links), d.Here,
+        return new P.DungeonSnapshot(seq, replyTo, result is null ? P.WirePhases.Map : P.WirePhases.Result, d.Config.Level, d.Config.FinalBoss, new P.DungeonMapDto(R.LevelMap.Columns, R.LevelMap.Rows, rooms, links), d.Here,
             d.Pool, d.PoolMax, d.FreeSurges, d.Loot, d.LootAtStake, d.RoomsCleared, d.Config.BossDoorAfter, d.BossDoorOpen, heroes, result, d.Essence,
             LevelXp(d.Config.Level, Enumerable.Range(0, d.PartySize).Select(i => (d.HeroDefinition(i).Name, d.HeroLevel(i))).ToArray()));
     }
@@ -181,7 +181,7 @@ public static class Wire
         var (heroes, cfg) = DungeonSaves.Build(party, new LevelSpec(next, FinalBoss: ContentIds.HasFinalBoss(next)), Armory.Ensure(c, party).Loadouts);
         double price = R.CampaignMachine.CureFee(next, cfg.WoundCureFactor);
         var rows = heroes.Select((h, i) => new P.TownHeroDto(i, h.Id, h.Name, c.Wounds[i], R.DungeonRun.MaxHp(cfg, h.HitPoints, c.Wounds[i]), h.HitPoints, price * c.Wounds[i], Armory.ClassOf(party, i))).ToArray();
-        string screen = c.Mode switch { R.GameMode.Temple => "temple", R.GameMode.PartyHall => "partyHall", R.GameMode.Forge => "forge", R.GameMode.Stash => "stash", _ => "town" };
+        string screen = c.Mode switch { R.GameMode.Temple => P.WireScreens.Temple, R.GameMode.PartyHall => P.WireScreens.PartyHall, R.GameMode.Forge => P.WireScreens.Forge, R.GameMode.Stash => P.WireScreens.Stash, _ => P.WireScreens.Town };
         // the quest on offer: the prologue level the party stands at (2 to 4), while its places are locked
         P.TownQuestDto? quest = null;
         if (R.CampaignState.IsQuestLevel(next) && c.Unlocked != R.TownFacility.All)

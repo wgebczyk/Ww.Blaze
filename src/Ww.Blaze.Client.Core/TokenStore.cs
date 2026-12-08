@@ -28,9 +28,11 @@ public sealed class FileTokenStore(string path) : ITokenStore
         catch (UnauthorizedAccessException) { return null; }
     }
 
+    /// <summary>A different token that is already stored is never thrown away: it is copied to a <c>.bak</c> file next to it first (it is the only key to its world).</summary>
     public void Save(string token)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        if (Load() is { } old && old != token) File.Copy(path, $"{path}.{DateTime.UtcNow:yyyyMMdd-HHmmss-fffffff}.bak");
         File.WriteAllText(path, token);
     }
 }

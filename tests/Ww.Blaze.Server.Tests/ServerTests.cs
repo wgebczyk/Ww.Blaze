@@ -24,9 +24,9 @@ public sealed class ServerTests
         public async ValueTask DisposeAsync() { Client.Dispose(); await App.StopAsync(); await App.DisposeAsync(); }
     }
 
-    internal static async Task<Running> Start(bool development = true, double reactionSeconds = 30, string? saveFile = null, ISaveStore? store = null)
+    internal static async Task<Running> Start(bool development = true, double reactionSeconds = 30, string? saveFile = null, ISaveStore? store = null, double idleSeconds = 1800)
     {
-        var app = ServerHost.Build(new ServerOptions { Development = development, ReactionTimeout = TimeSpan.FromSeconds(reactionSeconds), HelloTimeout = TimeSpan.FromSeconds(2), SaveFile = saveFile },
+        var app = ServerHost.Build(new ServerOptions { Development = development, ReactionTimeout = TimeSpan.FromSeconds(reactionSeconds), HelloTimeout = TimeSpan.FromSeconds(2), SaveFile = saveFile, SessionIdleTimeout = TimeSpan.FromSeconds(idleSeconds) },
             ["--urls", "http://127.0.0.1:0"], store);
         await app.StartAsync();
         var address = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();

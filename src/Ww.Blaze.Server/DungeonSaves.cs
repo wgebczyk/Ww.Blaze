@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Ww.Blaze.Content;
 using Ww.Blaze.Protocol;
 using Ww.Blaze.Rules;
@@ -12,6 +13,8 @@ public static class DungeonSaves
 {
     public const string DungeonMode = "dungeon";
     public const string WorldMode = "world";
+    /// <summary>A world with nothing to go back to (a sandbox level that was left).</summary>
+    public const string MenuMode = "menu";
 
     /// <summary>The party and configuration that the specs stand for (derived every time; the numbers change when the balance does).</summary>
     public static (CreatureDefinition[] Party, DungeonConfig Config) Build(PartySpec party, LevelSpec level, IReadOnlyList<Loadout>? loadouts = null)
@@ -24,10 +27,8 @@ public static class DungeonSaves
         if (own)
             for (int i = 0; i < heroes.Length; i++)
             {
-                var parts = party.Classes[i].Split(':', StringSplitOptions.TrimEntries);
-                var race = parts.Length > 1 ? Race.Parse(parts[1]) : null;
-                var side = parts.Length > 2 ? Enum.Parse<AuraSide>(parts[2], ignoreCase: true) : AuraSide.Ally;
-                heroes[i] = LoadoutHero.Build(loadouts![i], heroes[i], race, side, rules);
+                var entry = HeroEntry.Parse(party.Classes[i]);
+                heroes[i] = LoadoutHero.Build(loadouts![i], heroes[i], entry.Race is { } race ? Race.Parse(race) : null, entry.Aura, rules);
             }
         if (level.Prologue) return (heroes, Prologue.Config(new DungeonConfig(level.Level) { Rules = rules }, Prologue.Of(level.Level)) with { WoundsEnabled = level.PrologueWounds });   // the authored levels 1 to 5 (M5.4); Wounds count once the temple is open
         return (heroes, new DungeonConfig(level.Level, level.Rooms, FinalBoss: level.FinalBoss, PayFactor: level.Replay ? Progression.RepeatBonus : 1) { Rules = rules });
@@ -57,12 +58,18 @@ public static class DungeonSaves
     }
 
     /// <summary>The run a player left (a crash, a restart, a closed window), at its last checkpoint; null when there is none.</summary>
-    public static (DungeonState State, PartySpec Party, LevelSpec Level)? Resume(ISaveStore store, string playerId)
+    /// <remarks>The level map is generated again from the seed. If the saved rooms are not in it (the generator or the content changed), the level starts over.</remarks>
+    public static (DungeonState State, PartySpec Party, LevelSpec Level)? Resume(ISaveStore store, string playerId, ILogger? log = null)
     {
         var save = store.LoadWorld(playerId);
         if (save is not { Mode: DungeonMode, Dungeon: { } snapshot }) return null;
         var (heroes, cfg) = Build(save.Party, save.Level, save.Campaign?.Loadouts);
-        return (DungeonState.Restore(heroes, cfg, snapshot, save.Campaign?.HeroLevels()), save.Party, save.Level);
+        var levels = save.Campaign?.HeroLevels();
+        if (save.ContentVersion != CatalogBuilder.Build().Version)
+            log?.LogWarning("Player {Player}: the level was saved with content {Saved}, this is {Current}", playerId, save.ContentVersion, CatalogBuilder.Build().Version);
+        if (DungeonState.Fits(heroes.Length, cfg, snapshot)) return (DungeonState.Restore(heroes, cfg, snapshot, levels), save.Party, save.Level);
+        log?.LogWarning("Player {Player}: the saved rooms are not on the level's map any more; the level starts over", playerId);
+        return (DungeonState.Start(heroes, cfg, snapshot.Seed, snapshot.StartWounds ?? snapshot.Wounds, levels), save.Party, save.Level);
     }
 
     /// <summary>The combat log of the fight that ended last: its events in wire form (the explain data included), the seed and the room, so the fight can be replayed or inspected.

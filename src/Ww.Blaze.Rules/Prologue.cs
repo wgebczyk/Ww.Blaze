@@ -56,9 +56,9 @@ public static class Prologue
             ("cloth", ["wizard", "cleric", "sorcerer"]),
             ("light", ["scout", "assassin", "bard"]),
         };
-        int Count(string[] classes) => partyClasses.Count(c => classes.Contains(c.Split(':')[0]));
+        int Count(string[] classes) => partyClasses.Count(c => classes.Contains(HeroEntry.Parse(c).Class));
         var family = families.OrderBy(f => Count(f.Classes)).First();
-        string cls = family.Classes.FirstOrDefault(c => !partyClasses.Any(p => p.Split(':')[0] == c)) ?? family.Classes[0];
+        string cls = family.Classes.FirstOrDefault(c => !partyClasses.Any(p => HeroEntry.Parse(p).Class == c)) ?? family.Classes[0];
         string[] races = ["dwarf", "elf", "human"];
         string[] names = ["Brunna", "Aelindra", "Corwin"];   // one per race from the pool in names.md 4
         return (cls, races[joinIndex % races.Length], names[joinIndex % names.Length]);

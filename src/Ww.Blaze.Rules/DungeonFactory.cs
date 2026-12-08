@@ -24,15 +24,13 @@ public static class DungeonFactory
         var party = new List<HeroBuild>();
         foreach (var entry in classes)
         {
-            // "fighter" or "fighter:dwarf" or "fighter:dwarf:enemy" (class, race, aura side; default ally)
-            var parts = entry.Split(':', StringSplitOptions.TrimEntries);
-            var hero = GenericHero.AtLevel(level, rules).As(Archetype(parts[0]));
-            if (parts.Length > 1)
-                hero = hero.Race(Race.Parse(parts[1]), parts.Length > 2 ? Enum.Parse<AuraSide>(parts[2], ignoreCase: true) : AuraSide.Ally);
-            // "class:race:side:might-agility-mind:name" (M5.2): the attributes of a created hero while they fit the level, and its name
-            if (parts.Length > 3 && TryAttributes(parts[3], level) is { } custom) hero = hero.Attributes(custom.Might, custom.Agility, custom.Mind);
-            if (parts.Length > 4 && parts[4].Length > 0) hero = hero.Named(parts[4]);
-            hero = parts.Length > 3 && TryAttributes(parts[3], level) is not null ? hero : dist switch
+            var parsed = HeroEntry.Parse(entry);
+            var hero = GenericHero.AtLevel(level, rules).As(Archetype(parsed.Class));
+            if (parsed.Race is { } race) hero = hero.Race(Race.Parse(race), parsed.Aura);
+            // the attributes of a created hero (M5.2) while they fit the level, and its name
+            var custom = parsed.Attributes is { } written ? TryAttributes(written, level) : null;
+            if (parsed.Name is { } name) hero = hero.Named(name);
+            hero = custom is not null ? hero.Attributes(custom.Might, custom.Agility, custom.Mind) : dist switch
             {
                 Distribution.StackedPrimary => hero.StackedPrimary(),
                 Distribution.StackedPair => hero.StackedPair(),

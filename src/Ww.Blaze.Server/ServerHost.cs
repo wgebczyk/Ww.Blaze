@@ -9,14 +9,33 @@ using Ww.Blaze.Protocol;
 
 namespace Ww.Blaze.Server;
 
-/// <summary>One session actor per player, created on first connect and kept in memory (a dungeon run is also saved at its checkpoints).</summary>
+/// <summary>One session actor per player, created on first connect and dropped after <see cref="ServerOptions.SessionIdleTimeout"/> without a socket (the world is in the store).</summary>
 public sealed class SessionHub(ServerOptions options, ISaveStore store, ILoggerFactory logs)
 {
-    private readonly ConcurrentDictionary<string, PlayerSession> _sessions = new();
+    // Lazy: GetOrAdd may run its factory twice, and a session starts a loop that somebody has to own
+    private readonly ConcurrentDictionary<string, Lazy<PlayerSession>> _sessions = new();
 
-    public PlayerSession For(string playerId) => _sessions.GetOrAdd(playerId, id => new PlayerSession(id, options, store, logs.CreateLogger("Session")));
+    /// <summary>How many sessions are in memory.</summary>
+    public int Count => _sessions.Count;
 
-    public Task StopAllAsync() => Task.WhenAll(_sessions.Values.Select(s => s.StopAsync()));
+    /// <summary>Hands the socket to the player's session, a new one if there is none or the old one has just ended.</summary>
+    public PlayerSession Connect(string playerId, Connection conn, Hello hello)
+    {
+        while (true)
+        {
+            var entry = _sessions.GetOrAdd(playerId, id => new Lazy<PlayerSession>(() => new PlayerSession(id, options, store, logs.CreateLogger("Session"), Remove)));
+            if (entry.Value.Connect(conn, hello)) return entry.Value;
+            _sessions.TryRemove(new KeyValuePair<string, Lazy<PlayerSession>>(playerId, entry));
+        }
+    }
+
+    private void Remove(PlayerSession session)
+    {
+        if (_sessions.TryGetValue(session.PlayerId, out var entry) && entry.IsValueCreated && entry.Value == session)
+            _sessions.TryRemove(new KeyValuePair<string, Lazy<PlayerSession>>(session.PlayerId, entry));
+    }
+
+    public Task StopAllAsync() => Task.WhenAll(_sessions.Values.Select(s => s.Value.StopAsync()));
 }
 
 /// <summary>Stops every session actor when the host stops (no blocking: the host awaits it).</summary>
@@ -33,10 +52,13 @@ public static class ServerHost
     {
         var builder = WebApplication.CreateSlimBuilder(args ?? []);
         builder.Services.AddSingleton(options);
-        builder.Services.AddSingleton(store ?? (options.SaveFile is { } file ? new SqliteSaveStore(file) : new MemorySaveStore()));
+        if (store is null && options.SaveFile is { } file) Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
+        builder.Services.AddSingleton(store ?? (options.SaveFile is { } saveFile ? new SqliteSaveStore(saveFile) : new MemorySaveStore()));
         builder.Services.AddSingleton<SessionHub>();
         builder.Services.AddHostedService<SessionShutdown>();
         var app = builder.Build();
+        if (app.Services.GetRequiredService<ISaveStore>() is MemorySaveStore) app.Logger.LogWarning("Saves are kept in memory: every world is lost when the server stops.");
+        else app.Logger.LogInformation("Saves are stored in {File}", options.SaveFile is { } path ? Path.GetFullPath(path) : "the store given to the host");
         app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(20) });
 
         app.MapGet("/health", () => Results.Json(new { status = "ok", mode = options.Development ? "development" : "production" }));
@@ -84,8 +106,7 @@ public static class ServerHost
             return;
         }
 
-        var session = hub.For(player);
-        session.Connect(conn, h);
+        var session = hub.Connect(player, conn, h);
         try
         {
             while (await conn.ReceiveAsync(options.MaxMessageBytes, ctx.RequestAborted) is { } text)

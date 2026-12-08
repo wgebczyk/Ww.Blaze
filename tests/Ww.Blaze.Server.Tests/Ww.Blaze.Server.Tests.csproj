@@ -11,6 +11,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="saves\*.json" CopyToOutputDirectory="PreserveNewest" LinkBase="saves" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Ww.Blaze.Protocol\Ww.Blaze.Protocol.csproj" />
     <ProjectReference Include="..\..\src\Ww.Blaze.Server\Ww.Blaze.Server.csproj" />
   </ItemGroup>

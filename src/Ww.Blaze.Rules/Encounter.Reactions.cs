@@ -76,11 +76,18 @@ public sealed partial class Encounter : IDisposable
     private Action? _job;
     private Exception? _failure;
     private bool? _answer;
-    private bool _disposed;
+    private volatile bool _disposed;
+
+    /// <summary>How long the caller waits for the engine thread to finish or to ask. Past it the fight counts as broken (an engine bug must not hang the caller).</summary>
+    public TimeSpan HandOverTimeout { get; set; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>The engine threw or never came back: the fight is half applied and must be thrown away.</summary>
+    public bool Failed { get; private set; }
 
     /// <summary>Runs engine code until it is done or until it asks the player something.</summary>
     private void RunEngine(Action job)
     {
+        if (Failed) throw new InvalidOperationException("The fight failed earlier.");
         if (_reactionMode != HeroReactionMode.Ask) { job(); return; }
         if (_worker is null)
         {
@@ -94,8 +101,13 @@ public sealed partial class Encounter : IDisposable
     private void HandOver()
     {
         _toWorker.Release();
-        _toCaller.Wait();
-        if (_failure is { } f) { _failure = null; throw new InvalidOperationException("The fight failed: " + f.Message, f); }
+        if (!_toCaller.Wait(HandOverTimeout))
+        {
+            Failed = true;
+            Dispose();   // a worker that does come back finds the fight gone and leaves
+            throw new InvalidOperationException("The fight failed: the engine did not answer in time.");
+        }
+        if (_failure is { } f) { _failure = null; Failed = true; throw new InvalidOperationException("The fight failed: " + f.Message, f); }
     }
 
     private void WorkerLoop()
@@ -126,6 +138,7 @@ public sealed partial class Encounter : IDisposable
 
     private CommandResult Answer(Command command, ReactionPrompt p)
     {
+        if (Failed) throw new InvalidOperationException("The fight failed earlier.");
         bool taken;
         switch (command)
         {

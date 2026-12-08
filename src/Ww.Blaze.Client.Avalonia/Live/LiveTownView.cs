@@ -1,3 +1,4 @@
+using Ww.Blaze.Protocol;
 using Avalonia.Controls;
 using Ww.Blaze.Client.Avalonia.Controls;
 
@@ -42,7 +43,7 @@ public sealed class LiveTownView : ContentControl
         else if (_presenter.InForge)
         {
             _forge.EnsureLoaded();
-            if (_forge.BuildModel() is { } model) { Forge = new BzForge(model, _forge, _presenter.Snapshot!.Screen == "stash" ? 3 : 1); Content = Forge; }
+            if (_forge.BuildModel() is { } model) { Forge = new BzForge(model, _forge, _presenter.Snapshot!.Screen == WireScreens.Stash ? 3 : 1); Content = Forge; }
             else if (Content is null) Content = new global::Avalonia.Controls.Border();   // the list is on its way: the screen before stays up until it arrives, one swap and no blank frame
         }
         else if (_presenter.InTemple) { Temple = new BzTemple(_presenter.BuildTemple(), _presenter); Content = Temple; }

@@ -1,3 +1,4 @@
+using Ww.Blaze.Protocol;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
@@ -147,7 +148,7 @@ public sealed class LiveGameView : ContentControl
     public async Task StartAsync(int level, string preset, int rooms = 10, bool finalBoss = false, bool campaign = false, double loot = 0, int[]? wounds = null, double essence = 0, string[]? runes = null)
     {
         await _combat.StartAsync(level, preset, sandbox: false);       // connects, loads the catalog
-        if (_client.Welcome?.Mode == "menu")
+        if (_client.Welcome?.Mode == WireModes.Menu)
         {
             if (campaign) await World.StartCampaignAsync(preset, Math.Max(preset == "default" ? 5 : 1, level - 1), loot, wounds, essence, runes);   // --level is the level to enter first
             else await _dungeon.StartLevelAsync(level, preset, rooms, finalBoss);

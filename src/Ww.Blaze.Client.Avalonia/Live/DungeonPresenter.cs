@@ -115,7 +115,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
 
     public void RoomClicked(string roomId)
     {
-        if (Snapshot is not { Phase: "map" } snap || _running > 0) return;
+        if (Snapshot is not { Phase: WirePhases.Map } snap || _running > 0) return;
         var room = snap.Map.Rooms.FirstOrDefault(r => r.Id == roomId);
         if (room is null || room.HasParty) return;
         if (!room.CanEnter)
@@ -158,7 +158,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
         if (_gate is not null) { if (key == Key.Escape) GateClosed(); return true; }       // the warning is modal
         var (dc, dr) = key switch { Key.W or Key.Up => (0, -1), Key.S or Key.Down => (0, 1), Key.A or Key.Left => (-1, 0), Key.D or Key.Right => (1, 0), _ => (0, 0) };
         if (dc == 0 && dr == 0) return false;
-        if (Snapshot is not { Phase: "map" } snap) return false;
+        if (Snapshot is not { Phase: WirePhases.Map } snap) return false;
         var here = snap.Map.Rooms.FirstOrDefault(r => r.HasParty);
         if (here is null) return false;
         if (snap.Map.Rooms.FirstOrDefault(r => r.Col == here.Col + dc && r.Row == here.Row + dr && r.CanEnter) is { } to) RoomClicked(to.Id);
@@ -196,7 +196,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
 
     public void SpendSurgesToggled()
     {
-        if (Snapshot is not { Phase: "map" }) return;
+        if (Snapshot is not { Phase: WirePhases.Map }) return;
         _pickerOpen = !_pickerOpen;
         _leaveArmed = false;
         Notice = null;
@@ -205,13 +205,13 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
 
     public void SurgeHeroClicked(int hero)
     {
-        if (Snapshot is not { Phase: "map" } || _running > 0) return;
+        if (Snapshot is not { Phase: WirePhases.Map } || _running > 0) return;
         _ = Run(async () => await Send(q => new SpendSurgesCmd(q, [hero])));
     }
 
     public void LeaveClicked()
     {
-        if (Snapshot is not { Phase: "map" } || _running > 0) return;
+        if (Snapshot is not { Phase: WirePhases.Map } || _running > 0) return;
         if (!_leaveArmed)
         {
             _leaveArmed = true; _pickerOpen = false; Notice = null;
@@ -225,7 +225,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
     /// <summary>The result screen's "Back to the sandbox": a new sandbox level with the same level and party (town and the world map come in M4).</summary>
     public void ContinueClicked()
     {
-        if (Snapshot is not { Phase: "result" } snap || _running > 0) return;
+        if (Snapshot is not { Phase: WirePhases.Result } snap || _running > 0) return;
         _level = snap.Level;
         _ = Run(async () =>
         {
@@ -238,7 +238,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
     public void NextLevelClicked()
     {
         if (Campaign) { ContinueClicked(); return; }
-        if (Snapshot is not { Phase: "result", Result: { NextLevelExists: true } } snap || _running > 0) return;
+        if (Snapshot is not { Phase: WirePhases.Result, Result: { NextLevelExists: true } } snap || _running > 0) return;
         _level = snap.Level + 1;
         _final = false;
         _ = Run(async () =>
@@ -250,7 +250,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
 
     public void PrimaryClicked()
     {
-        if (!Campaign && Snapshot is { Phase: "result", Result: { End: "Completed", NextLevelExists: true } }) NextLevelClicked();
+        if (!Campaign && Snapshot is { Phase: WirePhases.Result, Result: { End: "Completed", NextLevelExists: true } }) NextLevelClicked();
         else ContinueClicked();
     }
 
@@ -275,7 +275,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
     {
         if (Snapshot is not { } s) return new PartyRailModel(_level, [], new RailFooterModel("Surge pool", "-"));
         var heroes = s.Heroes.Select(h => new HeroTileModel(ShortName(h.Name), ClassOf(h.Name), s.Level, h.Hp, h.MaxHp, h.Wounds, [], Tints[h.Id % Tints.Length])).ToList();
-        string pool = s.Phase == "result" ? $"{s.Pool} of {s.PoolMax}" : s.FreeSurges > 0 ? $"{s.Pool} + {s.FreeSurges} free" : $"{s.Pool}";
+        string pool = s.Phase == WirePhases.Result ? $"{s.Pool} of {s.PoolMax}" : s.FreeSurges > 0 ? $"{s.Pool} + {s.FreeSurges} free" : $"{s.Pool}";
         return new PartyRailModel(s.Level, heroes, new RailFooterModel("Surge pool", pool));
     }
 
@@ -283,7 +283,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
     {
         if (Snapshot is not { } s) return MockDungeonShell();
 
-        var rooms = s.Map.Rooms.Select(r => new MapRoom(r.Id, r.Col, r.Row, KindOf(r.Kind), r.Visibility == "visited" ? RoomVisibility.Visited : RoomVisibility.Seen, r.Cleared, r.HasParty, r.CanEnter && s.Phase == "map")).ToList();
+        var rooms = s.Map.Rooms.Select(r => new MapRoom(r.Id, r.Col, r.Row, KindOf(r.Kind), r.Visibility == "visited" ? RoomVisibility.Visited : RoomVisibility.Seen, r.Cleared, r.HasParty, r.CanEnter && s.Phase == WirePhases.Map)).ToList();
         var links = s.Map.Links.Select(l => new MapLink(l.A, l.B)).ToList();
         var map = new DungeonMapState { Rooms = rooms, Links = links, FogOn = true };
         var panel = new MapPanelModel($"Level {s.Level} map", "", map,
@@ -298,7 +298,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
         var door = new BossDoorModel(s.RoomsCleared, s.BossDoorNeeded, s.BossDoorOpen ? "The boss door is open." : $"Clear {s.BossDoorNeeded} rooms to open the boss door.");
 
         IReadOnlyList<SurgeHeroModel>? picker = null;
-        if (_pickerOpen && s.Phase == "map")
+        if (_pickerOpen && s.Phase == WirePhases.Map)
         {
             bool any = s.Pool + s.FreeSurges > 0;
             picker = s.Heroes.Select(h =>
@@ -308,7 +308,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
             }).ToList();
         }
 
-        GateBossModel? gate = _gate is { } w && s.Phase == "map" ? BuildGate(s, w) : null;
+        GateBossModel? gate = _gate is { } w && s.Phase == WirePhases.Map ? BuildGate(s, w) : null;
         string leave = _leaveArmed ? $"Click again to leave and keep {Math.Round(s.LootAtStake)} of {Math.Round(s.Loot)} loot." : $"Leave now and keep half the loot: {Math.Round(s.LootAtStake)} of {Math.Round(s.Loot)}.";
         return new DungeonScreenModel(panel, surges, door, title, text, MockLegend, leave, picker, _leaveArmed, Notice, gate,
             $"Level {s.Level}", s.FinalBoss ? "final boss level" : null, (int)Math.Round(s.Loot), (int)Math.Round(s.Essence), Xp: XpKit.Warning(Snapshot?.Xp));

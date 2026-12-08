@@ -47,7 +47,7 @@ public static class HeroCreation
     public static string Entry(HeroPick p)
     {
         var a = Attributes(p);
-        return $"{p.Class}:{p.Race}:{p.Aura}:{a.Might}-{a.Agility}-{a.Mind}:{p.Name.Trim()}";
+        return new HeroEntry(p.Class, p.Race, p.Aura, $"{a.Might}-{a.Agility}-{a.Mind}", p.Name.Trim()).ToString();
     }
 
     /// <summary>The hero the pick makes, for the starting numbers.</summary>

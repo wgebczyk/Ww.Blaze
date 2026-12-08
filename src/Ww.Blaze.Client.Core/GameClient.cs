@@ -115,7 +115,7 @@ public sealed class GameClient : IAsyncDisposable
         }
     }
 
-    /// <summary>When the server refuses the stored token, register again instead of failing (the old world is lost either way). On by default.</summary>
+    /// <summary>When the server refuses the stored token, register again instead of failing. On by default; <see cref="FileTokenStore"/> keeps the old token in a backup file, so the old world can be reached again.</summary>
     public bool ReregisterOnBadToken { get; set; } = true;
 
     private async Task<Welcome> OpenAsync(string token, CancellationToken ct)
@@ -154,17 +154,22 @@ public sealed class GameClient : IAsyncDisposable
     public async Task<ServerMessage> RequestAsync(Func<long, ClientMessage> make, CancellationToken ct = default, TimeSpan? timeout = null)
     {
         var ws = _socket ?? throw new InvalidOperationException("Not connected.");
-        await _sendLock.WaitAsync(ct);
-        TaskCompletionSource<ServerMessage> tcs;
+        var tcs = new TaskCompletionSource<ServerMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+        long seq = 0;
         try
         {
-            var msg = make(++_seq);
-            tcs = new TaskCompletionSource<ServerMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
-            _waiting[msg.Seq] = tcs;
-            await ws.SendAsync(Encoding.UTF8.GetBytes(ProtocolJson.Write(msg)), WebSocketMessageType.Text, true, ct);
+            // the lock covers the number and the send only: replies are matched by number, so requests can wait side by side
+            await _sendLock.WaitAsync(ct);
+            try
+            {
+                var msg = make(++_seq);
+                _waiting[seq = msg.Seq] = tcs;
+                await ws.SendAsync(Encoding.UTF8.GetBytes(ProtocolJson.Write(msg)), WebSocketMessageType.Text, true, ct);
+            }
+            finally { _sendLock.Release(); }
             return await tcs.Task.WaitAsync(timeout ?? TimeSpan.FromSeconds(30), ct);
         }
-        finally { _sendLock.Release(); }
+        finally { _waiting.TryRemove(new KeyValuePair<long, TaskCompletionSource<ServerMessage>>(seq, tcs)); }
     }
 
     /// <summary>Sends a combat command and returns the server's verdict (the events it caused follow in the queue).</summary>
@@ -193,14 +198,32 @@ public sealed class GameClient : IAsyncDisposable
                 if (!r.EndOfMessage) continue;
                 string text = Encoding.UTF8.GetString(all.GetBuffer(), 0, (int)all.Length);
                 all.SetLength(0);
-                Dispatch(ProtocolJson.ReadServer(text));
+                Receive(text);
             }
         }
-        catch (Exception e) when (e is WebSocketException or ObjectDisposedException or JsonException or IOException) { why = e.Message; }
+        catch (Exception e) { why = e.Message; }   // whatever ends the reading, the waiters and the UI hear of it
 
         foreach (var key in _waiting.Keys.ToArray())
             if (_waiting.TryRemove(key, out var t)) t.TrySetException(new IOException("The connection ended: " + why));
         if (generation == _generation && !_disposing) Disconnected?.Invoke(why);
+    }
+
+    /// <summary>A message of a type this build does not know was skipped (the argument is the type).</summary>
+    public event Action<string>? UnknownMessage;
+
+    internal void Receive(string text)
+    {
+        ServerMessage message;
+        try { message = ProtocolJson.ReadServer(text); }
+        catch (Exception e) when (e is JsonException or NotSupportedException)
+        {
+            if (ProtocolJson.UnknownServerMessage(text) is not { } unknown) throw;
+            if (unknown.Seq > 0) _lastServerSeq = unknown.Seq;
+            if (_waiting.TryRemove(unknown.ReplyTo, out var t)) t.TrySetException(new InvalidOperationException("The server answered with an unknown message: " + unknown.Type));
+            UnknownMessage?.Invoke(unknown.Type);
+            return;
+        }
+        Dispatch(message);
     }
 
     private void Dispatch(ServerMessage m)
@@ -217,7 +240,7 @@ public sealed class GameClient : IAsyncDisposable
                 break;
             case DungeonSnapshot d:
                 Dungeon = d;
-                SetScreen(d.Phase == "result" ? ClientScreen.Result : ClientScreen.Dungeon);
+                SetScreen(d.Phase == WirePhases.Result ? ClientScreen.Result : ClientScreen.Dungeon);
                 DungeonChanged?.Invoke(d);
                 Complete(d.ReplyTo, d);
                 break;
@@ -252,7 +275,7 @@ public sealed class GameClient : IAsyncDisposable
                 Complete(t.ReplyTo, t);
                 break;
             case Welcome w:
-                if (w.Mode == "menu")
+                if (w.Mode == WireModes.Menu)
                 {
                     Dungeon = null; World = null; Town = null; LevelUp = null; HeroJoins = null; Epilogue = null;       // nothing of an earlier world is left (a new game, or a fresh player)
                     SetScreen(ClientScreen.None);

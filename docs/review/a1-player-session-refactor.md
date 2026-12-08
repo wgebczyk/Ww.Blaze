@@ -1,0 +1,174 @@
+# A1: splitting `PlayerSession` — analysis and proposal
+
+Review item: [code-review-2026-12-07.md](code-review-2026-12-07.md) §3.1 A1 (also independent review M2, S4, S6, W4).
+Status: proposal, nothing changed yet.
+
+---
+
+## 1. What the class does today (924 lines)
+
+| # | Responsibility | Lines | State it owns |
+|---|---|---|---|
+| 1 | **Actor shell**: inbox, `Work` records, loop, connect/takeover/detach, idle eviction, `Send`/`Next` | 21–188 | `_inbox`, `_gate`, `_idle*`, `_conn`, `_seq` |
+| 2 | **Failure recovery**: `Recover`, `Reload`, the stale flag | 104–121 | `_stale` |
+| 3 | **Dispatch**: one 100-line `switch` over message types, then the fight fallback | 190–293 | — |
+| 4 | **Sandbox** (dev only): encounter, level, campaign | 295–338, 529–556 | — |
+| 5 | **Menu**: world summary, new game, hero options/preview, create hero | 256–277, 665–715 | — |
+| 6 | **Between levels**: town moves and fees, runes, forge, respec preview, level-up, hero joins, epilogue, hero sheet | 363–526 | `_feePaid` |
+| 7 | **Level entry**: world map → level, town → quest, `BeginLevel` | 569–618 | — |
+| 8 | **Dungeon map**: moves, boss, surges, leave, boss warning, `Continue` from the result | 749–857 | `_savedVersion` |
+| 9 | **Fight**: engine commands and queries, event streaming, XP events, snapshot, reaction timer | 873–923 | `_fight`, `_sentEvents`, `_generation`, `_timer*` |
+| 10 | **Persistence**: `Commit`, `Checkpoint`, `ResumeLevel`, combat log, 4 direct `SaveWorld` calls | 561–566, 637–662, 727–735, 860–869 | `_savedVersion`, `_loggedSeed` |
+| 11 | **Rendering**: `Mode`, `CampaignMode`, `SendCurrent`, `DungeonMessage`, `WorldSummary` | 346–360, 665–680, 738–747, 812–818 | — |
+| 12 | **Mode sync**: `SyncCampaign` keeps `CampaignState.Mode` in step with dungeon/fight | 621–634 | — |
+
+Twelve responsibilities, 15 mutable fields, all shared by every handler.
+
+## 2. Root causes (why it keeps growing)
+
+**R1. The session state is a sum type stored as nullable fields.** `_fight`, `_dungeon`, `_campaign`, `_party`, `_level` together encode
+"menu / campaign between levels / level on map / level over / fight (dungeon or sandbox)". The real mode is derived **twice**:
+`Mode()` (wire string) and `SyncCampaign()` (`GameMode`), from the same fields with separate code. Illegal combinations are representable
+(a campaign in `Town` mode with a `_dungeon` set), so every handler re-checks them by hand, and `_party!` appears 16 times because the
+compiler cannot know "campaign ⇒ party".
+
+**R2. Mode guards are written per handler, in three different shapes.** The same "wrong mode" is answered as:
+
+| Shape | Handlers |
+|---|---|
+| `Refused(..., "WrongMode", mode)` | `ForgeQuery`, `RespecPreviewQuery`, town commands, `EnterLevelCmd`, `EnterQuestCmd`, dungeon commands |
+| `CommandResult(false, "WrongMode", mode)` | `LeaveEpilogueCmd`, level-up commands, rune commands |
+| other code | `NoCampaign`, `NoLevel`, `NoFight`, `NoBossWarning`, `HasParty`, `NothingToContinue` |
+
+Clients have to handle both shapes. This is a protocol inconsistency, not just a code smell (see §6, step 9).
+
+**R3. The "machine step" pattern is hand-written ~9 times**: guard → `Armory.Ensure` → call `CampaignMachine`/`Armory` → if refused reply →
+`Commit` → reply OK → `SendCurrent`. Two result types meet here (`R.CampaignStep` with an enum refusal, `Armory.Change` with a string), and
+`RespecCmd` converts one into the other with `Enum.TryParse` (line 498).
+
+**R4. Loadouts are normalized lazily.** `Armory.Ensure` is called in 12 places. `CampaignLoadouts.Ensure` is not just "fill missing": it
+advances loadouts to the heroes' levels. The queries (`HeroSheetQuery`, `ForgeQuery`, `RespecPreviewQuery`) assign its result to `_campaign`
+without saving, so memory quietly runs ahead of the store — against the class's own invariant ("memory never runs ahead of the store").
+
+**R5. Persistence knowledge is spread.** `SaveWorld` is called directly in `StartLevel`, `BeginLevel`, `Commit`, `Checkpoint` and the
+sandbox branch of `OnContinue` (which builds a `WorldSave` by hand with `CatalogBuilder.Build().Version`). The stale flag is set and cleared
+inline in `Checkpoint`.
+
+**R6. One handler spans three modes.** `OnContinue` handles "fight over → map", "level over in a campaign → next screen" and
+"sandbox level over → menu".
+
+## 3. Why not per-mode handler interfaces as the review suggests
+
+`ITownHandler` / `IDungeonHandler` / `IFightHandler` keyed by mode does not fit the message set well:
+
+- About a third of the messages are **cross-mode**: `HeroSheetQuery` (every campaign mode, reads the live run), `WorldSummaryQuery`,
+  `NewGameCmd`, hero options, the three sandbox starts, `ContinueCmd` (fight and result).
+- The mode is derived (R1), not stored, so "which handler is active" is itself logic.
+
+Keying the table **by message type**, each route carrying a mode predicate, gives the same "allowed messages per mode" table
+(it can be printed from the routes) without duplicating cross-mode handlers.
+
+## 4. Options
+
+| Option | What | Fixes | Cost | Verdict |
+|---|---|---|---|---|
+| A. Partial classes | Move handler groups to `PlayerSession.Town.cs` etc. | Length only | XS | Cosmetic: the 15 shared fields and R1–R5 stay. Useful only as a first mechanical step. |
+| **B. Context + components + route table** | Explicit state, extracted fight/persistence/rendering, handler groups over a context, routes with guards | R1 (partly), R2–R6 | M (3–4 days) | **Recommended.** |
+| C. Full state machine | `SessionState` as a closed record hierarchy (`Menu`, `BetweenLevels`, `OnMap`, `InFight`…), one handler object per state | R1 fully | L | Not now. `DungeonState` and `Encounter` are mutable engine objects and sandbox paths cross states; wait for E1 (fight as data). B leaves the door open. |
+
+## 5. Proposed design (option B)
+
+```
+PlayerSession            actor shell: inbox, loop, attach/detach/takeover, idle eviction, error → Recover      ~200 lines
+ ├─ SessionState         the fields of R1 + derived SessionMode (one enum) + typed accessors                 ~80
+ ├─ SessionContext       what a handler gets: State, Out (reply helpers), Save, Fight, Screen               ~60
+ ├─ Outbox               Next/Send, Ok(seq), Refuse(seq, code, detail), Fail(seq, code, detail)              ~40
+ ├─ SessionSaves         Commit, SaveRun/Checkpoint, SaveMenu, Delete, Load (ResumeLevel), stale, combat log ~140
+ ├─ FightController      fight, events cursor, generation, reaction timer, Start/Apply/Snapshot/End         ~130
+ ├─ ScreenRenderer       Mode → wire, SendCurrent, DungeonMessage, WorldSummary (pure: state → message)      ~110
+ ├─ Routes               Dictionary<Type, Route>: guard, refusal shape, handler                             ~80
+ └─ Handlers/
+     MenuHandlers        summary, new game, hero options/preview, create hero
+     SandboxHandlers     the three starts, one Development guard
+     TownHandlers        town moves/fees/cure/respec/forge rune, runes, forge query, respec preview
+     ProgressHandlers    level-up, hero joins, epilogue, enter level, enter quest, BeginLevel
+     DungeonHandlers     map commands, boss warning, continue-from-result
+     FightHandlers       engine commands and queries, continue-from-fight
+     OverlayHandlers     hero sheet
+```
+
+### 5.1 State
+
+```csharp
+enum SessionMode { Menu, World, Town, Temple, PartyHall, Forge, Stash, LevelUp, HeroJoins, Epilogue, Dungeon, Result, Combat }
+
+sealed class SessionState
+{
+    public PartySpec? Party; public LevelSpec? Level; public R.CampaignState? Campaign; public R.DungeonState? Dungeon;
+    public double FeePaid;
+    public SessionMode Mode { get; }                 // the one derivation; Wire maps it to WireModes, SyncCampaign maps it to GameMode
+    public bool BetweenLevels => Campaign is not null && Dungeon is null && !InFight;
+    public bool InTownScreen  => BetweenLevels && Campaign!.Mode is Town or Temple or PartyHall or Forge or Stash;
+    public (R.CampaignState C, PartySpec P) RequireCampaign();   // ends the `_party!`s; throws if the invariant is broken (→ Recover)
+}
+```
+
+The fight lives in `FightController` (it is the owner of the timer and generation); `SessionState.InFight` asks it.
+
+### 5.2 Routes and guards
+
+```csharp
+Route<GoToTownCmd>   (When.BetweenLevels,  Refusal.AsRefused,       Town.GoToTown);
+Route<SocketRuneCmd> (When.InTownScreen,   Refusal.AsCommandResult, Town.Rune);
+Route<HeroSheetQuery>(When.HasCampaign,    Refusal.NoCampaign,      Overlay.HeroSheet);
+...
+// fallback: no route → FightHandlers (engine command / query) or NoFight / UnknownMessage, as today
+```
+
+Each route reproduces today's code and shape **exactly** (§2 R2 table). Normalizing them is a protocol change and comes last.
+A unit test can dump the route table as the "allowed messages per mode" matrix the review asks for.
+
+### 5.3 One commit path
+
+```csharp
+readonly record struct Outcome(R.CampaignState State, string? Refusal, PartySpec? Party = null) { public bool Ok => Refusal is null; }
+// Outcome.From(R.CampaignStep), Outcome.From(Armory.Change)   — removes the Enum.TryParse at line 498
+
+void CommitAndReply(long seq, Outcome o, After after = After.Current);   // refuse | Save.Commit → Out.Ok → Screen.SendCurrent
+```
+
+`SessionSaves.Commit` runs `Armory.Ensure` **before** saving, and `Load` runs it once after reading. Handlers stop calling `Ensure`;
+queries stop mutating the campaign (fixes R4).
+
+### 5.4 Fight controller
+
+Moves `_fight`, `_sentEvents`, `_generation`, `_timerPrompt`, `_timer`, `Apply`, `SendSnapshot`, `ArmTimeout`, `CancelTimer`, the
+opening-events/XP logic. It takes an `Action<int,int>` to post the timeout back to the inbox, so it does not know the actor.
+`AfterDungeonFight` becomes a callback into `SessionSaves.Checkpoint` + combat log. This is also the seam E1 (fight as data, timeouts on the
+hand-over) will work behind.
+
+## 6. Migration plan (each step keeps all ~158 server socket tests green)
+
+| Step | Change | Risk |
+|---|---|---|
+| 0 | **Characterization test**: for each session mode reachable in tests, send every client message type and record reply type + code + detail into a golden file. This pins R2's shapes before routing moves. | none |
+| 1 | Extract `Outbox` (`Next`, `Send`, reply helpers). Mechanical. | low |
+| 2 | Extract `FightController` (fight, timer, events). | medium: timer generation |
+| 3 | Extract `SessionSaves` (Commit, Checkpoint, Load, stale, combat log, the hand-built `WorldSave`). | medium: S2 ordering |
+| 4 | Extract `ScreenRenderer`; one `SessionMode` derivation used by both `Mode()` and `SyncCampaign`. | low |
+| 5 | Introduce `SessionState` + `SessionContext`; move the remaining fields. | low |
+| 6 | Move handlers into the six groups (one commit per group). Split `OnContinue` into fight/result handlers. | low |
+| 7 | Replace the `OnMessage` switch with the route table. Golden file from step 0 must not change. | medium |
+| 8 | `Outcome` + `CommitAndReply`; `Ensure` on commit/load only. | medium: loadouts now saved on first commit |
+| 9 | With A2: `Refusals` constants in `Protocol`, then **one** wrong-mode shape. Golden file changes on purpose; client (`GameClient`, presenters) updated in the same change. | protocol change |
+
+Steps 1–8 change no wire behavior. Effort: steps 0–8 about 3 days, step 9 half a day plus client.
+
+## 7. Things found along the way (fix separately or inside the matching step)
+
+- **A4** is in `BeginLevel` (`Random.Shared.NextInt64()`), which lands in `ProgressHandlers`; derive the seed there when A4 is done.
+- `OnTownCommand` re-checks `_dungeon`/`_fight` but not the campaign mode; it relies on `CampaignMachine` to refuse. Fine, but the route
+  guard should say "between levels" so the intent is visible.
+- `OnNewGame` does not reset `_loggedSeed`; harmless today (seeds are random), becomes a real dedupe bug once seeds are derived (A4).
+- `StartLevel` saves before dropping the old run but after `DungeonSaves.Start`; if the save throws, the old fight is kept and nothing is
+  stale — correct, keep the order when moving it.

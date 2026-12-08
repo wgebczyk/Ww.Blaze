@@ -17,8 +17,14 @@ public sealed class ServerOptions
     /// <summary>Largest accepted client message in bytes.</summary>
     public int MaxMessageBytes { get; set; } = 64 * 1024;
 
-    /// <summary>The SQLite file of the save store (architecture 6.3, on a volume in Docker). Null = saves live in memory and are lost when the server stops.</summary>
+    /// <summary>The SQLite file of the save store (architecture 6.3, on a volume in Docker). Null = saves live in memory and are lost when the server stops
+    /// (tests; the program itself uses <see cref="DefaultSaveFile"/> unless told <c>--in-memory</c>).</summary>
     public string? SaveFile { get; set; }
+
+    public static string DefaultSaveFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Blaze", "server", "blaze.db");
+
+    /// <summary>How long a session with no socket stays in memory. After it the session ends; the next connect loads the world from the store.</summary>
+    public TimeSpan SessionIdleTimeout { get; set; } = TimeSpan.FromMinutes(30);
 }
 
 /// <summary>

@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using Ww.Blaze.Content;
 using P = Ww.Blaze.Protocol;
 using R = Ww.Blaze.Rules;
@@ -12,47 +11,17 @@ namespace Ww.Blaze.Server;
 /// </summary>
 public static class Armory
 {
-    /// <summary>The level the party is at for prices and places: the next level to play (30 at the end).</summary>
-    public static int PartyLevel(R.CampaignState c) => Math.Min(R.CampaignState.LastLevel, Math.Max(1, c.NextLevel));
+    public static int PartyLevel(R.CampaignState c) => R.CampaignLoadouts.PartyLevel(c);
 
-    public static string ClassOf(PartySpec party, int hero) => party.Classes[hero].Split(':')[0];
+    public static string ClassOf(PartySpec party, int hero) => HeroEntry.Parse(party.Classes[hero]).Class;
 
     private static (Race? Race, AuraSide Side) RaceOf(PartySpec party, int hero)
     {
-        var parts = party.Classes[hero].Split(':', StringSplitOptions.TrimEntries);
-        if (parts.Length < 2) return (null, AuraSide.Ally);
-        return (Race.Parse(parts[1]), parts.Length > 2 ? Enum.Parse<AuraSide>(parts[2], ignoreCase: true) : AuraSide.Ally);
+        var entry = HeroEntry.Parse(party.Classes[hero]);
+        return (entry.Race is { } race ? Race.Parse(race) : null, entry.Aura);
     }
 
-    /// <summary>The campaign with a loadout for each hero at his own level, and a stash. Runes and upgrade picks of an existing loadout are kept.</summary>
-    public static R.CampaignState Ensure(R.CampaignState c, PartySpec party)
-    {
-        int[] levels = c.HeroLevels();
-        var loadouts = c.Loadouts;
-        bool fresh = loadouts is null || loadouts.Count != party.Classes.Length;
-        var list = new List<R.Loadout>();
-        for (int i = 0; i < party.Classes.Length; i++)
-        {
-            string cls = ClassOf(party, i);
-            // a hero who joined later (M5.4) gets a fresh loadout; the others keep theirs
-            bool has = loadouts is not null && i < loadouts.Count;
-            int level = i < levels.Length ? levels[i] : PartyLevel(c);
-            list.Add(!has ? Fresh(party, i, cls, level)
-                : loadouts![i].Level == level ? loadouts[i]
-                : loadouts[i].Level < level ? R.HeroKits.Advance(loadouts[i], level)
-                : R.HeroKits.ForLevel(loadouts[i], level));   // only a save from before hero levels is above its hero
-        }
-        if (!fresh && list.Zip(loadouts!, (a, b) => ReferenceEquals(a, b)).All(x => x) && c.Stash is not null) return c;
-        return c with { Loadouts = [.. list], Stash = c.Stash ?? R.Stash.Empty };
-    }
-
-    /// <summary>A hero's first loadout: the default gear, and the attributes the hero was created with when the party entry carries them for this level (M5.2).</summary>
-    private static R.Loadout Fresh(PartySpec party, int hero, string cls, int level)
-    {
-        var l = R.HeroKits.Default(cls, level);
-        var parts = party.Classes[hero].Split(':', StringSplitOptions.TrimEntries);
-        return parts.Length > 3 && R.DungeonFactory.TryAttributes(parts[3], level) is { } a ? l with { Attributes = a } : l;
-    }
+    public static R.CampaignState Ensure(R.CampaignState c, PartySpec party) => R.CampaignLoadouts.Ensure(c, party.Classes);
 
     // ------------------------------------------------------------------ socket ids
 
@@ -188,12 +157,7 @@ public static class Armory
         return new P.ForgeDto(c.Essence, (c.Stash ?? R.Stash.Empty).Runes.Select(Rune).ToArray(), catalog);
     }
 
-    /// <summary>Forges a rune: the price comes out of the essence, the rune goes to the stash.</summary>
-    public static Change Make(R.CampaignState c, string def, int tier)
-    {
-        var made = R.Forge.Make(c.Stash ?? R.Stash.Empty, c.Essence, def, tier);
-        return made.Ok ? new(c with { Stash = made.Stash, Essence = made.Essence }) : No(c, made.Refusal.ToString());
-    }
+    public static Change Make(R.CampaignState c, string def, int tier) => Wrap(R.CampaignLoadouts.Make(c, def, tier));
 
     // ------------------------------------------------------------------ respec (M4.6)
 
@@ -217,7 +181,7 @@ public static class Armory
         int level = l.Level;
         var ctx = R.HeroContext.For(ClassOf(party, hero), level);
         var (heroes, _) = DungeonSaves.Build(party, new LevelSpec(level));
-        var after = With(l, proposed);
+        var after = R.CampaignLoadouts.WithAttributes(l, proposed);
         var was = R.HeroSheets.Compute(l, ctx);
         var now = R.HeroSheets.Compute(after, ctx);
 
@@ -257,15 +221,10 @@ public static class Armory
         return new P.EpilogueSnapshot(seq, replyTo, boss, cleared, dungeons, PartyLevel(c), c.WoundsTaken, c.RoomsCleared, c.Loot, c.Essence, heroes);
     }
 
-    /// <summary>The hero who joins after a prologue level (M5.4): the next party entry, Wounds, and a loadout at the milestone level (M6.4) with only the attribute floor placed; the other points wait for the player.</summary>
     public static (PartySpec Party, R.CampaignState State) Join(PartySpec party, R.CampaignState c)
     {
-        var (cls, race, name) = R.Prologue.Joiner(party.Classes, party.Classes.Length - 1);
-        var entry = $"{cls}:{race}:Ally::{name}";
-        var next = party with { Classes = [.. party.Classes, entry] };
-        var state = R.CampaignMachine.AddHero(Ensure(c, party));   // the others first, while the party is still the old one
-        var joiner = R.HeroKits.Advance(R.HeroKits.Default(cls, 1), state.HeroLevels()[^1]);
-        return (next, Ensure(state with { Loadouts = state.Loadouts!.Add(joiner) }, next));
+        var (classes, state) = R.CampaignLoadouts.Join(party.Classes, c);
+        return (party with { Classes = classes }, state);
     }
 
     /// <summary>Why a recruit joins at their level, in words: the cleared level of the milestone. Null before the first one.</summary>
@@ -339,33 +298,9 @@ public static class Armory
         return new P.LevelUpSnapshot(seq, replyTo, heroes.Max(h => h.Level), heroes, focus);
     }
 
-    /// <summary>The level-up screen's upgrade pick (M5.3): one more socket on a class power. Only when an upgrade is earned and not yet picked, on a power that can still take a socket.</summary>
-    public static Change PickUpgrade(R.CampaignState c, PartySpec party, int hero, string powerId)
-    {
-        if (c.Mode != R.GameMode.LevelUp) return No(c, "WrongMode");
-        if (Hero(c, party, hero) is not { } h) return No(c, "UnknownHero");
-        if (h.L.Upgrades.Count >= h.Ctx.UpgradesEarned) return No(c, "NoUpgradeToPick");
-        if (h.Ctx.Power(powerId) is not { } info) return No(c, "UnknownPower");
-        if (R.Sockets.Capacity(h.L, info) >= R.HeroContext.MaxSockets) return No(c, "PowerFull");
-        return new(c with { Loadouts = c.Loadouts!.SetItem(hero, h.L with { Upgrades = h.L.Upgrades.Add(powerId) }) });
-    }
+    public static Change PickUpgrade(R.CampaignState c, PartySpec party, int hero, string powerId) => Wrap(R.CampaignLoadouts.PickUpgrade(c, party.Classes, hero, powerId));
 
-    /// <summary>Confirms a respec: the machine checks the screen, the price and the free undo; the rules check the pool and the floor.</summary>
-    public static Change Respec(R.CampaignState c, PartySpec party, int hero, HeroAttributes proposed)
-    {
-        if (hero < 0 || hero >= party.Classes.Length || c.Loadouts is null) return No(c, "UnknownHero");
-        var l = c.Loadouts[hero];
-        if (R.Respec.WhyNot(l.Level, proposed, l.Attributes.Sum) is not null) return No(c, "BadAttributes");
-        var step = R.CampaignMachine.ApplyRespec(c, hero, With(l, proposed), R.Respec.Moved(l.Attributes, proposed), R.CampaignMachine.RespecFee(PartyLevel(c)));
-        return step.Ok ? new(step.State) : No(c, step.Refusal.ToString());
-    }
-
-    /// <summary>The loadout with new attributes. Placing new points puts on the better gear they allow; a plain respec leaves the gear as it is (D21).</summary>
-    private static R.Loadout With(R.Loadout l, HeroAttributes proposed)
-    {
-        var next = l with { Attributes = proposed };
-        return proposed.Sum > l.Attributes.Sum ? R.HeroKits.Fit(next) : next;
-    }
+    public static Change Respec(R.CampaignState c, PartySpec party, int hero, HeroAttributes proposed) => Wrap(R.CampaignLoadouts.ApplyRespec(c, party.Classes, hero, proposed));
 
     private static string Baseline_Pair(ArmorFamily family)
     {
@@ -373,95 +308,24 @@ public static class Armory
         return $"{a} and {b}";
     }
 
-    // ------------------------------------------------------------------ rune commands
+    // ------------------------------------------------------------------ rune commands (the rules are in CampaignLoadouts; here the wire's socket ids are read)
 
     public sealed record Change(R.CampaignState State, string? Refusal = null)
     {
         public bool Ok => Refusal is null;
     }
 
-    private static Change No(R.CampaignState c, string why) => new(c, why);
+    private static Change Wrap(R.CampaignChange change) => new(change.State, change.Refusal);
 
-    private static (R.Loadout L, R.HeroContext Ctx, string Class)? Hero(R.CampaignState c, PartySpec party, int hero)
-    {
-        if (hero < 0 || hero >= party.Classes.Length || c.Loadouts is null) return null;
-        string cls = ClassOf(party, hero);
-        return (c.Loadouts[hero], R.HeroContext.For(cls, c.Loadouts[hero].Level), cls);
-    }
+    private static R.SocketTarget? Target(string id) => TryTarget(id, out var target) ? target : null;
 
-    private static R.CampaignState With(R.CampaignState c, int hero, R.Loadout l, R.Stash stash, double? essence = null) =>
-        c with { Loadouts = c.Loadouts!.SetItem(hero, l), Stash = stash, Essence = essence ?? c.Essence };
+    public static Change Socket(R.CampaignState c, PartySpec party, int hero, int serial, string targetId) => Wrap(R.CampaignLoadouts.Socket(c, party.Classes, hero, serial, Target(targetId)));
 
-    /// <summary>Stash to socket.</summary>
-    public static Change Socket(R.CampaignState c, PartySpec party, int hero, int serial, string targetId)
-    {
-        if (Hero(c, party, hero) is not { } h) return No(c, "UnknownHero");
-        if (!TryTarget(targetId, out var target)) return No(c, "UnknownTarget");
-        var stash = c.Stash ?? R.Stash.Empty;
-        if (stash.Runes.FirstOrDefault(r => r.Serial == serial) is not { } rune) return No(c, "NotInStash");
-        var put = R.Sockets.Put(h.L, h.Ctx, rune, target);
-        if (!put.Ok) return No(c, put.Refusal.ToString());
-        return new(With(c, hero, put.Loadout, stash with { Runes = stash.Runes.Remove(rune) }));
-    }
+    public static Change Unsocket(R.CampaignState c, PartySpec party, int hero, int serial) => Wrap(R.CampaignLoadouts.Unsocket(c, party.Classes, hero, serial));
 
-    /// <summary>Socket to stash (wherever the rune sits on this hero).</summary>
-    public static Change Unsocket(R.CampaignState c, PartySpec party, int hero, int serial)
-    {
-        if (Hero(c, party, hero) is not { } h) return No(c, "UnknownHero");
-        var (loadout, rune) = TakeAnywhere(h.L, serial);
-        if (rune is null) return No(c, "NotSocketed");
-        var stash = c.Stash ?? R.Stash.Empty;
-        return new(With(c, hero, loadout, stash with { Runes = stash.Runes.Add(rune) }));
-    }
+    public static Change Move(R.CampaignState c, PartySpec party, int hero, int serial, string targetId) => Wrap(R.CampaignLoadouts.Move(c, party.Classes, hero, serial, Target(targetId)));
 
-    /// <summary>Socket to another socket of the same hero.</summary>
-    public static Change Move(R.CampaignState c, PartySpec party, int hero, int serial, string targetId)
-    {
-        if (Hero(c, party, hero) is not { } h) return No(c, "UnknownHero");
-        if (!TryTarget(targetId, out var to)) return No(c, "UnknownTarget");
-        foreach (var from in Sockets(h.L))
-        {
-            var (_, found) = R.Sockets.Take(h.L, from, serial);
-            if (found is null) continue;
-            var moved = R.Sockets.Move(h.L, h.Ctx, from, serial, to);
-            return moved.Ok ? new(With(c, hero, moved.Loadout, c.Stash ?? R.Stash.Empty)) : No(c, moved.Refusal.ToString());
-        }
-        return No(c, "NotSocketed");
-    }
-
-    /// <summary>Break a rune for half its price in essence. A socketed rune of any hero is taken out first.</summary>
-    public static Change Break(R.CampaignState c, PartySpec party, int serial)
-    {
-        var stash = c.Stash ?? R.Stash.Empty;
-        if (stash.Runes.All(r => r.Serial != serial))
-        {
-            for (int i = 0; i < party.Classes.Length && c.Loadouts is not null; i++)
-            {
-                var (loadout, rune) = TakeAnywhere(c.Loadouts[i], serial);
-                if (rune is null) continue;
-                c = With(c, i, loadout, stash with { Runes = stash.Runes.Add(rune) });
-                stash = c.Stash!;
-                break;
-            }
-        }
-        var broken = R.Forge.Break(stash, c.Essence, serial);
-        return broken.Ok ? new(c with { Stash = broken.Stash, Essence = broken.Essence }) : No(c, broken.Refusal.ToString());
-    }
-
-    private static IEnumerable<R.SocketTarget> Sockets(R.Loadout l) =>
-        l.ArmorRunes.Keys.Select(R.SocketTarget.OnArmor)
-            .Concat(l.WeaponRune is null ? [] : [R.SocketTarget.OnWeapon()])
-            .Concat(l.PowerRunes.Where(kv => kv.Value.Count > 0).Select(kv => R.SocketTarget.OnPower(kv.Key)));
-
-    private static (R.Loadout, R.Rune?) TakeAnywhere(R.Loadout l, int serial)
-    {
-        foreach (var s in Sockets(l))
-        {
-            var (next, rune) = R.Sockets.Take(l, s, serial);
-            if (rune is not null) return (next, rune);
-        }
-        return (l, null);
-    }
+    public static Change Break(R.CampaignState c, PartySpec party, int serial) => Wrap(R.CampaignLoadouts.Break(c, party.Classes, serial));
 
     /// <summary>The runes of a sandbox start: "ongoing:2" is Ongoing, tier II. Anything unknown is skipped.</summary>
     public static R.Stash StashOf(IEnumerable<string>? specs)

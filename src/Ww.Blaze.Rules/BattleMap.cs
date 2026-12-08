@@ -341,7 +341,7 @@ public sealed class BattleMap
     {
         for (int attempt = 0; ; attempt++)
         {
-            var rng = new Random(unchecked(size * 7919 + layout * 104729 + attempt * 31 + (density == 1 ? 0 : (int)Math.Round(density * 100) * 15485863)));
+            var rng = new Rng(unchecked(size * 7919 + layout * 104729 + attempt * 31 + (density == 1 ? 0 : (int)Math.Round(density * 100) * 15485863)));
             var t = new Tile[size * size];
             void Set(int x, int y, Tile v) { if (x >= 2 && x < size && y >= 0 && y < size && (v != Tile.Rubble || t[y * size + x] == Tile.Floor)) t[y * size + x] = v; }
 

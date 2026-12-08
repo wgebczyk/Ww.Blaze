@@ -22,15 +22,32 @@ public sealed record CombatLogEntry(string PlayerId, long FightSeed, string Room
 
 /// <summary>
 /// The save format and its migrations (architecture 6.3: "a versioned hook for renamed ids and removed content"). A save is JSON with a schema version; to read an older one,
-/// each step turns version <c>n</c> into <c>n + 1</c> on the raw JSON, so a step can rename an id or drop a field before the record is read. The registry is empty at version 1.
+/// each step turns version <c>n</c> into <c>n + 1</c> on the raw JSON, so a step can rename an id or drop a field before the record is read.
+/// The JSON has the shape of <c>SaveData.cs</c>, not of the engine's records; a property it does not know is an error, never silently dropped.
 /// </summary>
 public sealed class SaveMigrations
 {
-    public const int CurrentVersion = 1;
+    public const int CurrentVersion = 2;
 
-    public static readonly SaveMigrations Default = new(CurrentVersion, new Dictionary<int, Action<JsonObject>>());
+    public static readonly SaveMigrations Default = new(CurrentVersion, new Dictionary<int, Action<JsonObject>> { [1] = DropDerived });
 
     private static readonly JsonSerializerOptions Json = new() { Converters = { new JsonStringEnumConverter() }, WriteIndented = false };
+    private static readonly JsonSerializerOptions Strict = new(Json) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
+
+    /// <summary>Version 1 wrote the engine's records as they were, computed properties included. Version 2 keeps only what is stored.</summary>
+    private static void DropDerived(JsonObject save)
+    {
+        if (save["Campaign"] is not JsonObject campaign) return;
+        foreach (var name in new[] { "NextLevel", "Finished", "QuestsOpen", "WoundsCount", "TotalWounds" }) campaign.Remove(name);
+        foreach (var loadout in (campaign["Loadouts"] as JsonArray ?? []).OfType<JsonObject>())
+        {
+            (loadout["Attributes"] as JsonObject)?.Remove("Sum");
+            foreach (var piece in (loadout["Armor"] as JsonArray ?? []).OfType<JsonObject>()) piece.Remove("ArmorClass");
+            (loadout["Shield"] as JsonObject)?.Remove("ArmorClass");
+            if (loadout["Weapon"] is JsonObject weapon)
+                foreach (var name in new[] { "Damage", "Accuracy", "AllowsShield", "RuneList" }) weapon.Remove(name);
+        }
+    }
 
     private readonly int _current;
     private readonly IReadOnlyDictionary<int, Action<JsonObject>> _steps;
@@ -43,7 +60,7 @@ public sealed class SaveMigrations
         _steps = steps;
     }
 
-    public static string Write(WorldSave save) => JsonSerializer.Serialize(save, Json);
+    public static string Write(WorldSave save) => JsonSerializer.Serialize(WorldData.From(save), Json);
 
     /// <summary>Reads a stored save, running every step from its version up to the current one. A save from a newer version is refused.</summary>
     public WorldSave Read(string json)
@@ -57,7 +74,7 @@ public sealed class SaveMigrations
             step(node);
             node["SchemaVersion"] = v + 1;
         }
-        return node.Deserialize<WorldSave>(Json) ?? throw new JsonException("Empty save.");
+        return (node.Deserialize<WorldData>(Strict) ?? throw new JsonException("Empty save.")).ToSave();
     }
 
     public static string WriteLog(CombatLogEntry log) => JsonSerializer.Serialize(log, Json);

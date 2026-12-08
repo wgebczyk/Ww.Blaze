@@ -126,7 +126,7 @@ public sealed class CombatPresenter : ICombatActions
         _level = level; _preset = preset;
         _catalog ??= await _client.GetCatalogAsync();
         var welcome = await _client.ConnectAsync();
-        if (welcome.Mode == "menu" && sandbox) await StartSandbox();
+        if (welcome.Mode == WireModes.Menu && sandbox) await StartSandbox();
         else await Sync();
     });
 

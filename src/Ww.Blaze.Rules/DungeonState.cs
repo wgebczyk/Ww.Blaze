@@ -147,6 +147,13 @@ public sealed class DungeonState
         return state;
     }
 
+    /// <summary>Does every room the checkpoint names exist on the map that its seed generates now?</summary>
+    public static bool Fits(int partySize, DungeonConfig cfg, DungeonCheckpoint snap)
+    {
+        var rooms = LevelGenerator.Generate(cfg, partySize, new Rng(snap.Seed)).Rooms.Select(r => r.Id).ToHashSet();
+        return new[] { snap.Here, snap.LastFightRoom }.Concat(snap.Cleared).Concat(snap.Visited ?? []).All(id => id is null || rooms.Contains(id));
+    }
+
     /// <summary>The seed the level was generated from.</summary>
     public long Seed { get; }
 

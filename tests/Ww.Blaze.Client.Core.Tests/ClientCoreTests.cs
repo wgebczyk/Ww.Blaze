@@ -224,6 +224,13 @@ public sealed class ClientCoreTests
             await Assert.That(store.Load()).IsNull();
             store.Save("abc123");
             await Assert.That(new FileTokenStore(Path.Combine(dir, "sub", "token.txt")).Load()).IsEqualTo("abc123");
+
+            // another token does not destroy the first one: it is the only key to its world
+            store.Save("abc123");
+            await Assert.That(Directory.GetFiles(Path.Combine(dir, "sub"), "*.bak")).IsEmpty();
+            store.Save("def456");
+            await Assert.That(store.Load()).IsEqualTo("def456");
+            await Assert.That(File.ReadAllText(Directory.GetFiles(Path.Combine(dir, "sub"), "*.bak").Single())).IsEqualTo("abc123");
         }
         finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
     }

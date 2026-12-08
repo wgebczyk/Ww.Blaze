@@ -26,9 +26,9 @@ public sealed class TownPresenter : ITownActions
     public string? Notice { get; private set; }
 
     public TownSnapshot? Snapshot => _client.Town;
-    public bool InTemple => Snapshot is { Screen: "temple" };
-    public bool InPartyHall => Snapshot is { Screen: "partyHall" };
-    public bool InForge => Snapshot is { Screen: "forge" or "stash" };
+    public bool InTemple => Snapshot is { Screen: WireScreens.Temple };
+    public bool InPartyHall => Snapshot is { Screen: WireScreens.PartyHall };
+    public bool InForge => Snapshot is { Screen: WireScreens.Forge or WireScreens.Stash };
     public bool Confirming => _confirming;
 
     public void Refresh() => Changed?.Invoke();
@@ -84,24 +84,24 @@ public sealed class TownPresenter : ITownActions
 
     // ------------------------------------------------------------------------------------------------ clicks
 
-    public void TempleClicked() { _quest = -1; Do(q => new OpenTownScreenCmd(q, InTemple ? "town" : "temple")); }
-    public void ForgeTileClicked() { _quest = -1; Do(q => new OpenTownScreenCmd(q, Snapshot is { Screen: "forge" } ? "town" : "forge")); }
-    public void StashTileClicked() { _quest = -1; Do(q => new OpenTownScreenCmd(q, Snapshot is { Screen: "stash" } ? "town" : "stash")); }
+    public void TempleClicked() { _quest = -1; Do(q => new OpenTownScreenCmd(q, InTemple ? WireScreens.Town : WireScreens.Temple)); }
+    public void ForgeTileClicked() { _quest = -1; Do(q => new OpenTownScreenCmd(q, Snapshot is { Screen: WireScreens.Forge } ? WireScreens.Town : WireScreens.Forge)); }
+    public void StashTileClicked() { _quest = -1; Do(q => new OpenTownScreenCmd(q, Snapshot is { Screen: WireScreens.Stash } ? WireScreens.Town : WireScreens.Stash)); }
 
     /// <summary>The hero sheet's Open forge: the forge, unless it is already open.</summary>
     public void OpenForgeFromSheet()
     {
-        if (Snapshot is { Screen: "forge" }) return;
-        Do(q => new OpenTownScreenCmd(q, "forge"));
+        if (Snapshot is { Screen: WireScreens.Forge }) return;
+        Do(q => new OpenTownScreenCmd(q, WireScreens.Forge));
     }
 
-    public void PartyHallClicked() { _quest = -1; Do(q => new OpenTownScreenCmd(q, InPartyHall ? "town" : "partyHall")); }
+    public void PartyHallClicked() { _quest = -1; Do(q => new OpenTownScreenCmd(q, InPartyHall ? WireScreens.Town : WireScreens.PartyHall)); }
     public void LeaveTownClicked() => Do(q => new LeaveTownCmd(q));
 
     // ------------------------------------------------------------------------------------------------ prologue quests (dungeon-runs.md 10)
 
     // placeholder texts until the naming pass (plan M5.7): the quest that unlocks each place, in the order temple, forge, party hall
-    private static readonly string[] Places = ["temple", "forge", "partyHall"];
+    private static readonly string[] Places = [WireScreens.Temple, WireScreens.Forge, WireScreens.PartyHall];
     private static readonly string[] PlaceNames = ["temple", "forge", "party hall"];
     private static readonly string[] QuestNames = ["Reopen the temple", "Relight the forge", "Reclaim the party hall"];
 
@@ -118,7 +118,7 @@ public sealed class TownPresenter : ITownActions
         if (!Locked(place) || _running > 0) return;
         _quest = place;
         Notice = null;
-        if (Snapshot is { Screen: not "town" }) Do(q => new OpenTownScreenCmd(q, "town"));   // the briefing is on the square: walk back to it from the stash
+        if (Snapshot is { Screen: not WireScreens.Town }) Do(q => new OpenTownScreenCmd(q, WireScreens.Town));   // the briefing is on the square: walk back to it from the stash
         else Changed?.Invoke();
     }
 
@@ -167,7 +167,7 @@ public sealed class TownPresenter : ITownActions
     private static string ClassOf(string name) { var w = CombatPresenter.DisplayName(name).Split(' '); return w.Length > 1 ? string.Join(' ', w[..^1]) : "Hero"; }
 
     public TopBarModel BuildTopBar() => Snapshot is { } t
-        ? new TopBarModel(t.Screen switch { "temple" => "World map / Town / Temple", "partyHall" => "World map / Town / Party hall", "forge" => "World map / Town / Forge", "stash" => "World map / Town / Stash", _ => "World map / Town" }, "Loot", (int)Math.Round(t.Loot), "Essence", (int)Math.Round(t.Essence))
+        ? new TopBarModel(t.Screen switch { WireScreens.Temple => "World map / Town / Temple", WireScreens.PartyHall => "World map / Town / Party hall", WireScreens.Forge => "World map / Town / Forge", WireScreens.Stash => "World map / Town / Stash", _ => "World map / Town" }, "Loot", (int)Math.Round(t.Loot), "Essence", (int)Math.Round(t.Essence))
         : new TopBarModel("Town");
 
     /// <summary>The party rail in town: every hero at his max HP (nothing is fought here), and a footer that follows the screen (Wounds in the temple, essence at the forge, loot elsewhere).</summary>
@@ -177,8 +177,8 @@ public sealed class TownPresenter : ITownActions
         var heroes = t.Heroes.Select(h => new HeroTileModel(ShortName(h.Name), h.ClassId.Length > 0 ? char.ToUpperInvariant(h.ClassId[0]) + h.ClassId[1..] : ClassOf(h.Name), t.PartyLevel, h.MaxHp, h.MaxHp, h.Wounds, [], Tints[h.Id % Tints.Length])).ToList();
         var footer = t.Screen switch
         {
-            "temple" => new RailFooterModel("Wounds in party", t.PartyWounds.ToString()),
-            "forge" or "stash" => new RailFooterModel("Essence", Money(t.Essence)),
+            WireScreens.Temple => new RailFooterModel("Wounds in party", t.PartyWounds.ToString()),
+            WireScreens.Forge or WireScreens.Stash => new RailFooterModel("Essence", Money(t.Essence)),
             _ => new RailFooterModel("Loot", Money(t.Loot)),
         };
         return new PartyRailModel(t.PartyLevel, heroes, footer);
