@@ -7,6 +7,7 @@ namespace Ww.Blaze.Rules.Tests;
 // The slow dungeon-state tests, one class each: xUnit runs the tests of a class one after another and different classes at the same time,
 // so these run side by side instead of adding up (the helpers are the ones of DungeonStateTests).
 
+[Category("Slow")]
 public class DungeonStateSlow1Tests
 {
     /// <summary>The state machine plays the same game as <see cref="DungeonRun.Play"/>: the completion rate on laid-out maps matches the simulator's for the same settings.</summary>
@@ -32,6 +33,7 @@ public class DungeonStateSlow1Tests
     }
 }
 
+[Category("Slow")]
 public class DungeonStateSlow2Tests
 {
     [Test]
@@ -66,6 +68,7 @@ public class DungeonStateSlow2Tests
     }
 }
 
+[Category("Slow")]
 public class DungeonStateSlow3Tests
 {
     [Test]
@@ -79,12 +82,12 @@ public class DungeonStateSlow3Tests
             var s = Start(seed);
             while (s.Phase != DungeonPhase.Over && !s.Map.Neighbours(s.Here).Any(r => r.Kind == RoomKind.Boss))
             {
-                if (s.Phase == DungeonPhase.Fight) { FinishFight(s); continue; }
+                if (s.Phase == DungeonPhase.Fight) { await FinishFight(s); continue; }
                 s.SpendAll();
                 var step = StepToBoss(s);
                 var go = s.Apply(new MoveToRoom(step)); if (!go.Ok) { log += $" [{seed}:{go.Refusal} {go.Detail}]"; s.Abandon(); break; }
             }
-            if (s.Phase == DungeonPhase.Fight) FinishFight(s);   // the party is standing in the room next to the boss, still fighting for it
+            if (s.Phase == DungeonPhase.Fight) await FinishFight(s);   // the party is standing in the room next to the boss, still fighting for it
             if (s.Phase == DungeonPhase.Map)
             {
                 reached++;
@@ -95,6 +98,7 @@ public class DungeonStateSlow3Tests
     }
 }
 
+[Category("Slow")]
 public class DungeonStateSlow4Tests
 {
     [Test]
@@ -120,6 +124,7 @@ public class DungeonStateSlow4Tests
     }
 }
 
+[Category("Slow")]
 public class DungeonStateSlow5Tests
 {
     [Test]

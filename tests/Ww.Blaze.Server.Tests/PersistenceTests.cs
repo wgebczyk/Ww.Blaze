@@ -85,7 +85,7 @@ public class PersistenceTests
         var saved = store.LoadWorld(player)!;
         var resumed = DungeonSaves.Resume(store, player)!.Value.State;
         await Assert.That(saved.Dungeon!.Xp!.Sum()).IsGreaterThan(0);
-        await Assert.That(Enumerable.Range(0, 4).Select(resumed.Xp).ToArray()).IsEquivalentTo(saved.Dungeon.Xp, CollectionOrdering.Matching);
+        await Assert.That(Enumerable.Range(0, 4).Select(resumed.Xp).ToArray()).IsEquivalentTo(saved.Dungeon.Xp!, CollectionOrdering.Matching);
         await Assert.That(saved.Campaign!.Heroes!).IsEquivalentTo(campaign.Heroes!, CollectionOrdering.Matching);
     }
 
@@ -139,6 +139,7 @@ public class PersistenceTests
         var state = DungeonSaves.Start(Party, Level, 11);
         state.RecordFightEvents = true;
         int logged = 0;
+        long lastSeed = long.MinValue;
         DungeonBot.Play(state, Policy, s =>
         {
             if (s.LastFight is not null && s.LastFight.Seed != lastSeed)
@@ -163,8 +164,6 @@ public class PersistenceTests
         }
         await Assert.That(logs.Select(l => l.FightSeed).Distinct().Count()).IsEqualTo(logs.Count);
     }
-
-    private long lastSeed = long.MinValue;
 
     private sealed class Crash : Exception;
 

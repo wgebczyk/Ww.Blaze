@@ -77,107 +77,107 @@ Each finding has an id, a severity, a verdict (🔴 Bad or 🟡 Watch), a locati
 
 ### 3.1 Architecture and design
 
-| Id | Sev | Verdict | Location | Issue | Recommendation |
-|---|---|---|---|---|---|
-| A1 | **Medium** | 🔴 | `Server/PlayerSession.cs` (859 lines) | The session is a god class. It mixes message dispatch, the mode guard (`_campaign is not { Mode: … }` repeated about 15 times), the town, rune, level-up, dungeon and fight handlers, checkpointing and the timer. Each new screen makes it longer. | Split it into per-mode handlers, for example `ITownHandler`, `IDungeonHandler` and `IFightHandler`, behind a table keyed by mode that holds the allowed messages. Keep the actor loop itself small. |
-| A2 | **Medium** | 🔴 | `PlayerSession.cs:283-297`, `GameClient.cs:205`, `Refused(..., "WrongMode")` | **The protocol is stringly typed.** Modes (`"combat"`, `"town"`, `"result"`), refusal reasons and screen names (`"temple"`, `"partyHall"`) are free strings on both sides. A typo compiles and fails only at run time. | Add wire enums, or constant classes in `Protocol`, for `Mode`, `RefusalReason` and `TownScreen`. Serialize them as strings with `JsonStringEnumConverter` so the JavaScript client is unaffected. |
-| A3 | **Low** | 🟡 | `architecture.md` §7.1 | The planned generation of a JSON Schema or TypeScript contract, and the CI drift check, do not exist yet. That is fine until the JavaScript client starts. | Add it before work on the browser client begins. |
-| A4 | **Low** | 🟡 | `PlayerSession.cs:546` | The seed of a level comes from `Random.Shared`, not from a world seed. A campaign therefore cannot be reproduced from `(world seed, commands)`, which principle 5 of the architecture implies. | Store a world seed in `CampaignState` and derive each level's seed from `(world seed, level, attempt)`. |
+| Done | Id | Sev | Verdict | Location | Issue | Recommendation |
+|---|---|---|---|---|---|---|
+| [ ] | A1 | **Medium** | 🔴 | `Server/PlayerSession.cs` (859 lines) | The session is a god class. It mixes message dispatch, the mode guard (`_campaign is not { Mode: … }` repeated about 15 times), the town, rune, level-up, dungeon and fight handlers, checkpointing and the timer. Each new screen makes it longer. | Split it into per-mode handlers, for example `ITownHandler`, `IDungeonHandler` and `IFightHandler`, behind a table keyed by mode that holds the allowed messages. Keep the actor loop itself small. |
+| [ ] | A2 | **Medium** | 🔴 | `PlayerSession.cs:283-297`, `GameClient.cs:205`, `Refused(..., "WrongMode")` | **The protocol is stringly typed.** Modes (`"combat"`, `"town"`, `"result"`), refusal reasons and screen names (`"temple"`, `"partyHall"`) are free strings on both sides. A typo compiles and fails only at run time. | Add wire enums, or constant classes in `Protocol`, for `Mode`, `RefusalReason` and `TownScreen`. Serialize them as strings with `JsonStringEnumConverter` so the JavaScript client is unaffected. |
+| [ ] | A3 | **Low** | 🟡 | `architecture.md` §7.1 | The planned generation of a JSON Schema or TypeScript contract, and the CI drift check, do not exist yet. That is fine until the JavaScript client starts. | Add it before work on the browser client begins. |
+| [ ] | A4 | **Low** | 🟡 | `PlayerSession.cs:546` | The seed of a level comes from `Random.Shared`, not from a world seed. A campaign therefore cannot be reproduced from `(world seed, commands)`, which principle 5 of the architecture implies. | Store a world seed in `CampaignState` and derive each level's seed from `(world seed, level, attempt)`. |
 
 ### 3.2 Rules engine
 
-| Id | Sev | Verdict | Location | Issue | Recommendation |
-|---|---|---|---|---|---|
-| E1 | **High** | 🟡 | `Rules/Encounter.Reactions.cs:79-130` | **The reaction pause parks a dedicated OS thread for each fight**, handed over with two semaphores. Consequences: (a) the session actor blocks in `_toCaller.Wait()` with no timeout, so a bug in the engine (an infinite loop, for example) hangs that player's actor forever; (b) the paused state lives on a thread stack, so **a fight cannot be checkpointed mid-fight** (the known limit "a restart loses the fight in progress"); (c) a fight that is never disposed leaks its thread, which matters together with S1. | Short term: give `HandOver` a timeout that fails the fight, and audit every path that drops `_fight`. Long term: turn the resolution into an explicit continuation or step machine (a queue of pending steps), so a pause is plain data. That also makes mid-fight saves possible. |
-| E2 | **Medium** | 🟡 | `Rules/BattleMap.cs:344` | Room layouts are generated with `new System.Random(seed)`. The .NET documentation does not promise that the seeded algorithm stays the same across runtime versions. An upgrade could change every layout, break the golden test and change existing saves on resume (the layout is identified by `LayoutId`). | Generate layouts with your own `Rng`. Regenerate the golden file once, deliberately. |
-| E3 | **Low** | 🟡 | `BattleMap.cs:113` | `Parallel.For` inside a static `ConcurrentDictionary.GetOrAdd` factory. Under concurrent first use the factory can run twice, and it uses the thread pool from inside the server's request path. The cost is small, but it runs on the first fight of each map size. | Warm the pools at server start up, or wrap them in `Lazy<T>`. |
-| E4 | **Low** | 🟡 | `CampaignState.cs:34` | Loot and essence are `double`. The fees and halving rules (`KeptLoot`) will build up floating-point drift in a save that lasts for months. | Use `int` (smallest unit) or `decimal` for currencies. Round in exactly one place. |
-| E5 | **Low** | 🟡 | `CampaignState.cs:34` | The "immutable" record holds mutable arrays (`int[] Wounds`, `HeroProgress[]`, `int[] FreeUndo`). Equality compares references, and a caller can change shared state. | Use `ImmutableArray<T>`, as `Loadouts` already does with `ImmutableList`. |
+| Done | Id | Sev | Verdict | Location | Issue | Recommendation |
+|---|---|---|---|---|---|---|
+| [ ] | E1 | **High** | 🟡 | `Rules/Encounter.Reactions.cs:79-130` | **The reaction pause parks a dedicated OS thread for each fight**, handed over with two semaphores. Consequences: (a) the session actor blocks in `_toCaller.Wait()` with no timeout, so a bug in the engine (an infinite loop, for example) hangs that player's actor forever; (b) the paused state lives on a thread stack, so **a fight cannot be checkpointed mid-fight** (the known limit "a restart loses the fight in progress"); (c) a fight that is never disposed leaks its thread, which matters together with S1. | Short term: give `HandOver` a timeout that fails the fight, and audit every path that drops `_fight`. Long term: turn the resolution into an explicit continuation or step machine (a queue of pending steps), so a pause is plain data. That also makes mid-fight saves possible. |
+| [ ] | E2 | **Medium** | 🟡 | `Rules/BattleMap.cs:344` | Room layouts are generated with `new System.Random(seed)`. The .NET documentation does not promise that the seeded algorithm stays the same across runtime versions. An upgrade could change every layout, break the golden test and change existing saves on resume (the layout is identified by `LayoutId`). | Generate layouts with your own `Rng`. Regenerate the golden file once, deliberately. |
+| [ ] | E3 | **Low** | 🟡 | `BattleMap.cs:113` | `Parallel.For` inside a static `ConcurrentDictionary.GetOrAdd` factory. Under concurrent first use the factory can run twice, and it uses the thread pool from inside the server's request path. The cost is small, but it runs on the first fight of each map size. | Warm the pools at server start up, or wrap them in `Lazy<T>`. |
+| [ ] | E4 | **Low** | 🟡 | `CampaignState.cs:34` | Loot and essence are `double`. The fees and halving rules (`KeptLoot`) will build up floating-point drift in a save that lasts for months. | Use `int` (smallest unit) or `decimal` for currencies. Round in exactly one place. |
+| [ ] | E5 | **Low** | 🟡 | `CampaignState.cs:34` | The "immutable" record holds mutable arrays (`int[] Wounds`, `HeroProgress[]`, `int[] FreeUndo`). Equality compares references, and a caller can change shared state. | Use `ImmutableArray<T>`, as `Loadouts` already does with `ImmutableList`. |
 
 ### 3.3 Server, concurrency and lifetime
 
-| Id | Sev | Verdict | Location | Issue | Recommendation |
-|---|---|---|---|---|---|
-| S1 | **High** | 🔴 | `Server/ServerHost.cs:17` (`SessionHub`) | **Sessions are never evicted.** Every player who ever connects keeps a `PlayerSession`, its loop task, its loaded world and possibly a parked engine thread (E1) until the process exits. Memory and thread use grow without bound. | Evict a session after N minutes with no connection: checkpoint, dispose the fight, complete the inbox and remove it from the dictionary. Guard against a race with a reconnect, for example by evicting through the actor itself. |
-| S2 | **High** | 🔴 | `PlayerSession.cs:76-81`, every `SaveWorldMap()` call site | **No transactional boundary between memory and storage.** Handlers assign `_campaign = step.State` and then call `SaveWorldMap()`. If the save throws (a full disk, a locked database) or a later line throws, the loop logs the error and replies `InternalError`, but memory keeps the new state while disk keeps the old one. A restart then silently rolls the player back. | Compute the new state, persist it, then commit it to the fields. Alternatively, on any exception in `Handle`, reload the session from the store, so memory and disk agree again. |
-| S3 | **Medium** | 🟡 | `Connection.cs:11`, `PlayerSession.cs:26` | Both channels are unbounded. A slow or stalled client makes the outgoing queue grow, and a fast client can flood the inbox. | Use bounded channels. For outgoing messages, drop the connection when the queue is full (the client reconnects and gets a fresh snapshot, which the design already supports). |
-| S4 | **Medium** | 🟡 | `PlayerSession.cs` throughout | SQLite runs synchronously inside the actor loop. That is fine today, but every checkpoint blocks a thread-pool thread, and a slow disk stalls the player. | Acceptable at this scale. If it is ever measured as a problem, use a write-behind queue for each session. Note it, do not fix it yet. |
-| S5 | **Low** | 🟡 | `Connection.cs:45`, `ServerHost.cs:55` | A fire-and-forget `Task.Delay(...).ContinueWith(_dead.Cancel)` runs and the `CancellationTokenSource` is never disposed. The Hello timeout's `Task.Delay` is not cancelled. These are small leaks for each connection. | Pass a cancellation token to the delays and dispose the CTS. |
-| S6 | **Low** | 🟡 | `Server/Program.cs` | Arguments are parsed by hand, `double.TryParse` depends on the culture, and nothing is read from `appsettings` or the environment. | Bind `ServerOptions` with `builder.Configuration` (command line plus environment variables), which Docker needs anyway. |
+| Done | Id | Sev | Verdict | Location | Issue | Recommendation |
+|---|---|---|---|---|---|---|
+| [ ] | S1 | **High** | 🔴 | `Server/ServerHost.cs:17` (`SessionHub`) | **Sessions are never evicted.** Every player who ever connects keeps a `PlayerSession`, its loop task, its loaded world and possibly a parked engine thread (E1) until the process exits. Memory and thread use grow without bound. | Evict a session after N minutes with no connection: checkpoint, dispose the fight, complete the inbox and remove it from the dictionary. Guard against a race with a reconnect, for example by evicting through the actor itself. |
+| [ ] | S2 | **High** | 🔴 | `PlayerSession.cs:76-81`, every `SaveWorldMap()` call site | **No transactional boundary between memory and storage.** Handlers assign `_campaign = step.State` and then call `SaveWorldMap()`. If the save throws (a full disk, a locked database) or a later line throws, the loop logs the error and replies `InternalError`, but memory keeps the new state while disk keeps the old one. A restart then silently rolls the player back. | Compute the new state, persist it, then commit it to the fields. Alternatively, on any exception in `Handle`, reload the session from the store, so memory and disk agree again. |
+| [ ] | S3 | **Medium** | 🟡 | `Connection.cs:11`, `PlayerSession.cs:26` | Both channels are unbounded. A slow or stalled client makes the outgoing queue grow, and a fast client can flood the inbox. | Use bounded channels. For outgoing messages, drop the connection when the queue is full (the client reconnects and gets a fresh snapshot, which the design already supports). |
+| [ ] | S4 | **Medium** | 🟡 | `PlayerSession.cs` throughout | SQLite runs synchronously inside the actor loop. That is fine today, but every checkpoint blocks a thread-pool thread, and a slow disk stalls the player. | Acceptable at this scale. If it is ever measured as a problem, use a write-behind queue for each session. Note it, do not fix it yet. |
+| [ ] | S5 | **Low** | 🟡 | `Connection.cs:45`, `ServerHost.cs:55` | A fire-and-forget `Task.Delay(...).ContinueWith(_dead.Cancel)` runs and the `CancellationTokenSource` is never disposed. The Hello timeout's `Task.Delay` is not cancelled. These are small leaks for each connection. | Pass a cancellation token to the delays and dispose the CTS. |
+| [ ] | S6 | **Low** | 🟡 | `Server/Program.cs` | Arguments are parsed by hand, `double.TryParse` depends on the culture, and nothing is read from `appsettings` or the environment. | Bind `ServerOptions` with `builder.Configuration` (command line plus environment variables), which Docker needs anyway. |
 
 ### 3.4 Persistence and saves
 
-| Id | Sev | Verdict | Location | Issue | Recommendation |
-|---|---|---|---|---|---|
-| P1 | **High** | 🔴 | `ServerHost.cs:36`, `Server/Program.cs` | **The default store is in memory.** Without `--save-file`, every world is lost on restart, and nothing in the logs says so. The client then registers again silently (C1), so the player never notices until the progress is gone. | Default to a SQLite file in a data folder. Make the memory store an explicit `--in-memory` option, and log a warning at start up when it is used. |
-| P2 | **Medium** | 🟡 | `WorldSave.cs:18`, `Hello.ContentVersion` | The content version is stored in every save and sent by the client, but **it is never compared**. A save from older content loads without a check, and a client with an old catalog is not told. | On load, compare the stored version and log or migrate it. In the Welcome, flag a catalog mismatch so the client fetches `/catalog` again. |
-| P3 | **Medium** | 🟡 | `WorldSave.cs` (`SaveMigrations`) | The migration chain is empty and has no test that loads an old save. The first real migration will be written under pressure. | Commit sample saves (v1 JSON) as test fixtures now. Each future migration then gets a "v(n) fixture loads" test. |
-| P4 | **Low** | 🟡 | `PlayerSession.cs:785` | `OnContinue` builds a `WorldSave` by hand with the mode `"menu"`, while other code uses `DungeonSaves.DungeonMode` and `WorldMode`. The mode constants are spread out. | Route every save through `DungeonSaves.Capture…` and keep the save mode names in one enum. |
+| Done | Id | Sev | Verdict | Location | Issue | Recommendation |
+|---|---|---|---|---|---|---|
+| [ ] | P1 | **High** | 🔴 | `ServerHost.cs:36`, `Server/Program.cs` | **The default store is in memory.** Without `--save-file`, every world is lost on restart, and nothing in the logs says so. The client then registers again silently (C1), so the player never notices until the progress is gone. | Default to a SQLite file in a data folder. Make the memory store an explicit `--in-memory` option, and log a warning at start up when it is used. |
+| [ ] | P2 | **Medium** | 🟡 | `WorldSave.cs:18`, `Hello.ContentVersion` | The content version is stored in every save and sent by the client, but **it is never compared**. A save from older content loads without a check, and a client with an old catalog is not told. | On load, compare the stored version and log or migrate it. In the Welcome, flag a catalog mismatch so the client fetches `/catalog` again. |
+| [ ] | P3 | **Medium** | 🟡 | `WorldSave.cs` (`SaveMigrations`) | The migration chain is empty and has no test that loads an old save. The first real migration will be written under pressure. | Commit sample saves (v1 JSON) as test fixtures now. Each future migration then gets a "v(n) fixture loads" test. |
+| [ ] | P4 | **Low** | 🟡 | `PlayerSession.cs:785` | `OnContinue` builds a `WorldSave` by hand with the mode `"menu"`, while other code uses `DungeonSaves.DungeonMode` and `WorldMode`. The mode constants are spread out. | Route every save through `DungeonSaves.Capture…` and keep the save mode names in one enum. |
 
 ### 3.5 Security (scope: a single-player game server)
 
-| Id | Sev | Verdict | Location | Issue | Recommendation |
-|---|---|---|---|---|---|
-| X1 | **Medium** | 🟡 | `ServerHost.cs:43` | `POST /register` has no limit: anyone who can reach the port can create unlimited players and rows (and sessions, S1). | Add ASP.NET Core rate limiting on `/register`, and on new sockets for each IP address, before the server is exposed beyond localhost. |
-| X2 | **Low** | 🟡 | `Client.Core/TokenStore.cs` | The device token is a plain-text file in `%LOCALAPPDATA%`. It is acceptable for a game, but the token is a bearer credential. | Consider DPAPI on Windows or the OS keychain later. Document it in architecture open item 13.2. |
-| X3 | **Low** | 🟡 | `ServerHost.cs` | There is no TLS or origin check on `/ws`. That is fine on localhost. A browser client later needs an `Origin` check and `wss`. | Track it for the browser-client milestone. |
+| Done | Id | Sev | Verdict | Location | Issue | Recommendation |
+|---|---|---|---|---|---|---|
+| [ ] | X1 | **Medium** | 🟡 | `ServerHost.cs:43` | `POST /register` has no limit: anyone who can reach the port can create unlimited players and rows (and sessions, S1). | Add ASP.NET Core rate limiting on `/register`, and on new sockets for each IP address, before the server is exposed beyond localhost. |
+| [ ] | X2 | **Low** | 🟡 | `Client.Core/TokenStore.cs` | The device token is a plain-text file in `%LOCALAPPDATA%`. It is acceptable for a game, but the token is a bearer credential. | Consider DPAPI on Windows or the OS keychain later. Document it in architecture open item 13.2. |
+| [ ] | X3 | **Low** | 🟡 | `ServerHost.cs` | There is no TLS or origin check on `/ws`. That is fine on localhost. A browser client later needs an `Origin` check and `wss`. | Track it for the browser-client milestone. |
 
 ### 3.6 Client (Client.Core and Avalonia)
 
-| Id | Sev | Verdict | Location | Issue | Recommendation |
-|---|---|---|---|---|---|
-| C1 | **High** | 🔴 | `Client.Core/GameClient.cs:107-119` | **A bad token silently destroys the link to the player's world.** `ReregisterOnBadToken` is on by default. After a `BadToken` refusal the client registers and **overwrites the token file**. If the client points at the wrong server, or the server briefly starts with another database (or in memory, P1), the real token is gone for good. | Never overwrite a stored token without asking. Keep the old token (`device-token.bak`, or a token per server URL), ask the user, or turn the option off by default outside development. |
-| C2 | **Medium** | 🔴 | `GameClient.cs:157-166` | `RequestAsync` holds `_sendLock` **until the reply arrives**, not only while it sends. Only one request can be in flight. A slow preview query blocks End Turn, and a stuck reply blocks every action for 30 seconds. | Release the lock after `SendAsync`. Replies are matched by sequence number already, so concurrency is safe. |
-| C3 | **Medium** | 🔴 | `GameClient.cs:165` | When a request times out, its `TaskCompletionSource` stays in `_waiting` (a leak), and the late reply is matched to nothing. | Remove the entry in a `finally` block. |
-| C4 | **Medium** | 🟡 | `Live/*Presenter.cs` (12 copies of `Run`) | The `Run(Func<Task>)` helper is copied into each presenter, and it is called fire-and-forget (`_ = Run(...)`). It catches only five exception types, so a `JsonException` or `NullReferenceException` becomes an unobserved task exception, and the UI never shows it. | Move it into one `PresenterBase` or `UiCommand` helper. Catch every exception there, log it and show a notice. |
-| C5 | **Medium** | 🟡 | `GameClient.cs:173-192` | An unknown server message type throws in `ReadServer`, which ends the read loop and disconnects. Any protocol addition hard-breaks older clients. | Skip unknown `type` discriminators (log them). Rely on `ProtocolVersion` only for breaking changes. |
-| C6 | **Medium** | 🔴 | `Live/CombatPresenter.cs` (965 lines) | The presenter is very large. It combines input state, previews, approach logic, animation playback and commands. | Extract the hover and targeting state machine and the playback queue into separate classes that can be tested on their own. |
-| C7 | **Low** | 🟡 | `GameClient.cs` events, `MenuPresenter.cs:25` | Client events are raised on the socket reader's thread. Most subscribers post to the dispatcher, but each one has to remember to (`MenuPresenter` relays `Changed` from the reader thread). | Marshal once, in a UI adapter: give `GameClient` a `SynchronizationContext` option, or make one wrapper post every event. |
-| C8 | **Low** | 🟡 | `MainWindow.axaml.cs:22-84`, `Mock/`, `Gallery/` | The production executable carries the mock screens, the gallery and about 15 command-line switches, all parsed by hand. | Move the mock screens and the gallery into a separate dev host project, or put them behind `#if DEBUG`. Parse the arguments with `System.CommandLine`. |
+| Done | Id | Sev | Verdict | Location | Issue | Recommendation |
+|---|---|---|---|---|---|---|
+| [ ] | C1 | **High** | 🔴 | `Client.Core/GameClient.cs:107-119` | **A bad token silently destroys the link to the player's world.** `ReregisterOnBadToken` is on by default. After a `BadToken` refusal the client registers and **overwrites the token file**. If the client points at the wrong server, or the server briefly starts with another database (or in memory, P1), the real token is gone for good. | Never overwrite a stored token without asking. Keep the old token (`device-token.bak`, or a token per server URL), ask the user, or turn the option off by default outside development. |
+| [ ] | C2 | **Medium** | 🔴 | `GameClient.cs:157-166` | `RequestAsync` holds `_sendLock` **until the reply arrives**, not only while it sends. Only one request can be in flight. A slow preview query blocks End Turn, and a stuck reply blocks every action for 30 seconds. | Release the lock after `SendAsync`. Replies are matched by sequence number already, so concurrency is safe. |
+| [ ] | C3 | **Medium** | 🔴 | `GameClient.cs:165` | When a request times out, its `TaskCompletionSource` stays in `_waiting` (a leak), and the late reply is matched to nothing. | Remove the entry in a `finally` block. |
+| [ ] | C4 | **Medium** | 🟡 | `Live/*Presenter.cs` (12 copies of `Run`) | The `Run(Func<Task>)` helper is copied into each presenter, and it is called fire-and-forget (`_ = Run(...)`). It catches only five exception types, so a `JsonException` or `NullReferenceException` becomes an unobserved task exception, and the UI never shows it. | Move it into one `PresenterBase` or `UiCommand` helper. Catch every exception there, log it and show a notice. |
+| [ ] | C5 | **Medium** | 🟡 | `GameClient.cs:173-192` | An unknown server message type throws in `ReadServer`, which ends the read loop and disconnects. Any protocol addition hard-breaks older clients. | Skip unknown `type` discriminators (log them). Rely on `ProtocolVersion` only for breaking changes. |
+| [ ] | C6 | **Medium** | 🔴 | `Live/CombatPresenter.cs` (965 lines) | The presenter is very large. It combines input state, previews, approach logic, animation playback and commands. | Extract the hover and targeting state machine and the playback queue into separate classes that can be tested on their own. |
+| [ ] | C7 | **Low** | 🟡 | `GameClient.cs` events, `MenuPresenter.cs:25` | Client events are raised on the socket reader's thread. Most subscribers post to the dispatcher, but each one has to remember to (`MenuPresenter` relays `Changed` from the reader thread). | Marshal once, in a UI adapter: give `GameClient` a `SynchronizationContext` option, or make one wrapper post every event. |
+| [ ] | C8 | **Low** | 🟡 | `MainWindow.axaml.cs:22-84`, `Mock/`, `Gallery/` | The production executable carries the mock screens, the gallery and about 15 command-line switches, all parsed by hand. | Move the mock screens and the gallery into a separate dev host project, or put them behind `#if DEBUG`. Parse the arguments with `System.CommandLine`. |
 
 ### 3.7 Tests
 
-| Id | Sev | Verdict | Location | Issue | Recommendation |
-|---|---|---|---|---|---|
-| T1 | **High** | 🔴 | `Rules.Tests/DungeonStateSlowTests.cs:82,87` | **Assertions that are never awaited.** `FinishFight(s)` is `async Task` and holds `await Assert.That(...)`, but the test calls it without `await` (CS4014). Its assertions may never be checked, and if the helper continues asynchronously it **changes `DungeonState` at the same time** as the test's loop. The test can pass falsely, or fail intermittently. | Add `await`. |
-| T2 | **Medium** | 🔴 | `Client.Avalonia.Tests/LiveCombatTests.cs:263` | The same pattern: `Save(...)` holds an assertion and is not awaited. | Add `await`, and see T3. |
-| T3 | **Medium** | 🔴 | build output | 13 warnings in the test projects, including CS4014 ×6 and nullable warnings. Warnings are not errors, which is how T1 got in. | Set `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>`, or at least `<WarningsAsErrors>CS4014;nullable</WarningsAsErrors>`, in `tests/Directory.Build.props`. Fix the 13 warnings. |
-| T4 | **Medium** | 🟡 | Avalonia render tests | The UI tests save PNG renders under `renders/` but **compare them with nothing**, so a visual regression passes. | Add a pixel-diff baseline for the key screens, with a tolerance, or state that they are review artifacts only. |
-| T5 | **Low** | 🟡 | `Rules.Tests` (`*SlowTests`) | Slow tests are separated only by name, so the fast loop always runs them too. | Tag them with a category or property and filter it in local runs. |
+| Done | Id | Sev | Verdict | Location | Issue | Recommendation |
+|---|---|---|---|---|---|---|
+| [x] | T1 | **High** | 🔴 | `Rules.Tests/DungeonStateSlowTests.cs:82,87` | **Assertions that are never awaited.** `FinishFight(s)` is `async Task` and holds `await Assert.That(...)`, but the test calls it without `await` (CS4014). Its assertions may never be checked, and if the helper continues asynchronously it **changes `DungeonState` at the same time** as the test's loop. The test can pass falsely, or fail intermittently. | Add `await`. |
+| [x] | T2 | **Medium** | 🔴 | `Client.Avalonia.Tests/LiveCombatTests.cs:263` | The same pattern: `Save(...)` holds an assertion and is not awaited. | Add `await`, and see T3. |
+| [x] | T3 | **Medium** | 🔴 | build output | 13 warnings in the test projects, including CS4014 ×6 and nullable warnings. Warnings are not errors, which is how T1 got in. | Set `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>`, or at least `<WarningsAsErrors>CS4014;nullable</WarningsAsErrors>`, in `tests/Directory.Build.props`. Fix the 13 warnings. |
+| [x] | T4 | **Medium** | 🟡 | Avalonia render tests | The UI tests save PNG renders under `renders/` but **compare them with nothing**, so a visual regression passes. | Add a pixel-diff baseline for the key screens, with a tolerance, or state that they are review artifacts only. |
+| [x] | T5 | **Low** | 🟡 | `Rules.Tests` (`*SlowTests`) | Slow tests are separated only by name, so the fast loop always runs them too. | Tag them with a category or property and filter it in local runs. |
 
 ### 3.8 Build, tooling and delivery
 
-| Id | Sev | Verdict | Location | Issue | Recommendation |
-|---|---|---|---|---|---|
-| B1 | **Medium** | 🔴 | repo root (no `.github/`) | **There is no CI.** About 445 tests, including the golden fights test, run only when someone remembers to run them. | Add a GitHub Actions workflow: restore, build with warnings as errors, then the tests (headless Avalonia works on Linux runners), and publish the test results. |
-| B2 | **Low** | 🟡 | `Directory.Build.props` | No analyzers are configured (`AnalysisLevel`, `EnforceCodeStyleInBuild`), and `.editorconfig` has only 4 rules. | Turn on `<AnalysisLevel>latest-recommended</AnalysisLevel>` and grow `.editorconfig` step by step. |
-| B3 | **Low** | 🟡 | `Tools.BalanceRipper.csproj` | It repeats `TargetFramework`, `Nullable`, `ImplicitUsings` and `LangVersion` from `Directory.Build.props`. | Remove the duplicates. |
-| B4 | **Low** | 🟡 | architecture §3 and §9 | The `deploy/` folder (Dockerfile, compose) and structured logging are planned but missing. | Add them when the server first runs outside a developer machine, together with P1 and S6. |
+| Done | Id | Sev | Verdict | Location | Issue | Recommendation |
+|---|---|---|---|---|---|---|
+| [ ] | B1 | **Medium** | 🔴 | repo root (no `.github/`) | **There is no CI.** About 445 tests, including the golden fights test, run only when someone remembers to run them. | Add a GitHub Actions workflow: restore, build with warnings as errors, then the tests (headless Avalonia works on Linux runners), and publish the test results. |
+| [ ] | B2 | **Low** | 🟡 | `Directory.Build.props` | No analyzers are configured (`AnalysisLevel`, `EnforceCodeStyleInBuild`), and `.editorconfig` has only 4 rules. | Turn on `<AnalysisLevel>latest-recommended</AnalysisLevel>` and grow `.editorconfig` step by step. |
+| [ ] | B3 | **Low** | 🟡 | `Tools.BalanceRipper.csproj` | It repeats `TargetFramework`, `Nullable`, `ImplicitUsings` and `LangVersion` from `Directory.Build.props`. | Remove the duplicates. |
+| [ ] | B4 | **Low** | 🟡 | architecture §3 and §9 | The `deploy/` folder (Dockerfile, compose) and structured logging are planned but missing. | Add them when the server first runs outside a developer machine, together with P1 and S6. |
 
 ### 3.9 Documentation
 
-| Id | Sev | Verdict | Location | Issue | Recommendation |
-|---|---|---|---|---|---|
-| D1 | **Low** | 🟡 | `docs/blaze/architecture.md` header | It still says "draft … Nothing in this document is implemented yet". Most of it now is, and some parts changed (for example the reaction threads, and no catalog file in the build). | Update the status, mark each section as implemented, changed or pending, and link the decision ids. |
-| D2 | **Low** | 🟡 | repo root | There is no README: nothing explains how to build, run the server and client, run the tests or regenerate the golden file. Today that knowledge is spread through code comments (`Server/Program.cs`, `MainWindow` XML docs). | Add a short `README.md` with the commands. |
+| Done | Id | Sev | Verdict | Location | Issue | Recommendation |
+|---|---|---|---|---|---|---|
+| [ ] | D1 | **Low** | 🟡 | `docs/blaze/architecture.md` header | It still says "draft … Nothing in this document is implemented yet". Most of it now is, and some parts changed (for example the reaction threads, and no catalog file in the build). | Update the status, mark each section as implemented, changed or pending, and link the decision ids. |
+| [ ] | D2 | **Low** | 🟡 | repo root | There is no README: nothing explains how to build, run the server and client, run the tests or regenerate the golden file. Today that knowledge is spread through code comments (`Server/Program.cs`, `MainWindow` XML docs). | Add a short `README.md` with the commands. |
 
 ---
 
 ## 4. Prioritized action list
 
-| Order | Id(s) | Action | Effort |
-|---|---|---|---|
-| 1 | T1, T2, T3 | Await the async test helpers. Turn CS4014 and nullable warnings into errors. | XS |
-| 2 | C1, P1 | Stop overwriting the token silently. Make SQLite the default store, and warn when the memory store is used. | S |
-| 3 | B1 | Add a CI workflow that builds and runs every test. | S |
-| 4 | S2 | Persist first, then commit to memory (or reload on failure) in `PlayerSession`. | S–M |
-| 5 | S1, E1 (short term) | Evict idle sessions. Add a timeout to the engine hand-over. Audit fight disposal. | M |
-| 6 | C2, C3, C5 | Release the send lock after sending, remove timed-out waiters, tolerate unknown message types. | S |
-| 7 | E2 | Generate map layouts with `Rng`, then regenerate the golden file. | S |
-| 8 | A2, A1 | Add enums for modes and refusals to the protocol, then split `PlayerSession` by mode. | M–L |
-| 9 | P2, P3 | Check the content version, and add save fixtures to the tests. | S |
-| 10 | E1 (long term) | Replace thread parking with an explicit continuation, which unlocks mid-fight checkpoints. | L |
-| Later | X1, S3, C4, C6, rest | Rate limiting and bounded queues before network exposure; refactor the presenters; the Low items. | — |
+| Done | Order | Id(s) | Action | Effort |
+|---|---|---|---|---|
+| [x] | 1 | T1, T2, T3 | Await the async test helpers. Turn CS4014 and nullable warnings into errors. | XS |
+| [ ] | 2 | C1, P1 | Stop overwriting the token silently. Make SQLite the default store, and warn when the memory store is used. | S |
+| [ ] | 3 | B1 | Add a CI workflow that builds and runs every test. | S |
+| [ ] | 4 | S2 | Persist first, then commit to memory (or reload on failure) in `PlayerSession`. | S–M |
+| [ ] | 5 | S1, E1 (short term) | Evict idle sessions. Add a timeout to the engine hand-over. Audit fight disposal. | M |
+| [ ] | 6 | C2, C3, C5 | Release the send lock after sending, remove timed-out waiters, tolerate unknown message types. | S |
+| [ ] | 7 | E2 | Generate map layouts with `Rng`, then regenerate the golden file. | S |
+| [ ] | 8 | A2, A1 | Add enums for modes and refusals to the protocol, then split `PlayerSession` by mode. | M–L |
+| [ ] | 9 | P2, P3 | Check the content version, and add save fixtures to the tests. | S |
+| [ ] | 10 | E1 (long term) | Replace thread parking with an explicit continuation, which unlocks mid-fight checkpoints. | L |
+| [ ] | Later | X1, S3, C4, C6, rest | Rate limiting and bounded queues before network exposure; refactor the presenters; the Low items. | — |
 
 Effort: XS < 1 h · S ≤ 1 day · M 2–4 days · L ≥ 1 week.
 
@@ -248,15 +248,15 @@ A subagent reviewed the code separately, without reading this document. Its repo
 
 ### 5.5 Merged top 10
 
-| # | Action | Source ids |
-|---|---|---|
-| 1 | Await the async test helpers; make CS4014 and nullable warnings errors; always build with `--no-incremental` in CI | T1, T2, T3 / B3 |
-| 2 | Keep the old token instead of overwriting it; make SQLite the default store and log which store is in use | C1, P1 / C1, P5 |
-| 3 | Add a CI workflow (build with `-warnaserror`, run every test including the golden fights) | B1 / B2 |
-| 4 | Turn on strict JSON (`RespectNullableAnnotations`, required parameters), catch `NotSupportedException`, add malformed-input tests | X2, X3, T4 (independent) |
-| 5 | Separate save DTOs from engine records, and commit frozen save fixtures | P3 (independent), P3 |
-| 6 | Persist first, then commit to memory, through one `Commit` helper in `PlayerSession` | S2 / S4, M2 |
-| 7 | Evict idle sessions (`Lazy` creation); add a timeout to the engine hand-over | S1, E1 / S3, R4 |
-| 8 | Client: release the send lock after sending, remove timed-out waiters, tolerate unknown messages, report every read-loop failure | C2, C3, C5 / C2, C3 |
-| 9 | Check the content version on resume, and validate saved room ids | P2 / P4 |
-| 10 | Generate map layouts with `Rng`; move campaign rules from `Armory` into `Rules`; add typed `HeroEntry` and wire-mode constants | E2, A2 / R5, A3, M1, W4 |
+| Done | # | Action | Source ids |
+|---|---|---|---|
+| [x] | 1 | Await the async test helpers; make CS4014 and nullable warnings errors; always build with `--no-incremental` in CI | T1, T2, T3 / B3 |
+| [ ] | 2 | Keep the old token instead of overwriting it; make SQLite the default store and log which store is in use | C1, P1 / C1, P5 |
+| [ ] | 3 | Add a CI workflow (build with `-warnaserror`, run every test including the golden fights) | B1 / B2 |
+| [ ] | 4 | Turn on strict JSON (`RespectNullableAnnotations`, required parameters), catch `NotSupportedException`, add malformed-input tests | X2, X3, T4 (independent) |
+| [ ] | 5 | Separate save DTOs from engine records, and commit frozen save fixtures | P3 (independent), P3 |
+| [ ] | 6 | Persist first, then commit to memory, through one `Commit` helper in `PlayerSession` | S2 / S4, M2 |
+| [ ] | 7 | Evict idle sessions (`Lazy` creation); add a timeout to the engine hand-over | S1, E1 / S3, R4 |
+| [ ] | 8 | Client: release the send lock after sending, remove timed-out waiters, tolerate unknown messages, report every read-loop failure | C2, C3, C5 / C2, C3 |
+| [ ] | 9 | Check the content version on resume, and validate saved room ids | P2 / P4 |
+| [ ] | 10 | Generate map layouts with `Rng`; move campaign rules from `Armory` into `Rules`; add typed `HeroEntry` and wire-mode constants | E2, A2 / R5, A3, M1, W4 |

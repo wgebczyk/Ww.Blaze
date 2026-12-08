@@ -81,7 +81,7 @@ public sealed class ServerTests
         {
             var m = await Next();
             await Assert.That(m).IsNotNull();
-            return await Assert.That(m).IsTypeOf<T>();
+            return (await Assert.That(m).IsTypeOf<T>())!;
         }
 
         /// <summary>Reads until a message of the type shows up (events and replies in between are skipped).</summary>

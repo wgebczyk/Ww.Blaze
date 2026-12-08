@@ -268,7 +268,7 @@ public class LiveWorldTests
         await g.SettleAsync();
         await Assert.That(g.View.Town.BuildTopBar().Breadcrumb).IsEqualTo("World map / Town / Stash");
         await Assert.That(g.View.TownView.Forge).IsNotNull();
-        var tiles = g.View.TownView.Forge!.Nav.Tiles;
+        var tiles = g.View.TownView.Forge!.Nav!.Tiles;
         await Assert.That(tiles.Where(t => t.State == FrameState.Current).Count()).IsEqualTo(1);
         await Assert.That(tiles[3].State).IsEqualTo(FrameState.Current);
         g.View.Town.StashTileClicked();
@@ -379,7 +379,7 @@ public class LiveWorldTests
         g.View.Town.StashTileClicked();
         await g.SettleAsync();
         await Assert.That(g.View.Town.QuestSelected(1)).IsFalse();
-        await Assert.That(g.View.TownView.Forge!.Nav.Tiles.Where(t => t.State == FrameState.Current).Count()).IsEqualTo(1);
+        await Assert.That(g.View.TownView.Forge!.Nav!.Tiles.Where(t => t.State == FrameState.Current).Count()).IsEqualTo(1);
         g.View.Town.StashTileClicked();
         await g.SettleAsync();
 

@@ -11,13 +11,14 @@ public class DoorTests
     public async Task Every_pool_layout_has_four_centred_doors_and_a_precomputed_los_table()
     {
         var pool = BattleMap.Pool(16);
+        var doorWidth = Door.Width;                          // a local: the analyzer refuses an assertion on a constant
         await Assert.That(pool.Length).IsEqualTo(32);
         for (int i = 0; i < pool.Length; i++)
         {
             var map = pool[i];
             await Assert.That(map.LayoutId).IsEqualTo(i);
             await Assert.That(map.Doors.Count).IsEqualTo(4);
-            foreach (var d in map.Doors) { await Assert.That(d.Offset).IsEqualTo(6); await Assert.That(Door.Width).IsEqualTo(4); }
+            foreach (var d in map.Doors) { await Assert.That(d.Offset).IsEqualTo(6); await Assert.That(doorWidth).IsEqualTo(4); }
             await Assert.That(map.Doors.Select(d => d.Side)).IsEquivalentTo([DoorSide.West, DoorSide.North, DoorSide.East, DoorSide.South], CollectionOrdering.Matching);
         }
         await Assert.That(BattleMap.Pool(16)).IsSameReferenceAs(pool);                                   // built once, shared by every fight

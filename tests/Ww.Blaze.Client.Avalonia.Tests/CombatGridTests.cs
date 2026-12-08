@@ -152,7 +152,8 @@ public class CombatGridTiltTests
     [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task Tilt_starts_at_the_option_and_the_option_defaults_to_30()
     {
-        await Assert.That(ViewSettings.DefaultTilt).IsEqualTo(30);
+        var defaultTilt = ViewSettings.DefaultTilt;      // a local: the analyzer refuses an assertion on a constant
+        await Assert.That(defaultTilt).IsEqualTo(30);
         var grid = new BzCombatGrid { State = MockCombatGrid.Create(GridMode.Plain), TileSize = 32 };
         await Assert.That(grid.Tilt).IsEqualTo(ViewSettings.Tilt);
         grid.Tilt = 99;

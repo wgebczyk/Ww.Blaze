@@ -260,7 +260,7 @@ public class LiveCombatTests
             await using var s = await Open(server, 3, "default", seed);
             var result = await PlayAsync(s, seed);
             await Assert.That(result).IsNotNull();
-            if (result!.Won) { wins++; await Assert.That(result.Title).IsEqualTo("Victory"); Save(s.Window, "live-victory.png"); } else losses++;
+            if (result!.Won) { wins++; await Assert.That(result.Title).IsEqualTo("Victory"); await Save(s.Window, "live-victory.png"); } else losses++;
         }
         await Assert.That(wins >= 1).IsTrue().Because($"No win in the fights played (losses {losses}).");
     }

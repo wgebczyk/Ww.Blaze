@@ -32,7 +32,7 @@ public sealed class ClientCoreTests
         var reply = await c.RequestAsync(q => new StartSandboxEncounter(q, level, preset, seed));
         var snap = await Assert.That(reply).IsTypeOf<CombatSnapshot>();
         c.Player.Pump();
-        return snap;
+        return snap!;
     }
 
     [Test]
@@ -152,7 +152,7 @@ public sealed class ClientCoreTests
         await using var s = await Start();
         await using var c = new GameClient(s.Http, new MemoryTokenStore("no-such-token")) { ReregisterOnBadToken = false };
         var e = await Assert.ThrowsAsync<ServerRefusedException>(() => c.ConnectAsync(ct: TestContext.Current!.Execution.CancellationToken));
-        await Assert.That(e.Refusal.Reason).IsEqualTo("BadToken");
+        await Assert.That(e!.Refusal.Reason).IsEqualTo("BadToken");
     }
 
     [Test]

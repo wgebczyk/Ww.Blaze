@@ -98,7 +98,7 @@ public class LiveCardsTests
             hover.Pin();
             await Assert.That(hover.Card).IsNull();
             var pinned = await Assert.That((hover.Pinned).Single().Value).IsTypeOf<BzCreatureCard>();
-            await Assert.That(pinned.Model.Pinned).IsTrue();
+            await Assert.That(pinned!.Model.Pinned).IsTrue();
             await Assert.That(pinned.Model.View).IsEqualTo(CardView.Expanded);
             await Assert.That((global::Avalonia.Controls.Canvas.GetLeft(pinned), global::Avalonia.Controls.Canvas.GetTop(pinned))).IsEqualTo(at);
             hover.Set(monster.Id, grid, area);

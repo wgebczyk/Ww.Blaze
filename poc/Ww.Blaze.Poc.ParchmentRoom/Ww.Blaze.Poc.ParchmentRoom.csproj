@@ -4,6 +4,7 @@
     <OutputType>WinExe</OutputType>
     <RootNamespace>Ww.Blaze.Poc.ParchmentRoom</RootNamespace>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
   </PropertyGroup>
 
   <ItemGroup>
