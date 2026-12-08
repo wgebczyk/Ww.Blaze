@@ -250,6 +250,15 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
     /// <summary>"Floor 3 of 5" inside the dungeon; the plain floor number from an older server.</summary>
     private static string FloorName(DungeonSnapshot s) => s.Floors > 0 ? Words.Floor(s.Floor, s.Floors) : Words.Floor(s.Level);
 
+    /// <summary>The floor panel's line under its title (board P2Level): "Cinder Vault · final boss floor".</summary>
+    private static string? PanelSubtitle(DungeonSnapshot s)
+    {
+        var parts = new List<string>();
+        if (s.Dungeon.Length > 0) parts.Add(s.Dungeon);
+        if (s.FinalBoss) parts.Add("final boss floor");
+        return parts.Count == 0 ? null : string.Join(" · ", parts);
+    }
+
     public TopBarModel BuildTopBar() => Snapshot is { } s
         ? new TopBarModel(s.Dungeon.Length > 0 ? $"{s.Dungeon} / {FloorName(s)}" : FloorName(s), "Loot", (int)Math.Round(s.Loot), "Essence", (int)Math.Round(s.Essence))
         : new TopBarModel("Dungeon");
@@ -269,7 +278,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
         var rooms = s.Map.Rooms.Select(r => new MapRoom(r.Id, r.Col, r.Row, KindOf(r.Kind), r.Visibility == "visited" ? RoomVisibility.Visited : RoomVisibility.Seen, r.Cleared, r.HasParty, r.CanEnter && s.Phase == WirePhases.Map)).ToList();
         var links = s.Map.Links.Select(l => new MapLink(l.A, l.B)).ToList();
         var map = new DungeonMapState { Rooms = rooms, Links = links, FogOn = true };
-        var panel = new MapPanelModel("Map", FloorName(s), map,
+        var panel = new MapPanelModel($"{Words.Floor(s.Floors > 0 ? s.Floor : s.Level)} map", "", map,
             "You see visited tiles and the tiles their doors lead to. Click a room with a dashed ember frame, or press W, A, S, D, to walk in. Unseen rooms hold a fight.");
 
         var here = s.Map.Rooms.FirstOrDefault(r => r.HasParty) ?? s.Map.Rooms.FirstOrDefault(r => r.Id == s.Here);
@@ -294,7 +303,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
         GateBossModel? gate = _gate is { } w && s.Phase == WirePhases.Map ? BuildGate(s, w) : null;
         string leave = _leaveArmed ? $"Click again to leave and keep {Math.Round(s.LootAtStake)} of {Math.Round(s.Loot)} loot." : $"Leave now and keep half the loot: {Math.Round(s.LootAtStake)} of {Math.Round(s.Loot)}.";
         return new DungeonScreenModel(panel, surges, door, title, text, MockLegend, leave, picker, _leaveArmed, Notice, gate,
-            FloorName(s), s.FinalBoss ? "final boss" : null, (int)Math.Round(s.Loot), (int)Math.Round(s.Essence), Xp: XpKit.Warning(Snapshot?.Xp));
+            FloorName(s), PanelSubtitle(s), (int)Math.Round(s.Loot), (int)Math.Round(s.Essence), Xp: XpKit.Warning(Snapshot?.Xp));
     }
 
     /// <summary>The gate warning: the boss's facts from the server's answer, and the party's HP (Wounds already taken off), Wounds and surges from the snapshot.</summary>

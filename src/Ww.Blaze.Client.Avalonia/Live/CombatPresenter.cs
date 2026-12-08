@@ -329,9 +329,14 @@ public sealed class CombatPresenter : ICombatActions
     public CombatScreenModel BuildScreen()
     {
         var st = State;
+        // the dock head names the room and its place, with this floor's loot and essence (board P2Room); a lone test fight has no dungeon
+        var d = LevelMode ? _client.Dungeon : null;
+        string room = d?.Map.Rooms.FirstOrDefault(r => r.HasParty)?.Kind is { } kind ? UiStrings.Get($"room.{(kind == "corridor" ? "hall" : kind)}.name") : "Fight";
+        string? place = d is { Dungeon.Length: > 0 } ? $"{d.Dungeon} · {Text.Words.Floor(d.Floor, d.Floors)}" : null;
         return new CombatScreenModel(
-            st?.Round ?? 1, "", BuildTurnBar(), BuildGrid(), BuildTargets(), new CombatLogModel(_log.Round, _log.Rows.TakeLast(MaxLogRows).ToArray()),
-            BuildReaction(), BuildResult(), Notice, BuildInitiative(), Xp: LevelMode ? XpKit.Warning(_client.Dungeon?.Xp) : null);
+            st?.Round ?? 1, room, BuildTurnBar(), BuildGrid(), BuildTargets(), new CombatLogModel(_log.Round, _log.Rows.TakeLast(MaxLogRows).ToArray()),
+            BuildReaction(), BuildResult(), Notice, BuildInitiative(), place, LevelMode ? XpKit.Warning(_client.Dungeon?.Xp) : null,
+            d is null ? null : (int)Math.Round(d.Loot), d is null ? null : (int)Math.Round(d.Essence));
     }
 
     private TurnBarModel BuildTurnBar()

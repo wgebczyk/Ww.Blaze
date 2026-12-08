@@ -69,4 +69,6 @@ public sealed record CombatScreenModel(
     string? Notice = null,
     InitiativeModel? Initiative = null,
     string? RoomSubtitle = null,
-    XpWarningModel? Xp = null);
+    XpWarningModel? Xp = null,
+    int? Loot = null,
+    int? Essence = null);   // this floor's loot and essence in the dock head (board P2Room, plan M7.3); null outside a dungeon

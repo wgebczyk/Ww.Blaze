@@ -34,7 +34,7 @@ and content, never from the boards. Take only layout, wording patterns, glyphs a
 |---|---|---|---|---|
 | [x] | M7.1 | Shared hero view: class from data, one tint list, identity line | H1–H4, K5 | done 2026-12-08 (check in the running app pending) |
 | [x] | M7.2 | Words: Floor/level, dismiss labels, dev leaks, glossary into UiStrings | §2.3, C1, §4, K1 (part) | done 2026-12-08 (check in the running app pending) |
-| [ ] | M7.3 | Shell: right-panel head in dungeon and combat, Menu fixed, rail footer | S1–S8 | todo |
+| [x] | M7.3 | Shell: right-panel head in dungeon and combat, Menu fixed, rail footer | S1–S8 | done 2026-12-08 (check in the running app pending) |
 | [ ] | M7.4 | Kit states: wound pip, Disabled vs Spent, one stepper, deltas, counts | N1, N2, N4–N8, C2 | todo |
 | [ ] | M7.5 | Kit chrome: themed ScrollBar, one tab style, initiative legend, zoom place | C3–C7 | todo |
 | [ ] | M7.6 | Power icons: encounter glyphs, at-will notch, Movement badge colour | canvas 4 | todo |
@@ -89,7 +89,7 @@ the render tests show the same identity line on the rail, the hero sheet, the re
 - Glossary: At-will, Armor Class, Wound(s), Loot, Essence, Surge, Floor.
 - Every string touched moves to `Text/UiStrings` (K1). A full move of all text is not required in this step.
 
-**Done when:** a grep for "sandbox", "Decide later" and "Not now" in client text finds nothing ("Close sheet" moved to M7.3), and
+**Done when:** a grep for "sandbox", "Decide later" and "Not now" in client text finds nothing ("Close sheet" moved to M7.3, gone there), and
 "level" in client text refers to heroes only.
 
 *Built 2026-12-08:*
@@ -134,6 +134,25 @@ the render tests show the same identity line on the rail, the hero sheet, the re
 
 **Done when:** the render tests and the running app match the canvas for dungeon, combat, town, hero sheet and level up. Menu
 is reachable from every screen.
+
+*Built 2026-12-08 against canvas version 1796765541-8c2b:*
+- **Top bar.** Dungeon and combat already had no top bar (immersive since M5.6), and their docks already carried Blaze and
+  Menu.
+- **Combat dock.** It now names the room ("Barracks"), its place ("Cinder Vault · Floor 5 of 5"), and this floor's Loot and
+  Essence. This is new `BzDock` `counters` and `CombatScreenModel.Loot/Essence`.
+- **Floor dock.** It reads "Floor 5 map" over "Cinder Vault · final boss floor", as on P2Level. The loot and essence stay in
+  its body, as on the board.
+- **Menu.** It is always Menu.
+  - `TopBarModel.ActionLabel` is gone, and `SetOverlay` takes no action.
+  - The hero sheet has its own Close (`BzHeroSheet.CloseButton`, top right; Esc does the same). The breadcrumb ends in the
+    hero's name.
+  - The main menu hides its Menu link (`TopBarModel.ShowMenu`).
+- **Rail footer.** It is "Wounds in party" on the world and on every town screen. Loot and essence are in the top bar. The
+  floor result keeps the surge pool.
+- **Breadcrumbs.** They are "Town / Temple" and the like, without "World map /".
+- **Left as on the boards.** Level up and hero joins keep the rail hidden (S5, S6): their boards put the heroes in the page.
+- **S2.** Combat has one party panel and no rail.
+- **Not done.** The level-up breadcrumb has no dungeon name, because `LevelUpSnapshot` carries none.
 
 **M7.4 Kit states** (`Controls/Kit.cs`, `Status.cs`, `Cards.cs`, `HeroScreens.cs`, `LevelUp.cs`, the gallery `KitPage`):
 - **Wound pip:** a new `BzWoundPip`, a cracked heart that is filled with a crack line or empty, with a tooltip. Its path is on

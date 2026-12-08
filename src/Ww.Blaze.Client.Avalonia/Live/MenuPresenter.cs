@@ -125,5 +125,5 @@ public sealed class MenuPresenter : IMainMenuActions
             connection, connected, note, Notice, ConfirmingNew, Busy, ShowingOptions);
     }
 
-    public TopBarModel BuildTopBar() => new("Main menu");
+    public TopBarModel BuildTopBar() => new("Main menu", ShowMenu: false);   // no Menu link on the menu itself (UI review S7)
 }

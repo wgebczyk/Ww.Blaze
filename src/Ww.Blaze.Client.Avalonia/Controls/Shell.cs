@@ -7,6 +7,8 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Ww.Blaze.Client.Avalonia.Models;
 
+using Ww.Blaze.Client.Avalonia.Text;
+
 namespace Ww.Blaze.Client.Avalonia.Controls;
 
 internal static class ShellRes
@@ -167,7 +169,7 @@ public sealed class BzTopBar : UserControl
         var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 28, VerticalAlignment = VerticalAlignment.Center };
         if (m.LootLabel is not null) right.Children.Add(Counter(m.LootLabel, Coin(), m.Loot));
         if (m.EssenceLabel is not null) right.Children.Add(Counter(m.EssenceLabel, EssenceGem(), m.Essence));
-        MenuButton = new BzButton { Content = m.ActionLabel ?? "Menu", Kind = ButtonKind.Ghost, Size = ButtonSize.Small, OnTable = true, OnDark = true };
+        MenuButton = new BzButton { Content = Words.Menu, IsVisible = m.ShowMenu, Kind = ButtonKind.Ghost, Size = ButtonSize.Small, OnTable = true, OnDark = true };
         if (onMenu is not null) MenuButton.Click += (_, _) => onMenu();
         right.Children.Add(MenuButton);
 
@@ -233,7 +235,6 @@ public sealed class AppShell : UserControl
     private int _railSelected = -1;
     private Action<int>? _railPick;
     private TopBarModel? _overlayBar;
-    private Action? _overlayAction;
 
     public AppShell(TopBarModel topBar, PartyRailModel rail)
     {
@@ -274,11 +275,11 @@ public sealed class AppShell : UserControl
     private Viewbox? _overlayBox;
 
     /// <summary>The layer over the whole screen, party rail and top bar included (the hero sheet, M4.5). Null takes it away.</summary>
-    public void SetOverlay(Control? overlay, TopBarModel? topBar = null, Action? onTopBarAction = null)
+    public void SetOverlay(Control? overlay, TopBarModel? topBar = null)
     {
-        // an overlay may bring its own top bar (the hero sheet: its breadcrumb and a "Close sheet" button); screens that rebuild meanwhile only change what comes back afterwards
+        // an overlay may bring its own breadcrumb (the hero sheet names the hero); Menu stays Menu, the overlay closes from its own button (UI review S3).
+        // Screens that rebuild meanwhile only change what comes back afterwards.
         _overlayBar = overlay is null ? null : topBar;
-        _overlayAction = onTopBarAction;
         if (_overlayBox is not null) _grid.Children.Remove(_overlayBox);
         _overlay = overlay;
         _overlayBox = null;
@@ -399,9 +400,5 @@ public sealed class AppShell : UserControl
         _grid.Children.Add(_topBar);
     }
 
-    private void TopBarClicked()
-    {
-        if (_overlayBar is not null) _overlayAction?.Invoke();
-        else MenuRequested?.Invoke();
-    }
+    private void TopBarClicked() => MenuRequested?.Invoke();
 }

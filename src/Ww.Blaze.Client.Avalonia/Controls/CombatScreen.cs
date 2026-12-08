@@ -588,7 +588,8 @@ public sealed class BzCombatScreen : UserControl
     {
         var log = new BzCombatLog(m.Log, BzDock.Width - 36, framed: false, hint: "hover a row · hold for steps") { Margin = new Thickness(18, 12, 18, 0) };
         var footer = BzDock.Footer(new TextBlock { Text = "Newest at the bottom · scroll up for earlier rounds", Classes = { "tip-detail" }, FontSize = 13, LineHeight = 16 }, new Thickness(18, 8, 18, 12));
-        return BzDock.Create(menu, m.RoomLabel, m.RoomSubtitle, null, log, footer, m.Xp is { } warn ? XpKit.WarningIcon(warn) : null);
+        return BzDock.Create(menu, m.RoomLabel, m.RoomSubtitle, null, log, footer, m.Xp is { } warn ? XpKit.WarningIcon(warn) : null,
+            m.Loot is { } loot ? (loot, m.Essence ?? 0) : null);
     }
 
     public CombatScreenModel Model { get; }

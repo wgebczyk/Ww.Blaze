@@ -5,6 +5,8 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Ww.Blaze.Client.Avalonia.Models;
 
+using Ww.Blaze.Client.Avalonia.Text;
+
 namespace Ww.Blaze.Client.Avalonia.Controls;
 
 /// <summary>What the player can do on the hero sheet (M4.5). The control raises these and knows nothing else; the live presenter implements them.</summary>
@@ -226,12 +228,21 @@ public sealed class BzHeroSheet : UserControl
         }
         if (m.Notice is not null) powers.Children.Add(CardUi.Text(m.Notice, 14, 19, CardUi.Res("Rubric"), wrap: true));
 
-        var row3 = new Grid { ColumnDefinitions = new ColumnDefinitions("380,400,*"), ColumnSpacing = 16, Margin = new Thickness(20, 16) };
+        var row3 = new Grid { ColumnDefinitions = new ColumnDefinitions("380,400,*"), ColumnSpacing = 16, Margin = new Thickness(20, 4, 20, 16) };
         static Control Scroll(Control c) => new ScrollViewer { VerticalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = new Border { Padding = new Thickness(0, 0, 8, 0), Child = c } };
         static Control Book(Control c) => new BzFrame { Level = 2, Padding = new Thickness(18, 16), VerticalAlignment = VerticalAlignment.Stretch, Content = Scroll(c) };
         row3.Children.Add(Book(who));
         row3.Children.Add(CardUi.Place(Book(wears), 1));
         row3.Children.Add(CardUi.Place(Book(powers), 2));
-        Content = row3;
+        // Close in the sheet itself, top right above the powers column (no board draws it yet: problems.md P58); Menu stays in the top bar
+        CloseButton = new BzButton { Content = Words.Close, Kind = ButtonKind.Ghost, Size = ButtonSize.Small, OnTable = true, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 10, 24, 0), IsEnabled = actions is not null };
+        if (actions is not null) CloseButton.Click += (_, _) => actions.CloseClicked();
+        var root = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
+        root.Children.Add(CloseButton);
+        Grid.SetRow(row3, 1);
+        root.Children.Add(row3);
+        Content = root;
     }
+
+    public BzButton CloseButton { get; }
 }

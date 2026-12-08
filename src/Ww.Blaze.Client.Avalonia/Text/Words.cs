@@ -16,6 +16,8 @@ public static class Words
         ("word.later", "Later"),
         ("word.leave", "Leave"),
         ("word.pass", "Pass"),
+        ("word.close", "Close"),
+        ("word.menu", "Menu"),
         ("word.floor", "Floor {0}"),
         ("word.floor-of", "Floor {0} of {1}"),
         ("word.floor-lower", "floor {0}"),
@@ -49,6 +51,9 @@ public static class Words
     public static string Later => W("word.later");
     public static string Leave => W("word.leave");
     public static string Pass => W("word.pass");
+    /// <summary>Takes an overlay away (the hero sheet). The top bar's Menu never turns into it (UI review S3).</summary>
+    public static string Close => W("word.close");
+    public static string Menu => W("word.menu");
     public static string LeaveFloor => W("word.leave-floor");
     public static string FloorBonus => W("word.floor-bonus");
     public static string FloorResult => W("word.floor-result");

@@ -94,8 +94,9 @@ public class LiveHeroSheetTests
         await Assert.That(sheet).IsNotNull();
         await Assert.That(g.Shell.Rail.Tiles.Count).IsEqualTo(4);                              // the rail picks the hero
         await Assert.That(g.Shell.Rail.Tiles[0].Model.IsActive).IsTrue();
-        await Assert.That(g.Shell.TopBarControl.MenuButton.Content).IsEqualTo("Close sheet");
-        await Assert.That(g.Shell.TopBarControl.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).First(t => t?.Contains("Hero sheet") == true)).Contains("Hero sheet");
+        await Assert.That(g.Shell.TopBarControl.MenuButton.Content).IsEqualTo("Menu");             // Menu never turns into Close (UI review S3)
+        await Assert.That(sheet!.CloseButton.Content).IsEqualTo("Close");                           // the sheet closes from its own button
+        await Assert.That(sheet.CloseButton.IsEnabled).IsTrue();
         var dto = g.View.Sheet.Sheet!;
         await Assert.That(dto.Level).IsEqualTo(10);
         await Assert.That(dto.CanChangeRunes).IsFalse();
@@ -108,6 +109,13 @@ public class LiveHeroSheetTests
         await Save(g.Window, "live-hero-sheet.png");
 
         await Assert.That(g.View.HandleKey(Key.Escape)).IsTrue();
+        await g.SettleAsync();
+        await Assert.That(g.Shell.OverlayShown).IsFalse();
+
+        // the sheet's own Close does what Esc does
+        await Assert.That(g.View.HandleKey(Key.H)).IsTrue();
+        await g.SettleAsync();
+        g.View.SheetView.Sheet!.CloseButton.RaiseEvent(new global::Avalonia.Interactivity.RoutedEventArgs(global::Avalonia.Controls.Button.ClickEvent));
         await g.SettleAsync();
         await Assert.That(g.Shell.OverlayShown).IsFalse();
     }

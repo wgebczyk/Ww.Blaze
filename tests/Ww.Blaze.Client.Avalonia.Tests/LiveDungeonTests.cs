@@ -128,6 +128,10 @@ public class LiveDungeonTests
         await Assert.That(g.View.CombatView.Screen).IsNotNull();
         await Assert.That(g.Combat.BuildScreen().Grid.Units.Count(u => u.Side == UnitSide.Hero)).IsEqualTo(4);
         await Assert.That(g.Combat.BuildTopBar().Breadcrumb).Contains("Fight");
+        var head = g.Combat.BuildScreen();                                                    // the dock head: room, place, this floor's loot and essence (board P2Room)
+        await Assert.That(head.RoomLabel).IsNotEqualTo("Fight");
+        await Assert.That(head.RoomSubtitle).Contains("Floor ");
+        await Assert.That(head.Loot).IsNotNull();
         await Save(g.Window, "live-dungeon-fight.png");
 
         var result = await LiveCombatTests.PlayAsync(g.Combat, 4);

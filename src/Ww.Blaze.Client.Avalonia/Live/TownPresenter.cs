@@ -152,21 +152,16 @@ public sealed class TownPresenter : ITownActions
     private static string ShortName(string name) => HeroView.ShortName(name);
 
     public TopBarModel BuildTopBar() => Snapshot is { } t
-        ? new TopBarModel(t.Screen switch { WireScreens.Temple => "World map / Town / Temple", WireScreens.PartyHall => "World map / Town / Party hall", WireScreens.Forge => "World map / Town / Forge", WireScreens.Stash => "World map / Town / Stash", _ => "World map / Town" }, "Loot", (int)Math.Round(t.Loot), "Essence", (int)Math.Round(t.Essence))
+        ? new TopBarModel(t.Screen switch { WireScreens.Temple => "Town / Temple", WireScreens.PartyHall => "Town / Party hall", WireScreens.Forge => "Town / Forge", WireScreens.Stash => "Town / Stash", _ => "Town" }, "Loot", (int)Math.Round(t.Loot), "Essence", (int)Math.Round(t.Essence))
         : new TopBarModel("Town");
 
-    /// <summary>The party rail in town: every hero at his max HP (nothing is fought here), and a footer that follows the screen (Wounds in the temple, essence at the forge, loot elsewhere).</summary>
+    /// <summary>The party rail in town: every hero at his max HP (nothing is fought here). The footer is the party's Wounds on every town screen, as on the world map; loot and
+    /// essence are in the top bar (UI review S4).</summary>
     public PartyRailModel BuildRail()
     {
-        if (Snapshot is not { } t) return new PartyRailModel(0, [], new RailFooterModel("Loot", "-"));
+        if (Snapshot is not { } t) return new PartyRailModel(0, [], new RailFooterModel("Wounds in party", "-"));
         var heroes = t.Heroes.Select(h => new HeroTileModel(ShortName(h.Name), HeroView.Kind(h.RaceId, h.ClassId), h.Level > 0 ? h.Level : t.PartyLevel, h.MaxHp, h.MaxHp, h.Wounds, [], HeroView.Tint(h.Id))).ToList();
-        var footer = t.Screen switch
-        {
-            WireScreens.Temple => new RailFooterModel("Wounds in party", t.PartyWounds.ToString()),
-            WireScreens.Forge or WireScreens.Stash => new RailFooterModel("Essence", Money(t.Essence)),
-            _ => new RailFooterModel("Loot", Money(t.Loot)),
-        };
-        return new PartyRailModel(t.PartyLevel, heroes, footer);
+        return new PartyRailModel(heroes.Count > 0 ? heroes.Max(h => h.Level) : t.PartyLevel, heroes, new RailFooterModel("Wounds in party", t.PartyWounds.ToString()));
     }
 
     public TownHubModel BuildHub()

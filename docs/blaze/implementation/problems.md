@@ -794,3 +794,4 @@ under the log (as on `CombatIlluminated`, which also frees the height the taller
 - **The rail's level differs from the canvas.** The Iso Parchment rail drops "· level N" from the hero tile because the rail header shows a level. Since M6, heroes level one by one, so a single header level cannot stand in for each hero. The client keeps the level on the tile. The designer should decide: either the tile keeps the level, or the header stops showing one. This comes back in M7.3, where the rail footer is reworked.
 - **The rail header still shows the dungeon level** on the world and dungeon screens ("Level N"). Rename it or drop it in M7.2 (Floor/level) or M7.3.
 - **The hero sheet's Close button** has no board yet (M7.3).
+- **M7.3 (2026-12-08):** the hero sheet's Close sits top right, above the powers column, with no board for it. The designer should confirm or move it.

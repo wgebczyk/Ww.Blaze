@@ -122,6 +122,7 @@ public class LiveMenuTests
         await g.SettleAsync();
         await Assert.That(g.View.MenuOpen).IsTrue();
         await Assert.That(g.View.Menu.BuildTopBar().Breadcrumb).IsEqualTo("Main menu");
+        await Assert.That(global::Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(g.Window).OfType<BzTopBar>().Single().MenuButton.IsVisible).IsFalse();         // no Menu link on the menu itself (UI review S7)
     }
 
     [Test, TestExecutor<AvaloniaTestExecutor>]

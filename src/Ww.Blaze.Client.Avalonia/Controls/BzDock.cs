@@ -13,7 +13,8 @@ public static class BzDock
 {
     public const double Width = 360;
 
-    public static Control Create(Action? menu, string title, string? subtitle, string? caption, Control body, Control? footer = null, Control? badge = null)
+    /// <param name="counters">Loot and essence of this floor, right of the name (board P2Room); the floor panel shows them in its body instead.</param>
+    public static Control Create(Action? menu, string title, string? subtitle, string? caption, Control body, Control? footer = null, Control? badge = null, (int Loot, int Essence)? counters = null)
     {
         var font = (FontFamily)Application.Current!.FindResource("BzTitleFont")!;
         var menuIcon = new global::Avalonia.Controls.Shapes.Path
@@ -47,6 +48,15 @@ public static class BzDock
             nameRow.ColumnSpacing = 8;
             Grid.SetColumn(badge, 1);
             nameRow.Children.Add(badge);
+        }
+        if (counters is { } c)
+        {
+            static TextBlock Num(int v) => new() { Text = v.ToString(), FontWeight = FontWeight.Bold, FontSize = 15, VerticalAlignment = VerticalAlignment.Center, Foreground = ShellRes.Brush("Ink") };
+            static Control Cap(string t) { var x = PanelText.Caps(t); x.VerticalAlignment = VerticalAlignment.Center; return x; }
+            var nums = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Children = { Cap("Loot"), Num(c.Loot), new Border { Width = 8 }, Cap("Essence"), Num(c.Essence) } };
+            nameRow.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
+            Grid.SetColumn(nums, nameRow.ColumnDefinitions.Count - 1);
+            nameRow.Children.Add(nums);
         }
         if (caption is not null)
         {

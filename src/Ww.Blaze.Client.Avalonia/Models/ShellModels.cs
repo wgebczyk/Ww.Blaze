@@ -30,4 +30,4 @@ public sealed record TopBarModel(
     int Loot = 0,
     string? EssenceLabel = null,
     int Essence = 0,
-    string? ActionLabel = null);   // the right-hand button reads this instead of "Menu" (the hero sheet: "Close sheet")
+    bool ShowMenu = true);   // false on the main menu itself (UI review S7); the button always reads Menu (S3)
