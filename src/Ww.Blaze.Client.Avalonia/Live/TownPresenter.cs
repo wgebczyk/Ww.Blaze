@@ -197,7 +197,7 @@ public sealed class TownPresenter : ITownActions
             bool afford = h.CureCost <= t.Loot;
             string hp = hurt ? $"{h.MaxHp} to {h.CuredMaxHp}" : h.MaxHp.ToString();
             string note = hurt ? $"Max HP {h.MaxHp}. Cured, it is {h.CuredMaxHp}." : $"Max HP {h.MaxHp}. Nothing to cure.";
-            string wounds = hurt ? $"{Plural(h.Wounds, "Wound")}. Max HP is {h.Wounds * t.WoundPercent} per cent lower." : "No Wounds.";
+            string wounds = hurt ? $"{Plural(h.Wounds, "Wound")}. Max HP is {h.Wounds * t.WoundPercent}% lower." : "No Wounds.";
             return new TempleHeroModel(h.Id, HeroView.Letter(h.Name), HeroView.Tint(h.Id), ShortName(h.Name), HeroView.Identity(h.RaceId, h.ClassId, h.Level > 0 ? h.Level : t.PartyLevel), h.Wounds, wounds, hp, note,
                 hurt ? Money(h.CureCost) : "—", hurt && afford, hurt && !afford ? $"It costs {Money(h.CureCost)} and the party has {Money(t.Loot)}." : null);
         }).ToList();
@@ -208,7 +208,7 @@ public sealed class TownPresenter : ITownActions
         var dialog = _confirming && any
             ? new TempleDialogModel(t.Heroes.Where(h => h.Wounds > 0).Select(h => (ShortName(h.Name), Plural(h.Wounds, "Wound"))).ToList(), $"{Plural(t.PartyWounds, "Wound")} at {Money(t.CurePrice)}", Money(t.CureAllCost), $"Cure all, {Money(t.CureAllCost)} loot")
             : null;
-        return new TempleModel($"Curing costs {Money(t.CurePrice)} loot per Wound. A Wound is {t.WoundPercent} per cent of base HP; a hero holds up to {t.WoundCap} and can gain one per fight.", rows,
+        return new TempleModel($"Curing costs {Money(t.CurePrice)} loot per Wound. A Wound is {t.WoundPercent}% of base HP; a hero holds up to {t.WoundCap} and can gain one per fight.", rows,
             $"{Money(t.FeePaid)} loot",
             $"You paid {Money(t.FeePaid)} loot to enter town. The fee is the same however many Wounds you cure. It is why a trip home is a real choice.",
             $"{Money(t.CureAllCost)} loot", note2, canAll, why is not null && Notice is null ? why : null, dialog);

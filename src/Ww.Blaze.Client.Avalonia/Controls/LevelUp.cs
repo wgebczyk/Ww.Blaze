@@ -119,7 +119,7 @@ public sealed class BzLevelUpScreen : UserControl
         }
         else
         {
-            upgrade.Children.Add(TownParts.Heading("Upgrade", hero.UpgradesEarned > 0 ? $"{hero.UpgradesPicked} of {hero.UpgradesEarned} picked" : "none yet"));
+            upgrade.Children.Add(TownParts.Heading("Upgrade", hero.UpgradesEarned > 0 ? $"{hero.UpgradesPicked} / {hero.UpgradesEarned} picked" : "none yet"));
             int nextAt = hero.Path.Where(s => s.State == "later" && s.Text.StartsWith("Upgrade")).Select(s => s.Level).DefaultIfEmpty(0).Min();
             upgrade.Children.Add(Patterns.Detail(hero.UpgradesEarned > 0 && hero.Path.Any(s => s.State == "now" && s.Text.StartsWith("Upgrade"))
                 ? "The upgrade is picked. Sockets on a power hold runes from the forge."
@@ -136,7 +136,7 @@ public sealed class BzLevelUpScreen : UserControl
         }
 
         // the attribute points
-        var points = new StackPanel { Spacing = 5, Children = { TownParts.Heading("Attribute points", m.Attributes.Count == 0 ? "loading" : m.Free > 0 ? $"{m.Free} free to place" : "all placed") } };
+        var points = new StackPanel { Spacing = 5, Children = { TownParts.Heading("Attribute points", m.Attributes.Count == 0 ? "loading" : m.Free > 0 ? $"{m.Free - m.Left} / {m.Free} placed" : "all placed") } };
         if (m.Free > 0) points.Children.Add(Counter(m, hero));
         Rows = [];
         var added = m.Added ?? [];
@@ -145,29 +145,10 @@ public sealed class BzLevelUpScreen : UserControl
             int index = i;
             var attr = m.Attributes[i];
             int more = i < added.Count ? added[i] : 0;
-            BzButton Step(string label, int value, bool enabled)
-            {
-                var b = new BzButton { Content = label, Kind = ButtonKind.Secondary, Size = ButtonSize.Small, MinWidth = 40, IsEnabled = enabled && !m.Busy };
-                if (actions is not null) b.Click += (_, _) => actions.AttributeChanged(index, value);
-                return b;
-            }
-            var less = Step("−", attr.Value - 1, attr.Value > attr.Min);
-            var one = Step("+1", attr.Value + 1, attr.Value < attr.Max);
-            var five = Step("+5", Math.Min(attr.Max, attr.Value + 5), attr.Value < attr.Max);
-            Rows.Add((less, one, five));
-            var name = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { CardUi.Text(attr.Name, 16, 20, null, FontWeight.Bold, title: true) } }, CardUi.Text(attr.Voice, 13, 17, CardUi.Res("InkSoft"), style: FontStyle.Italic) } };
-            if (more is > 0 and <= 8) ((StackPanel)name.Children[0]).Children.Add(Diamonds(more, more).With(d => d.VerticalAlignment = VerticalAlignment.Center));   // more would crowd the name; the number says it
-            var value = new StackPanel
-            {
-                VerticalAlignment = VerticalAlignment.Center,
-                Children = { CardUi.Text(attr.Value.ToString(), 20, 24, null, FontWeight.Bold).With(t => t.HorizontalAlignment = HorizontalAlignment.Right) },
-            };
-            if (more != 0) value.Children.Add(CardUi.Text((more > 0 ? "+" : "−") + Math.Abs(more), 13, 16, CardUi.Hex(XpKit.GiltInk), FontWeight.Bold).With(t => t.HorizontalAlignment = HorizontalAlignment.Right));
-            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), ColumnSpacing = 8 };
-            row.Children.Add(name);
-            row.Children.Add(CardUi.Place(value, 1));
-            row.Children.Add(CardUi.Place(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center, Children = { less, one, five } }, 2));
-            points.Children.Add(new BzFrame { Level = 1, Margin = new Thickness(4, 0), Padding = new Thickness(10, 3), Content = row });
+            var badge = more is > 0 and <= 8 ? Diamonds(more, more) : null;   // gilt diamonds by the name, one per point added; more would crowd it
+            var row = HeroParts.AttributeRow(attr, actions is null ? null : v => actions.AttributeChanged(index, v), out var stepper, !m.Busy, badge);
+            Rows.Add(stepper);
+            points.Children.Add(row);
         }
         Suggest = new BzButton { Content = "Spend as suggested", Kind = ButtonKind.Secondary, Size = ButtonSize.Small, IsEnabled = m.CanSuggest && !m.Busy };
         Reset = new BzButton { Content = "Reset", Kind = ButtonKind.Ghost, Size = ButtonSize.Small, IsEnabled = m.CanReset && !m.Busy };
@@ -177,9 +158,7 @@ public sealed class BzLevelUpScreen : UserControl
 
         // what changes
         var changes = new StackPanel { Spacing = 6, Children = { TownParts.Heading("What changes") } };
-        var list = new StackPanel();
-        foreach (var c in m.Changes) list.Children.Add(HeroParts.Change(c.Label, c.Was, c.Now, c.Dir));
-        changes.Children.Add(list);
+        changes.Children.Add(HeroParts.Changes(m.Changes));
         if (m.GearLine is { } gear) changes.Children.Add(Patterns.Detail(gear));
         var gained = hero.Path.Where(s => s.State == "now").ToList();
         if (gained.Count > 0)
@@ -235,7 +214,7 @@ public sealed class BzLevelUpScreen : UserControl
         return row;
     }
 
-    /// <summary>"7 of 15 left" and the ladder: three diamonds a group, one group per level when the free points are exactly the levels' points. Past 20 the number alone.</summary>
+    /// <summary>"7 / 15 left" and the ladder: three diamonds a group, one group per level when the free points are exactly the levels' points. Past 20 the number alone.</summary>
     private static Control Counter(LevelUpModel m, LevelUpHeroDto hero)
     {
         var number = new StackPanel
@@ -243,8 +222,8 @@ public sealed class BzLevelUpScreen : UserControl
             MinWidth = 80,
             Children =
             {
-                CardUi.Text(m.Left.ToString(), 26, 30, CardUi.Hex(XpKit.GiltInk), FontWeight.Bold).With(t => t.HorizontalAlignment = HorizontalAlignment.Center),
-                CardUi.Caps($"of {m.Free} left").With(t => t.HorizontalAlignment = HorizontalAlignment.Center),
+                CardUi.Text($"{m.Left} / {m.Free}", 26, 30, CardUi.Hex(XpKit.GiltInk), FontWeight.Bold).With(t => t.HorizontalAlignment = HorizontalAlignment.Center),
+                CardUi.Caps("left").With(t => t.HorizontalAlignment = HorizontalAlignment.Center),
             },
         };
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 12, Children = { number } };
@@ -266,7 +245,8 @@ public sealed class BzLevelUpScreen : UserControl
 
     private static string CombatPresenterName(string name) => Live.CombatPresenter.DisplayName(name).Split(' ').Last();
 
-    public List<(BzButton Less, BzButton One, BzButton Five)> Rows { get; }
+    /// <summary>The attribute steppers, Might, Agility, Mind.</summary>
+    public List<BzStepper> Rows { get; }
     public BzButton Suggest { get; }
     public BzButton Reset { get; }
     public BzButton? Next { get; }

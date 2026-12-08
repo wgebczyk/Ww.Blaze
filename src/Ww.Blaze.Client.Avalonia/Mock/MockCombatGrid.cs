@@ -145,7 +145,7 @@ public static class MockCombatGrid
         var k = dest;
         while (k != (sc, sr)) { steps.Insert(0, k); k = prev[k]; }
         foreach (var (c, r) in steps) s.StepNumbers[c, r] = dist[(c, r)];
-        s.Path = new GridPath(sc, sr, steps, $"{dist[dest]} of {budget} move, last step over rubble");
+        s.Path = new GridPath(sc, sr, steps, $"Move {dist[dest]} / {budget}, last step over rubble");
     }
 
     private static void Auras(CombatGridState s)

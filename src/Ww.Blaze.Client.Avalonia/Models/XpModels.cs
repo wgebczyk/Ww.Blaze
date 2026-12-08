@@ -16,8 +16,8 @@ public sealed record XpBarModel(int Level, int Xp, int ToNext, string Note, int 
     public bool Ready => !Max && Xp >= ToNext;
 }
 
-/// <summary>One attribute while new points are being placed.</summary>
-public sealed record XpSpendRowModel(string Label, int Value, int Added, bool CanTake, bool CanAdd);
+/// <summary>One attribute while new points are being placed: its value with the points added so far, and the points still free.</summary>
+public sealed record XpSpendRowModel(string Label, int Value, int Added, int Left);
 
 /// <summary>
 /// The XP block of the hero sheet. <paramref name="Rows"/> is set while the player is placing points; otherwise <paramref name="Unspent"/> (when not null) offers the spend button,

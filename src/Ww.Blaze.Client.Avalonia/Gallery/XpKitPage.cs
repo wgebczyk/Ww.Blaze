@@ -46,7 +46,7 @@ public static class XpKitPage
             Labelled("Warning icon", XpKit.WarningIcon(new(8, [new("Brann", 11, XpRateKind.Strong, 40)]))),
             Labelled("Its list", XpKit.CutsTooltip(new(8, [new("Brann", 11, XpRateKind.Strong, 40), new("Kess", 5, XpRateKind.Weak, 60)]))),
             Labelled("Under a kill", new Border { Width = 300, Child = XpKit.LogLine(new("+18 XP each", XpRateKind.Strong)) }),
-            Labelled("End of a fight", new Border { Width = 300, Child = XpKit.LogLine(new("+30 XP each", XpRateKind.Strong, "Brann 12 (about 40 %)", "Fight won")) })));
+            Labelled("End of a fight", new Border { Width = 300, Child = XpKit.LogLine(new("+30 XP each", XpRateKind.Strong, "Brann 12 (about 40%)", "Fight won")) })));
         page.Children.Add(Row(
             Block("Mid level", new(new(10, 640, 1100, "460 to level 11"), XpRateKind.Full, 100, null, null, null, null)),
             Block("Level-up waiting", new(new(10, 1100, 1100, "level-up waiting"), XpRateKind.Strong, 40, "Level 11 is waiting. It is applied on the level result screen, with 3 points to spend.", null, null, null)),
@@ -54,7 +54,7 @@ public static class XpKitPage
         page.Children.Add(Row(
             Block("Points to spend", new(new(6, 0, 550, "550 to level 7"), XpRateKind.Weak, 60, null, "9 attribute points to spend", null, null)),
             Block("Spending", new(new(6, 0, 550, "550 to level 7"), XpRateKind.Weak, 60, null, "7 attribute points to spend", null,
-                [new("Might", 7, 2, true, true), new("Agility", 5, 0, false, true), new("Mind", 5, 0, false, true)]))));
+                [new("Might", 7, 2, 1), new("Agility", 5, 0, 1), new("Mind", 5, 0, 1)]))));
         return page;
     }
 }

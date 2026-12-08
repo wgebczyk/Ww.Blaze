@@ -220,8 +220,7 @@ public sealed class PartyHallPresenter : IPartyHallActions
         for (var i = 0; i < 3; i++)
         {
             int diff = d[i] - now[i];
-            attributes.Add(new RespecAttributeModel(Attributes[i], p.Roles[i], d[i], p.Floor, d[i] + Math.Max(0, unplaced),
-                diff != 0 ? $"was {now[i]}" : null, diff == 0 ? null : (diff > 0 ? "+" : "−") + Math.Abs(diff)));
+            attributes.Add(new RespecAttributeModel(Attributes[i], p.Roles[i], d[i], p.Floor, d[i] + Math.Max(0, unplaced), now[i]));
         }
 
         string intro = unplaced == 0
@@ -255,7 +254,7 @@ public sealed class PartyHallPresenter : IPartyHallActions
 
         var upgrade = p.Level >= 8 ? $"Upgrade picks (level 8 and up) are kept as they are." : null;
         return new PartyHallModel([.. t.Heroes.Select(h => ShortName(h.Name))], _hero, "Respec", "Move attribute points and the upgrade pick. Only in town.",
-            $"points to place {Math.Max(0, unplaced)} of {p.Pool}", intro, attributes, [.. p.Changes.Select(Number)], GearNote(p),
+            $"free points {Math.Max(0, unplaced)} / {p.Pool}", intro, attributes, [.. p.Changes.Select(Number)], GearNote(p),
             p.NewProblems.Count == 0 && p.Problems.Count > 0 ? "Not worn now: " + string.Join(" ", p.Problems.Select(x => $"{ItemName(x.Item)}: {x.Detail}")) : null,
             $"Respec {name}", cost, costDetail, undo, confirm, whyNot is null, whyNot, upgrade, Notice, dialog);
     }

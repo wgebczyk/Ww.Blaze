@@ -18,5 +18,5 @@ public static class MockShell
             new HeroTileModel("Kess", "Scout", 10, 38, 52, 2, [StatusKind.Slowed, StatusKind.Marked], "#7fc9a0", activeIndex == 2),
             new HeroTileModel("Orm", "Marshal", 10, 55, 75, 0, [], "#e2b857", activeIndex == 3),
         ],
-        new RailFooterModel("Surge pool", "14 of 20"));
+        new RailFooterModel("Surge pool", "14 / 20"));
 }

@@ -3,6 +3,7 @@ using System.IO;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Ww.Blaze.Client.Avalonia.Controls;
@@ -111,9 +112,55 @@ public class KitTests
     }
 
     [Test, TestExecutor<AvaloniaTestExecutor>]
+    public async Task Stepper_shows_was_change_and_five_only_when_free()
+    {
+        var s = new BzStepper { Value = 10, Was = 10, Minimum = 8, Maximum = 16 };
+        await Assert.That(s.PlusFive.IsVisible).IsTrue();   // six free
+        s.Step(1);
+        await Assert.That(s.Value).IsEqualTo(11);
+        await Assert.That(s.PlusFive.IsVisible).IsTrue();   // five free
+        s.Step(1);
+        await Assert.That(s.PlusFive.IsVisible).IsFalse();   // four free
+        var texts = s.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
+        await Assert.That(texts).Contains("was 10");
+        await Assert.That(texts).Contains("+2");
+        s.Step(-4);
+        texts = s.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
+        await Assert.That(texts).Contains("−2");
+        s.Step(2);
+        texts = s.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
+        await Assert.That(texts).DoesNotContain("was 10");   // unchanged: the columns stay, empty
+        await Assert.That(s.Minus.Width).IsEqualTo(s.Plus.Width);
+    }
+
+    [Test, TestExecutor<AvaloniaTestExecutor>]
+    public async Task Wound_pip_is_a_rubric_heart_with_a_tip()
+    {
+        var p = new BzWoundPip { Total = 3, Filled = 1 };
+        await Assert.That(ToolTip.GetTip(p) as string).IsEqualTo("Wounds 1 / 3: each lowers max HP until cured at the temple");
+        var bmp = Render(new BzWoundPip { Total = 3, Filled = 1 }, 42, 12);
+        await Assert.That(Close(Pixel(bmp, 10 + 3, 10 + 6), Res("Rubric"), 30)).IsTrue().Because("the filled heart's left lobe");
+        await Assert.That(Close(Pixel(bmp, 10 + 15 + 3, 10 + 6), Colors.Black, 10)).IsTrue().Because("an empty heart shows the ground");
+    }
+
+    [Test, TestExecutor<AvaloniaTestExecutor>]
+    public async Task Spent_button_keeps_its_name_and_does_not_click()
+    {
+        int clicks = 0;
+        var b = new BzButton { Content = "End turn", Spent = true };
+        b.Click += (_, _) => clicks++;
+        var window = new Window { Width = 200, Height = 80, Content = b };
+        window.Show();
+        b.Focus();
+        window.KeyPress(global::Avalonia.Input.Key.Enter, global::Avalonia.Input.RawInputModifiers.None, global::Avalonia.Input.PhysicalKey.Enter, "");
+        await Assert.That(clicks).IsEqualTo(0);
+        await Assert.That(b.Content).IsEqualTo("End turn");
+    }
+
+    [Test, TestExecutor<AvaloniaTestExecutor>]
     public async Task Kit_page_renders_to_png()
     {
-        var window = new Window { Width = 1500, Height = 720, Content = new KitPage() };
+        var window = new Window { Width = 1600, Height = 900, Content = new KitPage() };
         window.Show();
         var frame = window.CaptureRenderedFrame();
         await Assert.That(frame).IsNotNull();

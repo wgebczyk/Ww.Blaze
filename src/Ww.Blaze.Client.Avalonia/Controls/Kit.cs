@@ -42,22 +42,26 @@ public enum ButtonKind { Primary, Secondary, Danger, Ghost }
 public enum ButtonSize { Normal, Small }
 
 /// <summary>Parchment button (kit "Controls"): square, small caps. Primary is an ink slab with a double rule, secondary a 1.5 px ink
-/// outline, danger rubric, ghost an underlined word. Disabled is a dashed outline on faded paper. One primary per screen.
+/// outline, danger rubric, ghost an underlined word. Two off states only (kit, N8): Disabled (cannot be used now) is a dashed rule with
+/// faint text; <see cref="Spent"/> (used this fight or turn) is a solid faint rule on faded paper with the name kept. Nothing is struck
+/// through. One primary per screen.
 /// <see cref="OnTable"/> is for buttons placed straight on the dark table instead of on paper.</summary>
 public class BzButton : Button
 {
     public static readonly StyledProperty<ButtonKind> KindProperty = AvaloniaProperty.Register<BzButton, ButtonKind>(nameof(Kind), ButtonKind.Secondary);
     public static readonly StyledProperty<ButtonSize> SizeProperty = AvaloniaProperty.Register<BzButton, ButtonSize>(nameof(Size));
     public static readonly StyledProperty<bool> OnTableProperty = AvaloniaProperty.Register<BzButton, bool>(nameof(OnTable));
+    public static readonly StyledProperty<bool> SpentProperty = AvaloniaProperty.Register<BzButton, bool>(nameof(Spent));
 
     static BzButton()
     {
-        AffectsRender<BzButton>(KindProperty, SizeProperty, OnTableProperty, IsEnabledProperty, IsPointerOverProperty, IsPressedProperty, IsKeyboardFocusWithinProperty);
+        AffectsRender<BzButton>(KindProperty, SizeProperty, OnTableProperty, SpentProperty, IsEnabledProperty, IsPointerOverProperty, IsPressedProperty, IsKeyboardFocusWithinProperty);
         KindProperty.Changed.AddClassHandler<BzButton>((b, _) => b.UpdateLook());
         SizeProperty.Changed.AddClassHandler<BzButton>((b, _) => b.UpdateLook());
         OnTableProperty.Changed.AddClassHandler<BzButton>((b, _) => b.UpdateLook());
         OnDarkProperty.Changed.AddClassHandler<BzButton>((b, _) => b.UpdateLook());
         IsEnabledProperty.Changed.AddClassHandler<BzButton>((b, _) => b.UpdateLook());
+        SpentProperty.Changed.AddClassHandler<BzButton>((b, _) => b.UpdateLook());
     }
 
     public BzButton() => UpdateLook();
@@ -70,13 +74,21 @@ public class BzButton : Button
 
     public bool OnTable { get => GetValue(OnTableProperty); set => SetValue(OnTableProperty, value); }
 
+    /// <summary>Used this fight or turn: faded, name kept, not clickable.</summary>
+    public bool Spent { get => GetValue(SpentProperty); set => SetValue(SpentProperty, value); }
+
+    protected override void OnClick()
+    {
+        if (!Spent) base.OnClick();
+    }
+
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
         UpdateLook();
     }
 
-    private string TextColour() => !IsEnabled ? "Disabled" : Kind switch
+    private string TextColour() => !IsEnabled ? "Disabled" : Spent ? "InkSoft" : Kind switch
     {
         ButtonKind.Primary => "Paper",   // light on the ink slab; on the linen table it stays ink (Parchment kit "Controls": On the table)
         ButtonKind.Danger => "PaperHighlight",
@@ -86,18 +98,19 @@ public class BzButton : Button
 
     private void UpdateLook()
     {
-        Height = Size == ButtonSize.Small ? 34 : 42;
-        FontSize = Size == ButtonSize.Small ? 15 : 17;
-        Padding = Kind == ButtonKind.Ghost ? new Thickness(10, 0) : Size == ButtonSize.Small ? new Thickness(16, 0) : new Thickness(22, 0);
+        // style priority, so a size or padding the caller sets (the stepper's square buttons) wins
+        SetValue(HeightProperty, Size == ButtonSize.Small ? 34.0 : 42.0, global::Avalonia.Data.BindingPriority.Style);
+        SetValue(FontSizeProperty, Size == ButtonSize.Small ? 15.0 : 17.0, global::Avalonia.Data.BindingPriority.Style);
+        SetValue(PaddingProperty, Kind == ButtonKind.Ghost ? new Thickness(10, 0) : Size == ButtonSize.Small ? new Thickness(16, 0) : new Thickness(22, 0), global::Avalonia.Data.BindingPriority.Style);
         Foreground = this.Brush(TextColour());
-        Classes.Set("ghost", Kind == ButtonKind.Ghost && IsEnabled);
+        Classes.Set("ghost", Kind == ButtonKind.Ghost && IsEnabled && !Spent);
         InvalidateVisual();
     }
 
     public override void Render(DrawingContext ctx)
     {
         var box = new Rect(Bounds.Size);
-        var hover = IsEnabled && IsPointerOver;
+        var hover = IsEnabled && !Spent && IsPointerOver;
         if (IsKeyboardFocusWithin && IsEnabled)
             ctx.DrawRectangle(null, new Pen(this.Brush("Gilt"), 2), box.Inflate(3));
 
@@ -105,6 +118,12 @@ public class BzButton : Button
         {
             if (Kind == ButtonKind.Ghost) return;
             ctx.DrawRectangle(null, new Pen(new SolidColorBrush(Color.Parse("#9a8b72")), 1.5, new DashStyle([3, 2], 0)), Inset(box, 0.75));
+            return;
+        }
+        if (Spent)
+        {
+            if (Kind == ButtonKind.Ghost) return;
+            ctx.DrawRectangle(this.Brush("PaperFaded"), new Pen(this.Brush("InkFaint"), 1), Inset(box, 0.5));
             return;
         }
 
@@ -172,10 +191,10 @@ public class BzBar : Control
     }
 }
 
-public enum PipShape { Diamond, Drop }
+public enum PipShape { Diamond }
 
-/// <summary>A row of pips: filled ones in <see cref="FilledBrush"/>, free ones as an outline. Diamonds are surge and rune
-/// sockets (colour per category); drops are Wounds.</summary>
+/// <summary>A row of diamond pips: filled ones in <see cref="FilledBrush"/>, free ones as an outline. Diamonds are rune sockets, room
+/// counts and points; Wounds never use them (<see cref="BzWoundPip"/>, D24).</summary>
 public class BzPips : Control
 {
     public static readonly StyledProperty<int> TotalProperty = AvaloniaProperty.Register<BzPips, int>(nameof(Total), 3);
@@ -184,7 +203,6 @@ public class BzPips : Control
     public static readonly StyledProperty<IBrush?> FilledBrushProperty = AvaloniaProperty.Register<BzPips, IBrush?>(nameof(FilledBrush));
 
     private static readonly Geometry Diamond = Geometry.Parse("M6 .5 L11.5 6 L6 11.5 L.5 6 Z");
-    private static readonly Geometry Drop = Geometry.Parse("M8 1 C11 6 13 9 13 12 A5 5 0 0 1 3 12 C3 9 5 6 8 1 Z");
 
     static BzPips()
     {
@@ -197,28 +215,69 @@ public class BzPips : Control
     public PipShape Shape { get => GetValue(ShapeProperty); set => SetValue(ShapeProperty, value); }
     public IBrush? FilledBrush { get => GetValue(FilledBrushProperty); set => SetValue(FilledBrushProperty, value); }
 
-    private (double W, double H, double Gap) Cell => Shape == PipShape.Diamond ? (11, 11, 4) : (12, 14, 5);
-
-    protected override Size MeasureOverride(Size available)
-    {
-        var (w, h, gap) = Cell;
-        return new Size(Math.Max(0, Total) * w + Math.Max(0, Total - 1) * gap, h);
-    }
+    protected override Size MeasureOverride(Size available) => new(Math.Max(0, Total) * 11 + Math.Max(0, Total - 1) * 4, 11);
 
     public override void Render(DrawingContext ctx)
     {
-        var (w, h, gap) = Cell;
-        var diamond = Shape == PipShape.Diamond;
-        var on = FilledBrush ?? this.Brush(diamond ? "Lapis" : "Rubric");
+        var on = FilledBrush ?? this.Brush("Lapis");
         var ink = this.Brush("Ink");
-        var geo = Diamond; // wounds are rubric diamonds on an ink stroke, like rune sockets (kit: Wound pip)
-        var scale = diamond ? 11.0 / 12 : 1.0;
-        var sw = 1.0;
         for (var i = 0; i < Total; i++)
         {
             var filled = i < Filled;
-            using (ctx.PushTransform(Matrix.CreateScale(scale, scale) * Matrix.CreateTranslation(i * (w + gap), 0)))
-                ctx.DrawGeometry(filled ? on : null, new Pen(diamond && filled ? on : ink, sw, lineJoin: PenLineJoin.Round), geo);
+            using (ctx.PushTransform(Matrix.CreateScale(11.0 / 12, 11.0 / 12) * Matrix.CreateTranslation(i * 15, 0)))
+                ctx.DrawGeometry(filled ? on : null, new Pen(filled ? on : ink, 1, lineJoin: PenLineJoin.Round), Diamond);
+        }
+    }
+}
+
+/// <summary>Wound pips (kit "Bars and Wounds", D24): a cracked heart per Wound the hero can hold, rubric with a paper crack line when
+/// the hero has it, an ink outline when not. The tooltip says what a Wound does.</summary>
+public class BzWoundPip : Control
+{
+    public static readonly StyledProperty<int> TotalProperty = AvaloniaProperty.Register<BzWoundPip, int>(nameof(Total), 3);
+    public static readonly StyledProperty<int> FilledProperty = AvaloniaProperty.Register<BzWoundPip, int>(nameof(Filled));
+
+    public static readonly Geometry Heart = Geometry.Parse("M6 11 L1.4 6.3 A2.7 2.7 0 0 1 6 2.9 A2.7 2.7 0 0 1 10.6 6.3 Z");
+    public static readonly Geometry Crack = Geometry.Parse("M6.4 3.4 L5.2 5.8 L6.9 7 L5.9 9.4");
+    public const double Size = 12, Gap = 3;
+
+    static BzWoundPip()
+    {
+        AffectsRender<BzWoundPip>(TotalProperty, FilledProperty);
+        AffectsMeasure<BzWoundPip>(TotalProperty);
+        TotalProperty.Changed.AddClassHandler<BzWoundPip>((p, _) => p.UpdateTip());
+        FilledProperty.Changed.AddClassHandler<BzWoundPip>((p, _) => p.UpdateTip());
+    }
+
+    public BzWoundPip() => UpdateTip();
+
+    public int Total { get => GetValue(TotalProperty); set => SetValue(TotalProperty, value); }
+    public int Filled { get => GetValue(FilledProperty); set => SetValue(FilledProperty, value); }
+
+    /// <summary>The tooltip and the accessible name: "Wounds 1 / 3: each lowers max HP until cured at the temple".</summary>
+    public static string Tip(int filled, int total) => $"Wounds {filled} / {total}: each lowers max HP until cured at the temple";
+
+    private void UpdateTip()
+    {
+        ToolTip.SetTip(this, Tip(Filled, Total));
+        global::Avalonia.Automation.AutomationProperties.SetName(this, $"{Filled} / {Total} Wounds");
+    }
+
+    protected override Size MeasureOverride(Size available) => new(Math.Max(0, Total) * Size + Math.Max(0, Total - 1) * Gap, Size);
+
+    public override void Render(DrawingContext ctx)
+    {
+        var ink = new Pen(this.Brush("Ink"), 1, lineJoin: PenLineJoin.Round);
+        var crack = new Pen(this.Brush("Paper"), 1, lineJoin: PenLineJoin.Round);
+        var rubric = this.Brush("Rubric");
+        for (var i = 0; i < Total; i++)
+        {
+            using (ctx.PushTransform(Matrix.CreateTranslation(i * (Size + Gap), 0)))
+            {
+                var filled = i < Filled;
+                ctx.DrawGeometry(filled ? rubric : null, ink, Heart);
+                if (filled) ctx.DrawGeometry(null, crack, Crack);
+            }
         }
     }
 }
@@ -347,48 +406,70 @@ public class BzDivider : Control
     }
 }
 
-/// <summary>Stepper: a minus button, the value, a plus button. Raises <see cref="ValueChanged"/> within the limits.</summary>
+/// <summary>The one stepper (kit "Controls", C2): "was", −, the value, +, +5 and the change, each in a fixed column so the rows of a list
+/// line up. "was" and the change show only when the value differs from <see cref="Was"/>; +5 shows only when at least five steps are
+/// free below <see cref="Maximum"/>. The change is signed and coloured (verdigris up, rubric down), so colour never carries it alone.</summary>
 public class BzStepper : UserControl
 {
     public static readonly StyledProperty<int> ValueProperty = AvaloniaProperty.Register<BzStepper, int>(nameof(Value));
     public static readonly StyledProperty<int> MinimumProperty = AvaloniaProperty.Register<BzStepper, int>(nameof(Minimum));
     public static readonly StyledProperty<int> MaximumProperty = AvaloniaProperty.Register<BzStepper, int>(nameof(Maximum), 99);
+    public static readonly StyledProperty<int?> WasProperty = AvaloniaProperty.Register<BzStepper, int?>(nameof(Was));
+    public static readonly StyledProperty<bool> FiveProperty = AvaloniaProperty.Register<BzStepper, bool>(nameof(Five), true);
 
-    private readonly TextBlock _value = new() { MinWidth = 28, TextAlignment = TextAlignment.Center, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
-    private readonly BzFrame _minus = Cell("−");
-    private readonly BzFrame _plus = Cell("+");
+    public const double WasWidth = 52, ValueWidth = 30, FiveWidth = 40, DeltaWidth = 30;
+
+    private readonly TextBlock _was = new() { Width = WasWidth, FontSize = 13, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _value = new() { Width = ValueWidth, FontSize = 18, TextAlignment = TextAlignment.Center, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _delta = new() { Width = DeltaWidth, FontSize = 15, FontWeight = FontWeight.Bold, TextAlignment = TextAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
 
     static BzStepper()
     {
         ValueProperty.Changed.AddClassHandler<BzStepper>((s, _) => s.Refresh());
         MinimumProperty.Changed.AddClassHandler<BzStepper>((s, _) => s.Refresh());
         MaximumProperty.Changed.AddClassHandler<BzStepper>((s, _) => s.Refresh());
+        WasProperty.Changed.AddClassHandler<BzStepper>((s, _) => s.Refresh());
+        FiveProperty.Changed.AddClassHandler<BzStepper>((s, _) => s.Refresh());
+        IsEnabledProperty.Changed.AddClassHandler<BzStepper>((s, _) => s.Refresh());
     }
 
     public BzStepper()
     {
-        _minus.PointerPressed += (_, _) => Step(-1);
-        _plus.PointerPressed += (_, _) => Step(1);
-        Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { _minus, _value, _plus } };
+        Minus = Button("−", "Lower", -1);
+        Plus = Button("+", "Raise", 1);
+        PlusFive = Button("+5", "Raise by five", 5);
+        PlusFive.Width = FiveWidth;
+        Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { _was, Minus, _value, Plus, new Border { Width = FiveWidth, Child = PlusFive }, _delta } };
         Refresh();
     }
+
+    public BzButton Minus { get; }
+    public BzButton Plus { get; }
+    public BzButton PlusFive { get; }
 
     public int Value { get => GetValue(ValueProperty); set => SetValue(ValueProperty, value); }
     public int Minimum { get => GetValue(MinimumProperty); set => SetValue(MinimumProperty, value); }
     public int Maximum { get => GetValue(MaximumProperty); set => SetValue(MaximumProperty, value); }
+
+    /// <summary>The value before this change; null hides the "was" and change columns (they still take their room).</summary>
+    public int? Was { get => GetValue(WasProperty); set => SetValue(WasProperty, value); }
+
+    /// <summary>Whether +5 may show at all (it shows only when five steps are free).</summary>
+    public bool Five { get => GetValue(FiveProperty); set => SetValue(FiveProperty, value); }
+
     public event EventHandler? ValueChanged;
 
     public bool CanDecrease => Value > Minimum;
     public bool CanIncrease => Value < Maximum;
+    public bool ShowsFive => Five && Maximum - Value >= 5;
 
-    private static BzFrame Cell(string text) => new()
+    private BzButton Button(string text, string name, int step)
     {
-        Level = 1,
-        Width = 26,
-        Height = 26,
-        Cursor = new Cursor(StandardCursorType.Hand),
-        Content = new TextBlock { Text = text, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeight.Bold },
-    };
+        var b = new BzButton { Content = text, Kind = ButtonKind.Secondary, Size = ButtonSize.Small, Width = 34, Padding = new Thickness(0), HorizontalContentAlignment = HorizontalAlignment.Center };
+        global::Avalonia.Automation.AutomationProperties.SetName(b, name);
+        b.Click += (_, _) => Step(step);
+        return b;
+    }
 
     public void Step(int delta)
     {
@@ -398,10 +479,20 @@ public class BzStepper : UserControl
         ValueChanged?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>"+2" or "−1"; empty for no change.</summary>
+    public static string Signed(int change) => change == 0 ? "" : (change > 0 ? "+" : "−") + Math.Abs(change);
+
     private void Refresh()
     {
         _value.Text = Value.ToString();
-        _minus.State = CanDecrease ? FrameState.Normal : FrameState.Locked;
-        _plus.State = CanIncrease ? FrameState.Normal : FrameState.Locked;
+        Minus.IsEnabled = IsEnabled && CanDecrease;
+        Plus.IsEnabled = IsEnabled && CanIncrease;
+        PlusFive.IsEnabled = IsEnabled && ShowsFive;
+        PlusFive.IsVisible = ShowsFive;
+        var change = Was is { } was ? Value - was : 0;
+        _was.Text = change != 0 ? $"was {Was}" : "";
+        _was.Foreground = ShellRes.Brush("InkSoft");
+        _delta.Text = Signed(change);
+        _delta.Foreground = ShellRes.Brush(change > 0 ? "Verdigris" : "Rubric");
     }
 }

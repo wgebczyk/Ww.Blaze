@@ -1,7 +1,8 @@
 namespace Ww.Blaze.Client.Avalonia.Models;
 
-/// <summary>An attribute row of the respec: the stepper's value and limits, the change since the hero was last confirmed, and what the attribute does for this class.</summary>
-public sealed record RespecAttributeModel(string Name, string Voice, int Value, int Min, int Max, string? Was, string? Delta);
+/// <summary>An attribute row of the respec and the level up: the stepper's value and limits, the value the hero has now (<paramref name="Was"/>;
+/// the stepper shows "was" and the change when they differ), and what the attribute does for this class.</summary>
+public sealed record RespecAttributeModel(string Name, string Voice, int Value, int Min, int Max, int Was);
 
 /// <summary>A number before and after (<paramref name="Dir"/> 1 better, -1 worse, 0 the same).</summary>
 public sealed record RespecNumberModel(string Label, string Was, string Now, int Dir);
@@ -22,12 +23,12 @@ public sealed record PartyHallModel(IReadOnlyList<string> Tabs, int Selected, st
 public static class MockRespec
 {
     public static PartyHallModel Model(bool withDialog) => new(
-        ["Brann", "Isolde", "Kess", "Orm"], 1, "Respec", "Move attribute points and the upgrade pick. Only in town.", "free points 0 of 12",
+        ["Brann", "Isolde", "Kess", "Orm"], 1, "Respec", "Move attribute points and the upgrade pick. Only in town.", "free points 0 / 12",
         "All 12 free points are placed. You can move them as you like; none may go below the floor, which is 7 at level 10.",
         [
-            new("Mind", "Wizard pair · attack and Will", 14, 7, 14, "was 13", "+1"),
-            new("Might", "Wizard pair · Fortitude", 11, 7, 11, "was 12", null),
-            new("Agility", "Off pair · Reflex, your weak save", 11, 7, 11, null, null),
+            new("Mind", "Wizard pair · attack and Will", 14, 7, 14, 13),
+            new("Might", "Wizard pair · Fortitude", 11, 7, 11, 12),
+            new("Agility", "Off pair · Reflex, your weak save", 11, 7, 11, 11),
         ],
         [new("Fortitude", "22", "21", -1), new("Reflex", "21", "21", 0), new("Will", "23", "24", 1), new("Armor Class", "16", "16", 0), new("Attack", "+14", "+15", 1), new("Damage", "13", "13", 0)],
         new("Gear check:", "the cloth robe still fits (Might 11).", true), null,

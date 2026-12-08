@@ -36,9 +36,9 @@ public static class MockHeroSheet
     private static SheetRuneModel R(string name, string detail, string cat = "Status") => new(0, name, detail, cat);
 
     public static HeroSheetModel Model { get; } = new(
-        "I", "#2f4a7a", "Isolde", "Elf Wizard, level 10", "Mage, control, frail: 15% less HP", 1, "55 of 55 HP", "no Wounds",
+        "I", "#2f4a7a", "Isolde", "Elf Wizard, level 10", "Mage, control, frail: 15% less HP", 1, "55 / 55 HP", "no Wounds",
         "Elf", "Speed 7", "Keen Aim", true, "+3 on Ranged and Area attacks for you and allies within 5 squares. 1 socket, empty.", "Not chosen: Moonlit Veil, enemies in range have −3 on Ranged and Area attacks.",
-        "36 of 36 points", [new("Mind", "13"), new("Might", "12"), new("Agility", "11")], "The Wizard pair is Mind and Might. Cloth armor needs both at 11.",
+        "36 / 36 points", [new("Mind", "13"), new("Might", "12"), new("Agility", "11")], "The Wizard pair is Mind and Might. Cloth armor needs both at 11.",
         [new("Fortitude · from Might 12", "22"), new("Reflex · weak save", "21"), new("Will · from Mind 13", "23"), new("Armor Class · cloth robe, +6", "16"), new("Attack · ranged, Mind 13 + staff 1", "+14"), new("Basic damage · ranged, staff D2", "13")],
         "cloth, tier 4",
         [new("Robe", "Body, +2", "armor:body", R("Guard", "+1 Armor Class.", "Guard"), false, null, false), new("Hood", "Helmet, +2", "armor:helmet", null, false, null, false), new("Sash", "Belt, +2", "armor:belt", null, false, null, false),

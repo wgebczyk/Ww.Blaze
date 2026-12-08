@@ -186,7 +186,7 @@ public sealed class BzWorldMap : UserControl
         {
             var lines = new StackPanel { Spacing = 2 };
             foreach (var same in xp.Cuts.GroupBy(c => (c.Rate, c.Percent)))   // heroes cut alike share a line, so a whole party reads as one
-                lines.Children.Add(CardUi.Text($"{string.Join(", ", same.Select(c => c.Name))}: {XpKit.Why(same.Key.Rate)} for this floor. Their kills give about {same.Key.Percent} % XP.", 14, 19, wrap: true));
+                lines.Children.Add(CardUi.Text($"{string.Join(", ", same.Select(c => c.Name))}: {XpKit.Why(same.Key.Rate)} for this floor. Their kills give about {same.Key.Percent}% XP.", 14, 19, wrap: true));
             lines.Children.Add(CardUi.Text("You can still enter.", 14, 19, CardUi.Res("InkSoft"), style: FontStyle.Italic));
             buttons.Children.Add(new Border { Padding = new Thickness(12, 8), BorderThickness = new Thickness(1), BorderBrush = CardUi.Hex(XpKit.GiltInk), Background = new SolidColorBrush(Color.Parse("#a8801f"), 0.08), Child = lines });
         }

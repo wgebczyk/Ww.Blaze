@@ -357,9 +357,9 @@ public class LiveDungeonTests
         await Assert.That(gate.Title).IsEqualTo("Hadrec, the Barrow King waits");
         await Assert.That(gate.Facts.Select(f => f.Value)).IsEquivalentTo(["Twice a turn", "Stunned or Dominated", "5 times a room"], CollectionOrdering.Matching);
         var snap = g.Dungeon.Snapshot!;
-        await Assert.That(gate.PartyHp).IsEqualTo($"{snap.Heroes.Sum(h => h.Hp)} of {snap.Heroes.Sum(h => h.MaxHp)}");
+        await Assert.That(gate.PartyHp).IsEqualTo($"{snap.Heroes.Sum(h => h.Hp)} / {snap.Heroes.Sum(h => h.MaxHp)}");
         await Assert.That(gate.Wounds).IsEqualTo(snap.Heroes.Sum(h => h.Wounds));
-        await Assert.That(gate.SurgesLeft).IsEqualTo($"{snap.Pool + snap.FreeSurges} of {snap.PoolMax}");
+        await Assert.That(gate.SurgesLeft).IsEqualTo($"{snap.Pool + snap.FreeSurges} / {snap.PoolMax}");
         await Assert.That(g.View.Current).IsEqualTo(ClientScreen.Dungeon);          // still on the map: the warning is an overlay
 
         // the control: a Level 3 frame in the Danger state, three Level 1 facts, one primary

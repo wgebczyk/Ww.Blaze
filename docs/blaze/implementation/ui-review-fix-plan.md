@@ -35,7 +35,7 @@ and content, never from the boards. Take only layout, wording patterns, glyphs a
 | [x] | M7.1 | Shared hero view: class from data, one tint list, identity line | H1–H4, K5 | done 2026-12-08 (check in the running app pending) |
 | [x] | M7.2 | Words: Floor/level, dismiss labels, dev leaks, glossary into UiStrings | §2.3, C1, §4, K1 (part) | done 2026-12-08 (check in the running app pending) |
 | [x] | M7.3 | Shell: right-panel head in dungeon and combat, Menu fixed, rail footer | S1–S8 | done 2026-12-08 (check in the running app pending) |
-| [ ] | M7.4 | Kit states: wound pip, Disabled vs Spent, one stepper, deltas, counts | N1, N2, N4–N8, C2 | todo |
+| [x] | M7.4 | Kit states: wound pip, Disabled vs Spent, one stepper, deltas, counts | N1, N2, N4–N8, C2 | done 2026-12-08 (check in the running app pending) |
 | [ ] | M7.5 | Kit chrome: themed ScrollBar, one tab style, initiative legend, zoom place | C3–C7 | todo |
 | [ ] | M7.6 | Power icons: encounter glyphs, at-will notch, Movement badge colour | canvas 4 | todo |
 | [ ] | M7.7 | XP display: rate chip rules, kill row, town loot after fee | canvas 5, V15, V18 | todo |
@@ -165,6 +165,36 @@ is reachable from every screen.
   free. Respec, level up and the hero sheet's spend all use it.
 
 **Done when:** the gallery Kit page shows each state as the canvas kit does, and no screen draws its own variant.
+
+*Built 2026-12-08 against canvas version 1796765541-8c2b:*
+- **Wound pip (N5).** `BzWoundPip` in `Controls/Kit.cs` draws the kit's cracked heart: rubric with a paper crack when filled, an
+  ink outline when not. Its tooltip reads "Wounds 1 / 3: each lowers max HP until cured at the temple". The rail tile, the combat
+  party panel, the turn bar, the temple rows and the floor result all use it. `PipShape.Drop` is gone, and `BzPips` is diamonds
+  only (runes, rooms, points).
+- **One stepper (C2).** `BzStepper` lays out "was", −, the value, +, +5 and the change in fixed-width columns, so rows line up.
+  "was" and the change show only when the value differs from `Was`. The change is signed and coloured. +5 shows only when at
+  least 5 steps are free below `Maximum`. Its buttons are small secondary `BzButton`s, so a step that cannot be taken draws the
+  dashed Disabled look.
+  - `HeroParts.AttributeRow` puts it in a Level 1 row for the respec, the level up (gilt point diamonds stay by the name) and the
+    mock screens. `RespecAttributeModel` now carries `int Was` instead of the "was" and delta strings.
+  - The hero sheet's spend rows (`BzXpBlock`) use it too. `XpSpendRowModel` carries `Left`, and `SpendStepClicked` takes any
+    step within the free points.
+  - `BzLevelUp.Rows` is the list of steppers.
+- **Before and after (N6, N7).** `HeroParts.Change` puts ▲ before a better value and ▼ before a worse one, with the colour.
+  `HeroParts.Changes` hides rows that do not change, or says "Nothing changes yet.". The level up no longer forces Fortitude,
+  Will and Attack in. The creature card's most likely hit has a rubric underline as well as rubric text, and its hero letters
+  use `Pigments.Heroes`.
+- **Disabled vs Spent (N8).** `BzButton.Spent` gives a solid faint rule on faded paper with the name kept, and it does not click.
+  Disabled stays dashed with faint text. The turn bar's used actions are no longer struck through: Spent keeps the word on a
+  faded solid underline, and Unavailable has a dashed one.
+- **Counts (N1, N2).** "a / b" for counts: HP, surges, rooms cleared, sockets, points, upgrades picked, quests, dungeons cleared,
+  move ("Move 3 / 4"), loot and essence kept, and the level up's "0 / 3 left". Positions in a sequence keep "of" ("Floor 3 of
+  5", "Dungeon 1 of 3"), as do whole sentences ("keep 40 of 80 loot"). Percent has no space ("40%"), and "per cent" became "%".
+- **Essence icon (N4).** Essence rows on the floor result show the top bar's lapis gem (`BzTopBar.EssenceGem`).
+- **Kit page.** It shows each button kind as Default, Disabled and Spent; bars with "a / b"; Wounds 0–3; three stepper rows
+  (raised with +5, lowered, unchanged); before and after. The test window is now 1600 × 900, like the app.
+- **Fix in passing.** `BzButton` sets its height, font size and padding at style priority. Before, attaching it reset a padding
+  the caller had set.
 
 **M7.5 Kit chrome.**
 - A themed `ScrollBar` style in `Theme/` (C4): forge list and the hero sheet columns.

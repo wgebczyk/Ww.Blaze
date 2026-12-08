@@ -245,7 +245,7 @@ public sealed class BzCreatureCard : UserControl
     private static Control Threat(CreatureCardModel m)
     {
         var g = new Grid { ColumnDefinitions = new ColumnDefinitions(string.Join(",", m.Threat.Select(_ => "*"))), ColumnSpacing = 8 };
-        var heroes = (m.ThreatLetters ?? ["B", "I", "K", "O"]).Select((l, i) => (l, new[] { "#a8801f", "#2f4a7a", "#3f6b4e", "#8a4a12", "#7a3a6f", "#5b3f7a" }[i % 6])).ToArray();
+        var heroes = (m.ThreatLetters ?? ["B", "I", "K", "O"]).Select((l, i) => (l, Pigments.Heroes[i % Pigments.Heroes.Count])).ToArray();
         int hottest = m.Threat.Count == 0 ? -1 : Array.IndexOf(m.Threat.ToArray(), m.Threat.Max());
         for (var i = 0; i < m.Threat.Count; i++)
         {
@@ -256,7 +256,9 @@ public sealed class BzCreatureCard : UserControl
                 Children =
                 {
                     CardUi.HeroLetter(heroes[i].Item1, heroes[i].Item2),
-                    CardUi.Text($"{m.Threat[i]}%", 16, 20, hot ? CardUi.Res("Rubric") : null, FontWeight.Bold).WithCentered(),
+                    // the most likely hit is rubric on a rubric underline, so the colour is not the only sign (N6)
+                    new Border { BorderBrush = hot ? CardUi.Res("Rubric") : Brushes.Transparent, BorderThickness = new Thickness(0, 0, 0, 2), HorizontalAlignment = HorizontalAlignment.Center,
+                        Child = CardUi.Text($"{m.Threat[i]}%", 16, 20, hot ? CardUi.Res("Rubric") : null, FontWeight.Bold).WithCentered() },
                 },
             }, i));
         }
@@ -356,7 +358,7 @@ public sealed class BzPowerCard : UserControl
         else
         {
             var filled = m.Sockets.Count(s => s.Filled);
-            body.Children.Add(CardUi.HoldHint(m.Wait, CardUi.Text(m.Sockets.Count > 0 ? $"{filled} of {m.Sockets.Count} sockets" : m.SocketNote.Length > 0 ? "no sockets" : "", 13, 16, CardUi.Res("InkSoft"))));
+            body.Children.Add(CardUi.HoldHint(m.Wait, CardUi.Text(m.Sockets.Count > 0 ? $"{filled} / {m.Sockets.Count} sockets" : m.SocketNote.Length > 0 ? "no sockets" : "", 13, 16, CardUi.Res("InkSoft"))));
         }
 
         // the archetype band: 4 px of the class colour along the top edge inside the frame (Parchment kit "Cards")

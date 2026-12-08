@@ -438,7 +438,7 @@ public sealed class CombatPresenter : ICombatActions
                 string name = unit is null ? "That square" : NameOf(st, unit.Id);
                 string verb = Verb();
                 if (_t.FarSel is not null && _t.FarStand is { } stand && ap.Tiles.FirstOrDefault(t => t.Pos == stand) is { } at)
-                    return new TargetsModel("Walk, then use", [new TargetRowModel(name, "Out of reach from here", true, at.Cost.ToString())], true, $"Move and {verb.ToLowerInvariant()}", $"Move {at.Cost} of {ap.Budget}, then {verb.ToLowerInvariant()}. Click another green square to stand elsewhere.");
+                    return new TargetsModel("Walk, then use", [new TargetRowModel(name, "Out of reach from here", true, at.Cost.ToString())], true, $"Move and {verb.ToLowerInvariant()}", $"Move {at.Cost} / {ap.Budget}, then {verb.ToLowerInvariant()}. Click another green square to stand elsewhere.");
                 string text = ap.Tiles.Count > 0
                     ? $"Range {ap.Range}. Click to walk: the nearest square costs {ap.Tiles.Where(t => t.Cost > 0).Min(t => t.Cost)} of your {ap.Budget} move."
                     : $"{ap.Short} more square{(ap.Short == 1 ? "" : "s")} than your {ap.Budget} move covers (range {ap.Range}).";

@@ -85,7 +85,7 @@ public sealed class BzPartyPanel : UserControl
     private static Control Row(HeroTileModel h)
     {
         var name = new TextBlock { Text = h.Name, FontFamily = Title, FontWeight = FontWeight.Bold, FontSize = 17, LineHeight = 21, Foreground = B(h.IsActive ? "#7a5c12" : "#2b2118"), TextTrimming = TextTrimming.CharacterEllipsis };
-        var pips = new BzPips { Total = 3, Filled = h.Wounds, Shape = PipShape.Diamond, VerticalAlignment = VerticalAlignment.Center };
+        var pips = new BzWoundPip { Total = 3, Filled = h.Wounds, VerticalAlignment = VerticalAlignment.Center };
         var line1 = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 6 };
         line1.Children.Add(name);
         Grid.SetColumn(pips, 1);
@@ -97,7 +97,7 @@ public sealed class BzPartyPanel : UserControl
         else
         {
             hp.Inlines!.Add(new global::Avalonia.Controls.Documents.Run(h.Hp.ToString()) { FontWeight = FontWeight.Bold, Foreground = B("#2b2118") });
-            hp.Inlines.Add(new global::Avalonia.Controls.Documents.Run("/" + h.MaxHp) { Foreground = B("#5a4a38") });
+            hp.Inlines.Add(new global::Avalonia.Controls.Documents.Run(" / " + h.MaxHp) { Foreground = B("#5a4a38") });
         }
         var line2 = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 6 };
         line2.Children.Add(cls);

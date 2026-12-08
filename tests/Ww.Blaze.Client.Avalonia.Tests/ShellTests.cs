@@ -34,7 +34,7 @@ public class ShellTests
         await Assert.That(tiles.Select(t => t.Model.Name)).IsEquivalentTo(["Brann", "Isolde", "Kess", "Orm"], CollectionOrdering.Matching);
         var chips = window.GetVisualDescendants().OfType<BzPartyRail>().Single().GetVisualDescendants().OfType<BzStatusChip>().Count(c => c.IsVisible);
         await Assert.That(chips).IsEqualTo(3); // Weakened, Slowed, Marked
-        var pips = tiles.SelectMany(t => t.GetVisualDescendants().OfType<BzPips>()).Select(p => p.Filled).ToList();
+        var pips = tiles.SelectMany(t => t.GetVisualDescendants().OfType<BzWoundPip>()).Select(p => p.Filled).ToList();
         await Assert.That(pips).IsEquivalentTo([1, 0, 2, 0], CollectionOrdering.Matching);
         foreach (var t in tiles) await Assert.That(t.Bounds.Width).IsEqualTo(BzHeroTile.TileWidth);
         await Save(window, "shell-1600x900.png");

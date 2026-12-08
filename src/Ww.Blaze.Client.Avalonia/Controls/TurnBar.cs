@@ -58,8 +58,6 @@ public sealed class BzActionChip : Control
             ctx.DrawGeometry(null, new Pen(new SolidColorBrush(colour), 1.8 * 24 / IconSize, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), Icons[Kind]);
             if (Kind == ActionKind.Move) ctx.DrawGeometry(new SolidColorBrush(colour), null, FootToes);
         }
-        if (State == ActionChipState.Used)
-            ctx.DrawLine(new Pen(new SolidColorBrush(colour), 1.5), new Point(left - 1, top + IconSize + 1), new Point(left + IconSize + 1, top - 1));   // struck out
         if (ready)
             ctx.DrawRectangle(new SolidColorBrush(accent), null, new Rect(2, h - 2, w - 4, 2));
     }
@@ -345,7 +343,7 @@ public sealed class BzTurnBar : UserControl
         var chip = new HeroToken(m.HeroLetter, Pigments.For(m.HeroTint), 56) { VerticalAlignment = VerticalAlignment.Center };
         var nameRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         nameRow.Children.Add(new TextBlock { Text = h.Name, FontFamily = title, FontWeight = FontWeight.Bold, FontSize = 21, LineHeight = 25, Foreground = ShellRes.Brush("Ink") });
-        var pips = new BzPips { Total = 3, Filled = h.Wounds, Shape = PipShape.Diamond, VerticalAlignment = VerticalAlignment.Center };
+        var pips = new BzWoundPip { Total = 3, Filled = h.Wounds, VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(pips, 1);
         nameRow.Children.Add(pips);
         var hpText = new TextBlock { FontSize = 14, VerticalAlignment = VerticalAlignment.Center };
@@ -362,19 +360,26 @@ public sealed class BzTurnBar : UserControl
         };
         var hero = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, VerticalAlignment = VerticalAlignment.Center, Children = { chip, who } };
 
-        // the four actions: icon and word on an underline (solid when ready, dim when there is none, lapis for the reaction)
+        // the four actions: icon and word on an underline (kit, N8): solid when ready (lapis for the reaction); Spent (used this turn) keeps
+        // the word on a faded solid rule; Disabled (none this turn) is faint on a dashed rule. Nothing is struck through.
         Control Pill(ActionKind kind, ActionChipState state, string word, string? number = null)
         {
             bool ready = state == ActionChipState.Ready;
             var colour = kind == ActionKind.Reaction && ready ? "#2f4a7a" : ready ? "#2b2118" : "#8a7b63";
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
             row.Children.Add(new BzActionChip(kind, state));
-            row.Children.Add(new TextBlock { Text = word, FontFamily = title, FontWeight = FontWeight.Bold, FontSize = 15, Foreground = Br(colour), VerticalAlignment = VerticalAlignment.Center, TextDecorations = state == ActionChipState.Used ? TextDecorations.Strikethrough : null });
+            row.Children.Add(new TextBlock { Text = word, FontFamily = title, FontWeight = FontWeight.Bold, FontSize = 15, Foreground = Br(colour), VerticalAlignment = VerticalAlignment.Center });
             if (number is not null) row.Children.Add(new TextBlock { Text = number, FontSize = 13, FontWeight = FontWeight.Bold, Foreground = ShellRes.Brush("InkSoft"), VerticalAlignment = VerticalAlignment.Center });
+            var rule = new global::Avalonia.Controls.Shapes.Line
+            {
+                StartPoint = new Point(0, 1), EndPoint = new Point(1, 1), Stretch = Stretch.Fill, Height = 2, VerticalAlignment = VerticalAlignment.Bottom,
+                Stroke = new SolidColorBrush(Color.Parse(colour), state == ActionChipState.Used ? .45 : 1), StrokeThickness = 2,
+                StrokeDashArray = state == ActionChipState.Unavailable ? [2, 1.5] : null,
+            };
             return new Border
             {
-                Height = 40, Padding = new Thickness(4, 0), Opacity = state == ActionChipState.Unavailable ? .7 : 1, Child = row,
-                BorderBrush = new SolidColorBrush(Color.Parse(colour), state == ActionChipState.Used ? .45 : 1), BorderThickness = new Thickness(0, 0, 0, 2),
+                Height = 40, Padding = new Thickness(4, 0), Opacity = state == ActionChipState.Unavailable ? .7 : 1,
+                Child = new Grid { Children = { row, rule } },
             };
         }
         var movePill = Pill(ActionKind.Move, m.Move, "Move", h.MoveLeft is { } left && m.Move == ActionChipState.Ready ? left.ToString() : null);

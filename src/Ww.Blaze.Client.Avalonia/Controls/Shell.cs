@@ -37,7 +37,7 @@ public sealed class BzHeroTile : UserControl
         var cls = new TextBlock { Text = $"{m.ClassName} · level {m.Level}", Classes = { "voice" }, FontSize = 13, LineHeight = 16 };
 
         // the Wounds sit at the right of the name (Parchment kit "Hero tiles"); a downed hero shows "Down" in rubric where the numbers were
-        var pips = new BzPips { Total = 3, Filled = m.Wounds, Shape = PipShape.Drop, VerticalAlignment = VerticalAlignment.Center };
+        var pips = new BzWoundPip { Total = 3, Filled = m.Wounds, VerticalAlignment = VerticalAlignment.Center };
         var nameRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 6 };
         nameRow.Children.Add(name);
         Grid.SetColumn(pips, 1);
@@ -207,8 +207,8 @@ public sealed class BzTopBar : UserControl
         Stroke = ShellRes.Brush("GiltBright"), VerticalAlignment = VerticalAlignment.Center,
     };
 
-    /// <summary>Essence: a cyan diamond, 18 px.</summary>
-    private static Control EssenceGem() => new Polygon
+    /// <summary>Essence: a lapis diamond, 18 px. The floor result uses the same gem (N4).</summary>
+    internal static Control EssenceGem() => new Polygon
     {
         Width = 18, Height = 18, Fill = ShellRes.Brush("Lapis"), Stroke = ShellRes.Brush("TopBarMuted"), StrokeThickness = 1, VerticalAlignment = VerticalAlignment.Center,
         Points = [new Point(9, 1.1), new Point(15.75, 9), new Point(9, 16.9), new Point(2.25, 9)],

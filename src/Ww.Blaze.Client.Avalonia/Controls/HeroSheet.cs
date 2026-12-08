@@ -33,7 +33,7 @@ public interface IHeroSheetActions
     /// <summary>Spend points: the attributes get their steppers (M6.6).</summary>
     void SpendClicked();
 
-    /// <summary>One point more (+1) or back (-1) on Might, Agility or Mind (0 to 2).</summary>
+    /// <summary>Points more (+) or back (−) on Might, Agility or Mind (0 to 2); kept within the free points.</summary>
     void SpendStepClicked(int attribute, int step);
 
     /// <summary>The placed points become the hero's.</summary>

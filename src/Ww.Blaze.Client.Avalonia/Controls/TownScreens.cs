@@ -185,7 +185,7 @@ public sealed class BzTown : UserControl
             if (m.Quests is { Count: > 0 } quests)
             {
                 var list = new StackPanel { Spacing = 4 };
-                list.Children.Add(CardUi.Text($"{quests.Count(q => q.Done)} of {quests.Count} quests done", 16, 20, null, FontWeight.Bold, title: true));
+                list.Children.Add(CardUi.Text($"{quests.Count(q => q.Done)} / {quests.Count} quests done", 16, 20, null, FontWeight.Bold, title: true));
                 foreach (var q in quests) list.Children.Add(Parts.Kv(q.Name, q.Done ? $"Done · {q.Place} open" : $"Open · unlocks the {q.Place}"));
                 content.Children.Add(list);
             }
@@ -226,7 +226,7 @@ public sealed class BzTemple : UserControl
                 Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center,
                 Children = { CardUi.HeroLetter(r.Letter, r.Tint, 40), new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { CardUi.Text(r.Name, 18, 21, null, FontWeight.Bold, title: true), CardUi.Text(r.Class, 13, 16, CardUi.Res("InkSoft"), style: FontStyle.Italic) } } },
             };
-            var pips = new BzPips { Total = 3, Filled = r.Wounds, Shape = PipShape.Drop, VerticalAlignment = VerticalAlignment.Center };
+            var pips = new BzWoundPip { Total = 3, Filled = r.Wounds, VerticalAlignment = VerticalAlignment.Center };
             var w = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center, Children = { pips, CardUi.Text(r.WoundText, 14, 19, null, wrap: true).With(t => t.MaxWidth = 170) } };
             var h = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { CardUi.Text(r.Hp, 15, 19, null, FontWeight.Bold), CardUi.Text(r.HpNote, 12, 15, CardUi.Res("InkSoft")) } };
             var p = CardUi.Text(r.Price, 18, 22, null, FontWeight.Bold).With(t => t.VerticalAlignment = VerticalAlignment.Center);

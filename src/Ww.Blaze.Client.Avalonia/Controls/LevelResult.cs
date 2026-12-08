@@ -35,7 +35,7 @@ public sealed class BzLevelResult : UserControl
             var cells = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
             row.Child = cells;
             cells.Children.Add(CardUi.Text(r.Label, 16, 22, CardUi.Res("Ink")));
-            cells.Children.Add(CardUi.Place(Coin(r.Value, r.Big ? 24 : 18), 1));
+            cells.Children.Add(CardUi.Place(Coin(r.Value, r.Big ? 24 : 18, r.Essence), 1));
             if (r.TipId is not null) Interaction.Hover.SetTip(row, r.TipId);
             rows.Children.Add(row);
         }
@@ -156,13 +156,7 @@ public sealed class BzLevelResult : UserControl
     private static Control XpRow(ResultHeroModel h)
     {
         var who = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Children = { CardUi.Text(h.Name, 19, 23, CardUi.Res("Ink"), FontWeight.Bold, title: true) } };
-        var pips = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3 };
-        for (int i = 0; i < h.WoundCap; i++)
-            pips.Children.Add(new global::Avalonia.Controls.Shapes.Path
-            {
-                Data = Geometry.Parse("M6 0.8 L11.2 6 L6 11.2 L0.8 6 Z"), Width = 12, Height = 12, Stroke = CardUi.Res("Ink"), StrokeThickness = 1, Fill = i < h.Wounds ? CardUi.Res("Rubric") : null,
-            });
-        ToolTip.SetTip(pips, $"{h.Wounds} of {h.WoundCap} Wounds");
+        var pips = new BzWoundPip { Total = h.WoundCap, Filled = h.Wounds, HorizontalAlignment = HorizontalAlignment.Left };
         who.Children.Add(pips);
         if (h.NewWounds > 0) who.Children.Add(CardUi.Text(h.NewWounds == 1 ? "new Wound" : $"{h.NewWounds} new Wounds", 13, 17, CardUi.Res("Rubric"), style: FontStyle.Italic));
 
@@ -203,12 +197,13 @@ public sealed class BzLevelResult : UserControl
     public BzButton? SecondaryButton { get; }
     public BzButton PrimaryButton { get; }
 
-    private static Control Coin(string value, double size) => new StackPanel
+    /// <summary>The value after its currency mark: the gilt loot coin, or the essence gem of the top bar (N4).</summary>
+    private static Control Coin(string value, double size, bool essence = false) => new StackPanel
     {
         Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center,
         Children =
         {
-            new global::Avalonia.Controls.Shapes.Ellipse { Width = 14.6, Height = 14.6, Margin = new Thickness(1.7), StrokeThickness = 2.25, Stroke = ShellRes.Brush("GiltInk"), VerticalAlignment = VerticalAlignment.Center },
+            essence ? BzTopBar.EssenceGem() : new global::Avalonia.Controls.Shapes.Ellipse { Width = 14.6, Height = 14.6, Margin = new Thickness(1.7), StrokeThickness = 2.25, Stroke = ShellRes.Brush("GiltInk"), VerticalAlignment = VerticalAlignment.Center },
             CardUi.Text(value, size, size + 6, CardUi.Res("Ink"), FontWeight.Bold),
         },
     };

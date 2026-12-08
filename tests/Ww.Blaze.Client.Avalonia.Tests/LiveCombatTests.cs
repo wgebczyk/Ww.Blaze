@@ -182,7 +182,7 @@ public class LiveCombatTests
         p.TileHovered(c - 1, r - 1);
         var path = p.BuildGrid().Path;
         await Assert.That(path).IsNotNull();
-        await Assert.That(path!.Chip).Matches(@"\d+ of \d+ move");
+        await Assert.That(path!.Chip).Matches(@"^Move \d+ / \d+");
         await Save(s.Window, "live-move.png");
         var before = p.State!.Unit(p.State.Actor!.Value).Pos;
         p.TileClicked(c - 1, r - 1);

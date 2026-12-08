@@ -78,11 +78,12 @@ public sealed class HeroSheetPresenter : IHeroSheetActions
         Changed?.Invoke();
     }
 
-    public void SpendStepClicked(int attribute, int step)
+    public void SpendStepClicked(int attribute, int step)   // any size: the stepper's +5 too
     {
         if (_spend is null || Sheet?.Progress is not { } p || attribute is < 0 or > 2 || _ui.Busy) return;
-        if (step > 0 ? _spend.Sum() >= p.Unspent : _spend[attribute] == 0) return;
-        _spend[attribute] += Math.Sign(step);
+        int next = Math.Clamp(_spend[attribute] + step, 0, _spend[attribute] + p.Unspent - _spend.Sum());
+        if (next == _spend[attribute]) return;
+        _spend[attribute] = next;
         Changed?.Invoke();
     }
 
@@ -212,13 +213,13 @@ public sealed class HeroSheetPresenter : IHeroSheetActions
             detail = new(d.Id, d.Name, Title(d.Usage), gained, $"{d.PlainHit} damage", $"{Signed(d.PlainBonus)} to hit", $"{d.Hit} damage, {runes}", $"{Signed(d.Bonus)} to hit", sockets,
                 "Runes change shape, not strength. Each pays for its effect in damage or accuracy. One rune per category.");
         }
-        string upgrades = $"Upgrades: {s.UpgradesUsed} of {s.UpgradesEarned} picked" + (s.NextUpgradeLevel is { } n ? $"; next at level {n}." : ".");
+        string upgrades = $"Upgrades: {s.UpgradesUsed} / {s.UpgradesEarned} picked" + (s.NextUpgradeLevel is { } n ? $"; next at level {n}." : ".");
         string passives = s.Passives.Count == 0 ? "" : "Passives: " + string.Join(", ", s.Passives.Select(Title)) + ". ";
 
         return new HeroSheetModel(HeroView.Letter(s.Name), HeroView.Tint(s.Hero), shortName, HeroView.Identity(s.Race, s.ClassId, s.Level), "",
-            s.MaxHp == 0 ? 1 : (double)s.Hp / s.MaxHp, $"{s.Hp} of {s.MaxHp} HP", s.Wounds == 0 ? "no Wounds" : Plural(s.Wounds, "Wound"),
+            s.MaxHp == 0 ? 1 : (double)s.Hp / s.MaxHp, $"{s.Hp} / {s.MaxHp} HP", s.Wounds == 0 ? "no Wounds" : Plural(s.Wounds, "Wound"),
             s.Race is null ? "No race" : Title(s.Race), $"Speed {s.Speed}", s.Aura, s.AuraAlly, "The aura's effect and its socket come with the race rules.", null,
-            $"{s.Might + s.Agility + s.Mind} of {s.Pool} points", [new("Might", s.Might.ToString()), new("Agility", s.Agility.ToString()), new("Mind", s.Mind.ToString())],
+            $"{s.Might + s.Agility + s.Mind} / {s.Pool} points", [new("Might", s.Might.ToString()), new("Agility", s.Agility.ToString()), new("Mind", s.Mind.ToString())],
             $"The {cls} pair is {s.ArmorPair}. {family} armor needs both at {s.ArmorRequirement}.", numbers,
             $"{family.ToLowerInvariant()}, tier {armorTier}", items, equipText, Plural(s.Stash.Count, "rune"), stash, $"Runes are changed in town only. Essence {Math.Round(s.Essence)}. Breaking a rune returns 50% of its essence.", hint,
             "diamonds are sockets", powers, passives + upgrades, detail, s.CanChangeRunes, Notice, XpBlock(s));
@@ -240,7 +241,7 @@ public sealed class HeroSheetPresenter : IHeroSheetActions
         if (_spend is { } add)
         {
             int[] have = [s.Might, s.Agility, s.Mind];
-            rows = [.. new[] { "Might", "Agility", "Mind" }.Select((label, i) => new XpSpendRowModel(label, have[i] + add[i], add[i], add[i] > 0, left > 0))];
+            rows = [.. new[] { "Might", "Agility", "Mind" }.Select((label, i) => new XpSpendRowModel(label, have[i] + add[i], add[i], left))];
         }
         return new SheetXpModel(new XpBarModel(p.Level, xp, p.ToNext, note, p.Gain), rate, p.Percent, ready, unspent, p.CanSpend ? null : "Points are placed between floors.", rows);
     }

@@ -66,7 +66,7 @@ internal static class MockStrings
         Tip("log.2", "Orm attacks the Cinder Brute: d20 14 + 6 against Reflex 16, hit.", "13 damage.");
         Tip("log.3", "Kess attacks the Cinder Acolyte: d20 4 + 6 against Reflex 14, miss.", null);
         Tip("log.4", "Brann uses Provoke.", "Enemies in range have -2 on attacks against anyone but Brann.");
-        Tip("log.5", "Cinder Acolyte → Isolde · vs Reflex\nHit for 11 and Dazed. Isolde is at 41 of 55.", "Attack   d20 12 + 14 = 26 vs Reflex 21, hit\nDamage   11 fire = 11\nThen   Dazed, save ends");
+        Tip("log.5", "Cinder Acolyte → Isolde · vs Reflex\nHit for 11 and Dazed. Isolde is at 41 / 55.", "Attack   d20 12 + 14 = 26 vs Reflex 21, hit\nDamage   11 fire = 11\nThen   Dazed, save ends");
         Tip("log.6", "Isolde saves against Dazed: d20 13, saved.", "Dazed ends.");
         UiStrings.Set("room.start.name", "Stairs up"); UiStrings.Set("room.easy.name", "Guard post"); UiStrings.Set("room.normal.name", "Barracks");
         UiStrings.Set("room.hard.name", "Elite lair"); UiStrings.Set("room.boss.name", "Boss room"); UiStrings.Set("room.hall.name", "Hall");

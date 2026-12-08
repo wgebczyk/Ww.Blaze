@@ -105,7 +105,7 @@ public sealed class CombatLog
         var detail = new List<string> { $"Kill   {NameOf(st, x.Monster)}, worth {x.Worth} XP" };
         var whole = x.Shares.Where(s => s.Rate == "full").ToList();
         if (whole.Count > 0) detail.Add($"Share   {string.Join(", ", whole.Select(s => NameOf(st, s.Hero)))}: +{whole.Max(s => s.Xp)} each");
-        detail.AddRange(cut.Select(s => $"Cut   {NameOf(st, s.Hero)}, {XpKit.Why(XpKit.Rate(s.Rate))}, about {s.Percent} %: +{s.Xp}"));
+        detail.AddRange(cut.Select(s => $"Cut   {NameOf(st, s.Hero)}, {XpKit.Why(XpKit.Rate(s.Rate))}, about {s.Percent}%: +{s.Xp}"));
 
         int at = _cur is { } cur && cur.Target == x.Monster ? cur.Index : _rows.Count - 1;
         if (_cur is { } mine && mine.Target == x.Monster) { mine.Xp = line; Commit(mine); }
@@ -126,7 +126,7 @@ public sealed class CombatLog
         _cur = null;
         if (_fightXp.Count == 0) return;
         var line = XpLine(_fightXp.Values.ToList()) with { Summary = f.Outcome == "HeroesWin" ? "Fight won" : "Fight over" };
-        var cut = _fightXp.Values.Where(s => s.Rate != "full").Select(s => $"{NameOf(st, s.Hero)} {s.Xp} (about {s.Percent} %)").ToList();
+        var cut = _fightXp.Values.Where(s => s.Rate != "full").Select(s => $"{NameOf(st, s.Hero)} {s.Xp} (about {s.Percent}%)").ToList();
         Add(new LogRowModel("", "", LogTone.Note, "live.log.xp", Xp: cut.Count == 0 ? line : line with { CutLine = string.Join(", ", cut) }));
         _fightXp.Clear();
     }

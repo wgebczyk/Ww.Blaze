@@ -163,9 +163,9 @@ public sealed class LevelUpPresenter : ILevelUpActions
             for (var i = 0; i < 3; i++)
             {
                 int diff = d[i] - now[i];
-                attrs.Add(new RespecAttributeModel(Attributes[i], p.Roles[i], d[i], p.Floor, d[i] + Math.Max(0, unplaced), diff != 0 ? $"was {now[i]}" : null, diff == 0 ? null : (diff > 0 ? "+" : "−") + Math.Abs(diff)));
+                attrs.Add(new RespecAttributeModel(Attributes[i], p.Roles[i], d[i], p.Floor, d[i] + Math.Max(0, unplaced), now[i]));
             }
-            changes.AddRange(p.Changes.Where(c => c.Now != c.Was || c.Name is "Fortitude" or "Will" or "Attack").Select(Number));
+            changes.AddRange(p.Changes.Where(c => c.Now != c.Was).Select(Number));
             if (unplaced != 0) note = unplaced > 0 ? $"{unplaced} point{(unplaced == 1 ? "" : "s")} still to place." : $"{-unplaced} point{(unplaced == -1 ? "" : "s")} too many.";
             if (p.Moved > 0 && !p.Free) { can = false; why = "Only the new points move here. Anything more is a respec in the party hall."; }
             else if (!p.Valid) { can = false; why = p.WhyNot; }

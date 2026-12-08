@@ -72,7 +72,7 @@ public sealed class BzEpilogueScreen : UserControl
                 new BzDivider { StyleKind = DividerStyle.Ornate, Width = 360, HorizontalAlignment = HorizontalAlignment.Center },
                 choices,
                 CardUi.Caps("Your journey"),
-                Parts.Journey(("Dungeons cleared", $"{s.DungeonsCleared} of {s.DungeonCount}"), ("Party level", s.PartyLevel.ToString()), ("Wounds taken", s.WoundsTaken.ToString()), ("Rooms cleared", s.RoomsCleared.ToString())),
+                Parts.Journey(("Dungeons cleared", $"{s.DungeonsCleared} / {s.DungeonCount}"), ("Party level", s.PartyLevel.ToString()), ("Wounds taken", s.WoundsTaken.ToString()), ("Rooms cleared", s.RoomsCleared.ToString())),
                 CardUi.Caps("The party"),
                 party,
             },

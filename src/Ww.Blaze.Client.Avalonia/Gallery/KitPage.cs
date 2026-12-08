@@ -7,8 +7,8 @@ using Ww.Blaze.Client.Avalonia.Models;
 
 namespace Ww.Blaze.Client.Avalonia.Gallery;
 
-/// <summary>Gallery for M1.5: the kit of the DSKit board (buttons, chips, bars and pips, dividers, medallions, portrait, stepper).
-/// Sample text is made up, as on the board. Status icons come with M1.6.</summary>
+/// <summary>Gallery for M1.5, states per M7.4: buttons with the two off states (Disabled, Spent), chips, bars with "a / b" counts, rune
+/// pips and the cracked-heart Wound pips, dividers, medallions, portrait, the one stepper and before/after rows. Sample text is made up, as on the board.</summary>
 public sealed class KitPage : UserControl
 {
     private static IBrush Res(string name) => (IBrush)Application.Current!.FindResource($"Bz{name}Brush")!;
@@ -22,8 +22,38 @@ public sealed class KitPage : UserControl
         return p;
     }
 
-    private static BzButton Button(string text, ButtonKind kind, ButtonSize size = ButtonSize.Normal, bool enabled = true) =>
-        new() { Content = text, Kind = kind, Size = size, IsEnabled = enabled };
+    private static BzButton Button(string text, ButtonKind kind, ButtonSize size = ButtonSize.Normal, bool enabled = true, bool spent = false) =>
+        new() { Content = text, Kind = kind, Size = size, IsEnabled = enabled, Spent = spent };
+
+    private static TextBlock Caption(string text) => new() { Text = text, FontSize = 11, FontWeight = FontWeight.Bold, Foreground = Res("InkSoft"), VerticalAlignment = VerticalAlignment.Center };
+
+    /// <summary>Kit "Buttons": each kind in Default, Disabled (cannot be used now: dashed rule) and Spent (used this turn: faded, name kept).</summary>
+    private static Control Buttons()
+    {
+        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("90,Auto,Auto,Auto"), ColumnSpacing = 14, RowSpacing = 10 };
+        string[] heads = ["", "DEFAULT", "DISABLED", "SPENT"];
+        for (var c = 1; c < 4; c++) { var h = Caption(heads[c]); Grid.SetColumn(h, c); g.Children.Add(h); }
+        var rows = new[] { ("Primary", ButtonKind.Primary, "End turn"), ("Secondary", ButtonKind.Secondary, "Spend surges"), ("Danger", ButtonKind.Danger, "Leave floor"), ("Ghost", ButtonKind.Ghost, "Menu") };
+        for (var i = 0; i < rows.Length; i++)
+        {
+            g.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            var (name, kind, text) = rows[i];
+            Control[] cells = [Caption(name.ToUpperInvariant()), Button(text, kind), Button(text, kind, enabled: false), Button(text, kind, spent: true)];
+            for (var c = 0; c < 4; c++) { Grid.SetRow(cells[c], i + 1); Grid.SetColumn(cells[c], c); g.Children.Add(cells[c]); }
+        }
+        g.RowDefinitions.Insert(0, new RowDefinition(GridLength.Auto));
+        return g;
+    }
+
+    private static Control Count(string caption, string value, double fraction, IBrush? fill = null) => new StackPanel
+    {
+        Spacing = 4, Width = 220, HorizontalAlignment = HorizontalAlignment.Left,
+        Children =
+        {
+            new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { Caption(caption), new TextBlock { Text = value, FontWeight = FontWeight.Bold, FontSize = 14, [Grid.ColumnProperty] = 1 } } },
+            new BzBar { Fraction = fraction, Fill = fill },
+        },
+    };
 
     private static Control Section(double width, string title, params Control[] body)
     {
@@ -45,10 +75,13 @@ public sealed class KitPage : UserControl
         }
 
         var bars = new StackPanel { Spacing = 10 };
-        foreach (var f in new[] { 0.8, 0.45, 0.15 })
-            bars.Children.Add(new BzBar { Fraction = f, Width = 200, HorizontalAlignment = HorizontalAlignment.Left });
-        bars.Children.Add(new BzPips { Total = 5, Filled = 3, Shape = PipShape.Diamond, HorizontalAlignment = HorizontalAlignment.Left });
-        bars.Children.Add(new BzPips { Total = 3, Filled = 2, Shape = PipShape.Drop, HorizontalAlignment = HorizontalAlignment.Left });
+        bars.Children.Add(Count("HERO HP", "49 / 68", 49.0 / 68));
+        bars.Children.Add(Count("CREATURE · BLOODIED", "31 / 75", 31.0 / 75));
+        bars.Children.Add(Count("SURGE POOL", "14 / 20", 0.7, Res("Lapis")));
+        bars.Children.Add(Row(10, Caption("RUNES"), new BzPips { Total = 5, Filled = 3, Shape = PipShape.Diamond, VerticalAlignment = VerticalAlignment.Center }));
+        var wounds = Row(14, Caption("WOUNDS"));
+        for (var w = 0; w <= 3; w++) { var pip = new BzWoundPip { Total = 3, Filled = w, VerticalAlignment = VerticalAlignment.Center }; pip.Margin = new Thickness(0, 0, 14, 0); wounds.Children.Add(pip); }
+        bars.Children.Add(wounds);
 
         var dividers = new StackPanel { Spacing = 14, Width = 240 };
         dividers.Children.Add(new BzDivider());
@@ -61,17 +94,23 @@ public sealed class KitPage : UserControl
         medallions.Children.Add(new BzMedallion { Diameter = 64, Icon = Icon("M6 21 V4 M6 5 H18 L15 9 L18 13 H6") });
         medallions.Children.Add(new BzPortrait());
 
-        var stepper = new BzFrame { Level = 1, Width = 260, Padding = new Thickness(12, 6), Content = StepperRow() };
+        var steppers = new StackPanel { Spacing = 6 };
+        steppers.Children.Add(StepperRow("Mind", "Wizard pair · attack and Will", 14, 13, 7, 20));   // raised by one, six still free: +5 shows
+        steppers.Children.Add(StepperRow("Might", "Wizard pair · Fortitude", 11, 12, 7, 13));   // lowered by one, two free: no +5
+        steppers.Children.Add(StepperRow("Agility", "Off pair · Reflex", 11, 11, 7, 11));   // unchanged, none free
+
+        var changes = HeroParts.Changes([new("Will", "23", "24", 1), new("Fortitude", "22", "21", -1), new("Armor Class", "16", "16", 0)]);
 
         var left = new StackPanel { Spacing = 22 };
         left.Children.Add(Section(640, "Buttons: cut corners",
-            Row(12, Button("Enter level 5", ButtonKind.Primary), Button("Go to town first", ButtonKind.Secondary), Button("Abandon", ButtonKind.Danger), Button("Locked", ButtonKind.Secondary, enabled: false)),
+            Buttons(),
             Row(12, Button("Cure", ButtonKind.Secondary, ButtonSize.Small), Button("Cancel", ButtonKind.Ghost, ButtonSize.Small), Button("Confirm respec", ButtonKind.Primary, ButtonSize.Small))));
-        left.Children.Add(Section(420, "Chips", chips));
-        left.Children.Add(Section(260, "Level 1: stepper, row", stepper));
+        left.Children.Add(Section(560, "Chips", chips));
+        left.Children.Add(Section(560, "Stepper: was, −, value, +, +5, change", steppers));
 
         var right = new StackPanel { Spacing = 22 };
-        right.Children.Add(Section(260, "Bars and pips", bars));
+        right.Children.Add(Section(300, "Bars and Wounds", bars));
+        right.Children.Add(Section(300, "Before and after", changes));
         right.Children.Add(Section(260, "Dividers", dividers));
         right.Children.Add(Section(330, "Medallions and portrait", medallions));
 
@@ -83,13 +122,6 @@ public sealed class KitPage : UserControl
         };
     }
 
-    private static Control StepperRow()
-    {
-        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        g.Children.Add(new TextBlock { Text = "Might", VerticalAlignment = VerticalAlignment.Center, Foreground = Res("InkSoft") });
-        var s = new BzStepper { Value = 12, Maximum = 18, VerticalAlignment = VerticalAlignment.Center };
-        Grid.SetColumn(s, 1);
-        g.Children.Add(s);
-        return g;
-    }
+    private static Control StepperRow(string name, string voice, int value, int was, int min, int max) =>
+        HeroParts.AttributeRow(new RespecAttributeModel(name, voice, value, min, max, was), null, out _);
 }

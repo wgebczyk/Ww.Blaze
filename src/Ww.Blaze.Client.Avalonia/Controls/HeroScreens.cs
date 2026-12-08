@@ -12,12 +12,13 @@ namespace Ww.Blaze.Client.Avalonia.Controls;
 
 internal static class HeroParts
 {
-    /// <summary>Kit .kv row with a change: "was" in soft ink, the new value green when better, rubric when worse (kit .up .down .was).</summary>
+    /// <summary>Kit "Before and after" value row: the old value soft, the new one verdigris with ▲ when better, rubric with ▼ when
+    /// worse, so colour never carries the meaning alone (N6).</summary>
     public static Control Change(string label, string was, string now, int dir = 0)
     {
         var v = new TextBlock { FontSize = 15, FontWeight = FontWeight.Bold };
         v.Inlines!.Add(new Run(was + " to ") { FontWeight = FontWeight.Normal, Foreground = CardUi.Res("InkSoft") });
-        v.Inlines.Add(new Run(now) { Foreground = dir > 0 ? CardUi.Res("Verdigris") : dir < 0 ? CardUi.Res("Rubric") : CardUi.Res("Ink") });
+        v.Inlines.Add(new Run((dir > 0 ? "▲ " : dir < 0 ? "▼ " : "") + now) { Foreground = dir > 0 ? CardUi.Res("Verdigris") : dir < 0 ? CardUi.Res("Rubric") : CardUi.Res("Ink") });
         return new Border
         {
             BorderBrush = CardUi.Res("RuleSoft"), BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(0, 5),
@@ -25,29 +26,31 @@ internal static class HeroParts
         };
     }
 
-    /// <summary>An attribute row with "was", a stepper and an optional delta (kit: stepper in a Level 1 frame).</summary>
-    public static Control Attribute(string name, string voice, int value, string? was = null, string? delta = null)
+    /// <summary>The before and after rows that change, or one line saying nothing changes (kit: rows that do not change are hidden, N7).</summary>
+    public static Control Changes(IEnumerable<RespecNumberModel> rows, string none = "Nothing changes yet.")
     {
-        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto"), ColumnSpacing = 12 };
-        g.Children.Add(new StackPanel { Children = { CardUi.Text(name, 16, 20, null, FontWeight.Bold, title: true), CardUi.Text(voice, 13, 17, CardUi.Res("InkSoft"), style: FontStyle.Italic) } });
-        if (was is not null) g.Children.Add(CardUi.Place(CardUi.Text(was, 13, 17, CardUi.Res("InkSoft")).With(t => t.VerticalAlignment = VerticalAlignment.Center), 1));
-        g.Children.Add(CardUi.Place(new BzStepper { Value = value, Minimum = 2, Maximum = 30, VerticalAlignment = VerticalAlignment.Center }, 2));
-        if (delta is not null) g.Children.Add(CardUi.Place(CardUi.Text(delta, 15, 19, CardUi.Res("Verdigris"), FontWeight.Bold).With(t => t.VerticalAlignment = VerticalAlignment.Center), 3));
-        return new BzFrame { Level = 1, Margin = new Thickness(4, 0), Padding = new Thickness(11, 7), Content = g };
+        var s = new StackPanel();
+        foreach (var r in rows.Where(r => r.Dir != 0)) s.Children.Add(Change(r.Label, r.Was, r.Now, r.Dir));
+        if (s.Children.Count == 0) s.Children.Add(CardUi.Text(none, 14, 19, CardUi.Res("InkSoft"), style: FontStyle.Italic));
+        return s;
     }
 
-    /// <summary>An attribute row for the live respec: the stepper is limited to the floor and to what the free points allow, and reports its new value.</summary>
-    public static Control AttributeRow(RespecAttributeModel a, Action<int>? changed, out BzStepper stepper)
+    /// <summary>An attribute row with the one stepper (kit: stepper in a Level 1 frame). Mock screens.</summary>
+    public static Control Attribute(string name, string voice, int value, int? was = null) =>
+        AttributeRow(new RespecAttributeModel(name, voice, value, 2, 30, was ?? value), null, out _);
+
+    /// <summary>An attribute row: name and voice, then the stepper limited to the minimum and to what the free points allow, reporting its new value.</summary>
+    public static Control AttributeRow(RespecAttributeModel a, Action<int>? changed, out BzStepper stepper, bool enabled = true, Control? badge = null)
     {
-        var step = new BzStepper { Value = a.Value, Minimum = a.Min, Maximum = a.Max, VerticalAlignment = VerticalAlignment.Center };
+        var step = new BzStepper { Value = a.Value, Minimum = a.Min, Maximum = a.Max, Was = a.Was, IsEnabled = enabled, VerticalAlignment = VerticalAlignment.Center };
         if (changed is not null) step.ValueChanged += (_, _) => changed(step.Value);
         stepper = step;
-        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto"), ColumnSpacing = 12 };
-        g.Children.Add(new StackPanel { Children = { CardUi.Text(a.Name, 16, 20, null, FontWeight.Bold, title: true), CardUi.Text(a.Voice, 13, 17, CardUi.Res("InkSoft"), style: FontStyle.Italic) } });
-        if (a.Was is not null) g.Children.Add(CardUi.Place(CardUi.Text(a.Was, 13, 17, CardUi.Res("InkSoft")).With(t => t.VerticalAlignment = VerticalAlignment.Center), 1));
-        g.Children.Add(CardUi.Place(step, 2));
-        g.Children.Add(CardUi.Place(CardUi.Text(a.Delta ?? "", 15, 19, CardUi.Res("Verdigris"), FontWeight.Bold).With(t => { t.VerticalAlignment = VerticalAlignment.Center; t.MinWidth = 26; }), 3));
-        return new BzFrame { Level = 1, Margin = new Thickness(4, 0), Padding = new Thickness(11, 7), Content = g };
+        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12 };
+        Control title = CardUi.Text(a.Name, 16, 20, null, FontWeight.Bold, title: true);
+        if (badge is not null) { badge.VerticalAlignment = VerticalAlignment.Center; title = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { title, badge } }; }
+        g.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { title, CardUi.Text(a.Voice, 13, 17, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true) } });
+        g.Children.Add(CardUi.Place(step, 1));
+        return new BzFrame { Level = 1, Margin = new Thickness(4, 0), Padding = new Thickness(11, 5), Content = g };
     }
 
     public static Control Note(string bold, string text, bool? good)
@@ -131,8 +134,7 @@ public sealed class BzRespec : UserControl
             });
         }
 
-        var changes = new StackPanel();
-        foreach (var n in m.Numbers) changes.Children.Add(HeroParts.Change(n.Label, n.Was, n.Now, n.Dir));
+        var changes = HeroParts.Changes(m.Numbers);
         Cancel = new BzButton { Content = "Cancel" };
         Confirm = new BzButton { Content = m.ConfirmText, Kind = ButtonKind.Primary, IsEnabled = m.CanConfirm };
         if (!m.CanConfirm && m.WhyNot is { } why) ToolTip.SetTip(Confirm, why);
@@ -162,9 +164,7 @@ public sealed class BzRespec : UserControl
 
         Control Two(string a, IEnumerable<RespecNumberModel> rows)
         {
-            var s = new StackPanel { Children = { TownParts.Heading(a) } };
-            foreach (var r in rows) s.Children.Add(HeroParts.Change(r.Label, r.Was, r.Now, r.Dir));
-            return s;
+            return new StackPanel { Children = { TownParts.Heading(a), HeroParts.Changes(rows) } };
         }
         DialogBack = new BzButton { Content = d.BackText };
         DialogConfirm = new BzButton { Content = d.ConfirmText, Kind = ButtonKind.Primary };
@@ -270,10 +270,10 @@ public sealed class BzLevelUp : UserControl
             Spacing = 8,
             Children =
             {
-                TownParts.Heading("Attribute points", "3 to spend"),
-                HeroParts.Attribute("Mind", "primary; cloth needs 8 at tier 3", 10, delta: "+1"),
-                HeroParts.Attribute("Might", "second of the Mage pair", 9, delta: "+1"),
-                HeroParts.Attribute("Agility", "off pair; floor rises to 6", 8, delta: "+1"),
+                TownParts.Heading("Attribute points", "3 / 3 placed"),
+                HeroParts.Attribute("Mind", "primary; cloth needs 8 at tier 3", 10, was: 9),
+                HeroParts.Attribute("Might", "second of the Mage pair", 9, was: 8),
+                HeroParts.Attribute("Agility", "off pair; floor rises to 6", 8, was: 7),
                 Patterns.Detail("You can move these points again, free, until you enter the next room. After that a respec in town costs loot."),
             },
         };
@@ -291,7 +291,7 @@ public sealed class BzLevelUp : UserControl
                         HeroParts.Change("Will", "20", "21", 1), HeroParts.Change("Attack, ranged", "+11", "+12", 1), HeroParts.Change("Gravity Well sockets", "1", "2", 1),
                     },
                 },
-                Patterns.Detail("Armor Class stays 13: cloth tier 3 until level 10. Weapon tier D2 until 10."),
+                Patterns.Detail("Armor Class stays 13: cloth tier 3 until level 10. Weapon tier 2 until 10."),
                 new BzFrame
                 {
                     Level = 1, Margin = new Thickness(4, 0), Padding = new Thickness(11, 8),

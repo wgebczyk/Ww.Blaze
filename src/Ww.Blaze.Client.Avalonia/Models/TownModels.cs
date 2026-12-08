@@ -23,11 +23,11 @@ public sealed record QuestBriefModel(string Name, string Place, string Story, IR
 public static class MockTemple
 {
     public static TempleModel Model(bool withDialog) => new(
-        "Curing costs 18 loot per Wound. A Wound is 10 per cent of base HP; a hero holds up to 3 and can gain one per fight.",
+        "Curing costs 18 loot per Wound. A Wound is 10% of base HP; a hero holds up to 3 and can gain one per fight.",
         [
-            new(0, "B", "#a8801f", "Brann", "Duelist 10", 1, "1 Wound. Max HP is 10 per cent lower.", "68 to 75", "Max HP 68. Cured, it is 75.", "18", true, null),
+            new(0, "B", "#a8801f", "Brann", "Duelist 10", 1, "1 Wound. Max HP is 10% lower.", "68 to 75", "Max HP 68. Cured, it is 75.", "18", true, null),
             new(1, "I", "#2f4a7a", "Isolde", "Wizard 10", 0, "No Wounds.", "55", "Max HP 55. Nothing to cure.", "—", false, null),
-            new(2, "K", "#3f6b4e", "Kess", "Scout 10", 2, "2 Wounds. Max HP is 20 per cent lower.", "52 to 65", "Max HP 52. Cured, it is 65.", "36", true, null),
+            new(2, "K", "#3f6b4e", "Kess", "Scout 10", 2, "2 Wounds. Max HP is 20% lower.", "52 to 65", "Max HP 52. Cured, it is 65.", "36", true, null),
             new(3, "O", "#8a4a12", "Orm", "Marshal 10", 0, "No Wounds.", "75", "Max HP 75. Nothing to cure.", "—", false, null),
         ],
         "54 loot", "You paid 54 loot to enter town. The fee is the same however many Wounds you cure. It is why a trip home is a real choice.",

@@ -41,8 +41,9 @@ public sealed record SurgeHeroModel(int Id, string Name, int Hp, int MaxHp, int 
 /// <summary>How the level ended, for the frame and the title of the result screen: Cleared (gold), Left (gold, no boss), Failed (Danger).</summary>
 public enum ResultTone { Cleared, Left, Failed }
 
-/// <summary>One line of the Rewards panel; <paramref name="Big"/> is the 26 px total, <paramref name="DividerBefore"/> draws the thin rule above it, <paramref name="TipId"/> carries a tip.</summary>
-public sealed record ResultRowModel(string Label, string Value, bool Big = false, bool DividerBefore = false, string? TipId = null);
+/// <summary>One line of the Rewards panel; <paramref name="Big"/> is the 26 px total, <paramref name="DividerBefore"/> draws the thin rule above it, <paramref name="TipId"/> carries a tip,
+/// <paramref name="Essence"/> draws the essence gem instead of the loot coin.</summary>
+public sealed record ResultRowModel(string Label, string Value, bool Big = false, bool DividerBefore = false, string? TipId = null, bool Essence = false);
 
 /// <summary>A hero row of the Wounds panel: a gold row for a hero with new Wounds, a dim one for the others. <paramref name="AtLimit"/>: the hero is at the Wound cap.</summary>
 public sealed record ResultHeroModel(string Name, string Tint, int NewWounds, bool AtLimit, ResultXpModel? Xp = null, int Wounds = 0, int WoundCap = 3);

@@ -267,7 +267,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
     {
         if (Snapshot is not { } s) return new PartyRailModel(_level, [], new RailFooterModel("Surge pool", "-"));
         var heroes = s.Heroes.Select(h => new HeroTileModel(ShortName(h.Name), HeroView.Kind(h.RaceId, h.ClassId), h.Level > 0 ? h.Level : s.Level, h.Hp, h.MaxHp, h.Wounds, [], HeroView.Tint(h.Id))).ToList();
-        string pool = s.Phase == WirePhases.Result ? $"{s.Pool} of {s.PoolMax}" : s.FreeSurges > 0 ? $"{s.Pool} + {s.FreeSurges} free" : $"{s.Pool}";
+        string pool = s.Phase == WirePhases.Result ? $"{s.Pool} / {s.PoolMax}" : s.FreeSurges > 0 ? $"{s.Pool} + {s.FreeSurges} free" : $"{s.Pool}";
         return new PartyRailModel(heroes.Count > 0 ? heroes.Max(h => h.Level) : 1, heroes, new RailFooterModel("Surge pool", pool));   // the header shows a hero level, never the floor (P58)
     }
 
@@ -301,7 +301,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
         }
 
         GateBossModel? gate = _gate is { } w && s.Phase == WirePhases.Map ? BuildGate(s, w) : null;
-        string leave = _leaveArmed ? $"Click again to leave and keep {Math.Round(s.LootAtStake)} of {Math.Round(s.Loot)} loot." : $"Leave now and keep half the loot: {Math.Round(s.LootAtStake)} of {Math.Round(s.Loot)}.";
+        string leave = _leaveArmed ? $"Click again to leave and keep {Math.Round(s.LootAtStake)} of {Math.Round(s.Loot)} loot." : $"Leave now and keep half the loot: {Math.Round(s.LootAtStake)} / {Math.Round(s.Loot)}.";
         return new DungeonScreenModel(panel, surges, door, title, text, MockLegend, leave, picker, _leaveArmed, Notice, gate,
             FloorName(s), PanelSubtitle(s), (int)Math.Round(s.Loot), (int)Math.Round(s.Essence), Xp: XpKit.Warning(Snapshot?.Xp));
     }
@@ -329,7 +329,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
         };
         int hp = s.Heroes.Sum(h => h.Hp), max = s.Heroes.Sum(h => h.MaxHp);
         return new GateBossModel($"Final boss of {w.Dungeon}", $"{w.Boss} waits", "This fight can end the run. A defeat sends the party home, and the Wounds you gain go with it.", facts,
-            $"{hp} of {max}", s.Heroes.Sum(h => h.Wounds), $"{s.Pool + s.FreeSurges} of {s.PoolMax}", _gateLeaveArmed);
+            $"{hp} / {max}", s.Heroes.Sum(h => h.Wounds), $"{s.Pool + s.FreeSurges} / {s.PoolMax}", _gateLeaveArmed);
     }
 
     // ------------------------------------------------------------------------------------------------ the level result (M3.7)
@@ -374,9 +374,9 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
             rewards.Add(new($"Loot from {room}", Math.Round(r.RoomLoot).ToString()));
             rewards.Add(new($"{(r.FinalBoss ? "Final boss" : "Boss")} reward", Math.Round(r.BossReward).ToString(), TipId: "result.boss"));
             rewards.Add(new("Loot gained", Math.Round(r.KeptLoot).ToString(), Big: true, DividerBefore: true));
-            rewards.Add(new("Essence from rooms", Math.Round(r.Essence - r.BossEssence).ToString()));
-            rewards.Add(new($"{(r.FinalBoss ? "Final boss" : "Boss")} essence", Math.Round(r.BossEssence).ToString()));
-            rewards.Add(new("Essence gained", Math.Round(r.KeptEssence).ToString(), Big: true, DividerBefore: true));
+            rewards.Add(new("Essence from rooms", Math.Round(r.Essence - r.BossEssence).ToString(), Essence: true));
+            rewards.Add(new($"{(r.FinalBoss ? "Final boss" : "Boss")} essence", Math.Round(r.BossEssence).ToString(), Essence: true));
+            rewards.Add(new("Essence gained", Math.Round(r.KeptEssence).ToString(), Big: true, DividerBefore: true, Essence: true));
         }
         else
         {
@@ -384,7 +384,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
             UiStrings.Set("result.half.detail", "The other half is lost. The boss was not defeated, so there is no boss reward.");
             rewards.Add(new($"Loot from {room}", Math.Round(r.Loot).ToString(), TipId: "result.half"));
             rewards.Add(new("Kept", Math.Round(r.KeptLoot).ToString(), Big: true));
-            rewards.Add(new("Essence kept", $"{Math.Round(r.KeptEssence)} of {Math.Round(r.Essence)}", Big: true, DividerBefore: true));
+            rewards.Add(new("Essence kept", $"{Math.Round(r.KeptEssence)} / {Math.Round(r.Essence)}", Big: true, DividerBefore: true, Essence: true));
         }
 
         var heroes = s.Heroes.Select(h => new ResultHeroModel(ShortName(h.Name), HeroView.Tint(h.Id), h.NewWounds, h.Wounds >= r.WoundCap,

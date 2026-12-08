@@ -134,8 +134,8 @@ public static class XpKit
     /// <summary>Cause, then effect.</summary>
     public static (string Title, string Text) Explain(XpRateKind rate, int percent) => rate switch
     {
-        XpRateKind.Strong => ("Stronger than this floor expects.", $"Kills give about {percent} % XP."),
-        XpRateKind.Weak => ("Weaker than this floor expects.", $"Kills give about {percent} % XP."),
+        XpRateKind.Strong => ("Stronger than this floor expects.", $"Kills give about {percent}% XP."),
+        XpRateKind.Weak => ("Weaker than this floor expects.", $"Kills give about {percent}% XP."),
         _ => ("In range of this floor.", "Kills give full XP."),
     };
 
@@ -155,7 +155,7 @@ public static class XpKit
             list.Children.Add(new Grid
             {
                 ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 8,
-                Children = { Coin(c.Rate, 20), CardUi.Place(CardUi.Text($"{c.Name} · level {c.Level}, this floor expects level {m.Expected}. Kills give about {c.Percent} % XP.", 13, 18, wrap: true), 1) },
+                Children = { Coin(c.Rate, 20), CardUi.Place(CardUi.Text($"{c.Name} · level {c.Level}, this floor expects level {m.Expected}. Kills give about {c.Percent}% XP.", 13, 18, wrap: true), 1) },
             });
         return list;
     }
@@ -243,6 +243,9 @@ public sealed class BzXpBlock : UserControl
     public BzButton? Spend { get; }
     public BzButton? Confirm { get; }
 
+    /// <summary>The steppers while points are being placed: Might, Agility, Mind.</summary>
+    public List<BzStepper> Steppers { get; } = [];
+
     public BzXpBlock(SheetXpModel m, IHeroSheetActions? actions)
     {
         var panel = new StackPanel { Spacing = 8 };
@@ -284,16 +287,13 @@ public sealed class BzXpBlock : UserControl
             {
                 int attribute = i;
                 var r = rows[i];
+                var step = new BzStepper { Value = r.Value, Was = r.Value - r.Added, Minimum = r.Value - r.Added, Maximum = r.Value + r.Left, IsEnabled = actions is not null, VerticalAlignment = VerticalAlignment.Center };
+                if (actions is not null) step.ValueChanged += (_, _) => actions.SpendStepClicked(attribute, step.Value - r.Value);
+                Steppers.Add(step);
                 panel.Children.Add(new Grid
                 {
-                    ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto"), ColumnSpacing = 8,
-                    Children =
-                    {
-                        CardUi.Text(r.Label, 15, 20),
-                        CardUi.Place(CardUi.Text(r.Added > 0 ? $"{r.Value} (+{r.Added})" : r.Value.ToString(), 15, 20, null, FontWeight.Bold), 1),
-                        CardUi.Place(Small("−", ButtonKind.Secondary, () => actions!.SpendStepClicked(attribute, -1), r.CanTake), 2),
-                        CardUi.Place(Small("+", ButtonKind.Secondary, () => actions!.SpendStepClicked(attribute, 1), r.CanAdd), 3),
-                    },
+                    ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8,
+                    Children = { CardUi.Text(r.Label, 15, 20).With(t => t.VerticalAlignment = VerticalAlignment.Center), CardUi.Place(step, 1) },
                 });
             }
             Confirm = Small("Place the points", ButtonKind.Primary, () => actions!.SpendConfirmClicked(), rows.Any(r => r.Added > 0));

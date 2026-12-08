@@ -246,7 +246,7 @@ public sealed class CombatTargeting
                 var steps = new List<(int, int)>();
                 foreach (var p in path) { var (c, r) = Drawn(p); steps.Add((c, r)); g.StepNumbers[c, r] = tiles[p].Cost; }
                 int cost = tiles[path[^1]].Cost;
-                g.Path = new GridPath(start.Item1, start.Item2, steps, dash ? $"{cost} squares, uses Standard" : $"{cost} of {Move.Budget} move");
+                g.Path = new GridPath(start.Item1, start.Item2, steps, dash ? $"{cost} squares, uses Standard" : $"Move {cost} / {Move.Budget}");
             }
         }
     }
@@ -297,7 +297,7 @@ public sealed class CombatTargeting
                     var start = Drawn(actor.Pos);
                     var steps = new List<(int, int)>();
                     foreach (var p2 in way) { var (c, r) = Drawn(p2); steps.Add((c, r)); g.StepNumbers[c, r] = tiles[p2].Cost; }
-                    g.Path = new GridPath(start.Item1, start.Item2, steps, $"{tiles[ss].Cost} of {mv.Budget} move");
+                    g.Path = new GridPath(start.Item1, start.Item2, steps, $"Move {tiles[ss].Cost} / {mv.Budget}");
                     var (sc, sr) = Drawn(ss); var (tc, tr) = Drawn(ap2.At);
                     g.Aim = new AimLine(sc, sr, tc, tr, AimLineKind.Black, Arc: PowerSlot is { Kind: "Ranged" or "Area" });
                 }

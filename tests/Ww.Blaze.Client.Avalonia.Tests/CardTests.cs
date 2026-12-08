@@ -97,7 +97,7 @@ public class CardTests
     {
         var card = new BzPowerCard(MockCards.Power("withering", CardView.Compact));
         Show(card, 500, 600);
-        await Assert.That(card.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "1 of 2 sockets")).IsTrue();
+        await Assert.That(card.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "1 / 2 sockets")).IsTrue();
         var none = new BzPowerCard(MockCards.Power("riposte", CardView.Compact));
         Show(none, 500, 600);
         await Assert.That(none.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "no sockets")).IsTrue();

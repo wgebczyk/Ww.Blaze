@@ -194,7 +194,7 @@ public sealed class BzDungeonScreen : UserControl
             {
                 PanelText.Caps("Boss door"),
                 new BzPips { Total = m.BossDoor.Needed, Filled = Math.Min(m.BossDoor.Cleared, m.BossDoor.Needed), Shape = PipShape.Diamond, VerticalAlignment = VerticalAlignment.Center },
-                new TextBlock { Text = $"{m.BossDoor.Cleared} of {m.BossDoor.Needed} rooms", FontSize = 14, LineHeight = 18, VerticalAlignment = VerticalAlignment.Center },
+                new TextBlock { Text = $"{m.BossDoor.Cleared} / {m.BossDoor.Needed} rooms cleared", FontSize = 14, LineHeight = 18, VerticalAlignment = VerticalAlignment.Center },
             },
         };
         Hover.SetTip(door, "dungeon.bossdoor");
@@ -255,7 +255,7 @@ public sealed class BzDungeonScreen : UserControl
         }
         var poolHead = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 8, 0, 0) };
         poolHead.Children.Add(Kit("Surge pool", 16, 22));
-        var left = new TextBlock { Text = $"{m.Surges.Left} of {m.Surges.Max} left", FontSize = 14, LineHeight = 20, VerticalAlignment = VerticalAlignment.Bottom };
+        var left = new TextBlock { Text = $"{m.Surges.Left} / {m.Surges.Max} left", FontSize = 14, LineHeight = 20, VerticalAlignment = VerticalAlignment.Bottom };
         Grid.SetColumn(left, 1);
         poolHead.Children.Add(left);
         SpendButton = new BzButton
