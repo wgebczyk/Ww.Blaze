@@ -21,7 +21,7 @@ public class SaveFixtureTests
 
         var c = save.Campaign!;
         await Assert.That(c.HighestCleared).IsEqualTo(7);
-        await Assert.That(c.Loot).IsEqualTo(120.5);
+        await Assert.That(c.Loot).IsEqualTo(120.5m);
         await Assert.That(c.Essence).IsEqualTo(33);
         await Assert.That(c.TotalWounds).IsEqualTo(3);
         await Assert.That(c.Unlocked).IsEqualTo(TownFacility.Temple | TownFacility.Forge);

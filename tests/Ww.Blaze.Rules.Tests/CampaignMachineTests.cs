@@ -6,7 +6,7 @@ namespace Ww.Blaze.Rules.Tests;
 
 public class CampaignMachineTests
 {
-    private static CampaignState In(GameMode mode, int highest = 0, double loot = 100, int level = 0) =>
+    private static CampaignState In(GameMode mode, int highest = 0, decimal loot = 100, int level = 0) =>
         new(mode, highest, loot, 0, new int[4], level);
 
     private static CampaignState Joiner(CampaignState s, int level) => s.Mode != GameMode.HeroJoins ? s : s with { Heroes = [.. s.Wounds.Select(_ => new HeroProgress(level))] };   // a refusal must leave s as it was
@@ -284,7 +284,7 @@ public class CampaignMachineTests
     public async Task The_visit_fee_is_paid_on_arrival_and_never_blocks_the_way_home()
     {
         var s = In(GameMode.World, highest: 9, loot: 100);
-        await Assert.That(CampaignMachine.VisitFee(9)).IsEqualTo(1.5 * Baseline.Cost(9));
+        await Assert.That(CampaignMachine.VisitFee(9)).IsEqualTo(Money.Of(1.5 * Baseline.Cost(9)));
 
         var town = CampaignMachine.EnterTown(s, 30);
         await Assert.That(town.State.Loot).IsEqualTo(70);
@@ -341,7 +341,7 @@ public class CampaignMachineTests
 
 public class TempleTests
 {
-    private static CampaignState Temple(double loot, params int[] wounds) => new(GameMode.Temple, 9, loot, 0, wounds);
+    private static CampaignState Temple(decimal loot, params int[] wounds) => new(GameMode.Temple, 9, loot, 0, wounds);
 
     [Test]
     public async Task Curing_a_hero_takes_all_his_Wounds_and_pays_per_Wound()
@@ -393,7 +393,7 @@ public class TempleTests
     [Test]
     public async Task The_price_of_a_Wound_is_half_a_creature_of_the_level()
     {
-        await Assert.That(CampaignMachine.CureFee(10)).IsEqualTo(Math.Round(0.5 * Baseline.Cost(10), MidpointRounding.AwayFromZero));
+        await Assert.That(CampaignMachine.CureFee(10)).IsEqualTo(Money.Of(Math.Round(0.5 * Baseline.Cost(10), MidpointRounding.AwayFromZero)));
         await Assert.That(CampaignMachine.CureFee(1) >= 1).IsTrue();
         await Assert.That(CampaignMachine.CureFee(0)).IsEqualTo(CampaignMachine.CureFee(1));
     }

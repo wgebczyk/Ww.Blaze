@@ -91,11 +91,11 @@ public sealed record PowerInfo(string Id, string Name, AttackKind Kind, AttackUs
 /// What a hero wears and carries: attributes, armor pieces, shield, weapon, the runes in their sockets and the upgrade picks (rules.md 5.4 and 5.5, powers-and-runes.md 2).
 /// Immutable; <see cref="Sockets"/> and <see cref="GearRules"/> make the next one. Derived numbers are never stored (<see cref="HeroSheet"/>).
 /// </summary>
-public sealed record Loadout(string ClassId, int Level, HeroAttributes Attributes, ImmutableList<ArmorPiece> Armor, Shield? Shield, Weapon? Weapon,
-    ImmutableDictionary<ArmorSlot, Rune> ArmorRunes, Rune? WeaponRune, ImmutableDictionary<string, ImmutableList<Rune>> PowerRunes, ImmutableList<string> Upgrades)
+public sealed record Loadout(string ClassId, int Level, HeroAttributes Attributes, ValueArray<ArmorPiece> Armor, Shield? Shield, Weapon? Weapon,
+    ValueMap<ArmorSlot, Rune> ArmorRunes, Rune? WeaponRune, ValueMap<string, ValueArray<Rune>> PowerRunes, ValueArray<string> Upgrades)
 {
     public static Loadout Start(string classId, int level, HeroAttributes attributes) =>
-        new(classId, level, attributes, [], null, null, ImmutableDictionary<ArmorSlot, Rune>.Empty, null, ImmutableDictionary<string, ImmutableList<Rune>>.Empty, []);
+        new(classId, level, attributes, [], null, null, ValueMap<ArmorSlot, Rune>.Empty, null, ValueMap<string, ValueArray<Rune>>.Empty, []);
 
     public ArmorPiece? Piece(ArmorSlot slot) => Armor.FirstOrDefault(p => p.Slot == slot);
 

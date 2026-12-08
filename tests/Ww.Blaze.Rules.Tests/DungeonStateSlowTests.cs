@@ -51,8 +51,8 @@ public class DungeonStateSlow2Tests
             if (res.End == EndState.Completed)
             {
                 sawBoss = true;
-                await Assert.That(s.BossLoot).IsEqualTo(s.Map.Boss.Content!.Cost * 3.0);
-                await Assert.That(s.Map.FightRooms.Where(r => s.IsCleared(r.Id)).Sum(r => r.Content!.Cost)).IsEqualTo(res.Reward - s.BossLoot);
+                await Assert.That(s.BossLoot).IsEqualTo(Money.Of(s.Map.Boss.Content!.Cost * 3.0));
+                await Assert.That(s.Map.FightRooms.Where(r => s.IsCleared(r.Id)).Sum(r => Money.Of(r.Content!.Cost))).IsEqualTo(res.Reward - s.BossLoot);
             }
             else await Assert.That(s.BossLoot).IsEqualTo(0);
             await Assert.That(s.LastFightRoom).IsNotNull();
@@ -146,7 +146,7 @@ public class DungeonStateSlow5Tests
                 await Assert.That(s.KeptLoot).IsEqualTo(res.Reward);
                 double factor = s.Config.FinalBoss ? s.Config.FinalBossRewardFactor : s.Config.BossRewardFactor;
                 await Assert.That(s.BossEssence > 0).IsTrue();
-                await Assert.That(s.BossEssence).IsEqualTo(s.BossLoot / factor * 5 / 4);              // the boss gives five times a creature's share
+                await Assert.That(s.BossEssence).IsEqualTo(s.BossLoot / Money.Of(factor) * 5 / 4);              // the boss gives five times a creature's share
                 await Assert.That(s.Essence).IsEqualTo((res.Reward - s.BossLoot) / 4 + s.BossEssence);
                 await Assert.That(s.KeptEssence).IsEqualTo(Math.Round(s.Essence, MidpointRounding.AwayFromZero));
             }

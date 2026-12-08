@@ -524,7 +524,7 @@ public class GearAndRuneTests
         var stash = Stash.Empty;
         var poor = Forge.Make(stash, 35, "ongoing", 2);
         await Assert.That(poor.Refusal).IsEqualTo(ForgeRefusal.NotEnoughEssence);
-        await Assert.That((poor.Stash, poor.Essence)).IsEqualTo((stash, 35.0));
+        await Assert.That((poor.Stash, poor.Essence)).IsEqualTo((stash, 35m));
         await Assert.That(Forge.Make(stash, 999, "nonsense", 1).Refusal).IsEqualTo(ForgeRefusal.UnknownRune);
         await Assert.That(Forge.Make(stash, 999, "slowed", 4).Refusal).IsEqualTo(ForgeRefusal.BadTier);
         await Assert.That(Forge.Make(stash, 999, "slowed", 0).Refusal).IsEqualTo(ForgeRefusal.BadTier);

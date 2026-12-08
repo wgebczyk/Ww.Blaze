@@ -13,7 +13,7 @@ public sealed record HeroProgress(int Level, int Xp = 0);
 /// <param name="KeptLoot">What the party keeps: all of it when completed, half otherwise (dungeon-runs.md 11.3).</param>
 /// <param name="Wounds">Each hero's Wounds after the level (the starting Wounds plus the new ones).</param>
 /// <param name="KeptEssence">The essence the party keeps, by the same rule as the loot (M4 follow-up: essence income).</param>
-public sealed record LevelOutcome(int Level, bool Completed, double KeptLoot, int[] Wounds, double KeptEssence = 0, int Rooms = 0, int[]? Xp = null);
+public sealed record LevelOutcome(int Level, bool Completed, decimal KeptLoot, int[] Wounds, decimal KeptEssence = 0, int Rooms = 0, int[]? Xp = null);
 
 /// <summary>The town's places that are locked until their prologue quest is done (dungeon-runs.md 10). The stash is always open.</summary>
 [Flags]
@@ -33,9 +33,9 @@ public enum TownFacility { None = 0, Temple = 1, Forge = 2, PartyHall = 4, All =
 /// <param name="Quest">The prologue quest being played (the place it unlocks); none outside a quest.</param>
 /// <param name="Seed">The world's seed (A4): every level's seed comes from it (<see cref="LevelSeed"/>), so a campaign can be played again from its seed and its commands. 0 is no seed yet: the session gives one.</param>
 /// <param name="Entries">How many times the party entered a level (a dungeon level or a quest): a level played again gets a new map and new rolls.</param>
-public sealed record CampaignState(GameMode Mode, int HighestCleared, double Loot, double Essence, int[] Wounds, int Level = 0, bool VisitFeePaid = false,
-    System.Collections.Immutable.ImmutableList<Loadout>? Loadouts = null, Stash? Stash = null, int[]? FreeUndo = null, int RoomsCleared = 0, int WoundsTaken = 0,
-    TownFacility Unlocked = TownFacility.All, TownFacility Quest = TownFacility.None, HeroProgress[]? Heroes = null, int[]? LevelsGained = null, long Seed = 0, int Entries = 0)
+public sealed record CampaignState(GameMode Mode, int HighestCleared, decimal Loot, decimal Essence, ValueArray<int> Wounds, int Level = 0, bool VisitFeePaid = false,
+    ValueArray<Loadout>? Loadouts = null, Stash? Stash = null, ValueArray<int>? FreeUndo = null, int RoomsCleared = 0, int WoundsTaken = 0,
+    TownFacility Unlocked = TownFacility.All, TownFacility Quest = TownFacility.None, ValueArray<HeroProgress>? Heroes = null, ValueArray<int>? LevelsGained = null, long Seed = 0, int Entries = 0)
 {
     public const int LastLevel = 30;
     public const int MaxWounds = 3;
@@ -54,7 +54,7 @@ public sealed record CampaignState(GameMode Mode, int HighestCleared, double Loo
     /// <summary>One entry for every hero (a hero is a place in <see cref="Wounds"/>). A save from before hero levels gives each what the next dungeon level expects, the part of a level as XP.</summary>
     public HeroProgress[] HeroProgresses()
     {
-        if (Heroes is { } h && h.Length == Wounds.Length) return h;
+        if (Heroes is { } h && h.Length == Wounds.Length) return h.ToArray();
         double expected = Math.Min(Progression.ExpectedLevel(Math.Min(NextLevel, LastLevel)), Progression.MaxHeroLevel);
         int level = (int)expected;
         var fresh = new HeroProgress(level, (int)((expected - level) * Progression.XpToNext(level)));
@@ -126,7 +126,7 @@ public static class CampaignMachine
     public static bool IsLegal(GameMode from, GameMode to) => Edges[from].Contains(to);
 
     /// <summary>The visit fee: the factor times the level-typical creature cost of the level the party is at (boss-and-town.md 3.2, factor 1.5 by default).</summary>
-    public static double VisitFee(int level, double factor = 1.5) => factor * Baseline.Cost(Math.Max(1, level));
+    public static decimal VisitFee(int level, double factor = 1.5) => Money.Of(factor * Baseline.Cost(Math.Max(1, level)));
 
     private static CampaignStep Refuse(CampaignState s, CampaignRefusal why) => new(s, why);
 
@@ -230,7 +230,7 @@ public static class CampaignMachine
         if (gain <= 0) return Go(s, After(s), s with { VisitFeePaid = After(s) == GameMode.Town }, checkpoint: true);
         var gained = new int[levels.Length];
         var undo = new int[levels.Length];
-        s.FreeUndo?.AsSpan(0, Math.Min(s.FreeUndo.Length, undo.Length)).CopyTo(undo);   // the others keep what they could still move
+        if (s.FreeUndo is { } had) had.AsSpan(0, Math.Min(had.Length, undo.Length)).CopyTo(undo);   // the others keep what they could still move
         gained[^1] = gain;
         undo[^1] = 3 * gain;
         return Go(s, GameMode.LevelUp, s with { LevelsGained = gained, FreeUndo = undo }, checkpoint: true);
@@ -240,11 +240,11 @@ public static class CampaignMachine
     public static CampaignState AddHero(CampaignState s) => s with { Wounds = [.. s.Wounds, 0], Heroes = [.. s.HeroProgresses(), new HeroProgress(Progression.RecruitLevel(s.HighestCleared))], FreeUndo = s.FreeUndo is null ? null : [.. s.FreeUndo, 0], LevelsGained = s.LevelsGained is null ? null : [.. s.LevelsGained, 0] };
 
     /// <summary>World map to the town. The visit fee is paid on arrival, as far as the party's loot reaches (a broke party must still be able to come home: the fee never blocks the way).</summary>
-    public static CampaignStep EnterTown(CampaignState s, double fee)
+    public static CampaignStep EnterTown(CampaignState s, decimal fee)
     {
         if (s.Mode != GameMode.World) return Refuse(s, CampaignRefusal.WrongMode);   // the town is also reached from the prologue's screens, but through their own moves
         if (fee < 0) return Refuse(s, CampaignRefusal.BadOutcome);
-        double paid = s.VisitFeePaid ? 0 : Math.Min(fee, s.Loot);   // one fee between two dungeon runs: coming back to the town before the next run is free
+        decimal paid = s.VisitFeePaid ? 0 : Math.Min(fee, s.Loot);   // one fee between two dungeon runs: coming back to the town before the next run is free
         return Go(s, GameMode.Town, s with { Loot = s.Loot - paid, VisitFeePaid = true }, checkpoint: true);
     }
 
@@ -256,46 +256,44 @@ public static class CampaignMachine
         : Go(s, GameMode.World, s, checkpoint: true);
 
     /// <summary>The price of curing one Wound: the factor times the level-typical creature cost (boss-and-town.md 3, factor 0.5), rounded to whole loot.</summary>
-    public static double CureFee(int level, double factor = 0.5) => Math.Max(1, Math.Round(factor * Baseline.Cost(Math.Max(1, level)), MidpointRounding.AwayFromZero));   // whole loot, so rows and totals add up on screen
+    public static decimal CureFee(int level, double factor = 0.5) => Money.Of(Math.Max(1, Math.Round(factor * Baseline.Cost(Math.Max(1, level)), MidpointRounding.AwayFromZero)));   // whole loot, so rows and totals add up on screen
 
     /// <summary>In the temple: cures every Wound of one hero for <paramref name="pricePerWound"/> each. Refused when the hero is healthy or the party cannot pay (nothing changes).</summary>
-    public static CampaignStep Cure(CampaignState s, int hero, double pricePerWound)
+    public static CampaignStep Cure(CampaignState s, int hero, decimal pricePerWound)
     {
         if (s.Mode != GameMode.Temple) return Refuse(s, CampaignRefusal.WrongMode);
         if (hero < 0 || hero >= s.Wounds.Length) return Refuse(s, CampaignRefusal.UnknownHero);
         if (s.Wounds[hero] == 0) return Refuse(s, CampaignRefusal.NothingToCure);
-        double cost = pricePerWound * s.Wounds[hero];
+        decimal cost = pricePerWound * s.Wounds[hero];
         if (cost > s.Loot) return Refuse(s, CampaignRefusal.CannotAfford);
-        var wounds = (int[])s.Wounds.Clone();
-        wounds[hero] = 0;
-        return new(s with { Loot = s.Loot - cost, Wounds = wounds }, CampaignRefusal.None, Checkpoint: true);
+        return new(s with { Loot = s.Loot - cost, Wounds = s.Wounds.SetItem(hero, 0) }, CampaignRefusal.None, Checkpoint: true);
     }
 
     /// <summary>In the temple: cures every Wound of the party at once (the price is the same as curing each hero).</summary>
-    public static CampaignStep CureAll(CampaignState s, double pricePerWound)
+    public static CampaignStep CureAll(CampaignState s, decimal pricePerWound)
     {
         if (s.Mode != GameMode.Temple) return Refuse(s, CampaignRefusal.WrongMode);
         if (s.TotalWounds == 0) return Refuse(s, CampaignRefusal.NothingToCure);
-        double cost = pricePerWound * s.TotalWounds;
+        decimal cost = pricePerWound * s.TotalWounds;
         if (cost > s.Loot) return Refuse(s, CampaignRefusal.CannotAfford);
         return new(s with { Loot = s.Loot - cost, Wounds = new int[s.Wounds.Length] }, CampaignRefusal.None, Checkpoint: true);
     }
 
     /// <summary>The respec price per hero (rules.md 5.2): 1.5 times the level-typical creature cost, whole loot.</summary>
-    public static double RespecFee(int level, double factor = 1.5) => Respec.Price(level, factor);
+    public static decimal RespecFee(int level, double factor = 1.5) => Respec.Price(level, factor);
 
     /// <summary>
     /// In the party hall: gives one hero new attributes. <paramref name="next"/> is his loadout with the new attributes, <paramref name="moved"/> the points that changed place. It is free when the hero's free undo
     /// covers every moved point, otherwise it costs <paramref name="price"/>; moving spends the hero's free undo. Placing points not placed yet costs nothing and leaves the undo. Refused for a bad distribution, no change, or a party that cannot pay (nothing changes).
     /// </summary>
-    public static CampaignStep ApplyRespec(CampaignState s, int hero, Loadout next, int moved, double price)
+    public static CampaignStep ApplyRespec(CampaignState s, int hero, Loadout next, int moved, decimal price)
     {
         if (s.Mode is not (GameMode.PartyHall or GameMode.LevelUp) && !(moved <= 0 && CanPlacePoints(s.Mode))) return Refuse(s, CampaignRefusal.WrongMode);   // moving points is the hall's; placing new ones (M6.6) is the hero sheet's too
         if (s.Loadouts is null || hero < 0 || hero >= s.Wounds.Length || hero >= s.Loadouts.Count) return Refuse(s, CampaignRefusal.UnknownHero);
         bool places = next.Attributes.Sum > s.Loadouts[hero].Attributes.Sum;
         if (moved <= 0 && !places) return Refuse(s, CampaignRefusal.NothingToChange);
         bool free = moved <= 0 || (s.FreeUndo is { } f && hero < f.Length && f[hero] >= moved);
-        double cost = free ? 0 : price;
+        decimal cost = free ? 0 : price;
         if (s.Mode == GameMode.LevelUp && !free) return Refuse(s, CampaignRefusal.CannotAfford);   // the level-up screen moves the new points only; anything more is the party hall's
         if (cost > s.Loot) return Refuse(s, CampaignRefusal.CannotAfford);
         int[]? undo = s.FreeUndo is null ? null : [.. s.FreeUndo];

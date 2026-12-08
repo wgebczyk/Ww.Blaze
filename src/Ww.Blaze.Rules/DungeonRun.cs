@@ -59,7 +59,7 @@ public sealed class RunResult
 {
     public EndState End { get; set; }
     public int RoomsCleared { get; set; }
-    public double Reward { get; set; }          // everything defeated, even if the run failed later
+    public decimal Reward { get; set; }          // everything defeated, even if the run failed later
     public bool BossReached { get; set; }
     public double HpFractionAtBoss { get; set; }
     public int AliveAtBoss { get; set; }
@@ -84,7 +84,7 @@ public static class DungeonRun
 
     public static int PoolSize(DungeonConfig cfg, int partySize) => (int)Math.Round(cfg.PoolSurgesPerHero * partySize);
 
-    public static double CureCost(DungeonConfig cfg, int wounds) => wounds * cfg.WoundCureFactor * Baseline.Cost(cfg.Level);
+    public static decimal CureCost(DungeonConfig cfg, int wounds) => Money.Of(wounds * cfg.WoundCureFactor * Baseline.Cost(cfg.Level));
 
     public static RunResult Play(IReadOnlyList<CreatureDefinition> party, DungeonConfig cfg, DungeonLevel level,
         DungeonPolicy policy, Rng rng, int[]? startWounds = null)
@@ -118,7 +118,7 @@ public static class DungeonRun
             if (!won) return Finish(EndState.WipedInRoom);
             int cleared = r + 1;
             res.RoomsCleared = cleared;
-            res.Reward += level.Rooms[r].Cost;
+            res.Reward += Money.Of(level.Rooms[r].Cost);
 
             int free = cfg.FreeSurgesPerFight;
             Rest(maxHp, isOut, hp, cfg, ref free, ref pool, policy.HealBelow, policy.Reserve, res);
@@ -140,7 +140,7 @@ public static class DungeonRun
 
         if (!Fight(eff, hp, wounds, isOut, level.Boss.Enemies, rng, res, cfg, Refresh, boss: true, ref pool))
             return Finish(EndState.WipedAtBoss);
-        res.Reward += level.Boss.Cost * (cfg.FinalBoss ? cfg.FinalBossRewardFactor : cfg.BossRewardFactor);
+        res.Reward += Money.Of(level.Boss.Cost * (cfg.FinalBoss ? cfg.FinalBossRewardFactor : cfg.BossRewardFactor));
         return Finish(EndState.Completed);
     }
 

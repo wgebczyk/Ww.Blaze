@@ -38,10 +38,15 @@ public sealed class SessionHub(ServerOptions options, ISaveStore store, ILoggerF
     public Task StopAllAsync() => Task.WhenAll(_sessions.Values.Select(s => s.Value.StopAsync()));
 }
 
-/// <summary>Stops every session actor when the host stops (no blocking: the host awaits it).</summary>
+/// <summary>Builds the battle maps at startup, off the request path (review E3), and stops every session actor when the host stops (no blocking: the host awaits it).</summary>
 public sealed class SessionShutdown(SessionHub hub) : IHostedService
 {
-    public Task StartAsync(CancellationToken ct) => Task.CompletedTask;
+    public Task StartAsync(CancellationToken ct)
+    {
+        _ = Task.Run(() => Ww.Blaze.Rules.BattleMap.Warm(new Ww.Blaze.Content.RulesConfig()), CancellationToken.None);   // a fight that comes first waits for the same build
+        return Task.CompletedTask;
+    }
+
     public Task StopAsync(CancellationToken ct) => hub.StopAllAsync();
 }
 

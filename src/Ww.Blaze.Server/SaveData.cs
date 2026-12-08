@@ -25,10 +25,10 @@ internal sealed record LevelData(int Level, int Rooms = 10, bool FinalBoss = fal
 
 internal sealed record RngData(ulong S0, ulong S1, ulong S2, ulong S3);
 
-internal sealed record FiguresData(R.EndState End, int RoomsCleared, double Reward, bool BossReached, int PoolUsed, int FreeUsed, int WindUsed, int Downs, int BossDowns, int WoundsGained, int BossWounds, int HeroesOut, long HpLost);
+internal sealed record FiguresData(R.EndState End, int RoomsCleared, decimal Reward, bool BossReached, int PoolUsed, int FreeUsed, int WindUsed, int Downs, int BossDowns, int WoundsGained, int BossWounds, int HeroesOut, long HpLost);
 
 internal sealed record DungeonData(long Seed, RngData Rng, string Here, int Pool, int FreeSurges, int[] Hp, int[] Wounds, bool[] Out, string[] Cleared, bool Over, FiguresData Figures, long Version,
-    string[]? Visited = null, int[]? StartWounds = null, double BossLoot = 0, string? LastFightRoom = null, double Essence = 0, double BossEssence = 0, int[]? Xp = null, FightData? Fight = null)
+    string[]? Visited = null, int[]? StartWounds = null, decimal BossLoot = 0, string? LastFightRoom = null, decimal Essence = 0, decimal BossEssence = 0, int[]? Xp = null, FightData? Fight = null)
 {
     public static DungeonData From(R.DungeonCheckpoint d)
     {
@@ -148,19 +148,19 @@ internal sealed record LoadoutData(string ClassId, int Level, AttributesData Att
 
     public R.Loadout ToState() => new(ClassId, Level, new HeroAttributes(Attributes.Might, Attributes.Agility, Attributes.Mind),
         [.. Armor.Select(a => new R.ArmorPiece(a.Slot, a.Family, a.Tier))], Shield is { } s ? new R.Shield(s.Tier) : null, Weapon is { } w ? new R.Weapon(w.Type, w.Tier) : null,
-        ArmorRunes.ToImmutableDictionary(kv => kv.Key, kv => kv.Value.ToState()), WeaponRune?.ToState(),
-        PowerRunes.ToImmutableDictionary(kv => kv.Key, kv => kv.Value.Select(r => r.ToState()).ToImmutableList()), [.. Upgrades]);
+        new(ArmorRunes.ToImmutableDictionary(kv => kv.Key, kv => kv.Value.ToState())), WeaponRune?.ToState(),
+        new(PowerRunes.ToImmutableDictionary(kv => kv.Key, kv => new R.ValueArray<R.Rune>(kv.Value.Select(r => r.ToState())))), [.. Upgrades]);
 }
 
-internal sealed record CampaignData(R.GameMode Mode, int HighestCleared, double Loot, double Essence, int[] Wounds, int Level = 0, bool VisitFeePaid = false,
+internal sealed record CampaignData(R.GameMode Mode, int HighestCleared, decimal Loot, decimal Essence, int[] Wounds, int Level = 0, bool VisitFeePaid = false,
     LoadoutData[]? Loadouts = null, StashData? Stash = null, int[]? FreeUndo = null, int RoomsCleared = 0, int WoundsTaken = 0,
     R.TownFacility Unlocked = R.TownFacility.All, R.TownFacility Quest = R.TownFacility.None, HeroData[]? Heroes = null, int[]? LevelsGained = null, long Seed = 0, int Entries = 0)
 {
-    public static CampaignData From(R.CampaignState c) => new(c.Mode, c.HighestCleared, c.Loot, c.Essence, c.Wounds, c.Level, c.VisitFeePaid,
+    public static CampaignData From(R.CampaignState c) => new(c.Mode, c.HighestCleared, c.Loot, c.Essence, c.Wounds.ToArray(), c.Level, c.VisitFeePaid,
         c.Loadouts?.Select(LoadoutData.From).ToArray(), c.Stash is { } s ? new StashData([.. s.Runes.Select(RuneData.From)], s.NextSerial) : null,
-        c.FreeUndo, c.RoomsCleared, c.WoundsTaken, c.Unlocked, c.Quest, c.Heroes?.Select(h => new HeroData(h.Level, h.Xp)).ToArray(), c.LevelsGained, c.Seed, c.Entries);
+        c.FreeUndo?.ToArray(), c.RoomsCleared, c.WoundsTaken, c.Unlocked, c.Quest, c.Heroes?.Select(h => new HeroData(h.Level, h.Xp)).ToArray(), c.LevelsGained?.ToArray(), c.Seed, c.Entries);
 
     public R.CampaignState ToState() => new(Mode, HighestCleared, Loot, Essence, Wounds, Level, VisitFeePaid,
-        Loadouts?.Select(l => l.ToState()).ToImmutableList(), Stash is { } s ? new R.Stash([.. s.Runes.Select(r => r.ToState())], s.NextSerial) : null,
+        Loadouts is null ? null : new R.ValueArray<R.Loadout>(Loadouts.Select(l => l.ToState())), Stash is { } s ? new R.Stash([.. s.Runes.Select(r => r.ToState())], s.NextSerial) : null,
         FreeUndo, RoomsCleared, WoundsTaken, Unlocked, Quest, Heroes?.Select(h => new R.HeroProgress(h.Level, h.Xp)).ToArray(), LevelsGained, Seed, Entries);
 }

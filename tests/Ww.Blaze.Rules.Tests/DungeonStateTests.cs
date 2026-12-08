@@ -153,7 +153,7 @@ public class DungeonStateTests
             s.Apply(new MoveToRoom(FirstFightDoor(s)));
             await FinishFight(s);
             if (s.Phase != DungeonPhase.Map) continue;
-            double loot = s.Loot;
+            decimal loot = s.Loot;
             await Assert.That(s.Apply(new LeaveLevel()).Ok).IsTrue();
             await Assert.That(s.Phase).IsEqualTo(DungeonPhase.Over);
             await Assert.That(s.Result.End).IsEqualTo(EndState.Left);
@@ -179,8 +179,8 @@ public class DungeonStateTests
                 var s = DungeonState.Start(party, c, seed);
                 var res = DungeonBot.Play(s, new DungeonPolicy("rush", 6));
                 if (res.End != EndState.Completed) continue;
-                double rooms = s.Map.FightRooms.Where(r => s.IsCleared(r.Id)).Sum(r => r.Content!.Cost);
-                await Assert.That(res.Reward - rooms).IsEqualTo(s.Map.Boss.Content!.Cost * (finalBoss ? 5.0 : 3.0));
+                decimal rooms = s.Map.FightRooms.Where(r => s.IsCleared(r.Id)).Sum(r => Money.Of(r.Content!.Cost));
+                await Assert.That(res.Reward - rooms).IsEqualTo(Money.Of(s.Map.Boss.Content!.Cost * (finalBoss ? 5.0 : 3.0)));
                 seen = true;
             }
             await Assert.That(seen).IsTrue();

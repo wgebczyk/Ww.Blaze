@@ -48,10 +48,10 @@ internal sealed class SandboxHandlers(SessionContext ctx) : SessionHandlers(ctx)
         bool prologue = s.HighestCleared < PrologueEnd;
         if (prologue && classes.Length != R.Prologue.PartySize(s.HighestCleared + 1)) { _out.Refuse(s.Seq, Refusals.PartyNotReady); return; }
         var party = new PartySpec(classes);
-        var campaign = R.CampaignState.New(classes.Length) with { HighestCleared = s.HighestCleared, Loot = Math.Max(0, s.Loot), Unlocked = prologue ? R.TownFacility.None : R.TownFacility.All };   // past the prologue: every place is open
+        var campaign = R.CampaignState.New(classes.Length) with { HighestCleared = s.HighestCleared, Loot = R.Money.Of(Math.Max(0, s.Loot)), Unlocked = prologue ? R.TownFacility.None : R.TownFacility.All };   // past the prologue: every place is open
         if (prologue) campaign = campaign with { Mode = R.GameMode.Town, VisitFeePaid = true };   // the prologue's levels end in the town
         if (s.Wounds is { } wounds) campaign = campaign with { Wounds = [.. wounds] };
-        campaign = campaign with { Essence = Math.Max(0, s.Essence), Stash = Armory.StashOf(s.Runes), FreeUndo = s.FreeUndo > 0 ? [.. classes.Select(_ => Math.Min(s.FreeUndo, 3))] : null };
+        campaign = campaign with { Essence = R.Money.Of(Math.Max(0, s.Essence)), Stash = Armory.StashOf(s.Runes), FreeUndo = s.FreeUndo > 0 ? [.. classes.Select(_ => Math.Min(s.FreeUndo, 3))] : null };
         // a sandbox party stands at the level of the next dungeon level, one XP short of the next: a level played there shows the level-up screen
         int heroLevel = Math.Min(campaign.NextLevel, R.Progression.MaxHeroLevel);
         campaign = campaign with { Heroes = [.. classes.Select(_ => new R.HeroProgress(heroLevel, R.Progression.XpToNext(heroLevel) - 1))] };

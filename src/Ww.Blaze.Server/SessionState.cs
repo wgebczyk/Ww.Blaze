@@ -30,7 +30,7 @@ internal sealed class SessionState(FightController combat)
         Campaign is { } c && Party is { } p ? (c, p) : throw new InvalidOperationException($"No campaign in memory ({Mode}): a route let a campaign message through without one.");
 
     /// <summary>What the arrival in the current town visit cost (shown in the temple).</summary>
-    public double FeePaid { get; set; }
+    public decimal FeePaid { get; set; }
 
     public SessionMode Mode => Fight is not null ? SessionMode.Combat
         : Dungeon is not null ? (Dungeon.Phase == R.DungeonPhase.Over ? SessionMode.Result : SessionMode.Dungeon)

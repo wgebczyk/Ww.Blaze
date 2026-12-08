@@ -66,7 +66,7 @@ internal sealed class ScreenRenderer(Outbox output, SessionState s, FightControl
         if (s.Campaign is not { } c)
         {
             // a sandbox level (development) has no campaign: say what is there, so the menu can offer to go back to it
-            if (s.Dungeon is { } d && s.Level is { } l) return new WorldSummaryReply(output.Next(), replyTo, true, $"Sandbox level {l.Level}", d.Phase == R.DungeonPhase.Over ? "The level is over." : "A level is in progress.", 0, d.Loot, 0);
+            if (s.Dungeon is { } d && s.Level is { } l) return new WorldSummaryReply(output.Next(), replyTo, true, $"Sandbox level {l.Level}", d.Phase == R.DungeonPhase.Over ? "The level is over." : "A level is in progress.", 0, (double)d.Loot, 0);
             return new WorldSummaryReply(output.Next(), replyTo, false, "", "", 0, 0, 0);
         }
         int shown = c.Finished ? R.CampaignState.LastLevel : c.NextLevel;
@@ -75,6 +75,6 @@ internal sealed class ScreenRenderer(Outbox output, SessionState s, FightControl
         string title = $"{name}, level {shown - dungeon.FirstLevel + 1} of {dungeon.LastLevel - dungeon.FirstLevel + 1}";
         string line = s.Dungeon is not null ? $"Level {s.Dungeon.Config.Level} is in progress."
             : c.Finished ? "Every dungeon is cleared." : $"Level {c.NextLevel} is next" + (ContentIds.HasFinalBoss(c.NextLevel) ? ", and it ends in the final boss." : ".");
-        return new WorldSummaryReply(output.Next(), replyTo, true, title, line, c.TotalWounds, c.Loot, c.Essence);
+        return new WorldSummaryReply(output.Next(), replyTo, true, title, line, c.TotalWounds, (double)c.Loot, (double)c.Essence);
     }
 }

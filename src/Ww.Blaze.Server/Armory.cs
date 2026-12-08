@@ -128,7 +128,7 @@ public static class Armory
             Number(sheet.ArmorClass), Number(sheet.Fortitude), Number(sheet.Reflex), Number(sheet.Will), Number(sheet.Resist), Number(sheet.BasicBonus), Number(sheet.BasicHit),
             armor, shield, weapon, stash, powers, TargetId(target), ctx.UpgradesEarned, l.Upgrades.Count, nextUpgrade,
             (ctx.Archetype.Passives ?? []).Where(p => p.Level <= level).Select(p => p.Id).ToArray(),
-            sheet.Problems.Select(p => new P.GearProblemDto(p.Item, p.Code, p.Detail)).ToArray(), canChange, c.Essence, Progress(c, hero, l, run));
+            sheet.Problems.Select(p => new P.GearProblemDto(p.Item, p.Code, p.Detail)).ToArray(), canChange, (double)c.Essence, Progress(c, hero, l, run));
     }
 
     private static P.HeroXpDto Progress(R.CampaignState c, int hero, R.Loadout l, (int Level, int Gain)? run)
@@ -154,7 +154,7 @@ public static class Armory
                 var rune = new R.Rune(0, def.Id, t);
                 return new P.ForgeTierDto(t, R.Runes.ForgePrice(rune), R.Runes.BreakRefund(rune), R.Runes.Describe(rune));
             }).ToArray())).ToArray();
-        return new P.ForgeDto(c.Essence, (c.Stash ?? R.Stash.Empty).Runes.Select(Rune).ToArray(), catalog);
+        return new P.ForgeDto((double)c.Essence, (c.Stash ?? R.Stash.Empty).Runes.Select(Rune).ToArray(), catalog);
     }
 
     public static Change Make(R.CampaignState c, string def, int tier) => Wrap(R.CampaignLoadouts.Make(c, def, tier));
@@ -189,7 +189,7 @@ public static class Armory
         int moved = R.Respec.Moved(l.Attributes, proposed);
         int undo = c.FreeUndo is { } f && hero < f.Length ? f[hero] : 0;
         bool free = moved > 0 ? undo >= moved : proposed.Sum > l.Attributes.Sum;
-        double price = moved == 0 || free ? 0 : R.CampaignMachine.RespecFee(PartyLevel(c));
+        decimal price = moved == 0 || free ? 0 : R.CampaignMachine.RespecFee(PartyLevel(c));
 
         P.RespecChangeDto Change(string name, int a, int b) => new(name, a, b);
         var changes = new[]
@@ -205,7 +205,7 @@ public static class Armory
         var suggested = R.HeroKits.Suggest(l);
         return new P.RespecPreviewDto(hero, heroes[hero].Name, ClassOf(party, hero), level, Baseline.AttributePool(level), Baseline.AttributeFloor(level),
             l.Attributes.Might, l.Attributes.Agility, l.Attributes.Mind, proposed.Might, proposed.Agility, proposed.Mind,
-            [Role(ctx, Attribute.Might), Role(ctx, Attribute.Agility), Role(ctx, Attribute.Mind)], why is null, why, moved, undo, free, price, c.Loot, price <= c.Loot,
+            [Role(ctx, Attribute.Might), Role(ctx, Attribute.Agility), Role(ctx, Attribute.Mind)], why is null, why, moved, undo, free, (double)price, (double)c.Loot, price <= c.Loot,
             changes, problems, fresh, suggested.Might, suggested.Agility, suggested.Mind);
     }
 
@@ -218,7 +218,7 @@ public static class Armory
         var heroes = party.Classes.Select((_, i) => new P.EpilogueHeroDto(defs[i].Name, CatalogBuilder.Title(ClassOf(party, i)), CatalogBuilder.Title(RaceOf(party, i).Race?.Id ?? ""))).ToArray();
         int dungeons = ContentIds.Dungeons.Count(d => d.Id != "undercroft");
         int cleared = ContentIds.Dungeons.Count(d => d.Id != "undercroft" && c.HighestCleared >= d.LastLevel);
-        return new P.EpilogueSnapshot(seq, replyTo, boss, cleared, dungeons, PartyLevel(c), c.WoundsTaken, c.RoomsCleared, c.Loot, c.Essence, heroes);
+        return new P.EpilogueSnapshot(seq, replyTo, boss, cleared, dungeons, PartyLevel(c), c.WoundsTaken, c.RoomsCleared, (double)c.Loot, (double)c.Essence, heroes);
     }
 
     public static (PartySpec Party, R.CampaignState State) Join(PartySpec party, R.CampaignState c)
@@ -255,7 +255,7 @@ public static class Armory
     {
         var (defs, _) = DungeonSaves.Build(party, new LevelSpec(PartyLevel(c)), c.Loadouts);
         var heroes = new List<P.LevelUpHeroDto>();
-        int focus = c.LevelsGained is { } all ? Math.Max(0, Array.FindIndex(all, x => x > 0)) : 0;
+        int focus = c.LevelsGained is { } all ? Math.Max(0, Array.FindIndex(all.ToArray(), x => x > 0)) : 0;
         for (int i = 0; i < party.Classes.Length; i++)
         {
             var l = c.Loadouts![i];

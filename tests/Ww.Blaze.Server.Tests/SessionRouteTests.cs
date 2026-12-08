@@ -183,7 +183,7 @@ public sealed class SessionRouteTests
         var entered = Ok(CampaignMachine.EnterLevel(Past(5), 6));
         var spec = new LevelSpec(6, 10, Ww.Blaze.Content.ContentIds.HasFinalBoss(6), false, false, entered.IsReplay(6));
         var campaign = Armory.Ensure(entered, party);
-        var dungeon = DungeonSaves.Start(party, spec, 12345, campaign.Wounds, campaign.Loadouts, campaign.HeroLevels());
+        var dungeon = DungeonSaves.Start(party, spec, 12345, campaign.Wounds.ToArray(), campaign.Loadouts, campaign.HeroLevels());
         return DungeonSaves.Capture(dungeon, party, spec, campaign);
     }
 

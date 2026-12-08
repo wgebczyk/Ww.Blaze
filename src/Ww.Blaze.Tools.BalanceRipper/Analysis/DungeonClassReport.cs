@@ -48,7 +48,7 @@ public static class DungeonClassReport
         Score Of(int p, int q)
         {
             var rs = results[p][q];
-            double banked = rs.Where(r => r.Completed).Sum(r => r.Reward) / runs;
+            double banked = (double)rs.Where(r => r.Completed).Sum(r => r.Reward) / runs;
             double wounds = rs.Average(r => r.WoundsGained);
             return new Score(rs.Count(r => r.Completed) * 100.0 / runs, wounds, pool == 0 ? 0 : rs.Average(r => r.PoolUsed) * 100.0 / pool, banked - wounds * price, rs.Average(r => r.Downs));
         }

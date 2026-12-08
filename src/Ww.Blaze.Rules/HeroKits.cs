@@ -55,7 +55,7 @@ public static class HeroKits
         var ctx = HeroContext.For(l.ClassId, level, config);
         var oldBalanced = Balanced(ctx.Archetype, l.Level);
         var attributes = l.Attributes == oldBalanced ? Balanced(ctx.Archetype, level) : Respec.Carry(l.Attributes, oldBalanced, Balanced(ctx.Archetype, level), level);
-        var moved = l with { Level = level, Attributes = attributes, Upgrades = l.Upgrades.Take(ctx.UpgradesEarned).ToImmutableList() };
+        var moved = l with { Level = level, Attributes = attributes, Upgrades = l.Upgrades.Take(ctx.UpgradesEarned).ToValueArray() };
         return Refit(moved, ctx);
     }
 

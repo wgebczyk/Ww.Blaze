@@ -7,7 +7,7 @@ namespace Ww.Blaze.Rules.Tests;
 /// <summary>M4.6: respec in the party hall (rules.md 5.2): the price, the pool and the floor, the free undo, and what happens to a respecced build at the next level.</summary>
 public class RespecTests
 {
-    private static CampaignState Hall(double loot = 500, int[]? undo = null, int level = 10)
+    private static CampaignState Hall(decimal loot = 500, int[]? undo = null, int level = 10)
     {
         var s = new CampaignState(GameMode.PartyHall, level - 1, loot, 0, new int[2], 0, true, [HeroKits.Default("duelist", level), HeroKits.Default("cleric", level)], null, undo);
         return s;
@@ -20,9 +20,9 @@ public class RespecTests
     {
         foreach (int level in new[] { 5, 10, 20, 30 })
         {
-            double price = Respec.Price(level);
-            await Assert.That(price).IsEqualTo(Math.Round(1.5 * Baseline.Cost(level), MidpointRounding.AwayFromZero));
-            await Assert.That(4 * price).IsBetween(6 * Baseline.Cost(level) - 2,6 * Baseline.Cost(level) + 2);   // a party of four: six creature costs
+            decimal price = Respec.Price(level);
+            await Assert.That(price).IsEqualTo(Money.Of(Math.Round(1.5 * Baseline.Cost(level), MidpointRounding.AwayFromZero)));
+            await Assert.That(4 * price).IsBetween(Money.Of(6 * Baseline.Cost(level) - 2), Money.Of(6 * Baseline.Cost(level) + 2));   // a party of four: six creature costs
             await Assert.That(Math.Floor(price)).IsEqualTo(price);
             await Assert.That(price).IsEqualTo(CampaignMachine.RespecFee(level));
         }

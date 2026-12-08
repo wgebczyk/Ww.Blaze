@@ -126,7 +126,7 @@ public static class Wire
             ? ResultOf(d)
             : null;
         return new P.DungeonSnapshot(seq, replyTo, result is null ? P.WirePhases.Map : P.WirePhases.Result, d.Config.Level, d.Config.FinalBoss, new P.DungeonMapDto(R.LevelMap.Columns, R.LevelMap.Rows, rooms, links), d.Here,
-            d.Pool, d.PoolMax, d.FreeSurges, d.Loot, d.LootAtStake, d.RoomsCleared, d.Config.BossDoorAfter, d.BossDoorOpen, heroes, result, d.Essence,
+            d.Pool, d.PoolMax, d.FreeSurges, (double)d.Loot, (double)d.LootAtStake, d.RoomsCleared, d.Config.BossDoorAfter, d.BossDoorOpen, heroes, result, (double)d.Essence,
             LevelXp(d.Config.Level, Enumerable.Range(0, d.PartySize).Select(i => (d.HeroDefinition(i).Name, d.HeroLevel(i))).ToArray()));
     }
 
@@ -168,19 +168,19 @@ public static class Wire
             return new P.WorldDungeonDto(d.Id, name, flavour, d.FirstLevel, d.LastLevel, state, cleared);
         }).ToArray();
         var wounds = heroes.Select((h, i) => new P.HeroWoundsDto(i, h.Id, h.Name, c.Wounds[i], R.DungeonRun.MaxHp(cfg, h.HitPoints, c.Wounds[i]), Armory.ClassOf(party, i), loadouts[i].Level)).ToArray();
-        return new P.WorldSnapshot(seq, replyTo, c.HighestCleared, c.Finished ? 0 : c.NextLevel, c.Finished, c.Loot, c.Essence, dungeons, wounds, cfg.Rooms, cfg.BossDoorAfter,
-            R.DungeonRun.PoolSize(cfg, heroes.Length), R.CampaignMachine.VisitFee(next), R.DungeonRun.CureCost(cfg, c.TotalWounds), !c.Finished && cfg.FinalBoss, (int)c.Unlocked,
+        return new P.WorldSnapshot(seq, replyTo, c.HighestCleared, c.Finished ? 0 : c.NextLevel, c.Finished, (double)c.Loot, (double)c.Essence, dungeons, wounds, cfg.Rooms, cfg.BossDoorAfter,
+            R.DungeonRun.PoolSize(cfg, heroes.Length), (double)R.CampaignMachine.VisitFee(next), (double)R.DungeonRun.CureCost(cfg, c.TotalWounds), !c.Finished && cfg.FinalBoss, (int)c.Unlocked,
             c.IsReplay(R.Prologue.LastLevel + 1) ? R.Prologue.LastLevel + 1 : 0,
             Enumerable.Range(1, R.CampaignState.LastLevel).Where(c.CanEnter).Select(l => LevelXp(l, heroes.Select((h, i) => (h.Name, loadouts[i].Level)).ToArray())).ToArray());
     }
 
     /// <summary>The town for a campaign in the town or one of its screens. The cure price and the visit fee are those of the level the party is at.</summary>
-    public static P.TownSnapshot Town(R.CampaignState c, PartySpec party, double feePaid, long seq, long replyTo)
+    public static P.TownSnapshot Town(R.CampaignState c, PartySpec party, decimal feePaid, long seq, long replyTo)
     {
         int next = c.Finished ? R.CampaignState.LastLevel : c.NextLevel;
         var (heroes, cfg) = DungeonSaves.Build(party, new LevelSpec(next, FinalBoss: ContentIds.HasFinalBoss(next)), Armory.Ensure(c, party).Loadouts);
-        double price = R.CampaignMachine.CureFee(next, cfg.WoundCureFactor);
-        var rows = heroes.Select((h, i) => new P.TownHeroDto(i, h.Id, h.Name, c.Wounds[i], R.DungeonRun.MaxHp(cfg, h.HitPoints, c.Wounds[i]), h.HitPoints, price * c.Wounds[i], Armory.ClassOf(party, i))).ToArray();
+        decimal price = R.CampaignMachine.CureFee(next, cfg.WoundCureFactor);
+        var rows = heroes.Select((h, i) => new P.TownHeroDto(i, h.Id, h.Name, c.Wounds[i], R.DungeonRun.MaxHp(cfg, h.HitPoints, c.Wounds[i]), h.HitPoints, (double)(price * c.Wounds[i]), Armory.ClassOf(party, i))).ToArray();
         string screen = c.Mode switch { R.GameMode.Temple => P.WireScreens.Temple, R.GameMode.PartyHall => P.WireScreens.PartyHall, R.GameMode.Forge => P.WireScreens.Forge, R.GameMode.Stash => P.WireScreens.Stash, _ => P.WireScreens.Town };
         // the quest on offer: the prologue level the party stands at (2 to 4), while its places are locked
         P.TownQuestDto? quest = null;
@@ -190,8 +190,8 @@ public static class Wire
             int done = System.Numerics.BitOperations.PopCount((uint)c.Unlocked);
             quest = new P.TownQuestDto(next, spec.PartySize, spec.Rooms, spec.BossActions, next < R.Prologue.LastLevel - 1, done);
         }
-        return new P.TownSnapshot(seq, replyTo, screen, c.Loot, c.Essence, R.CampaignMachine.VisitFee(next, cfg.VisitFeeFactor), feePaid, price, next, rows, c.TotalWounds, price * c.TotalWounds,
-            cfg.WoundCap, (int)Math.Round(cfg.WoundPenalty * 100), R.CampaignMachine.RespecFee(next), (int)c.Unlocked, !c.QuestsOpen, quest);
+        return new P.TownSnapshot(seq, replyTo, screen, (double)c.Loot, (double)c.Essence, (double)R.CampaignMachine.VisitFee(next, cfg.VisitFeeFactor), (double)feePaid, (double)price, next, rows, c.TotalWounds, (double)(price * c.TotalWounds),
+            cfg.WoundCap, (int)Math.Round(cfg.WoundPenalty * 100), (double)R.CampaignMachine.RespecFee(next), (int)c.Unlocked, !c.QuestsOpen, quest);
     }
 
     /// <summary>The gate warning's facts (M3.6), from the boss the party is about to meet. Names come from the content's name table.</summary>
@@ -210,10 +210,10 @@ public static class Wire
         var res = d.Result;
         int level = d.Config.Level;
         var dungeon = ContentIds.DungeonOfLevel(level);
-        return new P.LevelResultDto(res.End.ToString(), d.Loot, d.KeptLoot, res.RoomsCleared, res.WoundsGained, res.Downs, d.CureCost,
-            d.Loot - d.BossLoot, d.BossLoot, d.Config.FinalBoss ? d.Config.FinalBossRewardFactor : d.Config.BossRewardFactor, d.VisitFee, d.Config.WoundCap,
+        return new P.LevelResultDto(res.End.ToString(), (double)d.Loot, (double)d.KeptLoot, res.RoomsCleared, res.WoundsGained, res.Downs, (double)d.CureCost,
+            (double)(d.Loot - d.BossLoot), (double)d.BossLoot, d.Config.FinalBoss ? d.Config.FinalBossRewardFactor : d.Config.BossRewardFactor, (double)d.VisitFee, d.Config.WoundCap,
             ContentNames.Dungeons[dungeon.Id].Name, level - dungeon.FirstLevel + 1, dungeon.LastLevel - dungeon.FirstLevel + 1,
-            d.LastFightRoom is { } room ? Lower(room.Kind.ToString()) : null, d.Config.FinalBoss, level < 30, Enumerable.Range(0, d.PartySize).Sum(d.Wounds), d.Essence, d.KeptEssence, d.BossEssence, d.Config.PayFactor < 1);
+            d.LastFightRoom is { } room ? Lower(room.Kind.ToString()) : null, d.Config.FinalBoss, level < 30, Enumerable.Range(0, d.PartySize).Sum(d.Wounds), (double)d.Essence, (double)d.KeptEssence, (double)d.BossEssence, d.Config.PayFactor < 1);
     }
 
     public static P.AuraZoneDto Zone(R.AuraZone z) => new(z.Unit, z.Aura, z.Side.ToString(), z.Radius, z.Tiles.Select(Sq).ToArray(), z.Covered);

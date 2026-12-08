@@ -42,14 +42,14 @@ public enum DungeonRefusal
 }
 
 /// <summary>A saved moment of a run (plan M3.3): everything that is a choice or a result, nothing that can be derived. The party and the configuration come from the player's choices.</summary>
-public sealed record DungeonCheckpoint(long Seed, RngState Rng, string Here, int Pool, int FreeSurges, int[] Hp, int[] Wounds, bool[] Out, string[] Cleared, bool Over, RunFigures Figures, long Version, string[]? Visited = null, int[]? StartWounds = null, double BossLoot = 0, string? LastFightRoom = null, double Essence = 0, double BossEssence = 0, int[]? Xp = null, FightCheckpoint? Fight = null);
+public sealed record DungeonCheckpoint(long Seed, RngState Rng, string Here, int Pool, int FreeSurges, int[] Hp, int[] Wounds, bool[] Out, string[] Cleared, bool Over, RunFigures Figures, long Version, string[]? Visited = null, int[]? StartWounds = null, decimal BossLoot = 0, string? LastFightRoom = null, decimal Essence = 0, decimal BossEssence = 0, int[]? Xp = null, FightCheckpoint? Fight = null);
 
 /// <summary>The fight in progress at a checkpoint (review E1, mid-fight saves): its seed, the room the party came from (the door it entered by), and the fight's own state.
 /// <paramref name="State"/> null: the fight starts again from its seed (a save whose content changed, or one that could not be read back).</summary>
 public sealed record FightCheckpoint(long Seed, string? CameFrom, FightState? State);
 
 /// <summary>The counters of <see cref="RunResult"/> that a snapshot keeps.</summary>
-public sealed record RunFigures(EndState End, int RoomsCleared, double Reward, bool BossReached, int PoolUsed, int FreeUsed, int WindUsed, int Downs, int BossDowns, int WoundsGained, int BossWounds, int HeroesOut, long HpLost);
+public sealed record RunFigures(EndState End, int RoomsCleared, decimal Reward, bool BossReached, int PoolUsed, int FreeUsed, int WindUsed, int Downs, int BossDowns, int WoundsGained, int BossWounds, int HeroesOut, long HpLost);
 
 /// <summary>A fight that is over: the room, the seed it was played from, and the fight itself (events included when they were recorded).</summary>
 public sealed record FinishedFight(string RoomId, long Seed, Encounter Fight);
@@ -69,7 +69,7 @@ public sealed class DungeonState
 {
     private readonly CreatureDefinition[] _party;
     private readonly int[] _wounds, _hp, _maxHp, _startWounds, _heroLevels, _xp;
-    private double _bossLoot, _essence, _bossEssence;
+    private decimal _bossLoot, _essence, _bossEssence;
     private readonly bool[] _out;
     private readonly HashSet<string> _cleared = [];
     private readonly HashSet<string> _visited = [];
@@ -245,13 +245,13 @@ public sealed class DungeonState
     public int NewWounds(int hero) => _wounds[hero] - _startWounds[hero];
 
     /// <summary>The part of <see cref="Loot"/> that the defeated boss paid (0 until it falls).</summary>
-    public double BossLoot => _bossLoot;
+    public decimal BossLoot => _bossLoot;
 
     /// <summary>The room of the fight that was played last (where the party fell, or the boss room); null before the first fight.</summary>
     public LevelRoom? LastFightRoom => _fightRoom is null ? null : Map.Room(_fightRoom);
 
     /// <summary>What a visit to town costs on top of the cure price (dungeon-runs.md, boss-and-town.md 5).</summary>
-    public double VisitFee => Config.VisitFeeFactor * Baseline.Cost(Config.Level);
+    public decimal VisitFee => Money.Of(Config.VisitFeeFactor * Baseline.Cost(Config.Level));
     public bool IsOut(int hero) => _out[hero];
     public bool Standing(int hero) => _hp[hero] > 0;
 
@@ -259,30 +259,30 @@ public sealed class DungeonState
     public Encounter? Fight { get; private set; }
 
     /// <summary>The loot of everything defeated so far (before the rule on leaving or failing).</summary>
-    public double Loot => _res.Reward;
+    public decimal Loot => _res.Reward;
 
     /// <summary>The essence of everything defeated so far (powers-and-runes.md 5.1: a creature gives its cost divided by 4, a boss five times that; the engine has no elites yet). The same keep rule as the loot applies at the end.</summary>
-    public double Essence => _essence;
+    public decimal Essence => _essence;
 
     /// <summary>The part of <see cref="Essence"/> that the defeated boss paid (0 until it falls).</summary>
-    public double BossEssence => _bossEssence;
+    public decimal BossEssence => _bossEssence;
 
     /// <summary>The essence the party keeps at the end, in whole units: all of it for a completed level, half when it left or failed (dungeon-runs.md 11.3).</summary>
-    public double KeptEssence => Phase != DungeonPhase.Over ? 0 : Math.Round(_res.End == EndState.Completed ? _essence : _essence * 0.5, MidpointRounding.AwayFromZero);
+    public decimal KeptEssence => Phase != DungeonPhase.Over ? 0 : Math.Round(_res.End == EndState.Completed ? _essence : _essence * 0.5m, MidpointRounding.AwayFromZero);
 
     /// <summary>What the party would keep if it left now (dungeon-runs.md 11.3: half).</summary>
-    public double LootAtStake => Loot * 0.5;
+    public decimal LootAtStake => Loot * 0.5m;
 
     /// <summary>The run's figures. <c>End</c> is set when <see cref="Phase"/> is <see cref="DungeonPhase.Over"/>.</summary>
     public RunResult Result => _res;
 
     /// <summary>The loot the party keeps at the end: all of it for a completed level, half when it left or failed (the boss reward only for a boss that fell).</summary>
-    public double KeptLoot => Phase != DungeonPhase.Over ? 0 : _res.End == EndState.Completed ? _res.Reward : _res.Reward * 0.5;
+    public decimal KeptLoot => Phase != DungeonPhase.Over ? 0 : _res.End == EndState.Completed ? _res.Reward : _res.Reward * 0.5m;
 
     public RulesConfig Rules => Config.Rules;
 
     /// <summary>The cost to cure the Wounds the party now has.</summary>
-    public double CureCost => DungeonRun.CureCost(Config, _wounds.Sum());
+    public decimal CureCost => DungeonRun.CureCost(Config, _wounds.Sum());
 
     private int MaxHpFor(int i) => DungeonRun.MaxHp(Config, _party[i].HitPoints, _wounds[i]);
 
@@ -468,9 +468,9 @@ public sealed class DungeonState
         if (boss)
         {
             _res.BossReached = true;
-            _bossLoot = room.Content!.Cost * (Config.FinalBoss ? Config.FinalBossRewardFactor : Config.BossRewardFactor) * Config.PayFactor;
+            _bossLoot = Money.Of(room.Content!.Cost * (Config.FinalBoss ? Config.FinalBossRewardFactor : Config.BossRewardFactor) * Config.PayFactor);
             _res.Reward += _bossLoot;
-            _bossEssence = Runes.EssenceFor(room.Content.Cost, boss: true) * Config.PayFactor;
+            _bossEssence = Money.Of(Runes.EssenceFor(room.Content.Cost, boss: true) * Config.PayFactor);
             _essence += _bossEssence;
             End(EndState.Completed);
             return;
@@ -478,8 +478,8 @@ public sealed class DungeonState
 
         _cleared.Add(room.Id);
         _res.RoomsCleared = _cleared.Count;
-        _res.Reward += room.Content!.Cost * Config.PayFactor;
-        _essence += Runes.EssenceFor(room.Content.Cost) * Config.PayFactor;
+        _res.Reward += Money.Of(room.Content!.Cost * Config.PayFactor);
+        _essence += Money.Of(Runes.EssenceFor(room.Content.Cost) * Config.PayFactor);
         FreeSurges = Config.FreeSurgesPerFight;
         Phase = DungeonPhase.Map;
         Mark();

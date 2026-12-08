@@ -32,7 +32,7 @@ internal sealed class ProgressHandlers(SessionContext ctx) : SessionHandlers(ctx
         bool prologue = level <= R.Prologue.LastLevel;
         if (prologue && party.Classes.Length != R.Prologue.PartySize(level)) { Fail(seq, Refusals.PartyNotReady); return; }
         var spec = new LevelSpec(level, 10, Ww.Blaze.Content.ContentIds.HasFinalBoss(level), prologue, prologue && entered.WoundsCount, entered.IsReplay(level));
-        var dungeon = DungeonSaves.Start(party, spec, entered.LevelSeed, entered.Wounds, entered.Loadouts, entered.HeroLevels());   // the loadouts in memory are in line with the heroes (commit and load see to it)
+        var dungeon = DungeonSaves.Start(party, spec, entered.LevelSeed, entered.Wounds.ToArray(), entered.Loadouts, entered.HeroLevels());   // the loadouts in memory are in line with the heroes (commit and load see to it)
         SessionSaves.Prepare(dungeon);
         _saves.StartRun(dungeon, party, spec, entered);
         (_s.Campaign, _s.Level, _s.Dungeon) = (entered, spec, dungeon);

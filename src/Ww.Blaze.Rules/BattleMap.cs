@@ -55,8 +55,9 @@ public sealed class BattleMap
 {
 
     private const int LayoutsPerSize = 32;
-    private static readonly ConcurrentDictionary<(int, int), BattleMap[]> Pools = new();
-    private static readonly ConcurrentDictionary<int, BattleMap> Empties = new();
+    // Lazy: GetOrAdd may run its factory twice under a race; the Lazy makes the pool once and the losers wait for it (review E3)
+    private static readonly ConcurrentDictionary<(int, int), Lazy<BattleMap[]>> Pools = new();
+    private static readonly ConcurrentDictionary<int, Lazy<BattleMap>> Empties = new();
 
     private readonly Tile[] _tiles;
     private readonly bool[]? _los;
@@ -97,7 +98,7 @@ public sealed class BattleMap
         return new BattleMap(size, tiles, true);
     }
 
-    public static BattleMap Empty(int size) => Empties.GetOrAdd(size, s => new BattleMap(s, new Tile[s * s], false));
+    public static BattleMap Empty(int size) => Empties.GetOrAdd(size, s => new(() => new BattleMap(s, new Tile[s * s], false))).Value;
 
     /// <summary>A map for one fight: a random layout from the pool (consumes the RNG), or the empty field (does not).</summary>
     public static BattleMap Pick(Rng rng, RulesConfig cfg)
@@ -106,13 +107,21 @@ public sealed class BattleMap
         return cfg.Obstacles ? Pool(size, cfg.MapDensity)[rng.Next(LayoutsPerSize)] : Empty(size);
     }
 
-    public static BattleMap[] Pool(int size, double density = 1) => Pools.GetOrAdd((size, (int)Math.Round(density * 100)), key =>
+    /// <summary>The layouts of one size and density, made once per process (the first caller builds them, the others wait). <see cref="Warm"/> builds them at startup.</summary>
+    public static BattleMap[] Pool(int size, double density = 1) => Pools.GetOrAdd((size, (int)Math.Round(density * 100)), key => new(() =>
     {
         var maps = new BattleMap[LayoutsPerSize];
         double density = key.Item2 / 100.0;
         Parallel.For(0, LayoutsPerSize, i => maps[i] = Generate(key.Item1, i, density));
         return maps;
-    });
+    })).Value;
+
+    /// <summary>Builds the maps of these rules before the first fight needs them (a host calls it at startup, so no request pays for the layouts).</summary>
+    public static void Warm(RulesConfig cfg)
+    {
+        if (cfg.Obstacles) Pool(cfg.MapSize, cfg.MapDensity);
+        else Empty(cfg.MapSize);
+    }
 
     // ---------------------------------------------------------------- queries
 

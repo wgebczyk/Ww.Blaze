@@ -117,8 +117,8 @@ public static class DungeonReport
             string perVisit = visits == 0 ? "-" : (total / visits).ToString("F1");
             double forced = results.Sum(r => r.ForcedVisits) / total;
             double wnd = results.Sum(r => r.StartWounds) / total / party.Length;
-            double cure = results.Sum(r => r.CureCost) / total;
-            double banked = results.Sum(r => r.Banked) / total;
+            double cure = (double)results.Sum(r => r.CureCost) / total;
+            double banked = (double)results.Sum(r => r.Banked) / total;
             var buckets = Enumerable.Range(0, 4).Select(k =>
             {
                 int tries = results.Sum(r => r.Tries[k]);
@@ -172,7 +172,7 @@ public static class DungeonReport
             var rs = results[p];
             double done = rs.Count(r => r.Completed) / (double)runs;
             var atBoss = rs.Where(r => r.BossReached).ToArray();
-            double banked = rs.Where(r => r.Completed).Sum(r => r.Reward) / runs;
+            double banked = (double)rs.Where(r => r.Completed).Sum(r => r.Reward) / runs;
             var doneRs = rs.Where(r => r.Completed).ToArray();
             string ifDone = doneRs.Length == 0 ? "-" : (doneRs.Average(r => r.Reward)).ToString("F0");
             string hpBoss = atBoss.Length == 0 ? "-" : atBoss.Average(r => r.HpFractionAtBoss).ToString("P0");
@@ -193,7 +193,7 @@ public static class DungeonReport
             for (int p = 0; p < policies.Count; p++)
             {
                 var rs = results[p];
-                double banked = rs.Where(r => r.Completed).Sum(r => r.Reward) / runs;
+                double banked = (double)rs.Where(r => r.Completed).Sum(r => r.Reward) / runs;
                 double wounds = rs.Average(r => r.WoundsGained);
                 double cost = wounds * price;
                 var atBoss = rs.Where(r => r.BossReached).ToArray();
@@ -211,8 +211,8 @@ public static class DungeonReport
             for (int p = 0; p < policies.Count; p++)
             {
                 var rs = results[p];
-                double won = rs.Where(r => r.Completed).Sum(r => r.Reward) / runs;
-                double lost = rs.Where(r => !r.Completed).Sum(r => r.Reward) / runs;
+                double won = (double)rs.Where(r => r.Completed).Sum(r => r.Reward) / runs;
+                double lost = (double)rs.Where(r => !r.Completed).Sum(r => r.Reward) / runs;
                 double cure = rs.Average(r => r.WoundsGained) * price0;
                 w.WriteLine($"{policies[p].Name,-30} {rs.Count(r => r.Completed) / (double)runs,5:P0} {won - cure,8:F0} {won + 0.5 * lost - cure,9:F0} {won + lost - cure,10:F0} {lost,13:F0}");
             }

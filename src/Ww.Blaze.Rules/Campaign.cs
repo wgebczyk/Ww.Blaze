@@ -9,8 +9,8 @@ public sealed class CampaignResult
     public int Completed { get; set; }
     public int TownVisits { get; set; }
     public int ForcedVisits { get; set; }            // visits after a failed level (nobody could go on)
-    public double Banked { get; set; }               // reward of completed levels
-    public double CureCost { get; set; }
+    public decimal Banked { get; set; }               // reward of completed levels
+    public decimal CureCost { get; set; }
     public long StartWounds { get; set; }            // wounds on the party at the start of each level, summed
     public int[] Tries { get; } = new int[4];        // levels started, by the highest Wound count on any hero (0..3)
     public int[] Successes { get; } = new int[4];
@@ -29,7 +29,7 @@ public static class Campaign
         {
             res.TownVisits++;
             if (forced) res.ForcedVisits++;
-            res.CureCost += DungeonRun.CureCost(cfg, wounds.Sum()) + cfg.VisitFeeFactor * Baseline.Cost(cfg.Level);
+            res.CureCost += DungeonRun.CureCost(cfg, wounds.Sum()) + Money.Of(cfg.VisitFeeFactor * Baseline.Cost(cfg.Level));
             Array.Clear(wounds);
         }
 

@@ -96,7 +96,7 @@ public static class Sockets
         {
             SocketKind.Armor => l with { ArmorRunes = l.ArmorRunes.Add(target.Slot!.Value, rune) },
             SocketKind.Weapon => l with { WeaponRune = rune },
-            _ => l with { PowerRunes = l.PowerRunes.SetItem(target.PowerId!, l.PowerRunesOf(target.PowerId!).ToImmutableList().Add(rune)) },
+            _ => l with { PowerRunes = l.PowerRunes.SetItem(target.PowerId!, [.. l.PowerRunesOf(target.PowerId!), rune]) },
         };
         return new(next);
     }
@@ -114,7 +114,7 @@ public static class Sockets
                 break;
             default:
                 if (target.PowerId is { } id && l.PowerRunesOf(id).FirstOrDefault(r => r.Serial == serial) is { } p)
-                    return (l with { PowerRunes = l.PowerRunes.SetItem(id, l.PowerRunesOf(id).ToImmutableList().RemoveAll(r => r.Serial == serial)) }, p);
+                    return (l with { PowerRunes = l.PowerRunes.SetItem(id, l.PowerRunesOf(id).Where(r => r.Serial != serial).ToValueArray()) }, p);
                 break;
         }
         return (l, null);
@@ -147,14 +147,14 @@ public static class Sockets
 }
 
 /// <summary>The runes the player owns and has not socketed, and the next serial for a new rune. Essence is the campaign's (<see cref="CampaignState.Essence"/>).</summary>
-public sealed record Stash(ImmutableList<Rune> Runes, int NextSerial = 1)
+public sealed record Stash(ValueArray<Rune> Runes, int NextSerial = 1)
 {
     public static Stash Empty { get; } = new([], 1);
 }
 
 public enum ForgeRefusal { None, UnknownRune, BadTier, NotEnoughEssence, NotInStash }
 
-public sealed record ForgeResult(Stash Stash, double Essence, ForgeRefusal Refusal = ForgeRefusal.None, Rune? Rune = null)
+public sealed record ForgeResult(Stash Stash, decimal Essence, ForgeRefusal Refusal = ForgeRefusal.None, Rune? Rune = null)
 {
     public bool Ok => Refusal == ForgeRefusal.None;
 }
@@ -162,7 +162,7 @@ public sealed record ForgeResult(Stash Stash, double Essence, ForgeRefusal Refus
 /// <summary>Forging and breaking in town (powers-and-runes.md 5.3): a rune costs its forge price in essence and is frozen at its tier; breaking returns half of the price. The result of a refused action is the same stash and essence.</summary>
 public static class Forge
 {
-    public static ForgeResult Make(Stash stash, double essence, string def, int tier)
+    public static ForgeResult Make(Stash stash, decimal essence, string def, int tier)
     {
         if (!Runes.Exists(def)) return new(stash, essence, ForgeRefusal.UnknownRune);
         if (tier is < 1 or > 3) return new(stash, essence, ForgeRefusal.BadTier);
@@ -173,7 +173,7 @@ public static class Forge
     }
 
     /// <summary>Breaks a rune in the stash; a socketed rune is taken out first (free).</summary>
-    public static ForgeResult Break(Stash stash, double essence, int serial)
+    public static ForgeResult Break(Stash stash, decimal essence, int serial)
     {
         if (stash.Runes.FirstOrDefault(r => r.Serial == serial) is not { } rune) return new(stash, essence, ForgeRefusal.NotInStash);
         return new(stash with { Runes = stash.Runes.Remove(rune) }, essence + Runes.BreakRefund(rune), ForgeRefusal.None, rune);

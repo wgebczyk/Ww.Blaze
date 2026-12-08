@@ -12,7 +12,7 @@ public static class Respec
     public const double DefaultFactor = 1.5;
 
     /// <summary>The price per hero: the factor times the level-typical creature cost, rounded to whole loot (a whole party costs four times that).</summary>
-    public static double Price(int level, double factor = DefaultFactor) => Math.Max(1, Math.Round(factor * Baseline.Cost(Math.Max(1, level)), MidpointRounding.AwayFromZero));
+    public static decimal Price(int level, double factor = DefaultFactor) => Money.Of(Math.Max(1, Math.Round(factor * Baseline.Cost(Math.Max(1, level)), MidpointRounding.AwayFromZero)));
 
     /// <summary>Why these attributes are not allowed at the level, or null: none may be below the floor, no more than the pool, and no fewer than <paramref name="placed"/> points (the pool when left out), so a placed point is never taken back.</summary>
     public static string? WhyNot(int level, HeroAttributes a, int? placed = null)
