@@ -155,11 +155,11 @@ public sealed class BzWorldMap : UserControl
                 CardUi.Caps(p.Eyebrow),
                 Parts.Title(p.Title, 30),
                 new StackPanel { Spacing = 6, Children = { CardUi.Caps("Progress"), segs, CardUi.Text(p.ProgressText, 15, 20, wrap: true) } },
-                new StackPanel { Children = { Parts.Kv("Rooms on this level", p.Rooms), Parts.Kv("Boss door opens after", p.BossDoor), Parts.Kv("Surge pool on entry", p.Pool), Parts.Kv("Loot if the level fails", "half kept") } },
+                new StackPanel { Children = { Parts.Kv("Rooms on this floor", p.Rooms), Parts.Kv("Boss door opens after", p.BossDoor), Parts.Kv("Surge pool on entry", p.Pool), Parts.Kv("Loot if the floor fails", "half kept") } },
             },
         };
         if (p.Xp is null && p.Warning is null)   // the rules of a level give way to what is wrong with this one
-            stack.Children.Add(Patterns.Detail("Clear " + p.BossDoor + " to open the way to the boss. You may clear more rooms for loot, but every fight costs surges and risks Wounds. You keep half the loot of the rooms you cleared if the level fails; the boss reward is paid only for a boss you defeat. Essence follows the same rule."));
+            stack.Children.Add(Patterns.Detail("Clear " + p.BossDoor + " to open the way to the boss. You may clear more rooms for loot, but every fight costs surges and risks Wounds. You keep half the loot of the rooms you cleared if the floor fails; the boss reward is paid only for a boss you defeat. Essence follows the same rule."));
         var buttons = new StackPanel { Spacing = 12, Margin = new Thickness(0, 12, 0, 0) };   // the warnings and buttons stay in reach; the facts above scroll when they do not fit
         Enter = new BzButton { Content = p.EnterLabel, Kind = ButtonKind.Primary, HorizontalAlignment = HorizontalAlignment.Stretch, IsEnabled = p.CanEnter };
         Town = new BzButton { Content = "Go to town", HorizontalAlignment = HorizontalAlignment.Left, IsEnabled = p.CanGoToTown };
@@ -186,7 +186,7 @@ public sealed class BzWorldMap : UserControl
         {
             var lines = new StackPanel { Spacing = 2 };
             foreach (var same in xp.Cuts.GroupBy(c => (c.Rate, c.Percent)))   // heroes cut alike share a line, so a whole party reads as one
-                lines.Children.Add(CardUi.Text($"{string.Join(", ", same.Select(c => c.Name))}: {XpKit.Why(same.Key.Rate)} for this level. Their kills give about {same.Key.Percent} % XP.", 14, 19, wrap: true));
+                lines.Children.Add(CardUi.Text($"{string.Join(", ", same.Select(c => c.Name))}: {XpKit.Why(same.Key.Rate)} for this floor. Their kills give about {same.Key.Percent} % XP.", 14, 19, wrap: true));
             lines.Children.Add(CardUi.Text("You can still enter.", 14, 19, CardUi.Res("InkSoft"), style: FontStyle.Italic));
             buttons.Children.Add(new Border { Padding = new Thickness(12, 8), BorderThickness = new Thickness(1), BorderBrush = CardUi.Hex(XpKit.GiltInk), Background = new SolidColorBrush(Color.Parse("#a8801f"), 0.08), Child = lines });
         }

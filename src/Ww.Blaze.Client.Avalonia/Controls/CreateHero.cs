@@ -5,6 +5,8 @@ using Avalonia.Media;
 using Ww.Blaze.Client.Avalonia.Models;
 using Ww.Blaze.Protocol;
 
+using Ww.Blaze.Client.Avalonia.Text;
+
 namespace Ww.Blaze.Client.Avalonia.Controls;
 
 /// <summary>What the player has picked so far on the new hero screen. Null means not chosen yet.</summary>
@@ -105,7 +107,7 @@ public sealed class BzCreateHero : UserControl
                 Spacing = 4,
                 Children =
                 {
-                    new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { CardUi.Caps("Where the points go"), CardUi.Place(CardUi.Text($"{3 * o.Floor} floor, 1 race, 2 class", 13, 17, CardUi.Res("InkSoft")), 1) } },
+                    new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { CardUi.Caps("Where the points go"), CardUi.Place(CardUi.Text($"{3 * o.Floor} {Words.Minimum}, 1 race, 2 class", 13, 17, CardUi.Res("InkSoft")), 1) } },
                     new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { CardUi.Text($"{race.Name} point", 15, 30), CardUi.Place(Patterns.Seg(racePair, rp, actions is null ? null : i => actions.RacePointPicked(racePair[i])), 1) } },
                     new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { CardUi.Text("Class points", 15, 30), CardUi.Place(Patterns.Seg(classPair.Select(a => $"{a} +2"), cp, actions is null ? null : i => actions.ClassPointPicked(classPair[i])), 1) } },
                 },
@@ -160,7 +162,7 @@ public sealed class BzCreateHero : UserControl
         var left = new StackPanel { Spacing = 2, Width = 300, Children = { CardUi.Caps("Name"), NameBox } };
         var middle = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2, Children = { CardUi.Text(summary, 15, 20, CardUi.Res("InkSoft"), style: FontStyle.Italic) } };
         if (m.Notice is { } notice) middle.Children.Add(CardUi.Text(notice, 13, 17, CardUi.Res("Rubric"), wrap: true));
-        Back = new BzButton { Content = "Back", Kind = ButtonKind.Ghost };
+        Back = new BzButton { Content = Words.Cancel, Kind = ButtonKind.Ghost };
         if (actions is not null) Back.Click += (_, _) => actions.BackClicked();
         var bar = new BzFrame
         {

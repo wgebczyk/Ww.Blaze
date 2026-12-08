@@ -4,6 +4,8 @@ using Ww.Blaze.Client.Avalonia.Models;
 using Ww.Blaze.Client.Core;
 using Ww.Blaze.Protocol;
 
+using Ww.Blaze.Client.Avalonia.Text;
+
 namespace Ww.Blaze.Client.Avalonia.Live;
 
 /// <summary>
@@ -94,7 +96,7 @@ public sealed class PartyHallPresenter : IPartyHallActions
         Refusals.CannotAfford => "The party cannot pay for that.",
         Refusals.BadAttributes => "Those attributes are not allowed.",
         Refusals.NothingToChange => "Nothing has moved.",
-        Refusals.WrongMode => "Not now.",
+        Refusals.WrongMode => Words.NotPossible,
         var other => $"Not allowed: {other}."
     };
 
@@ -223,7 +225,7 @@ public sealed class PartyHallPresenter : IPartyHallActions
         }
 
         string intro = unplaced == 0
-            ? $"All {p.Pool} points are placed. Move them as you like: none may go below {p.Floor} at level {p.Level}. Race and class points are part of the pool."
+            ? $"All {p.Pool} points are placed. Move them as you like: none may go below the {Words.Minimum} of {p.Floor} at level {p.Level}. Race and class points are part of the pool."
             : unplaced > 0 ? $"{unplaced} point{(unplaced == 1 ? "" : "s")} still to place. Lower another attribute to free more, or place them here."
             : $"{-unplaced} point{(unplaced == -1 ? "" : "s")} too many.";
 

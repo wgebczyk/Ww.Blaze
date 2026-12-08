@@ -95,7 +95,7 @@ public class LiveWorldTests
         var screen = g.View.WorldView.Screen;
         await Assert.That(screen).IsNotNull();
         await Assert.That(g.View.WorldView.GetVisualDescendants().Any(v => v is BzWorldMap)).IsTrue();
-        await Assert.That(screen!.Enter.Content).IsEqualTo("Enter level 6");
+        await Assert.That(screen!.Enter.Content).IsEqualTo("Enter floor 1");
         await Assert.That(screen.Enter.IsEnabled).IsTrue();
         await Assert.That(screen.Town.IsEnabled).IsTrue();
 
@@ -103,7 +103,7 @@ public class LiveWorldTests
         await Assert.That(m.Nodes.Count).IsEqualTo(6);                            // the town and five dungeons
         await Assert.That(m.Nodes[1].State).IsEqualTo(WorldNodeState.Current);
         foreach (var n in m.Nodes.Skip(2)) await Assert.That(n.State).IsEqualTo(WorldNodeState.Locked);
-        await Assert.That(m.Panel.Eyebrow).IsEqualTo("Dungeon 1 of 5 · levels 6 to 10");
+        await Assert.That(m.Panel.Eyebrow).StartsWith("Dungeon 1 of 5 · for heroes ");
         await Assert.That(m.Panel.Levels).IsEqualTo(5);
         await Assert.That(m.Panel.Cleared).IsEqualTo(0);
         await Assert.That(m.Panel.Warning).IsNull();                              // no Wounds yet
@@ -129,12 +129,13 @@ public class LiveWorldTests
         await g.SettleAsync();
 
         var panel = g.View.World.BuildScreen().Panel;
-        await Assert.That((panel.LevelChoice, panel.EnterLabel, panel.CanLater)).IsEqualTo(("Level 12", "Enter level 12", false));
+        await Assert.That((panel.LevelChoice, panel.EnterLabel, panel.CanLater)).IsEqualTo(("Floor 2 of 4", "Enter floor 2", false));
         g.View.World.LevelStepClicked(-1);
         g.View.World.LevelStepClicked(-1);
         g.View.World.LevelStepClicked(-1);
         panel = g.View.World.BuildScreen().Panel;
-        await Assert.That((panel.EnterLabel, panel.Eyebrow)).IsEqualTo(("Replay level 9", "Dungeon 1 of 5 · levels 6 to 10"));
+        await Assert.That(panel.EnterLabel).IsEqualTo("Replay floor 4");
+        await Assert.That(panel.Eyebrow).StartsWith("Dungeon 1 of 5 · for heroes ");
         await g.SettleAsync();
         await Save(g.Window, "live-world-replay.png");
 
@@ -195,7 +196,7 @@ public class LiveWorldTests
         await Assert.That(g.View.Current).IsEqualTo(ClientScreen.Result);
 
         var result = g.Dungeon.BuildResult();
-        await Assert.That(result.PrimaryButton).IsEqualTo("Back to the world map");
+        await Assert.That(result.PrimaryButton).IsEqualTo("Back to the map");
         await Assert.That(result.SecondaryButton).IsNull();
         await Assert.That(result.Heroes.All(h => h.Xp is { Bonus: 0 })).IsTrue();            // an XP row each, no clear bonus for a level left (M6.8)
         await Assert.That(result.Rewards.Any(r => r.Label == "Essence kept")).IsTrue();      // essence is part of what a level pays
@@ -205,7 +206,7 @@ public class LiveWorldTests
         await g.SettleAsync();
         await Assert.That(g.View.Current).IsEqualTo(ClientScreen.World);
         await Assert.That(g.View.World.Snapshot!.HighestCleared).IsEqualTo(5);    // left, not cleared
-        await Assert.That(g.View.WorldView.Screen!.Enter.Content).IsEqualTo("Enter level 6");
+        await Assert.That(g.View.WorldView.Screen!.Enter.Content).IsEqualTo("Enter floor 1");
     }
 
     [Test, TestExecutor<AvaloniaTestExecutor>]

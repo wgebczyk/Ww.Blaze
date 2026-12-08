@@ -145,9 +145,9 @@ public class LiveCreateHeroTests
         await Assert.That(g.View.WorldView.Screen).IsNull();
         var intro = g.View.WorldView.Prologue!;
         await Assert.That(intro).IsNotNull();
-        await Assert.That(intro.Begin.Content).IsEqualTo("Begin level 1");
+        await Assert.That(intro.Begin.Content).IsEqualTo("Begin floor 1");
         await Assert.That(intro.Begin.IsEnabled).IsTrue();
-        await Assert.That(g.View.World.BuildTopBar().Breadcrumb).IsEqualTo("Prologue / Level 1 of 5");
+        await Assert.That(g.View.World.BuildTopBar().Breadcrumb).IsEqualTo("Prologue / Floor 1 of 5");
         await Save(g.Window, "live-prologue.png");
 
         await g.View.ShowMenuAsync();

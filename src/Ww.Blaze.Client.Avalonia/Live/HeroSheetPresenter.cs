@@ -193,7 +193,7 @@ public sealed class HeroSheetPresenter : IHeroSheetActions
         items.Add(s.Shield is { } sh ? new("Shield", $"Tier {sh.Tier}, +{sh.ArmorClass} Armor Class", null, null, false, sh.Worn ? null : sh.Problem, false)
                                       : new("Shield", "none, +2 Armor Class with a one-hand weapon", null, null, true, null, false));
         if (s.Weapon is { } w)
-            items.Add(new("Weapon", $"{Title(w.Type)}, tier D{w.Tier}: {w.Damage} damage, {Signed(w.Accuracy)} accuracy", "weapon", w.Rune is { } wr ? Rune(wr) : null, false, w.Worn ? null : w.Problem, _target == "weapon"));
+            items.Add(new("Weapon", $"{Title(w.Type)}, tier {w.Tier}: {w.Damage} damage, {Signed(w.Accuracy)} accuracy", "weapon", w.Rune is { } wr ? Rune(wr) : null, false, w.Worn ? null : w.Problem, _target == "weapon"));
         string weaponRunes = s.Weapon is null ? "" : $" The weapon socket takes {string.Join(" or ", s.Weapon.RuneList.Select(Title))}.";
         string equipText = $"Armor holds defense runes: one Guard, one Ward and one Resist at most across the three pieces.{weaponRunes} Armor +{s.Armor.Where(a => a.Worn).Sum(a => a.ArmorClass)} in all; needs {s.ArmorPair} {s.ArmorRequirement}.";
 
@@ -229,7 +229,7 @@ public sealed class HeroSheetPresenter : IHeroSheetActions
         if (s.Progress is not { } p) return null;
         bool top = p.ToNext == 0, waiting = p.ReadyLevel > p.Level;
         int xp = top ? 0 : Math.Min(p.Xp + p.Gain, p.ToNext);
-        string note = top ? "no further XP" : waiting ? "level-up waiting" : p.Gain > 0 ? $"+{p.Gain} this level" : p.Level == 1 && p.Xp == 0 ? "kills fill the bar" : $"{p.ToNext - xp} to level {p.Level + 1}";
+        string note = top ? "no further XP" : waiting ? "level-up waiting" : p.Gain > 0 ? $"+{p.Gain} this floor" : p.Level == 1 && p.Xp == 0 ? "kills fill the bar" : $"{p.ToNext - xp} to level {p.Level + 1}";
         var rate = p.Rate switch { "strong" => XpRateKind.Strong, "weak" => XpRateKind.Weak, _ => XpRateKind.Full };
         int levels = p.ReadyLevel - p.Level;
         string? ready = !waiting ? null : $"{(levels == 1 ? $"Level {p.ReadyLevel} is" : $"Levels {p.Level + 1} to {p.ReadyLevel} are")} waiting. Applied on the level result screen, with {3 * levels} points to spend.";
@@ -242,6 +242,6 @@ public sealed class HeroSheetPresenter : IHeroSheetActions
             int[] have = [s.Might, s.Agility, s.Mind];
             rows = [.. new[] { "Might", "Agility", "Mind" }.Select((label, i) => new XpSpendRowModel(label, have[i] + add[i], add[i], add[i] > 0, left > 0))];
         }
-        return new SheetXpModel(new XpBarModel(p.Level, xp, p.ToNext, note, p.Gain), rate, p.Percent, ready, unspent, p.CanSpend ? null : "Points are placed between dungeon levels.", rows);
+        return new SheetXpModel(new XpBarModel(p.Level, xp, p.ToNext, note, p.Gain), rate, p.Percent, ready, unspent, p.CanSpend ? null : "Points are placed between floors.", rows);
     }
 }

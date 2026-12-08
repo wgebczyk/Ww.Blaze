@@ -28,7 +28,7 @@ public class EpilogueScreenTests
         window.Show();
         Dispatcher.UIThread.RunJobs();
 
-        await Assert.That(screen.Leave.Content).IsEqualTo("Back to the world map");
+        await Assert.That(screen.Leave.Content).IsEqualTo("Back to the map");
         await Assert.That(screen.Leave.IsEnabled).IsTrue();
         screen.Leave.RaiseEvent(new global::Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         await Assert.That(left).IsTrue();

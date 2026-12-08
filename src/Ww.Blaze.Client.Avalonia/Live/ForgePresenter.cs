@@ -4,6 +4,8 @@ using Ww.Blaze.Client.Avalonia.Models;
 using Ww.Blaze.Client.Core;
 using Ww.Blaze.Protocol;
 
+using Ww.Blaze.Client.Avalonia.Text;
+
 namespace Ww.Blaze.Client.Avalonia.Live;
 
 /// <summary>
@@ -86,7 +88,7 @@ public sealed class ForgePresenter : IForgeActions
     {
         Refusals.NotEnoughEssence => "There is not enough essence.",
         Refusals.NotInStash => "That rune is not in the stash.",
-        Refusals.WrongMode => "Not now.",
+        Refusals.WrongMode => Words.NotPossible,
         var other => $"Not allowed: {other}."
     };
 

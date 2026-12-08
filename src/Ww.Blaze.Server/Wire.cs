@@ -123,12 +123,14 @@ public static class Wire
         var heroes = Enumerable.Range(0, d.PartySize).Select(i => new P.HeroStateDto(i, d.HeroDefinition(i).Id, d.HeroDefinition(i).Name, d.Hp(i), d.MaxHp(i), d.Wounds(i), d.IsOut(i), d.NewWounds(i),
             d.HeroDefinition(i).Level, d.HeroDefinition(i).ClassId ?? "", d.HeroDefinition(i).RaceId ?? "")).ToArray();
         var res = d.Result;
+        var floorOf = ContentIds.DungeonOfLevel(d.Config.Level);
         var result = d.Phase == R.DungeonPhase.Over
             ? ResultOf(d)
             : null;
         return new P.DungeonSnapshot(seq, replyTo, result is null ? P.WirePhases.Map : P.WirePhases.Result, d.Config.Level, d.Config.FinalBoss, new P.DungeonMapDto(R.LevelMap.Columns, R.LevelMap.Rows, rooms, links), d.Here,
             d.Pool, d.PoolMax, d.FreeSurges, (double)d.Loot, (double)d.LootAtStake, d.RoomsCleared, d.Config.BossDoorAfter, d.BossDoorOpen, heroes, result, (double)d.Essence,
-            LevelXp(d.Config.Level, Enumerable.Range(0, d.PartySize).Select(i => (d.HeroDefinition(i).Name, d.HeroLevel(i))).ToArray()));
+            LevelXp(d.Config.Level, Enumerable.Range(0, d.PartySize).Select(i => (d.HeroDefinition(i).Name, d.HeroLevel(i))).ToArray()),
+            ContentNames.Dungeons[floorOf.Id].Name, d.Config.Level - floorOf.FirstLevel + 1, floorOf.LastLevel - floorOf.FirstLevel + 1);
     }
 
     // ------------------------------------------------------------------ XP rates (M6.7)
@@ -166,7 +168,8 @@ public static class Wire
             int cleared = Math.Clamp(c.HighestCleared - d.FirstLevel + 1, 0, levels);
             string state = cleared == levels ? "done" : !c.Finished && c.NextLevel >= d.FirstLevel && c.NextLevel <= d.LastLevel ? "current" : c.DungeonOpen(d.Id) ? "open" : "locked";
             var (name, flavour) = ContentNames.Dungeons[d.Id];
-            return new P.WorldDungeonDto(d.Id, name, flavour, d.FirstLevel, d.LastLevel, state, cleared);
+            return new P.WorldDungeonDto(d.Id, name, flavour, d.FirstLevel, d.LastLevel, state, cleared,
+                (int)Math.Round(R.Progression.ExpectedLevel(d.FirstLevel)), (int)Math.Round(R.Progression.ExpectedLevel(d.LastLevel)));
         }).ToArray();
         var wounds = heroes.Select((h, i) => new P.HeroWoundsDto(i, h.Id, h.Name, c.Wounds[i], R.DungeonRun.MaxHp(cfg, h.HitPoints, c.Wounds[i]), Armory.ClassOf(party, i), loadouts[i].Level, Armory.RaceIdOf(party, i))).ToArray();
         return new P.WorldSnapshot(seq, replyTo, c.HighestCleared, c.Finished ? 0 : c.NextLevel, c.Finished, (double)c.Loot, (double)c.Essence, dungeons, wounds, cfg.Rooms, cfg.BossDoorAfter,

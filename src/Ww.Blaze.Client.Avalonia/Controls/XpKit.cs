@@ -6,6 +6,8 @@ using Avalonia.Media;
 using Ww.Blaze.Client.Avalonia.Models;
 using Path = Avalonia.Controls.Shapes.Path;
 
+using Ww.Blaze.Client.Avalonia.Text;
+
 namespace Ww.Blaze.Client.Avalonia.Controls;
 
 /// <summary>The XP kit (board <c>XpKit</c>, plan M6.6): the bar between its two level badges, the rate chip, the icon-only XP coin and the tooltip. XP is never shown on tokens, combat tiles or the party rail.</summary>
@@ -132,9 +134,9 @@ public static class XpKit
     /// <summary>Cause, then effect.</summary>
     public static (string Title, string Text) Explain(XpRateKind rate, int percent) => rate switch
     {
-        XpRateKind.Strong => ("Stronger than this level expects.", $"Kills give about {percent} % XP."),
-        XpRateKind.Weak => ("Weaker than this level expects.", $"Kills give about {percent} % XP."),
-        _ => ("In range of this level.", "Kills give full XP."),
+        XpRateKind.Strong => ("Stronger than this floor expects.", $"Kills give about {percent} % XP."),
+        XpRateKind.Weak => ("Weaker than this floor expects.", $"Kills give about {percent} % XP."),
+        _ => ("In range of this floor.", "Kills give full XP."),
     };
 
     /// <summary>The server's warning for a level as the screens' model; null when nobody's XP is cut.</summary>
@@ -153,7 +155,7 @@ public static class XpKit
             list.Children.Add(new Grid
             {
                 ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 8,
-                Children = { Coin(c.Rate, 20), CardUi.Place(CardUi.Text($"{c.Name} · level {c.Level}, this level expects {m.Expected}. Kills give about {c.Percent} % XP.", 13, 18, wrap: true), 1) },
+                Children = { Coin(c.Rate, 20), CardUi.Place(CardUi.Text($"{c.Name} · level {c.Level}, this floor expects level {m.Expected}. Kills give about {c.Percent} % XP.", 13, 18, wrap: true), 1) },
             });
         return list;
     }
@@ -258,7 +260,7 @@ public sealed class BzXpBlock : UserControl
         panel.Children.Add(new Border
         {
             BorderBrush = CardUi.Res("RuleSoft"), BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(0, 5, 0, 0),
-            Child = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Children = { CardUi.Text("XP this dungeon level", 14, 19, CardUi.Res("InkSoft"), style: FontStyle.Italic), CardUi.Place(rate, 1) } },
+            Child = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Children = { CardUi.Text("XP this floor", 14, 19, CardUi.Res("InkSoft"), style: FontStyle.Italic), CardUi.Place(rate, 1) } },
         });
 
         if (m.Waiting is { } waiting)
@@ -295,7 +297,7 @@ public sealed class BzXpBlock : UserControl
                 });
             }
             Confirm = Small("Place the points", ButtonKind.Primary, () => actions!.SpendConfirmClicked(), rows.Any(r => r.Added > 0));
-            panel.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { Confirm, Small("Cancel", ButtonKind.Ghost, () => actions!.SpendCancelClicked()) } });
+            panel.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { Confirm, Small(Words.Cancel, ButtonKind.Ghost, () => actions!.SpendCancelClicked()) } });
         }
         else if (m.Unspent is { } unspent)
         {

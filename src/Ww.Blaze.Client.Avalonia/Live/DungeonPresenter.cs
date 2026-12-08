@@ -64,7 +64,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
     {
         long seed = _seeds.Next(1, int.MaxValue);
         var reply = await _client.RequestAsync(q => new StartSandboxLevel(q, _level, _preset, seed, _rooms, _final));
-        Notice = reply is Refused r ? $"The server refused the level: {r.Reason}." : null;
+        Notice = reply is Refused r ? $"The server refused the floor: {r.Reason}." : null;
         _pickerOpen = false; _leaveArmed = false;
         await _client.FlushAsync();
     }
@@ -87,8 +87,8 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
         Refusals.NobodyStanding => "Nobody can stand. Spend surges to bring someone back.",
         Refusals.FullHp => "Nobody needs a surge.",
         Refusals.NoSurge => "No surges left.",
-        Refusals.HeroOut => "That hero is out of the level.",
-        Refusals.WrongMode or Refusals.WrongPhase => "Not now.",
+        Refusals.HeroOut => "That hero is out until cured.",
+        Refusals.WrongMode or Refusals.WrongPhase => Words.NotPossible,
         var other => $"Not allowed: {other}{(r.Detail is null ? "" : " (" + r.Detail + ")")}."
     };
 
@@ -247,16 +247,19 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
         _ => RoomKind.Hall          // a room only seen: the map draws "?" and ignores the kind
     };
 
+    /// <summary>"Floor 3 of 5" inside the dungeon; the plain floor number from an older server.</summary>
+    private static string FloorName(DungeonSnapshot s) => s.Floors > 0 ? Words.Floor(s.Floor, s.Floors) : Words.Floor(s.Level);
+
     public TopBarModel BuildTopBar() => Snapshot is { } s
-        ? new TopBarModel($"Sandbox / Level {s.Level} / Dungeon", "Loot", (int)Math.Round(s.Loot), "Essence", (int)Math.Round(s.Essence))
-        : new TopBarModel("Sandbox / Dungeon");
+        ? new TopBarModel(s.Dungeon.Length > 0 ? $"{s.Dungeon} / {FloorName(s)}" : FloorName(s), "Loot", (int)Math.Round(s.Loot), "Essence", (int)Math.Round(s.Essence))
+        : new TopBarModel("Dungeon");
 
     public PartyRailModel BuildRail()
     {
         if (Snapshot is not { } s) return new PartyRailModel(_level, [], new RailFooterModel("Surge pool", "-"));
         var heroes = s.Heroes.Select(h => new HeroTileModel(ShortName(h.Name), HeroView.Kind(h.RaceId, h.ClassId), h.Level > 0 ? h.Level : s.Level, h.Hp, h.MaxHp, h.Wounds, [], HeroView.Tint(h.Id))).ToList();
         string pool = s.Phase == WirePhases.Result ? $"{s.Pool} of {s.PoolMax}" : s.FreeSurges > 0 ? $"{s.Pool} + {s.FreeSurges} free" : $"{s.Pool}";
-        return new PartyRailModel(s.Level, heroes, new RailFooterModel("Surge pool", pool));
+        return new PartyRailModel(heroes.Count > 0 ? heroes.Max(h => h.Level) : 1, heroes, new RailFooterModel("Surge pool", pool));   // the header shows a hero level, never the floor (P58)
     }
 
     public DungeonScreenModel BuildScreen()
@@ -266,7 +269,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
         var rooms = s.Map.Rooms.Select(r => new MapRoom(r.Id, r.Col, r.Row, KindOf(r.Kind), r.Visibility == "visited" ? RoomVisibility.Visited : RoomVisibility.Seen, r.Cleared, r.HasParty, r.CanEnter && s.Phase == WirePhases.Map)).ToList();
         var links = s.Map.Links.Select(l => new MapLink(l.A, l.B)).ToList();
         var map = new DungeonMapState { Rooms = rooms, Links = links, FogOn = true };
-        var panel = new MapPanelModel($"Level {s.Level} map", "", map,
+        var panel = new MapPanelModel("Map", FloorName(s), map,
             "You see visited tiles and the tiles their doors lead to. Click a room with a dashed ember frame, or press W, A, S, D, to walk in. Unseen rooms hold a fight.");
 
         var here = s.Map.Rooms.FirstOrDefault(r => r.HasParty) ?? s.Map.Rooms.FirstOrDefault(r => r.Id == s.Here);
@@ -283,7 +286,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
             bool any = s.Pool + s.FreeSurges > 0;
             picker = s.Heroes.Select(h =>
             {
-                string? why = h.Out ? "Out of the level until cured." : h.Hp >= h.MaxHp ? "Already at full HP." : !any ? "No surges left." : null;
+                string? why = h.Out ? "Out until cured." : h.Hp >= h.MaxHp ? "Already at full HP." : !any ? "No surges left." : null;
                 return new SurgeHeroModel(h.Id, ShortName(h.Name), h.Hp, h.MaxHp, h.Wounds, why is null, why);
             }).ToList();
         }
@@ -291,7 +294,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
         GateBossModel? gate = _gate is { } w && s.Phase == WirePhases.Map ? BuildGate(s, w) : null;
         string leave = _leaveArmed ? $"Click again to leave and keep {Math.Round(s.LootAtStake)} of {Math.Round(s.Loot)} loot." : $"Leave now and keep half the loot: {Math.Round(s.LootAtStake)} of {Math.Round(s.Loot)}.";
         return new DungeonScreenModel(panel, surges, door, title, text, MockLegend, leave, picker, _leaveArmed, Notice, gate,
-            $"Level {s.Level}", s.FinalBoss ? "final boss level" : null, (int)Math.Round(s.Loot), (int)Math.Round(s.Essence), Xp: XpKit.Warning(Snapshot?.Xp));
+            FloorName(s), s.FinalBoss ? "final boss" : null, (int)Math.Round(s.Loot), (int)Math.Round(s.Essence), Xp: XpKit.Warning(Snapshot?.Xp));
     }
 
     /// <summary>The gate warning: the boss's facts from the server's answer, and the party's HP (Wounds already taken off), Wounds and surges from the snapshot.</summary>
@@ -325,25 +328,25 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
     private static string Rooms(int n) => n == 1 ? "1 room" : $"{n} rooms";
 
     public TopBarModel BuildResultTopBar() => Snapshot is { Result: { } r }
-        ? new TopBarModel($"{r.Dungeon} / Level result", "Loot", (int)Math.Round(r.KeptLoot), "Essence", (int)Math.Round(r.KeptEssence))
-        : new TopBarModel("Level result");
+        ? new TopBarModel($"{r.Dungeon} / {Words.FloorResult}", "Loot", (int)Math.Round(r.KeptLoot), "Essence", (int)Math.Round(r.KeptEssence))
+        : new TopBarModel(Words.FloorResult);
 
     /// <summary>The result of the level as the boards show it (LevelResultIlluminated when the boss fell, LevelFailedIlluminated when the party did, the same layout in gold for a level the party left).</summary>
     public LevelResultScreenModel BuildResult()
     {
-        if (Snapshot is not { Result: { } r } s) return new LevelResultScreenModel(ResultTone.Left, "Level over", "", [], [], "", null, null, "Back to the sandbox", "Level result", 0);
+        if (Snapshot is not { Result: { } r } s) return new LevelResultScreenModel(ResultTone.Left, "Floor over", "", [], [], "", null, null, Words.BackToMap, Words.FloorResult, 0);
 
         var tone = r.End switch { "Completed" => ResultTone.Cleared, "Left" => ResultTone.Left, _ => ResultTone.Failed };
-        string where = $"{r.Dungeon} level {r.LevelInDungeon} of {r.LevelsInDungeon}";
+        string where = $"{r.Dungeon}, {Words.FloorInText(r.LevelInDungeon, r.LevelsInDungeon)}";
         string title, subtitle;
         switch (tone)
         {
             case ResultTone.Cleared:
-                title = r.FinalBoss ? $"{r.Dungeon} cleared" : $"Level {s.Level} cleared";
-                subtitle = $"{(r.FinalBoss ? "Final boss" : "Boss")} defeated. Level {r.LevelInDungeon} of {r.LevelsInDungeon}.";
+                title = r.FinalBoss ? $"{r.Dungeon} cleared" : Words.FloorCleared(r.LevelInDungeon);
+                subtitle = $"{(r.FinalBoss ? "Final boss" : "Boss")} defeated. {Words.Floor(r.LevelInDungeon, r.LevelsInDungeon)}.";
                 break;
             case ResultTone.Left:
-                title = "You left the level";
+                title = "You left the floor";
                 subtitle = $"{where}.";
                 break;
             default:
@@ -357,8 +360,8 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
         UiStrings.Set("result.boss.detail", "The reward is paid only for a boss you defeat.");
         if (tone == ResultTone.Cleared)
         {
-            UiStrings.Set("result.boss.tip", $"{(r.FinalBoss ? "A final boss" : "A level boss")} pays {r.BossRewardFactor:0.#} times a normal room.");
-            UiStrings.Set("result.boss.detail", r.FinalBoss ? "A level boss pays 3 times. The reward is paid only for a boss you defeat." : "A final boss pays 5 times. The reward is paid only for a boss you defeat.");
+            UiStrings.Set("result.boss.tip", $"{(r.FinalBoss ? "A final boss" : "A floor boss")} pays {r.BossRewardFactor:0.#} times a normal room.");
+            UiStrings.Set("result.boss.detail", r.FinalBoss ? "A floor boss pays 3 times. The reward is paid only for a boss you defeat." : "A final boss pays 5 times. The reward is paid only for a boss you defeat.");
             rewards.Add(new($"Loot from {room}", Math.Round(r.RoomLoot).ToString()));
             rewards.Add(new($"{(r.FinalBoss ? "Final boss" : "Boss")} reward", Math.Round(r.BossReward).ToString(), TipId: "result.boss"));
             rewards.Add(new("Loot gained", Math.Round(r.KeptLoot).ToString(), Big: true, DividerBefore: true));
@@ -381,23 +384,23 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
 
         string text = tone switch
         {
-            ResultTone.Cleared when r.Replay => "A level played again: loot, essence and the clear bonus are a quarter.",
-            ResultTone.Cleared => s.Level < 5 ? "The party returns to town." : r.NextLevelExists ? $"The party goes on to level {s.Level + 1}." : "That was the last level.",   // the prologue's levels end in the town
+            ResultTone.Cleared when r.Replay => "A floor played again: loot, essence and the clear bonus are a quarter.",
+            ResultTone.Cleared => s.Level < 5 ? "The party returns to town." : r.NextLevelExists ? "The party goes on to the next floor." : "That was the last floor.",   // the prologue's levels end in the town
             _ => "The party goes home. The Wounds you gained stay until you cure them.",
         };
         string? note = r.PartyWounds > 0
             ? $"Curing {r.PartyWounds} Wound{(r.PartyWounds == 1 ? "" : "s")} in town would cost {Math.Round(r.CureCost)}, plus the {Math.Round(r.VisitFee)} visit fee."
             : "The party has no Wounds to cure.";
         bool next = tone == ResultTone.Cleared && r.NextLevelExists;
-        if (Campaign) return new LevelResultScreenModel(tone, title, subtitle, rewards, heroes, text, note, null, up > 0 ? $"Level up {up} hero{(up == 1 ? "" : "es")}" : "Back to the world map", $"{r.Dungeon} / Level result", (int)Math.Round(r.KeptLoot));
-        return new LevelResultScreenModel(tone, title, subtitle, rewards, heroes, text, note, next ? "Back to the sandbox" : null, next ? "Next level" : "Back to the sandbox", $"{r.Dungeon} / Level result", (int)Math.Round(r.KeptLoot));
+        if (Campaign) return new LevelResultScreenModel(tone, title, subtitle, rewards, heroes, text, note, null, up > 0 ? $"Level up {up} hero{(up == 1 ? "" : "es")}" : Words.BackToMap, $"{r.Dungeon} / {Words.FloorResult}", (int)Math.Round(r.KeptLoot));
+        return new LevelResultScreenModel(tone, title, subtitle, rewards, heroes, text, note, next ? Words.PlayAgain : null, next ? Words.NextFloor : Words.PlayAgain, $"{r.Dungeon} / {Words.FloorResult}", (int)Math.Round(r.KeptLoot));
     }
 
     private static ResultXpModel ResultXp(HeroGainDto g)
     {
         bool up = g.Level > g.FromLevel;
         int total = g.Kills + g.Bonus;
-        string note = g.ToNext == 0 ? "no further XP" : up ? $"Level {g.FromLevel} → {g.Level}" : total > 0 ? $"+{total} this level" : $"{g.ToNext - g.Xp} to level {g.Level + 1}";
+        string note = g.ToNext == 0 ? "no further XP" : up ? $"Level {g.FromLevel} → {g.Level}" : total > 0 ? $"+{total} this floor" : $"{g.ToNext - g.Xp} to level {g.Level + 1}";
         var bar = new XpBarModel(g.Level, g.Xp, g.ToNext, note, up ? g.Xp : Math.Min(total, g.Xp), up ? g.FromLevel : 0);
         return new ResultXpModel(bar, g.FromLevel, g.Level, g.Kills, g.Bonus, Controls.XpKit.Rate(g.Rate), g.Percent);
     }
@@ -408,11 +411,11 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
         new("Guard post", "easy fight"),
         new("Barracks", "normal fight"),
         new("Elite lair", "hard fight"),
-        new("Boss room", "ends the level; door after 6 rooms"),
+        new("Boss room", "ends the floor; door after 6 rooms"),
     ];
 
     /// <summary>Before the first snapshot: an empty map, so the screen has something to draw.</summary>
     private static DungeonScreenModel MockDungeonShell() =>
-        new(new MapPanelModel("Level map", "", new DungeonMapState { Rooms = [], Links = [], FogOn = true }, "Waiting for the server."), new SurgePoolModel(0, 1, ""), new BossDoorModel(0, 6, ""),
+        new(new MapPanelModel("Map", "", new DungeonMapState { Rooms = [], Links = [], FogOn = true }, "Waiting for the server."), new SurgePoolModel(0, 1, ""), new BossDoorModel(0, 6, ""),
             "", "", MockLegend, "");
 }

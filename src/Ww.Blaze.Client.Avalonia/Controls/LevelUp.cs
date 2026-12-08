@@ -5,6 +5,8 @@ using Avalonia.Media;
 using Ww.Blaze.Client.Avalonia.Models;
 using Ww.Blaze.Protocol;
 
+using Ww.Blaze.Client.Avalonia.Text;
+
 namespace Ww.Blaze.Client.Avalonia.Controls;
 
 /// <summary>What the level-up screen draws (plan M5.3): the server's snapshot, the hero on show, and the pieces the presenter worked out from the server's preview of the attribute points.</summary>
@@ -198,7 +200,7 @@ public sealed class BzLevelUpScreen : UserControl
         cols.Children.Add(CardUi.Place(Patterns.Panel(points, double.NaN), 1));
         cols.Children.Add(CardUi.Place(Patterns.Panel(changes, double.NaN), 2));
 
-        Later = new BzButton { Content = "Decide later", Kind = ButtonKind.Ghost, OnTable = true, IsEnabled = !m.Busy };
+        Later = new BzButton { Content = Words.Later, Kind = ButtonKind.Ghost, OnTable = true, IsEnabled = !m.Busy };
         Confirm = new BzButton { Content = $"Confirm level {hero.Level}", Kind = ButtonKind.Primary, OnTable = true, IsEnabled = m.CanConfirm && !m.Busy };
         if (actions is not null) { Later.Click += (_, _) => actions.DecideLaterClicked(); Confirm.Click += (_, _) => actions.ConfirmClicked(); }
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, HorizontalAlignment = HorizontalAlignment.Right, Children = { Later } };

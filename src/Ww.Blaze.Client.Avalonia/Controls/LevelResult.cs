@@ -5,6 +5,8 @@ using Avalonia.Media;
 using Ww.Blaze.Client.Avalonia.Interaction;
 using Ww.Blaze.Client.Avalonia.Models;
 
+using Ww.Blaze.Client.Avalonia.Text;
+
 namespace Ww.Blaze.Client.Avalonia.Controls;
 
 /// <summary>
@@ -77,7 +79,7 @@ public sealed class BzLevelResult : UserControl
             Width = 1034,
             Children =
             {
-                PanelText.Caps("Level result").With(t => t.HorizontalAlignment = HorizontalAlignment.Center),
+                PanelText.Caps(Words.FloorResult).With(t => t.HorizontalAlignment = HorizontalAlignment.Center),
                 new TextBlock
                 {
                     Text = m.Title, FontSize = 46, LineHeight = 52, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center,
@@ -114,7 +116,7 @@ public sealed class BzLevelResult : UserControl
         {
             Children =
             {
-                PanelText.Caps("Level result", "InkSoft"),
+                PanelText.Caps(Words.FloorResult, "InkSoft"),
                 CardUi.Text(m.Title, 30, 36, CardUi.Res("Ink"), FontWeight.Bold, title: true),
                 CardUi.Text(m.Subtitle, 15, 20, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true),
                 CardUi.Text(string.Join(" · ", m.Rewards.Where(r => !r.Big).Select(r => $"{r.Label} {r.Value}")), 13, 18, CardUi.Res("InkSoft"), wrap: true),
@@ -171,7 +173,7 @@ public sealed class BzLevelResult : UserControl
         {
             row.Children.Add(CardUi.Place(XpKit.Bar(x.Bar, XpBarSize.M, 440).With(c => c.VerticalAlignment = VerticalAlignment.Center), 2));
             var earned = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, Children = { Earned("Kills", x.Kills) } };
-            if (x.Bonus > 0) earned.Children.Add(Earned("Level bonus", x.Bonus));
+            if (x.Bonus > 0) earned.Children.Add(Earned(Words.FloorBonus, x.Bonus));
             var marks = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
             if (x.Level > x.FromLevel) marks.Children.Add(new Border
             {

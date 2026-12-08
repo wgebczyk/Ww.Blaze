@@ -32,7 +32,7 @@ public sealed class BzMainMenu : UserControl
 {
     public BzMainMenu(bool hasWorld = true) : this(Mock(hasWorld), null) { }
 
-    private const string Saved = "Your world is saved on the server. Progress is saved when a room is cleared, a level ends, and when you enter town or level up. If the game closes mid-fight you resume from the last save.";
+    private const string Saved = "Your world is saved on the server. Progress is saved when a room is cleared, a floor ends, and when you enter town or level up. If the game closes mid-fight you resume from the last save.";
 
     private static MainMenuModel Mock(bool hasWorld) => hasWorld
         ? new MainMenuModel(true, "Cinder Vault, level 5 of 5", "Party level 10. The final boss of the dungeon is next.", "3", "1,240", "86", "Connected", true, Saved)

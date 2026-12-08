@@ -33,7 +33,7 @@ and content, never from the boards. Take only layout, wording patterns, glyphs a
 | Done | Step | Title | Findings | Status |
 |---|---|---|---|---|
 | [x] | M7.1 | Shared hero view: class from data, one tint list, identity line | H1–H4, K5 | done 2026-12-08 (check in the running app pending) |
-| [ ] | M7.2 | Words: Floor/level, dismiss labels, dev leaks, glossary into UiStrings | §2.3, C1, §4, K1 (part) | todo |
+| [x] | M7.2 | Words: Floor/level, dismiss labels, dev leaks, glossary into UiStrings | §2.3, C1, §4, K1 (part) | done 2026-12-08 (check in the running app pending) |
 | [ ] | M7.3 | Shell: right-panel head in dungeon and combat, Menu fixed, rail footer | S1–S8 | todo |
 | [ ] | M7.4 | Kit states: wound pip, Disabled vs Spent, one stepper, deltas, counts | N1, N2, N4–N8, C2 | todo |
 | [ ] | M7.5 | Kit chrome: themed ScrollBar, one tab style, initiative legend, zoom place | C3–C7 | todo |
@@ -89,8 +89,36 @@ the render tests show the same identity line on the rail, the hero sheet, the re
 - Glossary: At-will, Armor Class, Wound(s), Loot, Essence, Surge, Floor.
 - Every string touched moves to `Text/UiStrings` (K1). A full move of all text is not required in this step.
 
-**Done when:** a grep for "sandbox", "Decide later", "Not now" and "Close sheet" in client text finds nothing, and
+**Done when:** a grep for "sandbox", "Decide later" and "Not now" in client text finds nothing ("Close sheet" moved to M7.3), and
 "level" in client text refers to heroes only.
+
+*Built 2026-12-08:*
+- **Words.** `Text/Words.cs` is the glossary and holds the shared labels. Its texts are `word.*` ids in `UiStrings`, so they
+  can be translated. It covers Cancel, Later, Leave and Pass; Floor in all its forms ("Floor 3 of 5", "Enter floor 3",
+  "Leave floor", "Floor bonus", "Floor result", "Next floor"); "for heroes a–b"; Back to the map; and minimum.
+- **Floor data from the server.**
+  - `DungeonSnapshot` now carries `Dungeon`, `Floor` and `Floors`, the floor counted inside its dungeon.
+  - `WorldDungeonDto` now carries `HeroFrom` and `HeroTo`, the rounded `Progression.ExpectedLevel` of the dungeon's first
+    and last floor. This is the "for heroes 6–10" on the world map.
+- **Floor numbers.** Everything the player sees counts floors inside their dungeon: world panel, buttons, replay stepper,
+  dungeon breadcrumb and map, result, gate warning, XP lines, the tooltip on the town entry and the prologue. The prologue
+  uses its own 5.
+- **Breadcrumbs.** The dungeon breadcrumb is "Dungeon / Floor k of n". The combat breadcrumb is "Dungeon / Floor k of n /
+  Fight", or "Fight" outside a dungeon. Neither says "Sandbox" any more.
+- **Rail header.** The dungeon and world rail headers show the highest hero level, never the floor (P58).
+- **Dismiss labels.**
+  - Cancel: the temple dialog, new hero (was "Back"), targeting, the XP spend.
+  - Later: quest (was "Not now"), level up (was "Decide later"), hero joins (was "Later, from the hero sheet").
+  - Pass: the reaction prompt.
+  - Back to the map: the epilogue and the result.
+- **Refusal text.** "Not now." in refusal messages became "That is not possible right now."
+- **Dev leaks removed.** Weapon "tier D2" is now "tier 2". The prologue story's bracketed placeholder is gone; the frame keeps
+  its "Placeholder" stamp. In the sandbox only, the result buttons read "Play again" and "Next floor".
+- **Not done here.**
+  - "Close sheet" stays until M7.3 moves Close into the sheet.
+  - The gallery mock screens (`CreationScreens`, `StoryScreens`, `HeroScreens` mocks, the `MainMenu` sample line) keep their
+    canvas sample text.
+  - Creature cards keep "AC" as a compact stat label.
 
 **M7.3 Shell.** In `Controls/Shell.cs` (`AppShell`, `BzTopBar`), dungeon and combat run without the top bar.
 - `BzDungeonScreen` and `BzCombatScreen` get a panel head: brand, Menu, place ("Floor N of 5" under the dungeon name), and

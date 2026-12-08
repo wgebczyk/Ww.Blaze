@@ -107,7 +107,7 @@ public class LiveMenuTests
         await Assert.That(m.Continue!.Kind).IsEqualTo(ButtonKind.Primary);
         await Assert.That(m.NewGame.Kind).IsEqualTo(ButtonKind.Secondary);
         var model = g.View.Menu.BuildModel();
-        await Assert.That(model.Title).IsEqualTo("Mossgrave Barrows, level 5 of 5");
+        await Assert.That(model.Title).IsEqualTo("Mossgrave Barrows, floor 5 of 5");
         await Assert.That(model.Wounds).IsEqualTo("1");
         await Assert.That(model.Loot).IsEqualTo("700");
         await Assert.That(model.Essence).IsEqualTo("40");

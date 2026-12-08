@@ -8,6 +8,8 @@ using Avalonia.Media;
 using Ww.Blaze.Client.Avalonia.Interaction;
 using Ww.Blaze.Client.Avalonia.Models;
 
+using Ww.Blaze.Client.Avalonia.Text;
+
 namespace Ww.Blaze.Client.Avalonia.Controls;
 
 /// <summary>
@@ -275,7 +277,7 @@ public sealed class BzDungeonScreen : UserControl
         {
             Children =
             {
-                Kv("Loot this level", m.Loot.ToString()), Kv("Essence this level", m.Essence.ToString()), poolHead,
+                Kv("Loot this floor", m.Loot.ToString()), Kv("Essence this floor", m.Essence.ToString()), poolHead,
                 new BzBar { Fraction = m.Surges.Max <= 0 ? 0 : (double)m.Surges.Left / m.Surges.Max, Fill = ShellRes.Brush("Lapis"), Margin = new Thickness(0, 4), HorizontalAlignment = HorizontalAlignment.Stretch },
                 spendRow,
             },
@@ -296,7 +298,7 @@ public sealed class BzDungeonScreen : UserControl
                 Children =
                 {
                     CardUi.Icon("M9 4 H5 V20 H9 M14 8 L18 12 L14 16 M18 12 H9", 16, ShellRes.Brush("Rubric"), 1.7),
-                    new TextBlock { Text = m.LeaveArmed ? "Leave now" : "Leave level", FontFamily = title, FontWeight = FontWeight.Bold, FontSize = 15, Foreground = ShellRes.Brush("Rubric"), TextDecorations = TextDecorations.Underline, VerticalAlignment = VerticalAlignment.Center },
+                    new TextBlock { Text = m.LeaveArmed ? "Leave now" : Words.LeaveFloor, FontFamily = title, FontWeight = FontWeight.Bold, FontSize = 15, Foreground = ShellRes.Brush("Rubric"), TextDecorations = TextDecorations.Underline, VerticalAlignment = VerticalAlignment.Center },
                 },
             },
         };

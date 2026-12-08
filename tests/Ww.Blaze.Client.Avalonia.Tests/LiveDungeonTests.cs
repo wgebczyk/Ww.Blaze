@@ -233,7 +233,7 @@ public class LiveDungeonTests
         await g.SettleAsync();
         await Assert.That(g.View.Current).IsEqualTo(ClientScreen.Result);
         var over = g.Dungeon.BuildResult();
-        await Assert.That(over.Title).IsEqualTo("You left the level");
+        await Assert.That(over.Title).IsEqualTo("You left the floor");
         await Assert.That(over.Tone).IsEqualTo(ResultTone.Left);
         await Assert.That(over.Rewards.Single(r => r.Big && !r.Label.StartsWith("Essence")).Value).IsEqualTo("0");
 
@@ -412,7 +412,7 @@ public class LiveDungeonTests
         g.Dungeon.GateLeaveClicked();
         await g.SettleAsync();
         await Assert.That(g.View.Current).IsEqualTo(ClientScreen.Result);
-        await Assert.That(g.Dungeon.BuildResult().Title).IsEqualTo("You left the level");
+        await Assert.That(g.Dungeon.BuildResult().Title).IsEqualTo("You left the floor");
     }
 
     [Test, TestExecutor<AvaloniaTestExecutor>]
@@ -449,12 +449,12 @@ public class LiveDungeonTests
         var m = g.Dungeon.BuildResult();
         await Assert.That(m.Tone).IsEqualTo(ResultTone.Failed);
         await Assert.That(m.Title).IsEqualTo("The party fell");
-        await Assert.That(m.Subtitle).Matches(@"^(Guard post|Barracks|Elite lair), The Undercroft level 3 of 5\.$");
+        await Assert.That(m.Subtitle).Matches(@"^(Guard post|Barracks|Elite lair), The Undercroft, floor 3 of 5.$");
         await Assert.That(m.Rewards.Where(r => r.Big && !r.Label.StartsWith("Essence")).Select(r => r.Label)).IsEquivalentTo(["Kept"], CollectionOrdering.Matching);
         await Assert.That(m.Rewards[0].Label).StartsWith("Loot from");
         await Assert.That(m.Heroes.Count).IsEqualTo(4);
         await Assert.That(m.Heroes.Any(h => h.NewWounds > 0)).IsTrue();
-        await Assert.That(m.PrimaryButton).IsEqualTo("Back to the sandbox");
+        await Assert.That(m.PrimaryButton).IsEqualTo("Play again");
         await Assert.That(m.SecondaryButton).IsNull();
         await Assert.That(m.NextNote).Contains("Curing");
         await Assert.That(m.NextNote).Contains("visit fee");
@@ -507,16 +507,16 @@ public class LiveDungeonTests
         await Assert.That(g.View.Current).IsEqualTo(ClientScreen.Result);
         var m = g.Dungeon.BuildResult();
         await Assert.That(m.Tone).IsEqualTo(ResultTone.Cleared);
-        await Assert.That(m.Title).IsEqualTo("Level 10 cleared");
-        await Assert.That(m.Subtitle).IsEqualTo("Boss defeated. Level 5 of 5.");      // the sandbox level 10 sits in the fifth dungeon's... see below
+        await Assert.That(m.Title).IsEqualTo("Floor 5 cleared");
+        await Assert.That(m.Subtitle).IsEqualTo("Boss defeated. Floor 5 of 5.");      // the sandbox level 10 sits in the fifth dungeon's... see below
         await Assert.That(m.Rewards.Where(r => r.Big && !r.Label.StartsWith("Essence")).Select(r => r.Label)).IsEquivalentTo(["Loot gained"], CollectionOrdering.Matching);
         await Assert.That(m.Rewards.Any(r => r.Label == "Boss reward" && r.TipId == "result.boss")).IsTrue();
         var snap = g.Dungeon.Snapshot!;
         await Assert.That(m.Rewards.Single(r => r.Big && !r.Label.StartsWith("Essence")).Value).IsEqualTo(Math.Round(snap.Result!.Loot).ToString());
         await Assert.That(Math.Round(snap.Result.Loot)).IsEqualTo(Math.Round(snap.Result.RoomLoot) + Math.Round(snap.Result.BossReward));
-        await Assert.That(m.SecondaryButton).IsEqualTo("Back to the sandbox");
-        await Assert.That(m.PrimaryButton).IsEqualTo("Next level");
-        await Assert.That(m.NextText).IsEqualTo("The party goes on to level 11.");
+        await Assert.That(m.SecondaryButton).IsEqualTo("Play again");
+        await Assert.That(m.PrimaryButton).IsEqualTo("Next floor");
+        await Assert.That(m.NextText).IsEqualTo("The party goes on to the next floor.");
 
         var screen = g.View.ResultView.Screen!;
         var frames = screen.GetVisualDescendants().OfType<BzFrame>().ToList();
@@ -544,8 +544,8 @@ public class LiveDungeonTests
         await Assert.That(m.Title).IsEqualTo("Mossgrave Barrows cleared");
         await Assert.That(m.Subtitle).StartsWith("Final boss defeated.");
         await Assert.That(m.Rewards.Any(r => r.Label == "Final boss reward")).IsTrue();
-        await Assert.That(m.Breadcrumb).IsEqualTo("Mossgrave Barrows / Level result");
-        await Assert.That(g.Dungeon.BuildResultTopBar().Breadcrumb).IsEqualTo("Mossgrave Barrows / Level result");
+        await Assert.That(m.Breadcrumb).IsEqualTo("Mossgrave Barrows / Floor result");
+        await Assert.That(g.Dungeon.BuildResultTopBar().Breadcrumb).IsEqualTo("Mossgrave Barrows / Floor result");
         await Save(g.Window, "level-cleared-final.png");
     }
 

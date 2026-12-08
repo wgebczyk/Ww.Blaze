@@ -152,7 +152,8 @@ public sealed record ForgeDto(double Essence, IReadOnlyList<RuneDto> Stash, IRea
 
 /// <summary><paramref name="State"/>: "done" (every level cleared), "current" (holds the next level), "open" (reachable, but the next level is elsewhere: not produced while only the next level can be entered) or "locked"
 /// (the final boss before it has not fallen). <paramref name="Cleared"/> counts the levels of this dungeon the party has cleared.</summary>
-public sealed record WorldDungeonDto(string Id, string Name, string Flavour, int FirstLevel, int LastLevel, string State, int Cleared);
+/// <summary><paramref name="HeroFrom"/> to <paramref name="HeroTo"/>: the hero levels the dungeon is made for (rounded expected level of its first and last floor).</summary>
+public sealed record WorldDungeonDto(string Id, string Name, string Flavour, int FirstLevel, int LastLevel, string State, int Cleared, int HeroFrom = 0, int HeroTo = 0);
 
 /// <summary>A hero on the world map: his Wounds and his max HP with them (the party rail shows it).</summary>
 /// <summary>A hero whose XP is cut in a dungeon level: "strong" or "weak" for the level, and the percent kept.</summary>

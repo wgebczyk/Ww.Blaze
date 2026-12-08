@@ -3,6 +3,8 @@ using Ww.Blaze.Client.Avalonia.Models;
 using Ww.Blaze.Client.Core;
 using Ww.Blaze.Protocol;
 
+using Ww.Blaze.Client.Avalonia.Text;
+
 namespace Ww.Blaze.Client.Avalonia.Live;
 
 /// <summary>
@@ -62,7 +64,7 @@ public sealed class TownPresenter : ITownActions
         Refusals.NothingToCure => "Nobody has Wounds to cure.",
         Refusals.NotAvailable or Refusals.Locked => "That place is not open yet.",
         Refusals.QuestsOpen => "Three quests open the road out; finish them first.",
-        Refusals.WrongMode => "Not now.",
+        Refusals.WrongMode => Words.NotPossible,
         var other => $"Not allowed: {other}."
     };
 

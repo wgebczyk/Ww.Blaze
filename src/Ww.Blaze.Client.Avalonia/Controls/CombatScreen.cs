@@ -11,6 +11,8 @@ using Avalonia.Threading;
 using Ww.Blaze.Client.Avalonia.Interaction;
 using Ww.Blaze.Client.Avalonia.Models;
 
+using Ww.Blaze.Client.Avalonia.Text;
+
 namespace Ww.Blaze.Client.Avalonia.Controls;
 
 internal static class PanelText
@@ -79,7 +81,7 @@ public sealed class BzTargetsPanel : UserControl
             chips.Children.Add(new BzTargetChip($"+{m.Rows.Count - shown.Count}", true, string.Join("\n", m.Rows.Skip(shown.Count).Select(t => $"{t.Name}: {t.Text}")), more: true));
         if (m.Rows.Count == 0) chips.Children.Add(new TextBlock { Text = m.Note ?? "Point at a target.", FontSize = 14, FontStyle = FontStyle.Italic, Foreground = ShellRes.Brush("Dim"), VerticalAlignment = VerticalAlignment.Center });
 
-        var cancel = new BzButton { Content = "Cancel", Kind = ButtonKind.Ghost };
+        var cancel = new BzButton { Content = Words.Cancel, Kind = ButtonKind.Ghost };
         var confirm = new BzButton { Content = m.ConfirmText, Kind = ButtonKind.Primary, IsEnabled = m.CanConfirm };
         if (actions is not null) { cancel.Click += (_, _) => actions.CancelClicked(); confirm.Click += (_, _) => actions.ConfirmClicked(); }
         var buttons = new StackPanel
@@ -314,7 +316,7 @@ public sealed class BzReactionPrompt : UserControl
         title.Inlines.Add(new Run(" can react: "));
         title.Inlines.Add(new Run(m.ReactionName) { FontWeight = FontWeight.Bold });
 
-        var pass = new BzButton { Content = "Pass", Kind = ButtonKind.Secondary };
+        var pass = new BzButton { Content = Words.Pass, Kind = ButtonKind.Secondary };
         var use = new BzButton { Content = $"Use {m.ReactionName}", Kind = ButtonKind.Primary };
         if (actions is not null)
         {

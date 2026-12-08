@@ -122,7 +122,7 @@ public sealed class BzCreatureCard : UserControl
     {
         [CreatureTier.Regular] = new("", 0, "InkSoft", FrameState.Normal, "Rubric", 12, [], "Powers"),
         [CreatureTier.Elite] = new("Elite", 1, "GiltInk", FrameState.Normal, "Rubric", 12, [50], "Elite powers"),
-        [CreatureTier.LevelBoss] = new("Level boss", 2, "GiltInk", FrameState.Current, "GiltInk", 12, [50], "Boss powers"),
+        [CreatureTier.LevelBoss] = new("Floor boss", 2, "GiltInk", FrameState.Current, "GiltInk", 12, [50], "Boss powers"),
         [CreatureTier.FinalBoss] = new("Final boss", 3, "Rubric", FrameState.Danger, "GiltInk", 12, [33, 66], "Final boss powers"),
     };
 

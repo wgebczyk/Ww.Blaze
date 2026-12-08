@@ -4,6 +4,8 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Ww.Blaze.Protocol;
 
+using Ww.Blaze.Client.Avalonia.Text;
+
 namespace Ww.Blaze.Client.Avalonia.Controls;
 
 /// <summary>What the epilogue screen draws: the server's snapshot and a notice.</summary>
@@ -57,7 +59,7 @@ public sealed class BzEpilogueScreen : UserControl
             }, i));
         }
 
-        Leave = new BzButton { Content = "Back to the world map", Kind = ButtonKind.Primary, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 6, 0, 0), IsEnabled = !m.Busy };
+        Leave = new BzButton { Content = Words.BackToMap, Kind = ButtonKind.Primary, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 6, 0, 0), IsEnabled = !m.Busy };
         if (actions is not null) Leave.Click += (_, _) => actions.LeaveClicked();
         var body = new StackPanel
         {

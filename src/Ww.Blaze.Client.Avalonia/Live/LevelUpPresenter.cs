@@ -173,5 +173,5 @@ public sealed class LevelUpPresenter : ILevelUpActions
         return new LevelUpModel(s, _hero, attrs, note, changes, null, can, why, Notice, _ui.Busy, free, left, added, suggest, reset);
     }
 
-    public TopBarModel BuildTopBar() => new("Level cleared / Level up");   // the board has no counters here
+    public TopBarModel BuildTopBar() => new("Floor cleared / Level up");   // the board has no counters here
 }

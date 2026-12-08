@@ -6,6 +6,8 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Ww.Blaze.Client.Avalonia.Models;
 
+using Ww.Blaze.Client.Avalonia.Text;
+
 namespace Ww.Blaze.Client.Avalonia.Controls;
 
 internal static class HeroParts
@@ -306,7 +308,7 @@ public sealed class BzLevelUp : UserControl
         var buttons = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 14, HorizontalAlignment = HorizontalAlignment.Right,
-            Children = { new BzButton { Content = "Decide later", Kind = ButtonKind.Ghost, OnTable = true }, new BzButton { Content = "Confirm level 8", Kind = ButtonKind.Primary, OnTable = true } },
+            Children = { new BzButton { Content = Words.Later, Kind = ButtonKind.Ghost, OnTable = true }, new BzButton { Content = "Confirm level 8", Kind = ButtonKind.Primary, OnTable = true } },
         };
         Content = new StackPanel { Margin = new Thickness(20, 14), Spacing = 14, Children = { head, path, cols, buttons } };
     }

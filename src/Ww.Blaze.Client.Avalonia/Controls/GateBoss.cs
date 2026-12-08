@@ -5,6 +5,8 @@ using Avalonia.Media;
 using Ww.Blaze.Client.Avalonia.Interaction;
 using Ww.Blaze.Client.Avalonia.Models;
 
+using Ww.Blaze.Client.Avalonia.Text;
+
 namespace Ww.Blaze.Client.Avalonia.Controls;
 
 /// <summary>
@@ -50,7 +52,7 @@ public sealed class BzGateBoss : UserControl
         Hover.SetTip(summary, "gate.party");
 
         SurgesButton = new BzButton { Content = "Spend surges first", Kind = ButtonKind.Secondary };
-        LeaveButton = new BzButton { Content = m.LeaveArmed ? "Click again to leave" : "Leave the level", Kind = ButtonKind.Ghost };
+        LeaveButton = new BzButton { Content = m.LeaveArmed ? "Click again to leave" : Words.LeaveFloor, Kind = ButtonKind.Ghost };
         EnterButton = new BzButton { Content = "Enter the boss room", Kind = ButtonKind.Primary };
         Hover.SetTip(LeaveButton, "gate.leave");
         if (actions is not null)

@@ -5,6 +5,8 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Ww.Blaze.Protocol;
 
+using Ww.Blaze.Client.Avalonia.Text;
+
 namespace Ww.Blaze.Client.Avalonia.Controls;
 
 /// <summary>One stop of the road to town. <paramref name="Done"/> is a level already won.</summary>
@@ -177,7 +179,7 @@ public sealed class BzHeroJoinsScreen : UserControl
         var next = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 6, 0, 0) };
         if (levelled && s.FreePoints > 0)
         {
-            Later = new BzButton { Content = "Later, from the hero sheet", Kind = ButtonKind.Secondary, IsEnabled = !m.Busy };
+            Later = new BzButton { Content = Words.Later, Kind = ButtonKind.Secondary, IsEnabled = !m.Busy };
             if (actions is not null) Later.Click += (_, _) => actions.LaterClicked();
             next.Children.Add(Later);
         }
@@ -187,7 +189,7 @@ public sealed class BzHeroJoinsScreen : UserControl
             Spacing = levelled ? 8 : 12,
             Children =
             {
-                CardUi.Caps($"Level {s.NextLevel} begins", 11, "Rubric"),
+                CardUi.Caps($"{Words.Floor(s.NextLevel)} begins", 11, "Rubric"),
                 Parts.Title($"{first} joins the party", 40),
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { CardUi.Caps("Story"), Parts.Stamp("Placeholder") } },
                 Parts.Body($"[Short scene: how {first} meets the party and why they come along. Not written yet.]"),

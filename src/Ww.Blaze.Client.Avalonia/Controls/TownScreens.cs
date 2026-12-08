@@ -5,6 +5,8 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Ww.Blaze.Client.Avalonia.Models;
 
+using Ww.Blaze.Client.Avalonia.Text;
+
 namespace Ww.Blaze.Client.Avalonia.Controls;
 
 /// <summary>What the player can do in the town and the temple (M4.3). The controls raise these and know nothing else; the live presenter implements them.</summary>
@@ -160,7 +162,7 @@ public sealed class BzTown : UserControl
             var briefFacts = new StackPanel();
             foreach (var (label, value) in brief.Facts) briefFacts.Children.Add(Parts.Kv(label, value));
             Begin = new BzButton { Content = brief.Begin, Kind = ButtonKind.Primary };
-            var notNow = new BzButton { Content = "Not now", Kind = ButtonKind.Ghost };
+            var notNow = new BzButton { Content = Words.Later, Kind = ButtonKind.Ghost };
             if (actions is not null) { Begin.Click += (_, _) => actions.BeginQuestClicked(); notNow.Click += (_, _) => actions.QuestDismissed(); }
             panel = new BzFrame
             {
@@ -313,7 +315,7 @@ public sealed class BzTemple : UserControl
         var lines = new StackPanel { Children = { CardUi.Caps("Wounds to cure") } };
         foreach (var (name, w) in d.Lines) lines.Children.Add(Parts.Kv(name, w));
         DialogConfirm = new BzButton { Content = d.ButtonText, Kind = ButtonKind.Primary };
-        DialogCancel = new BzButton { Content = "Not now" };
+        DialogCancel = new BzButton { Content = Words.Cancel };
         if (actions is not null)
         {
             DialogConfirm.Click += (_, _) => actions.CureAllConfirmed();

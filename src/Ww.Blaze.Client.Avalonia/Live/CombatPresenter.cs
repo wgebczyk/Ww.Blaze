@@ -313,8 +313,8 @@ public sealed class CombatPresenter : ICombatActions
 
     public TopBarModel BuildTopBar()
     {
-        var heroLevel = State?.Units.FirstOrDefault(u => u.IsHero)?.Level ?? _level;
-        return new TopBarModel(LevelMode ? $"Sandbox / Level {heroLevel} / Fight" : $"Sandbox / Level {heroLevel} / {_preset} party");
+        // the fight's place: the dungeon and floor it is on; a lone test fight has none
+        return new TopBarModel(LevelMode && _client.Dungeon is { Dungeon.Length: > 0 } d ? $"{d.Dungeon} / {Text.Words.Floor(d.Floor, d.Floors)} / Fight" : "Fight");
     }
 
     public PartyRailModel BuildRail()
@@ -330,7 +330,7 @@ public sealed class CombatPresenter : ICombatActions
     {
         var st = State;
         return new CombatScreenModel(
-            st?.Round ?? 1, "Sandbox room", BuildTurnBar(), BuildGrid(), BuildTargets(), new CombatLogModel(_log.Round, _log.Rows.TakeLast(MaxLogRows).ToArray()),
+            st?.Round ?? 1, "", BuildTurnBar(), BuildGrid(), BuildTargets(), new CombatLogModel(_log.Round, _log.Rows.TakeLast(MaxLogRows).ToArray()),
             BuildReaction(), BuildResult(), Notice, BuildInitiative(), Xp: LevelMode ? XpKit.Warning(_client.Dungeon?.Xp) : null);
     }
 
