@@ -80,7 +80,7 @@ public static class ServerHost
         var read = conn.ReceiveAsync(options.MaxMessageBytes, ctx.RequestAborted);
         if (await Task.WhenAny(read, Task.Delay(options.HelloTimeout)) != read)
         {
-            conn.Send(ProtocolJson.Write(new Refused(1, 0, "HelloTimeout")));
+            conn.Send(ProtocolJson.Write(new Refused(1, 0, Refusals.HelloTimeout)));
             await conn.CloseAsync(WebSocketCloseStatus.PolicyViolation, "Hello timeout");
             return;
         }
@@ -89,19 +89,19 @@ public static class ServerHost
         if (first is not null) { try { h = ProtocolJson.ReadClient(first) as Hello; } catch (System.Text.Json.JsonException) { } }
         if (h is null)
         {
-            conn.Send(ProtocolJson.Write(new Refused(1, 0, "HelloExpected")));
+            conn.Send(ProtocolJson.Write(new Refused(1, 0, Refusals.HelloExpected)));
             await conn.CloseAsync(WebSocketCloseStatus.PolicyViolation, "Hello expected");
             return;
         }
         if (h.ProtocolVersion != ProtocolInfo.Version)
         {
-            conn.Send(ProtocolJson.Write(new Refused(1, h.Seq, "ProtocolVersion", $"Server speaks {ProtocolInfo.Version}.")));
+            conn.Send(ProtocolJson.Write(new Refused(1, h.Seq, Refusals.ProtocolVersion, $"Server speaks {ProtocolInfo.Version}.")));
             await conn.CloseAsync(WebSocketCloseStatus.PolicyViolation, "Protocol version");
             return;
         }
         if (store.PlayerOf(h.Token) is not { } player)
         {
-            conn.Send(ProtocolJson.Write(new Refused(1, h.Seq, "BadToken")));
+            conn.Send(ProtocolJson.Write(new Refused(1, h.Seq, Refusals.BadToken)));
             await conn.CloseAsync(WebSocketCloseStatus.PolicyViolation, "Bad token");
             return;
         }
@@ -115,7 +115,7 @@ public static class ServerHost
                 try { msg = ProtocolJson.ReadClient(text); }
                 catch (System.Text.Json.JsonException)
                 {
-                    session.Reject(conn, "BadMessage");
+                    session.Reject(conn, Refusals.BadMessage);
                     continue;
                 }
                 session.Post(conn, msg);

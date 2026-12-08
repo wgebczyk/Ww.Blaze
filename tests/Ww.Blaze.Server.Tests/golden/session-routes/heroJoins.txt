@@ -3,44 +3,44 @@ Hello                    -> Refused AlreadyHello
 StartSandboxEncounter    -> CombatSnapshot
 StartSandboxLevel        -> DungeonSnapshot
 StartSandboxCampaign     -> WorldSnapshot
-EnterLevelCmd            -> Refused WrongMode (heroJoins)
-GoToTownCmd              -> CommandResult WrongMode
-EnterQuestCmd            -> Refused WrongMode (heroJoins)
-LeaveTownCmd             -> CommandResult WrongMode
-OpenTownScreenCmd        -> CommandResult WrongMode
+EnterLevelCmd            -> CommandResult WrongMode (heroJoins)
+GoToTownCmd              -> CommandResult WrongMode (heroJoins)
+EnterQuestCmd            -> CommandResult WrongMode (heroJoins)
+LeaveTownCmd             -> CommandResult WrongMode (heroJoins)
+OpenTownScreenCmd        -> CommandResult WrongMode (heroJoins)
 OpenTownScreenCmd(bad)   -> CommandResult UnknownScreen (nowhere)
-CureCmd                  -> CommandResult WrongMode
+CureCmd                  -> CommandResult WrongMode (heroJoins)
 RespecPreviewQuery       -> Refused WrongMode (heroJoins)
 RespecCmd                -> CommandResult BadAttributes
 ForgeQuery               -> Refused WrongMode (heroJoins)
-ForgeRuneCmd             -> CommandResult WrongMode
+ForgeRuneCmd             -> CommandResult WrongMode (heroJoins)
 SocketRuneCmd            -> CommandResult WrongMode (heroJoins)
 UnsocketRuneCmd          -> CommandResult WrongMode (heroJoins)
 MoveRuneCmd              -> CommandResult WrongMode (heroJoins)
 BreakRuneCmd             -> CommandResult WrongMode (heroJoins)
-MoveToRoomCmd            -> Refused NoLevel (heroJoins)
-EnterBossCmd             -> Refused NoLevel (heroJoins)
-SpendSurgesCmd           -> Refused NoLevel (heroJoins)
-LeaveLevelCmd            -> Refused NoLevel (heroJoins)
-ContinueCmd              -> Refused NothingToContinue (heroJoins)
-MoveCmd                  -> Refused NoFight
-UsePowerCmd              -> Refused NoFight
-UseSurgeCmd              -> Refused NoFight
-EndTurnCmd               -> Refused NoFight
-ReactCmd                 -> Refused NoFight
-DeclineCmd               -> Refused NoFight
-PreviewMoveQuery         -> Refused NoFight
-PreviewPowerQuery        -> Refused NoFight
-PreviewApproachQuery     -> Refused NoFight
-LegalActionsQuery        -> Refused NoFight
-AuraZonesQuery           -> Refused NoFight
+MoveToRoomCmd            -> CommandResult NoLevel (heroJoins)
+EnterBossCmd             -> CommandResult NoLevel (heroJoins)
+SpendSurgesCmd           -> CommandResult NoLevel (heroJoins)
+LeaveLevelCmd            -> CommandResult NoLevel (heroJoins)
+ContinueCmd              -> CommandResult NothingToContinue (heroJoins)
+MoveCmd                  -> CommandResult NoFight (heroJoins)
+UsePowerCmd              -> CommandResult NoFight (heroJoins)
+UseSurgeCmd              -> CommandResult NoFight (heroJoins)
+EndTurnCmd               -> CommandResult NoFight (heroJoins)
+ReactCmd                 -> CommandResult NoFight (heroJoins)
+DeclineCmd               -> CommandResult NoFight (heroJoins)
+PreviewMoveQuery         -> Refused NoFight (heroJoins)
+PreviewPowerQuery        -> Refused NoFight (heroJoins)
+PreviewApproachQuery     -> Refused NoFight (heroJoins)
+LegalActionsQuery        -> Refused NoFight (heroJoins)
+AuraZonesQuery           -> Refused NoFight (heroJoins)
 HeroSheetQuery           -> HeroSheetReply
 HeroSheetQuery(bad)      -> Refused UnknownHero
 WorldSummaryQuery        -> WorldSummaryReply
 NewGameCmd               -> CommandResult ok
 HeroOptionsQuery         -> HeroOptionsReply
 HeroPreviewQuery         -> HeroPreviewReply
-CreateHeroCmd            -> CommandResult HasParty
+CreateHeroCmd            -> CommandResult HasParty (heroJoins)
 PickUpgradeCmd           -> CommandResult WrongMode (heroJoins)
 LeaveLevelUpCmd          -> CommandResult WrongMode (heroJoins)
 WelcomeHeroCmd           -> CommandResult ok, LevelUpSnapshot

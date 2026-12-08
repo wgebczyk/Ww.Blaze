@@ -3,9 +3,9 @@ Hello                    -> Refused AlreadyHello
 StartSandboxEncounter    -> CombatSnapshot
 StartSandboxLevel        -> DungeonSnapshot
 StartSandboxCampaign     -> WorldSnapshot
-EnterLevelCmd            -> Refused WrongMode (temple)
-GoToTownCmd              -> CommandResult WrongMode
-EnterQuestCmd            -> Refused WrongMode (temple)
+EnterLevelCmd            -> CommandResult WrongMode (temple)
+GoToTownCmd              -> CommandResult WrongMode (temple)
+EnterQuestCmd            -> CommandResult WrongMode (temple)
 LeaveTownCmd             -> CommandResult ok | WorldSnapshot
 OpenTownScreenCmd        -> CommandResult ok | TownSnapshot
 OpenTownScreenCmd(bad)   -> CommandResult UnknownScreen (nowhere)
@@ -13,34 +13,34 @@ CureCmd                  -> CommandResult NothingToCure
 RespecPreviewQuery       -> Refused WrongMode (temple)
 RespecCmd                -> CommandResult BadAttributes
 ForgeQuery               -> Refused WrongMode (temple)
-ForgeRuneCmd             -> CommandResult WrongMode
+ForgeRuneCmd             -> CommandResult WrongMode (temple)
 SocketRuneCmd            -> CommandResult NotInStash
 UnsocketRuneCmd          -> CommandResult NotSocketed
 MoveRuneCmd              -> CommandResult NotSocketed
 BreakRuneCmd             -> CommandResult NotInStash
-MoveToRoomCmd            -> Refused NoLevel (temple)
-EnterBossCmd             -> Refused NoLevel (temple)
-SpendSurgesCmd           -> Refused NoLevel (temple)
-LeaveLevelCmd            -> Refused NoLevel (temple)
-ContinueCmd              -> Refused NothingToContinue (temple)
-MoveCmd                  -> Refused NoFight
-UsePowerCmd              -> Refused NoFight
-UseSurgeCmd              -> Refused NoFight
-EndTurnCmd               -> Refused NoFight
-ReactCmd                 -> Refused NoFight
-DeclineCmd               -> Refused NoFight
-PreviewMoveQuery         -> Refused NoFight
-PreviewPowerQuery        -> Refused NoFight
-PreviewApproachQuery     -> Refused NoFight
-LegalActionsQuery        -> Refused NoFight
-AuraZonesQuery           -> Refused NoFight
+MoveToRoomCmd            -> CommandResult NoLevel (temple)
+EnterBossCmd             -> CommandResult NoLevel (temple)
+SpendSurgesCmd           -> CommandResult NoLevel (temple)
+LeaveLevelCmd            -> CommandResult NoLevel (temple)
+ContinueCmd              -> CommandResult NothingToContinue (temple)
+MoveCmd                  -> CommandResult NoFight (temple)
+UsePowerCmd              -> CommandResult NoFight (temple)
+UseSurgeCmd              -> CommandResult NoFight (temple)
+EndTurnCmd               -> CommandResult NoFight (temple)
+ReactCmd                 -> CommandResult NoFight (temple)
+DeclineCmd               -> CommandResult NoFight (temple)
+PreviewMoveQuery         -> Refused NoFight (temple)
+PreviewPowerQuery        -> Refused NoFight (temple)
+PreviewApproachQuery     -> Refused NoFight (temple)
+LegalActionsQuery        -> Refused NoFight (temple)
+AuraZonesQuery           -> Refused NoFight (temple)
 HeroSheetQuery           -> HeroSheetReply
 HeroSheetQuery(bad)      -> Refused UnknownHero
 WorldSummaryQuery        -> WorldSummaryReply
 NewGameCmd               -> CommandResult ok
 HeroOptionsQuery         -> HeroOptionsReply
 HeroPreviewQuery         -> HeroPreviewReply
-CreateHeroCmd            -> CommandResult HasParty
+CreateHeroCmd            -> CommandResult HasParty (temple)
 PickUpgradeCmd           -> CommandResult WrongMode (temple)
 LeaveLevelUpCmd          -> CommandResult WrongMode (temple)
 WelcomeHeroCmd           -> CommandResult WrongMode (temple)

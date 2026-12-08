@@ -35,13 +35,7 @@ public sealed class PlayerSession
 
     // owned by the loop
     private readonly SessionContext _ctx;
-    private readonly MenuHandlers _menu;
-    private readonly SandboxHandlers _sandbox;
-    private readonly TownHandlers _town;
-    private readonly ProgressHandlers _progress;
-    private readonly DungeonHandlers _dungeon;
-    private readonly FightHandlers _fight;
-    private readonly OverlayHandlers _overlay;
+    private readonly HandlerSet _handlers;
 
     public PlayerSession(string playerId, ServerOptions options, ISaveStore store, ILogger log, Action<PlayerSession>? evicted = null)
     {
@@ -50,8 +44,7 @@ public sealed class PlayerSession
         _options = options;
         _log = log;
         _ctx = new SessionContext(playerId, options, store, log, (generation, prompt) => _inbox.Writer.TryWrite(new Timeout(generation, prompt)));
-        (_menu, _sandbox, _town, _progress) = (new(_ctx), new(_ctx), new(_ctx), new(_ctx));
-        (_dungeon, _fight, _overlay) = (new(_ctx), new(_ctx), new(_ctx));
+        _handlers = new HandlerSet(_ctx);
         _loop = Task.Run(Loop);
     }
 
@@ -85,7 +78,7 @@ public sealed class PlayerSession
             catch (Exception e)
             {
                 _log.LogError(e, "Session {Player}: {Work} failed", PlayerId, work.GetType().Name);
-                if (work is Message m && m.Conn == Out.Conn) Out.Refuse(m.Msg.Seq, "InternalError");
+                if (work is Message m && m.Conn == Out.Conn) Out.Refuse(m.Msg.Seq, Refusals.InternalError);
                 Recover();
             }
         }
@@ -164,46 +157,6 @@ public sealed class PlayerSession
         }
     }
 
-    private void OnMessage(ClientMessage msg)
-    {
-        switch (msg)
-        {
-            case Hello: Out.Refuse(msg.Seq, "AlreadyHello"); break;
-
-            // development only
-            case StartSandboxEncounter s: _sandbox.StartSandbox(s); break;
-            case StartSandboxLevel s: _sandbox.StartLevel(s); break;
-            case StartSandboxCampaign s: _sandbox.StartCampaign(s); break;
-
-            // the main menu
-            case WorldSummaryQuery: _menu.OnWorldSummary(msg.Seq); break;
-            case NewGameCmd: _menu.OnNewGame(msg.Seq); break;
-            case HeroOptionsQuery: _menu.OnHeroOptions(msg.Seq); break;
-            case HeroPreviewQuery q: _menu.OnHeroPreview(q); break;
-            case CreateHeroCmd c: _menu.OnCreateHero(c); break;
-
-            // the world map and the town
-            case GoToTownCmd or LeaveTownCmd or OpenTownScreenCmd or CureCmd or RespecCmd or ForgeRuneCmd: _town.OnTownCommand(msg); break;
-            case SocketRuneCmd or UnsocketRuneCmd or MoveRuneCmd or BreakRuneCmd: _town.OnRuneCommand(msg); break;
-            case ForgeQuery q: _town.OnForgeQuery(q); break;
-            case RespecPreviewQuery q: _town.OnRespecPreview(q); break;
-
-            // between levels
-            case EnterLevelCmd e: _progress.OnEnterLevel(e); break;
-            case EnterQuestCmd q: _progress.OnEnterQuest(q); break;
-            case PickUpgradeCmd or LeaveLevelUpCmd or WelcomeHeroCmd: _progress.OnLevelUpCommand(msg); break;
-            case LeaveEpilogueCmd: _progress.OnLeaveEpilogue(msg.Seq); break;
-
-            // over every campaign screen
-            case HeroSheetQuery q: _overlay.OnHeroSheet(q); break;
-
-            // a level
-            case MoveToRoomCmd or EnterBossCmd or SpendSurgesCmd or LeaveLevelCmd: _dungeon.OnDungeonCommand(msg); break;
-            case BossWarningQuery: _dungeon.OnBossWarning(msg.Seq); break;
-            case ContinueCmd: if (!_fight.TryContinue(msg.Seq)) _dungeon.OnContinue(msg.Seq); break;
-
-            // a fight: everything else
-            default: _fight.OnFightMessage(msg); break;
-        }
-    }
+    /// <summary>Every message goes through the route table: its guard, then its handler (<see cref="SessionRoutes"/>).</summary>
+    private void OnMessage(ClientMessage msg) => SessionRoutes.Dispatch(_ctx, _handlers, msg);
 }

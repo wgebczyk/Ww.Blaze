@@ -88,7 +88,7 @@ public sealed class WorldPresenter : IWorldActions, IPrologueActions
         {
             var result = await _client.CommandAsync(q => new EnterLevelCmd(q, level));
             await _client.FlushAsync();
-            if (!result.Ok) Notice = result.Refusal == "LevelNotAvailable" ? "That level is not open." : $"Not allowed: {result.Refusal}.";
+            if (!result.Ok) Notice = result.Refusal == Refusals.LevelNotAvailable ? "That level is not open." : $"Not allowed: {result.Refusal}.";
         });
     }
 

@@ -91,7 +91,7 @@ public sealed class LevelUpPresenter : ILevelUpActions
         {
             var result = await _client.CommandAsync(q => new PickUpgradeCmd(q, hero, powerId));
             await _client.FlushAsync();
-            if (!result.Ok) Notice = result.Refusal switch { "NoUpgradeToPick" => "No upgrade to pick.", "PowerFull" => "That power already has 6 sockets.", var o => $"Not allowed: {o}." };
+            if (!result.Ok) Notice = result.Refusal switch { Refusals.NoUpgradeToPick => "No upgrade to pick.", Refusals.PowerFull => "That power already has 6 sockets.", var o => $"Not allowed: {o}." };
         });
     }
 

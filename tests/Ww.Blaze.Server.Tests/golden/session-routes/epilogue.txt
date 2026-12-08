@@ -3,44 +3,44 @@ Hello                    -> Refused AlreadyHello
 StartSandboxEncounter    -> CombatSnapshot
 StartSandboxLevel        -> DungeonSnapshot
 StartSandboxCampaign     -> WorldSnapshot
-EnterLevelCmd            -> Refused WrongMode (epilogue)
-GoToTownCmd              -> CommandResult WrongMode
-EnterQuestCmd            -> Refused WrongMode (epilogue)
-LeaveTownCmd             -> CommandResult WrongMode
-OpenTownScreenCmd        -> CommandResult WrongMode
+EnterLevelCmd            -> CommandResult WrongMode (epilogue)
+GoToTownCmd              -> CommandResult WrongMode (epilogue)
+EnterQuestCmd            -> CommandResult WrongMode (epilogue)
+LeaveTownCmd             -> CommandResult WrongMode (epilogue)
+OpenTownScreenCmd        -> CommandResult WrongMode (epilogue)
 OpenTownScreenCmd(bad)   -> CommandResult UnknownScreen (nowhere)
-CureCmd                  -> CommandResult WrongMode
+CureCmd                  -> CommandResult WrongMode (epilogue)
 RespecPreviewQuery       -> Refused WrongMode (epilogue)
 RespecCmd                -> CommandResult BadAttributes
 ForgeQuery               -> Refused WrongMode (epilogue)
-ForgeRuneCmd             -> CommandResult WrongMode
+ForgeRuneCmd             -> CommandResult WrongMode (epilogue)
 SocketRuneCmd            -> CommandResult WrongMode (epilogue)
 UnsocketRuneCmd          -> CommandResult WrongMode (epilogue)
 MoveRuneCmd              -> CommandResult WrongMode (epilogue)
 BreakRuneCmd             -> CommandResult WrongMode (epilogue)
-MoveToRoomCmd            -> Refused NoLevel (epilogue)
-EnterBossCmd             -> Refused NoLevel (epilogue)
-SpendSurgesCmd           -> Refused NoLevel (epilogue)
-LeaveLevelCmd            -> Refused NoLevel (epilogue)
-ContinueCmd              -> Refused NothingToContinue (epilogue)
-MoveCmd                  -> Refused NoFight
-UsePowerCmd              -> Refused NoFight
-UseSurgeCmd              -> Refused NoFight
-EndTurnCmd               -> Refused NoFight
-ReactCmd                 -> Refused NoFight
-DeclineCmd               -> Refused NoFight
-PreviewMoveQuery         -> Refused NoFight
-PreviewPowerQuery        -> Refused NoFight
-PreviewApproachQuery     -> Refused NoFight
-LegalActionsQuery        -> Refused NoFight
-AuraZonesQuery           -> Refused NoFight
+MoveToRoomCmd            -> CommandResult NoLevel (epilogue)
+EnterBossCmd             -> CommandResult NoLevel (epilogue)
+SpendSurgesCmd           -> CommandResult NoLevel (epilogue)
+LeaveLevelCmd            -> CommandResult NoLevel (epilogue)
+ContinueCmd              -> CommandResult NothingToContinue (epilogue)
+MoveCmd                  -> CommandResult NoFight (epilogue)
+UsePowerCmd              -> CommandResult NoFight (epilogue)
+UseSurgeCmd              -> CommandResult NoFight (epilogue)
+EndTurnCmd               -> CommandResult NoFight (epilogue)
+ReactCmd                 -> CommandResult NoFight (epilogue)
+DeclineCmd               -> CommandResult NoFight (epilogue)
+PreviewMoveQuery         -> Refused NoFight (epilogue)
+PreviewPowerQuery        -> Refused NoFight (epilogue)
+PreviewApproachQuery     -> Refused NoFight (epilogue)
+LegalActionsQuery        -> Refused NoFight (epilogue)
+AuraZonesQuery           -> Refused NoFight (epilogue)
 HeroSheetQuery           -> HeroSheetReply
 HeroSheetQuery(bad)      -> Refused UnknownHero
 WorldSummaryQuery        -> WorldSummaryReply
 NewGameCmd               -> CommandResult ok
 HeroOptionsQuery         -> HeroOptionsReply
 HeroPreviewQuery         -> HeroPreviewReply
-CreateHeroCmd            -> CommandResult HasParty
+CreateHeroCmd            -> CommandResult HasParty (epilogue)
 PickUpgradeCmd           -> CommandResult WrongMode (epilogue)
 LeaveLevelUpCmd          -> CommandResult WrongMode (epilogue)
 WelcomeHeroCmd           -> CommandResult WrongMode (epilogue)

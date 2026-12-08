@@ -1,7 +1,7 @@
 # A1: splitting `PlayerSession` — analysis and proposal
 
 Review item: [code-review-2026-12-07.md](code-review-2026-12-07.md) §3.1 A1 (also independent review M2, S4, S6, W4).
-Status: step 0 done (`tests/Ww.Blaze.Server.Tests/SessionRouteTests.cs`, golden files in `golden/session-routes/`); step 1 done (`Server/Outbox.cs`); step 2 done (`Server/FightController.cs`); step 3 done (`Server/SessionSaves.cs`); steps 4 and 5 done together (`Server/SessionState.cs`, `Server/ScreenRenderer.cs`; the renderer needs the state; `SessionContext` waits for step 6, where the handlers need it); step 6 done (`Server/SessionContext.cs`, `Server/Handlers/`: menu, sandbox, town, progress, dungeon, fight, overlay; `PlayerSession` is the actor and a flat dispatch); steps 7–9 not started.
+Status: step 0 done (`tests/Ww.Blaze.Server.Tests/SessionRouteTests.cs`, golden files in `golden/session-routes/`); step 1 done (`Server/Outbox.cs`); step 2 done (`Server/FightController.cs`); step 3 done (`Server/SessionSaves.cs`); steps 4 and 5 done together (`Server/SessionState.cs`, `Server/ScreenRenderer.cs`; the renderer needs the state; `SessionContext` waits for step 6, where the handlers need it); step 6 done (`Server/SessionContext.cs`, `Server/Handlers/`: menu, sandbox, town, progress, dungeon, fight, overlay; `PlayerSession` is the actor and a flat dispatch); steps 7, 8 and 9 done in one change with A2 (`Server/SessionRoutes.cs`, `Outcome`/`CommitAndReply` in `SessionContext`, `Protocol/WireNames.cs` `Refusals`). **Done.**
 
 ---
 
@@ -126,6 +126,8 @@ Route<HeroSheetQuery>(When.HasCampaign,    Refusal.NoCampaign,      Overlay.Hero
 ```
 
 Each route reproduces today's code and shape **exactly** (§2 R2 table). Normalizing them is a protocol change and comes last.
+
+As built (steps 7–9): `SessionRoutes.Table` maps every `ClientMessage` type to a `Route(Kind, Guard, Handle, Detail)`. A guard returns null or a refusal code; the dispatch turns a failed guard away with **one shape**: a command gets `CommandResult(false, code, mode)`, any other message `Refused(code, mode)` (`SessionContext.TurnAway`). A machine-level `WrongMode` gets the mode as detail too (`SessionContext.Fail`), and `CampaignRefused` from `Continue` is a `CommandResult`. The fight is no longer a fallback: its commands and queries have routes with the `InFight` guard, and a type with no route is `Refused UnknownMessage`. `SessionRouteTableTests` checks that every message has a route and that commands are routed as commands.
 A unit test can dump the route table as the "allowed messages per mode" matrix the review asks for.
 
 ### 5.3 One commit path
@@ -139,6 +141,8 @@ void CommitAndReply(long seq, Outcome o, After after = After.Current);   // refu
 
 `SessionSaves.Commit` runs `Armory.Ensure` **before** saving, and `Load` runs it once after reading. Handlers stop calling `Ensure`;
 queries stop mutating the campaign (fixes R4).
+
+As built (step 8): `SessionContext.Commit` ensures the loadouts, then saves; `SessionSaves.Load` ensures them on both load paths. The only `Ensure` left in a handler is `Continue`, where hero levels change before a hero joins. The town, rune, level-up, hero-joins and epilogue handlers reply through `CommitAndReply(seq, outcome, show, committed)`; the respec `Enum.TryParse` is gone.
 
 ### 5.4 Fight controller
 
@@ -160,11 +164,13 @@ hand-over) will work behind.
 | 4 ✅ | Extract `ScreenRenderer`; one `SessionMode` derivation used by both `Mode()` and `SyncCampaign`. | low |
 | 5 ✅ | Introduce `SessionState` + `SessionContext`; move the remaining fields. | low |
 | 6 ✅ | Move handlers into the six groups (one commit per group). Split `OnContinue` into fight/result handlers. | low |
-| 7 | Replace the `OnMessage` switch with the route table. Golden file from step 0 must not change. | medium |
-| 8 | `Outcome` + `CommitAndReply`; `Ensure` on commit/load only. | medium: loadouts now saved on first commit |
-| 9 | With A2: `Refusals` constants in `Protocol`, then **one** wrong-mode shape. Golden file changes on purpose; client (`GameClient`, presenters) updated in the same change. | protocol change |
+| 7 ✅ | Replace the `OnMessage` switch with the route table. Golden file from step 0 must not change. | medium |
+| 8 ✅ | `Outcome` + `CommitAndReply`; `Ensure` on commit/load only. | medium: loadouts now saved on first commit |
+| 9 ✅ | With A2: `Refusals` constants in `Protocol`, then **one** wrong-mode shape. Golden file changes on purpose; client (`GameClient`, presenters) updated in the same change. | protocol change |
 
 Steps 1–8 change no wire behavior. Effort: steps 0–8 about 3 days, step 9 half a day plus client.
+
+As built: steps 7–9 went in together, so the golden files changed once. All 469 changed lines keep their refusal code: 189 move from `Refused` to `CommandResult` with the same detail, 126 move and gain the mode as detail, 97 requests and 57 command results only gain the mode. No other line changed. `Refusals` lists every name of the rules' refusal enums (campaign, dungeon, sockets, forge, fight engine) plus the session's and the connection's own codes; a test checks the enums against it. Server, `GameClient`, `HeadlessLevelPlayer` and the presenters use the constants.
 
 ### 5.5 Saves, as built (step 3)
 

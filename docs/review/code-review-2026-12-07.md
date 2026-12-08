@@ -79,8 +79,8 @@ Each finding has an id, a severity, a verdict (🔴 Bad or 🟡 Watch), a locati
 
 | Done | Id | Sev | Verdict | Location | Issue | Recommendation |
 |---|---|---|---|---|---|---|
-| [ ] | A1 | **Medium** | 🔴 | `Server/PlayerSession.cs` (859 lines) | The session is a god class. It mixes message dispatch, the mode guard (`_campaign is not { Mode: … }` repeated about 15 times), the town, rune, level-up, dungeon and fight handlers, checkpointing and the timer. Each new screen makes it longer. | Split it into per-mode handlers, for example `ITownHandler`, `IDungeonHandler` and `IFightHandler`, behind a table keyed by mode that holds the allowed messages. Keep the actor loop itself small. |
-| [ ] | A2 | **Medium** | 🔴 | `PlayerSession.cs:283-297`, `GameClient.cs:205`, `Refused(..., "WrongMode")` | **The protocol is stringly typed.** Modes (`"combat"`, `"town"`, `"result"`), refusal reasons and screen names (`"temple"`, `"partyHall"`) are free strings on both sides. A typo compiles and fails only at run time. | Add wire enums, or constant classes in `Protocol`, for `Mode`, `RefusalReason` and `TownScreen`. Serialize them as strings with `JsonStringEnumConverter` so the JavaScript client is unaffected. |
+| [x] | A1 | **Medium** | 🔴 | `Server/PlayerSession.cs` (859 lines) | The session is a god class. It mixes message dispatch, the mode guard (`_campaign is not { Mode: … }` repeated about 15 times), the town, rune, level-up, dungeon and fight handlers, checkpointing and the timer. Each new screen makes it longer. | Split it into per-mode handlers, for example `ITownHandler`, `IDungeonHandler` and `IFightHandler`, behind a table keyed by mode that holds the allowed messages. Keep the actor loop itself small. |
+| [x] | A2 | **Medium** | 🔴 | `PlayerSession.cs:283-297`, `GameClient.cs:205`, `Refused(..., "WrongMode")` | **The protocol is stringly typed.** Modes (`"combat"`, `"town"`, `"result"`), refusal reasons and screen names (`"temple"`, `"partyHall"`) are free strings on both sides. A typo compiles and fails only at run time. | Add wire enums, or constant classes in `Protocol`, for `Mode`, `RefusalReason` and `TownScreen`. Serialize them as strings with `JsonStringEnumConverter` so the JavaScript client is unaffected. |
 | [ ] | A3 | **Low** | 🟡 | `architecture.md` §7.1 | The planned generation of a JSON Schema or TypeScript contract, and the CI drift check, do not exist yet. That is fine until the JavaScript client starts. | Add it before work on the browser client begins. |
 | [ ] | A4 | **Low** | 🟡 | `PlayerSession.cs:546` | The seed of a level comes from `Random.Shared`, not from a world seed. A campaign therefore cannot be reproduced from `(world seed, commands)`, which principle 5 of the architecture implies. | Store a world seed in `CampaignState` and derive each level's seed from `(world seed, level, attempt)`. |
 
@@ -174,7 +174,7 @@ Each finding has an id, a severity, a verdict (🔴 Bad or 🟡 Watch), a locati
 | [x] | 5 | S1, E1 (short term) | Evict idle sessions. Add a timeout to the engine hand-over. Audit fight disposal. | M |
 | [x] | 6 | C2, C3, C5 | Release the send lock after sending, remove timed-out waiters, tolerate unknown message types. | S |
 | [x] | 7 | E2 | Generate map layouts with `Rng`, then regenerate the golden file. | S |
-| [ ] | 8 | A2, A1 | Add enums for modes and refusals to the protocol, then split `PlayerSession` by mode. | M–L |
+| [x] | 8 | A2, A1 | Add enums for modes and refusals to the protocol, then split `PlayerSession` by mode. | M–L |
 | [x] | 9 | P2, P3 | Check the content version, and add save fixtures to the tests. | S |
 | [ ] | 10 | E1 (long term) | Replace thread parking with an explicit continuation, which unlocks mid-fight checkpoints. | L |
 | [ ] | Later | X1, S3, C4, C6, rest | Rate limiting and bounded queues before network exposure; refactor the presenters; the Low items. | — |

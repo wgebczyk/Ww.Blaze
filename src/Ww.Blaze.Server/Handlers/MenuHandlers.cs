@@ -18,14 +18,10 @@ internal sealed class MenuHandlers(SessionContext ctx) : SessionHandlers(ctx)
         _out.Send(new HeroPreviewReply(_out.Next(), q.Seq, problem, pick is null ? null : HeroOptions.Numbers(pick)));
     }
 
-    /// <summary>Recruits the first hero of a world with no party (M5.2): the party is that one hero at level 1 and stands on the world map. Heroes who join later come with the prologue (M5.4).</summary>
+    /// <summary>Recruits the first hero of a world with no party (M5.2): the party is that one hero at level 1 and stands on the world map. Heroes who join later come with the prologue (M5.4).
+    /// Only in a world with nothing in it (the route's guard).</summary>
     public void OnCreateHero(CreateHeroCmd c)
     {
-        if (_s.Party is not null || _s.Campaign is not null || _s.Dungeon is not null || _combat.Current is not null)
-        {
-            _out.Fail(c.Seq, "HasParty");
-            return;
-        }
         var (pick, problem) = HeroOptions.Read(c.Pick);
         if (pick is null)
         {
@@ -33,7 +29,7 @@ internal sealed class MenuHandlers(SessionContext ctx) : SessionHandlers(ctx)
             return;
         }
         var party = new PartySpec([Content.HeroCreation.Entry(pick)]);
-        Commit(Armory.Ensure(R.CampaignState.New(1), party), party);   // the loadout keeps the attributes the hero was made with
+        Commit(R.CampaignState.New(1), party);   // the loadout made on commit keeps the attributes the hero was made with
         _s.Level = new LevelSpec(1);
         _s.FeePaid = 0;
         _log.LogInformation("Session {Player}: hero {Name} recruited", PlayerId, pick.Name);

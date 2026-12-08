@@ -103,7 +103,7 @@ public sealed class HeadlessLevelPlayer(GameClient client, Random rng)
     private async Task EnterBossAsync(CancellationToken ct)
     {
         var r = await Command(q => new EnterBossCmd(q), ct, countRefusal: false);
-        if (r.Ok || r.Refusal != "BossWarning") { if (!r.Ok) _refusals++; return; }
+        if (r.Ok || r.Refusal != Refusals.BossWarning) { if (!r.Ok) _refusals++; return; }
         _gate = true;
         if (await client.RequestAsync(q => new BossWarningQuery(q), ct) is not BossWarningReply) throw new InvalidOperationException("The gate warning has no facts.");
         await Command(q => new EnterBossCmd(q, Confirmed: true), ct);

@@ -35,8 +35,8 @@ internal sealed class ScreenRenderer(Outbox output, SessionState s, FightControl
             case SessionMode.Dungeon or SessionMode.Result: output.Send(Dungeon(s.Dungeon!, replyTo)); break;
             case SessionMode.World: output.Send(Wire.World(c!, s.Party!, output.Next(), replyTo)); break;
             case SessionMode.Epilogue: output.Send(Armory.Epilogue(c!, s.Party!, output.Next(), replyTo)); break;
-            case SessionMode.HeroJoins: output.Send(Armory.HeroJoins(Armory.Ensure(c!, s.Party!), s.Party!, output.Next(), replyTo)); break;
-            case SessionMode.LevelUp: output.Send(Armory.LevelUp(Armory.Ensure(c!, s.Party!), s.Party!, output.Next(), replyTo)); break;
+            case SessionMode.HeroJoins: output.Send(Armory.HeroJoins(c!, s.Party!, output.Next(), replyTo)); break;
+            case SessionMode.LevelUp: output.Send(Armory.LevelUp(c!, s.Party!, output.Next(), replyTo)); break;
             case SessionMode.Town or SessionMode.Temple or SessionMode.PartyHall or SessionMode.Forge or SessionMode.Stash: output.Send(Wire.Town(c!, s.Party!, s.FeePaid, output.Next(), replyTo)); break;
         }
     }

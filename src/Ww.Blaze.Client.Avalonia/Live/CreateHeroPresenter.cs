@@ -132,10 +132,10 @@ public sealed class CreateHeroPresenter : INewHeroActions
             {
                 Notice = result.Refusal switch
                 {
-                    "NameEmpty" => "Give your hero a name.",
-                    "NameTooLong" => "The name is too long (20 letters at most).",
-                    "NameCharacters" => "A name has letters, spaces, hyphens and apostrophes only.",
-                    "HasParty" => "This world already has a hero.",
+                    Refusals.NameEmpty => "Give your hero a name.",
+                    Refusals.NameTooLong => "The name is too long (20 letters at most).",
+                    Refusals.NameCharacters => "A name has letters, spaces, hyphens and apostrophes only.",
+                    Refusals.HasParty => "This world already has a hero.",
                     _ => $"Not allowed: {result.Refusal}.",
                 };
                 return;

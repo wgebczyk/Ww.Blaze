@@ -156,17 +156,17 @@ public sealed class HeroSheetPresenter : IHeroSheetActions
 
     private static string Refusal(string? r) => r switch
     {
-        "WrongMode" => "Runes are changed in town only.",
-        "NotInStash" => "That rune is not in the stash.",
-        "NeedsDefenseRune" => "Armor takes only defense runes.",
-        "NeedsShapeRune" => "Defense runes fit only armor.",
-        "NotOnWeaponList" => "This weapon type does not take that rune.",
+        Refusals.WrongMode => "Runes are changed in town only.",
+        Refusals.NotInStash => "That rune is not in the stash.",
+        Refusals.NeedsDefenseRune => "Armor takes only defense runes.",
+        Refusals.NeedsShapeRune => "Defense runes fit only armor.",
+        Refusals.NotOnWeaponList => "This weapon type does not take that rune.",
         "EncounterOnly" => "This rune fits only encounter powers.",
         "NotOnArea" => "Not on an area power.",
-        "NeedsMovementKind" => "The power must allow movement.",
-        "CategoryTaken" => "Only one rune of each category.",
-        "NoFreeSocket" => "No free socket there.",
-        "ItemNotWorn" => "The item does not fit the hero yet.",
+        Refusals.NeedsMovementKind => "The power must allow movement.",
+        Refusals.CategoryTaken => "Only one rune of each category.",
+        Refusals.NoFreeSocket => "No free socket there.",
+        Refusals.ItemNotWorn => "The item does not fit the hero yet.",
         var other => $"Not allowed: {other}."
     };
 

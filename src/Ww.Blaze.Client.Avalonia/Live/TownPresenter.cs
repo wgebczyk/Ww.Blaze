@@ -74,11 +74,11 @@ public sealed class TownPresenter : ITownActions
 
     private static string Refusal(string? r) => r switch
     {
-        "CannotAfford" => "The party cannot pay for that.",
-        "NothingToCure" => "Nobody has Wounds to cure.",
-        "NotAvailable" or "Locked" => "That place is not open yet.",
-        "QuestsOpen" => "Three quests open the road out; finish them first.",
-        "WrongMode" => "Not now.",
+        Refusals.CannotAfford => "The party cannot pay for that.",
+        Refusals.NothingToCure => "Nobody has Wounds to cure.",
+        Refusals.NotAvailable or Refusals.Locked => "That place is not open yet.",
+        Refusals.QuestsOpen => "Three quests open the road out; finish them first.",
+        Refusals.WrongMode => "Not now.",
         var other => $"Not allowed: {other}."
     };
 

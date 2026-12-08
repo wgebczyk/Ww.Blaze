@@ -74,7 +74,7 @@ internal sealed class SessionSaves(string playerId, ISaveStore store, ILogger lo
         if (DungeonSaves.LogOf(playerId, run) is { } entry) store.AddCombatLog(playerId, entry);
     }
 
-    /// <summary>What the store holds for the player.</summary>
+    /// <summary>What the store holds for the player. The campaign's loadouts are brought in line with the party (as <see cref="SessionContext.Commit"/> does).</summary>
     /// <param name="Run">The level in progress, prepared, at its last checkpoint; null when the campaign stands between levels.</param>
     public sealed record Loaded(PartySpec Party, LevelSpec Level, R.CampaignState? Campaign, R.DungeonState? Run);
 
@@ -91,13 +91,13 @@ internal sealed class SessionSaves(string playerId, ISaveStore store, ILogger lo
             if (DungeonSaves.Resume(store, playerId, log) is { } r)
             {
                 Prepare(r.State);
-                found = new Loaded(r.Party, r.Level, store.LoadWorld(playerId)?.Campaign, r.State);
+                found = new Loaded(r.Party, r.Level, store.LoadWorld(playerId)?.Campaign is { } k ? Armory.Ensure(k, r.Party) : null, r.State);
                 SavedVersion = r.State.Checkpoint.Version;
                 log.LogInformation("Session {Player}: level resumed at checkpoint {Version}", playerId, SavedVersion);
             }
             else if (store.LoadWorld(playerId) is { Mode: DungeonSaves.WorldMode, Campaign: { } c } save)
             {
-                found = new Loaded(save.Party, save.Level, c, null);
+                found = new Loaded(save.Party, save.Level, Armory.Ensure(c, save.Party), null);
                 if (save.ContentVersion != CatalogBuilder.Build().Version) log.LogWarning("Session {Player}: the world was saved with content {Saved}", playerId, save.ContentVersion);
                 log.LogInformation("Session {Player}: campaign resumed on the world map", playerId);
             }

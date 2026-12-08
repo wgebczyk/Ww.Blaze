@@ -5,42 +5,42 @@ StartSandboxLevel        -> DungeonSnapshot
 StartSandboxCampaign     -> WorldSnapshot
 EnterLevelCmd            -> CommandResult LevelNotAvailable
 GoToTownCmd              -> CommandResult ok | TownSnapshot
-EnterQuestCmd            -> Refused WrongMode (world)
-LeaveTownCmd             -> CommandResult WrongMode
-OpenTownScreenCmd        -> CommandResult WrongMode
+EnterQuestCmd            -> CommandResult WrongMode (world)
+LeaveTownCmd             -> CommandResult WrongMode (world)
+OpenTownScreenCmd        -> CommandResult WrongMode (world)
 OpenTownScreenCmd(bad)   -> CommandResult UnknownScreen (nowhere)
-CureCmd                  -> CommandResult WrongMode
+CureCmd                  -> CommandResult WrongMode (world)
 RespecPreviewQuery       -> Refused WrongMode (world)
 RespecCmd                -> CommandResult BadAttributes
 ForgeQuery               -> Refused WrongMode (world)
-ForgeRuneCmd             -> CommandResult WrongMode
+ForgeRuneCmd             -> CommandResult WrongMode (world)
 SocketRuneCmd            -> CommandResult WrongMode (world)
 UnsocketRuneCmd          -> CommandResult WrongMode (world)
 MoveRuneCmd              -> CommandResult WrongMode (world)
 BreakRuneCmd             -> CommandResult WrongMode (world)
-MoveToRoomCmd            -> Refused NoLevel (world)
-EnterBossCmd             -> Refused NoLevel (world)
-SpendSurgesCmd           -> Refused NoLevel (world)
-LeaveLevelCmd            -> Refused NoLevel (world)
-ContinueCmd              -> Refused NothingToContinue (world)
-MoveCmd                  -> Refused NoFight
-UsePowerCmd              -> Refused NoFight
-UseSurgeCmd              -> Refused NoFight
-EndTurnCmd               -> Refused NoFight
-ReactCmd                 -> Refused NoFight
-DeclineCmd               -> Refused NoFight
-PreviewMoveQuery         -> Refused NoFight
-PreviewPowerQuery        -> Refused NoFight
-PreviewApproachQuery     -> Refused NoFight
-LegalActionsQuery        -> Refused NoFight
-AuraZonesQuery           -> Refused NoFight
+MoveToRoomCmd            -> CommandResult NoLevel (world)
+EnterBossCmd             -> CommandResult NoLevel (world)
+SpendSurgesCmd           -> CommandResult NoLevel (world)
+LeaveLevelCmd            -> CommandResult NoLevel (world)
+ContinueCmd              -> CommandResult NothingToContinue (world)
+MoveCmd                  -> CommandResult NoFight (world)
+UsePowerCmd              -> CommandResult NoFight (world)
+UseSurgeCmd              -> CommandResult NoFight (world)
+EndTurnCmd               -> CommandResult NoFight (world)
+ReactCmd                 -> CommandResult NoFight (world)
+DeclineCmd               -> CommandResult NoFight (world)
+PreviewMoveQuery         -> Refused NoFight (world)
+PreviewPowerQuery        -> Refused NoFight (world)
+PreviewApproachQuery     -> Refused NoFight (world)
+LegalActionsQuery        -> Refused NoFight (world)
+AuraZonesQuery           -> Refused NoFight (world)
 HeroSheetQuery           -> HeroSheetReply
 HeroSheetQuery(bad)      -> Refused UnknownHero
 WorldSummaryQuery        -> WorldSummaryReply
 NewGameCmd               -> CommandResult ok
 HeroOptionsQuery         -> HeroOptionsReply
 HeroPreviewQuery         -> HeroPreviewReply
-CreateHeroCmd            -> CommandResult HasParty
+CreateHeroCmd            -> CommandResult HasParty (world)
 PickUpgradeCmd           -> CommandResult WrongMode (world)
 LeaveLevelUpCmd          -> CommandResult WrongMode (world)
 WelcomeHeroCmd           -> CommandResult WrongMode (world)

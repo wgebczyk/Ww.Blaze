@@ -108,7 +108,7 @@ public sealed class GameClient : IAsyncDisposable
     public async Task<Welcome> ConnectAsync(CancellationToken ct = default)
     {
         try { return await OpenAsync(_tokens.Load() ?? await RegisterAsync(ct), ct); }
-        catch (ServerRefusedException e) when (ReregisterOnBadToken && e.Refusal.Reason == "BadToken")
+        catch (ServerRefusedException e) when (ReregisterOnBadToken && e.Refusal.Reason == Refusals.BadToken)
         {
             // The server does not know the stored token (it was restarted with an in-memory store, or the world was reset): start a new player.
             return await OpenAsync(await RegisterAsync(ct), ct);

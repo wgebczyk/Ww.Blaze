@@ -60,7 +60,7 @@ public sealed class DungeonSocketTests
 
         // commands of the map are not accepted during the fight
         await c.Send(q => new LeaveLevelCmd(q));
-        await Assert.That((await c.Until<Refused>()).Reason).IsEqualTo("WrongMode");
+        await Assert.That((await c.Until<CommandResult>()).Refusal).IsEqualTo(Refusals.WrongMode);
 
         // the hero does nothing; the monsters win
         FightEndedEvent? ended = null;
@@ -87,12 +87,12 @@ public sealed class DungeonSocketTests
         await Assert.That(over.Result.KeptLoot).IsEqualTo(over.Loot / 2);
 
         await c.Send(q => new MoveToRoomCmd(q, map.Map.Rooms[0].Id));
-        await Assert.That((await c.Until<Refused>()).Reason).IsEqualTo("WrongMode");
+        await Assert.That((await c.Until<CommandResult>()).Refusal).IsEqualTo(Refusals.WrongMode);
 
         await c.Send(q => new ContinueCmd(q));
         await Assert.That((await c.Until<CommandResult>()).Ok).IsTrue();
         await c.Send(q => new ContinueCmd(q));
-        await Assert.That((await c.Until<Refused>()).Reason).IsEqualTo("NothingToContinue");
+        await Assert.That((await c.Until<CommandResult>()).Refusal).IsEqualTo(Refusals.NothingToContinue);
     }
 
     [Test]

@@ -1,4 +1,5 @@
 using Ww.Blaze.Content;
+using Ww.Blaze.Protocol;
 using Ww.Blaze.Rules;
 
 namespace Ww.Blaze.Server;
@@ -21,8 +22,8 @@ public static class Sandbox
     /// <summary>The fight, or the reason it cannot be made. Reactions are asked of the player; events are recorded for the wire.</summary>
     public static (Encounter? Fight, string? Why) Create(int level, string preset, long roomSeed, DoorSide entry)
     {
-        if (level is < 1 or > 30) return (null, "BadLevel");
-        if (!Presets.TryGetValue(preset, out var classes)) return (null, "UnknownPreset");
+        if (level is < 1 or > 30) return (null, Refusals.BadLevel);
+        if (!Presets.TryGetValue(preset, out var classes)) return (null, Refusals.UnknownPreset);
         var rules = new RulesConfig();
         var heroes = DungeonFactory.Party(rules, level, classes, Distribution.Balanced).Select(b => b.Definition).ToArray();
         var foes = Enumerable.Range(0, Foes).Select(i => DungeonFactory.Monster(rules, level, i % 4)).ToArray();

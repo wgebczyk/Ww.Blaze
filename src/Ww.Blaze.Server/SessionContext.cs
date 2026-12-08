@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Ww.Blaze.Protocol;
 using R = Ww.Blaze.Rules;
 
 namespace Ww.Blaze.Server;
@@ -31,12 +32,40 @@ internal sealed class SessionContext
     public SessionState State { get; }
     public ScreenRenderer Screen { get; }
 
-    /// <summary>A change to the campaign between levels: stored first, then taken over. If the store fails, nothing changed.</summary>
+    /// <summary>A change to the campaign between levels: stored first, then taken over. If the store fails, nothing changed.
+    /// The loadouts are brought in line with the party and the heroes' levels here (and on load), so the campaign in memory always has them.</summary>
     public void Commit(R.CampaignState campaign, PartySpec? party = null)
     {
         party ??= State.Party!;
+        campaign = Armory.Ensure(campaign, party);
         Saves.SaveCampaign(party, campaign);
         (State.Campaign, State.Party) = (campaign, party);
+    }
+
+    /// <summary>A message is not taken: a command hears it in a <see cref="CommandResult"/>, anything else in a <see cref="Refused"/> (A1 step 9).</summary>
+    /// <param name="detail">Empty for none.</param>
+    public void TurnAway(MessageKind kind, long seq, string code, string? detail)
+    {
+        if (detail == "") detail = null;
+        if (kind == MessageKind.Command) Out.Fail(seq, code, detail);
+        else Out.Refuse(seq, code, detail);
+    }
+
+    /// <summary>A command is refused by the rules; a wrong mode says the mode, like a guard does.</summary>
+    public void Fail(long seq, string code, string? detail = null) => Out.Fail(seq, code, code == Refusals.WrongMode ? Screen.ModeName() : detail);
+
+    /// <summary>
+    /// The end of a campaign command (A1 step 8): a refusal is sent as it is (a wrong mode with the mode); a change is committed, confirmed and,
+    /// when <paramref name="show"/> is given, the screen sent again in reply to it.
+    /// </summary>
+    /// <param name="committed">Runs after the commit and before the screen is sent (what the screen shows besides the campaign).</param>
+    public void CommitAndReply(long seq, Outcome outcome, long? show, Action? committed = null)
+    {
+        if (outcome.Refusal is { } why) { Fail(seq, why, outcome.Detail); return; }
+        Commit(outcome.State, outcome.Party);
+        committed?.Invoke();
+        Out.Ok(seq);
+        if (show is { } replyTo) Screen.SendCurrent(replyTo);
     }
 
     /// <summary>Keeps the campaign's mode in step with what the session shows (map, fight, result), through the machine's legal moves.</summary>
@@ -102,6 +131,15 @@ internal sealed class SessionContext
     }
 }
 
+/// <summary>What a campaign command comes to: the next state, or why not (A1 step 8). One type for the machine's steps and the armory's changes.</summary>
+/// <param name="Party">The party, when the command changes it (a hero joins).</param>
+internal readonly record struct Outcome(R.CampaignState State, string? Refusal = null, PartySpec? Party = null, string? Detail = null)
+{
+    public static Outcome From(R.CampaignStep step) => new(step.State, step.Ok ? null : step.Refusal.ToString());
+    public static Outcome From(Armory.Change change) => new(change.State, change.Refusal);
+    public static Outcome No(R.CampaignState state, string refusal, string? detail = null) => new(state, refusal, Detail: detail);
+}
+
 /// <summary>The base of the handler groups (<c>Handlers/</c>): short names for the session's parts, and its shared moves.</summary>
 internal abstract class SessionHandlers(SessionContext ctx)
 {
@@ -116,6 +154,8 @@ internal abstract class SessionHandlers(SessionContext ctx)
     protected string PlayerId => ctx.PlayerId;
 
     protected void Commit(R.CampaignState campaign, PartySpec? party = null) => ctx.Commit(campaign, party);
+    protected void Fail(long seq, string code, string? detail = null) => ctx.Fail(seq, code, detail);
+    protected void CommitAndReply(long seq, Outcome outcome, long? show, Action? committed = null) => ctx.CommitAndReply(seq, outcome, show, committed);
     protected void SyncCampaign() => ctx.SyncCampaign();
     protected void DropEverything() => ctx.DropEverything();
     protected void Checkpoint() => ctx.Checkpoint();

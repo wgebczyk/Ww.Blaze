@@ -248,10 +248,10 @@ public static class Wire
     /// <summary>Answers a query message from the fight (a reply, or a refusal when it is nobody's turn or the power is unknown).</summary>
     public static P.ServerMessage? Answer(R.Encounter e, P.ClientMessage query, long seq) => query switch
     {
-        P.PreviewMoveQuery q => e.PreviewMove(q.ShiftForPower, q.Dash) is { } m ? MovePreview(m, seq, q.Seq) : new P.Refused(seq, q.Seq, "NotAHeroTurn"),
+        P.PreviewMoveQuery q => e.PreviewMove(q.ShiftForPower, q.Dash) is { } m ? MovePreview(m, seq, q.Seq) : new P.Refused(seq, q.Seq, P.Refusals.NotAHeroTurn),
         P.PreviewPowerQuery q => e.PreviewPower(q.AttackId, q.Mastery) is { } p ? PowerPreview(p, seq, q.Seq) : new P.Refused(seq, q.Seq, "UnknownPower", q.AttackId),
         P.PreviewApproachQuery q => e.PreviewApproach(q.AttackId, new R.Pos(q.At.X, q.At.Y)) is { } a ? Approach(a, seq, q.Seq) : new P.Refused(seq, q.Seq, "NoApproach", q.AttackId),
-        P.LegalActionsQuery q => e.GetLegalActions() is { } l ? Legal(l, seq, q.Seq) : new P.Refused(seq, q.Seq, "NotAHeroTurn"),
+        P.LegalActionsQuery q => e.GetLegalActions() is { } l ? Legal(l, seq, q.Seq) : new P.Refused(seq, q.Seq, P.Refusals.NotAHeroTurn),
         P.AuraZonesQuery q => Zones(e.GetAuraZones(), seq, q.Seq),
         _ => null
     };

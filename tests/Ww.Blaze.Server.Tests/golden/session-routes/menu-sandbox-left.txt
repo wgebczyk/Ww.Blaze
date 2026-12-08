@@ -3,44 +3,44 @@ Hello                    -> Refused AlreadyHello
 StartSandboxEncounter    -> CombatSnapshot
 StartSandboxLevel        -> DungeonSnapshot
 StartSandboxCampaign     -> WorldSnapshot
-EnterLevelCmd            -> Refused WrongMode (menu)
-GoToTownCmd              -> Refused WrongMode (menu)
-EnterQuestCmd            -> Refused WrongMode (menu)
-LeaveTownCmd             -> Refused WrongMode (menu)
-OpenTownScreenCmd        -> Refused WrongMode (menu)
-OpenTownScreenCmd(bad)   -> Refused WrongMode (menu)
-CureCmd                  -> Refused WrongMode (menu)
+EnterLevelCmd            -> CommandResult WrongMode (menu)
+GoToTownCmd              -> CommandResult WrongMode (menu)
+EnterQuestCmd            -> CommandResult WrongMode (menu)
+LeaveTownCmd             -> CommandResult WrongMode (menu)
+OpenTownScreenCmd        -> CommandResult WrongMode (menu)
+OpenTownScreenCmd(bad)   -> CommandResult WrongMode (menu)
+CureCmd                  -> CommandResult WrongMode (menu)
 RespecPreviewQuery       -> Refused WrongMode (menu)
-RespecCmd                -> Refused WrongMode (menu)
+RespecCmd                -> CommandResult WrongMode (menu)
 ForgeQuery               -> Refused WrongMode (menu)
-ForgeRuneCmd             -> Refused WrongMode (menu)
-SocketRuneCmd            -> Refused NoCampaign
-UnsocketRuneCmd          -> Refused NoCampaign
-MoveRuneCmd              -> Refused NoCampaign
-BreakRuneCmd             -> Refused NoCampaign
-MoveToRoomCmd            -> Refused NoLevel (menu)
-EnterBossCmd             -> Refused NoLevel (menu)
-SpendSurgesCmd           -> Refused NoLevel (menu)
-LeaveLevelCmd            -> Refused NoLevel (menu)
-ContinueCmd              -> Refused NothingToContinue (menu)
-MoveCmd                  -> Refused NoFight
-UsePowerCmd              -> Refused NoFight
-UseSurgeCmd              -> Refused NoFight
-EndTurnCmd               -> Refused NoFight
-ReactCmd                 -> Refused NoFight
-DeclineCmd               -> Refused NoFight
-PreviewMoveQuery         -> Refused NoFight
-PreviewPowerQuery        -> Refused NoFight
-PreviewApproachQuery     -> Refused NoFight
-LegalActionsQuery        -> Refused NoFight
-AuraZonesQuery           -> Refused NoFight
-HeroSheetQuery           -> Refused NoCampaign
-HeroSheetQuery(bad)      -> Refused NoCampaign
+ForgeRuneCmd             -> CommandResult WrongMode (menu)
+SocketRuneCmd            -> CommandResult NoCampaign (menu)
+UnsocketRuneCmd          -> CommandResult NoCampaign (menu)
+MoveRuneCmd              -> CommandResult NoCampaign (menu)
+BreakRuneCmd             -> CommandResult NoCampaign (menu)
+MoveToRoomCmd            -> CommandResult NoLevel (menu)
+EnterBossCmd             -> CommandResult NoLevel (menu)
+SpendSurgesCmd           -> CommandResult NoLevel (menu)
+LeaveLevelCmd            -> CommandResult NoLevel (menu)
+ContinueCmd              -> CommandResult NothingToContinue (menu)
+MoveCmd                  -> CommandResult NoFight (menu)
+UsePowerCmd              -> CommandResult NoFight (menu)
+UseSurgeCmd              -> CommandResult NoFight (menu)
+EndTurnCmd               -> CommandResult NoFight (menu)
+ReactCmd                 -> CommandResult NoFight (menu)
+DeclineCmd               -> CommandResult NoFight (menu)
+PreviewMoveQuery         -> Refused NoFight (menu)
+PreviewPowerQuery        -> Refused NoFight (menu)
+PreviewApproachQuery     -> Refused NoFight (menu)
+LegalActionsQuery        -> Refused NoFight (menu)
+AuraZonesQuery           -> Refused NoFight (menu)
+HeroSheetQuery           -> Refused NoCampaign (menu)
+HeroSheetQuery(bad)      -> Refused NoCampaign (menu)
 WorldSummaryQuery        -> WorldSummaryReply
 NewGameCmd               -> CommandResult ok
 HeroOptionsQuery         -> HeroOptionsReply
 HeroPreviewQuery         -> HeroPreviewReply
-CreateHeroCmd            -> CommandResult HasParty
+CreateHeroCmd            -> CommandResult HasParty (menu)
 PickUpgradeCmd           -> CommandResult WrongMode (menu)
 LeaveLevelUpCmd          -> CommandResult WrongMode (menu)
 WelcomeHeroCmd           -> CommandResult WrongMode (menu)

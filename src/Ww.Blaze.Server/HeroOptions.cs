@@ -43,9 +43,9 @@ public static class HeroOptions
     /// <summary>The pick as the rules read it, or the reason it is not allowed.</summary>
     public static (HeroPick? Pick, string? Problem) Read(HeroPickDto d)
     {
-        if (!Enum.TryParse<AuraSide>(d.Aura, true, out var side)) return (null, "BadAura");
-        if (!Enum.TryParse<Content.Attribute>(d.RacePoint, true, out var rp)) return (null, "BadRacePoint");
-        if (!Enum.TryParse<Content.Attribute>(d.ClassPoint, true, out var cp)) return (null, "BadClassPoint");
+        if (!Enum.TryParse<AuraSide>(d.Aura, true, out var side)) return (null, Refusals.BadAura);
+        if (!Enum.TryParse<Content.Attribute>(d.RacePoint, true, out var rp)) return (null, Refusals.BadRacePoint);
+        if (!Enum.TryParse<Content.Attribute>(d.ClassPoint, true, out var cp)) return (null, Refusals.BadClassPoint);
         var pick = new HeroPick(d.Class.Trim().ToLowerInvariant(), d.Race.Trim().ToLowerInvariant(), side, rp, cp, d.Name ?? "");
         return HeroCreation.WhyNot(pick) is { } why ? (null, why) : (pick, null);
     }

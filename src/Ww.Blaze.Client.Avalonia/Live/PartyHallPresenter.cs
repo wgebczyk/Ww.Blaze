@@ -109,10 +109,10 @@ public sealed class PartyHallPresenter : IPartyHallActions
 
     private static string Refusal(string? r) => r switch
     {
-        "CannotAfford" => "The party cannot pay for that.",
-        "BadAttributes" => "Those attributes are not allowed.",
-        "NothingToChange" => "Nothing has moved.",
-        "WrongMode" => "Not now.",
+        Refusals.CannotAfford => "The party cannot pay for that.",
+        Refusals.BadAttributes => "Those attributes are not allowed.",
+        Refusals.NothingToChange => "Nothing has moved.",
+        Refusals.WrongMode => "Not now.",
         var other => $"Not allowed: {other}."
     };
 

@@ -10,6 +10,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Ww.Blaze.Server.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Ww.Blaze.Content\Ww.Blaze.Content.csproj" />
     <ProjectReference Include="..\Ww.Blaze.Rules\Ww.Blaze.Rules.csproj" />
     <ProjectReference Include="..\Ww.Blaze.Protocol\Ww.Blaze.Protocol.csproj" />

@@ -102,9 +102,9 @@ public sealed class ForgePresenter : IForgeActions
 
     private static string Refusal(string? r) => r switch
     {
-        "NotEnoughEssence" => "There is not enough essence.",
-        "NotInStash" => "That rune is not in the stash.",
-        "WrongMode" => "Not now.",
+        Refusals.NotEnoughEssence => "There is not enough essence.",
+        Refusals.NotInStash => "That rune is not in the stash.",
+        Refusals.WrongMode => "Not now.",
         var other => $"Not allowed: {other}."
     };
 

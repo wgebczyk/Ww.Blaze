@@ -3,44 +3,44 @@ Hello                    -> Refused AlreadyHello
 StartSandboxEncounter    -> CombatSnapshot
 StartSandboxLevel        -> DungeonSnapshot
 StartSandboxCampaign     -> WorldSnapshot
-EnterLevelCmd            -> Refused WrongMode (levelUp)
-GoToTownCmd              -> CommandResult WrongMode
-EnterQuestCmd            -> Refused WrongMode (levelUp)
-LeaveTownCmd             -> CommandResult WrongMode
-OpenTownScreenCmd        -> CommandResult WrongMode
+EnterLevelCmd            -> CommandResult WrongMode (levelUp)
+GoToTownCmd              -> CommandResult WrongMode (levelUp)
+EnterQuestCmd            -> CommandResult WrongMode (levelUp)
+LeaveTownCmd             -> CommandResult WrongMode (levelUp)
+OpenTownScreenCmd        -> CommandResult WrongMode (levelUp)
 OpenTownScreenCmd(bad)   -> CommandResult UnknownScreen (nowhere)
-CureCmd                  -> CommandResult WrongMode
+CureCmd                  -> CommandResult WrongMode (levelUp)
 RespecPreviewQuery       -> RespecPreviewReply
 RespecCmd                -> CommandResult BadAttributes
 ForgeQuery               -> Refused WrongMode (levelUp)
-ForgeRuneCmd             -> CommandResult WrongMode
+ForgeRuneCmd             -> CommandResult WrongMode (levelUp)
 SocketRuneCmd            -> CommandResult WrongMode (levelUp)
 UnsocketRuneCmd          -> CommandResult WrongMode (levelUp)
 MoveRuneCmd              -> CommandResult WrongMode (levelUp)
 BreakRuneCmd             -> CommandResult WrongMode (levelUp)
-MoveToRoomCmd            -> Refused NoLevel (levelUp)
-EnterBossCmd             -> Refused NoLevel (levelUp)
-SpendSurgesCmd           -> Refused NoLevel (levelUp)
-LeaveLevelCmd            -> Refused NoLevel (levelUp)
-ContinueCmd              -> Refused NothingToContinue (levelUp)
-MoveCmd                  -> Refused NoFight
-UsePowerCmd              -> Refused NoFight
-UseSurgeCmd              -> Refused NoFight
-EndTurnCmd               -> Refused NoFight
-ReactCmd                 -> Refused NoFight
-DeclineCmd               -> Refused NoFight
-PreviewMoveQuery         -> Refused NoFight
-PreviewPowerQuery        -> Refused NoFight
-PreviewApproachQuery     -> Refused NoFight
-LegalActionsQuery        -> Refused NoFight
-AuraZonesQuery           -> Refused NoFight
+MoveToRoomCmd            -> CommandResult NoLevel (levelUp)
+EnterBossCmd             -> CommandResult NoLevel (levelUp)
+SpendSurgesCmd           -> CommandResult NoLevel (levelUp)
+LeaveLevelCmd            -> CommandResult NoLevel (levelUp)
+ContinueCmd              -> CommandResult NothingToContinue (levelUp)
+MoveCmd                  -> CommandResult NoFight (levelUp)
+UsePowerCmd              -> CommandResult NoFight (levelUp)
+UseSurgeCmd              -> CommandResult NoFight (levelUp)
+EndTurnCmd               -> CommandResult NoFight (levelUp)
+ReactCmd                 -> CommandResult NoFight (levelUp)
+DeclineCmd               -> CommandResult NoFight (levelUp)
+PreviewMoveQuery         -> Refused NoFight (levelUp)
+PreviewPowerQuery        -> Refused NoFight (levelUp)
+PreviewApproachQuery     -> Refused NoFight (levelUp)
+LegalActionsQuery        -> Refused NoFight (levelUp)
+AuraZonesQuery           -> Refused NoFight (levelUp)
 HeroSheetQuery           -> HeroSheetReply
 HeroSheetQuery(bad)      -> Refused UnknownHero
 WorldSummaryQuery        -> WorldSummaryReply
 NewGameCmd               -> CommandResult ok
 HeroOptionsQuery         -> HeroOptionsReply
 HeroPreviewQuery         -> HeroPreviewReply
-CreateHeroCmd            -> CommandResult HasParty
+CreateHeroCmd            -> CommandResult HasParty (levelUp)
 PickUpgradeCmd           -> CommandResult NoUpgradeToPick
 LeaveLevelUpCmd          -> CommandResult ok, WorldSnapshot
 WelcomeHeroCmd           -> CommandResult WrongMode (levelUp)

@@ -226,7 +226,7 @@ public sealed class ServerTests
         await d.SendRaw("{ not json");
         await Assert.That((await d.Expect<Refused>()).Reason).IsEqualTo("BadMessage");
         await d.Send(q => new EndTurnCmd(q));                                  // the connection is still fine
-        await Assert.That((await d.Expect<Refused>()).Reason).IsEqualTo("NoFight");
+        await Assert.That((await d.Expect<CommandResult>()).Refusal).IsEqualTo(Refusals.NoFight);
     }
 
     [Test]

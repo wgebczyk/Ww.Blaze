@@ -100,14 +100,14 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
 
     private string Refusal(CommandResult r) => r.Refusal switch
     {
-        "NotNextDoor" => "That room is not next to you.",
-        "BossDoorShut" => $"The boss door is shut: {r.Detail ?? "more rooms"} to clear.",
-        "BossWarning" => "",
-        "NobodyStanding" => "Nobody can stand. Spend surges to bring someone back.",
-        "FullHp" => "Nobody needs a surge.",
-        "NoSurge" => "No surges left.",
-        "HeroOut" => "That hero is out of the level.",
-        "WrongMode" or "WrongPhase" => "Not now.",
+        Refusals.NotNextDoor => "That room is not next to you.",
+        Refusals.BossDoorShut => $"The boss door is shut: {r.Detail ?? "more rooms"} to clear.",
+        Refusals.BossWarning => "",
+        Refusals.NobodyStanding => "Nobody can stand. Spend surges to bring someone back.",
+        Refusals.FullHp => "Nobody needs a surge.",
+        Refusals.NoSurge => "No surges left.",
+        Refusals.HeroOut => "That hero is out of the level.",
+        Refusals.WrongMode or Refusals.WrongPhase => "Not now.",
         var other => $"Not allowed: {other}{(r.Detail is null ? "" : " (" + r.Detail + ")")}."
     };
 
@@ -137,7 +137,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
     private async Task EnterBoss(bool confirmed)
     {
         var result = await Send(q => new EnterBossCmd(q, confirmed));
-        if (result.Ok || result.Refusal != "BossWarning") return;
+        if (result.Ok || result.Refusal != Refusals.BossWarning) return;
         Notice = null;
         _gateLeaveArmed = false;
         var reply = await _client.RequestAsync(q => new BossWarningQuery(q));

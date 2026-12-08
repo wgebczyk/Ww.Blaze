@@ -62,7 +62,7 @@ public sealed class WorldSocketTests
 
         // the world commands are not accepted in a level
         await c.Send(q => new EnterLevelCmd(q, 6));
-        await Assert.That((await c.Until<Refused>()).Reason).IsEqualTo("WrongMode");
+        await Assert.That((await c.Until<CommandResult>()).Refusal).IsEqualTo(Refusals.WrongMode);
 
         await c.Send(q => new LeaveLevelCmd(q));
         await Assert.That((await c.Expect<CommandResult>()).Ok).IsTrue();

@@ -3,26 +3,26 @@ Hello                    -> Refused AlreadyHello
 StartSandboxEncounter    -> CombatSnapshot
 StartSandboxLevel        -> DungeonSnapshot
 StartSandboxCampaign     -> WorldSnapshot
-EnterLevelCmd            -> Refused WrongMode (combat)
-GoToTownCmd              -> Refused WrongMode (combat)
-EnterQuestCmd            -> Refused WrongMode (combat)
-LeaveTownCmd             -> Refused WrongMode (combat)
-OpenTownScreenCmd        -> Refused WrongMode (combat)
-OpenTownScreenCmd(bad)   -> Refused WrongMode (combat)
-CureCmd                  -> Refused WrongMode (combat)
+EnterLevelCmd            -> CommandResult WrongMode (combat)
+GoToTownCmd              -> CommandResult WrongMode (combat)
+EnterQuestCmd            -> CommandResult WrongMode (combat)
+LeaveTownCmd             -> CommandResult WrongMode (combat)
+OpenTownScreenCmd        -> CommandResult WrongMode (combat)
+OpenTownScreenCmd(bad)   -> CommandResult WrongMode (combat)
+CureCmd                  -> CommandResult WrongMode (combat)
 RespecPreviewQuery       -> Refused WrongMode (combat)
-RespecCmd                -> Refused WrongMode (combat)
+RespecCmd                -> CommandResult WrongMode (combat)
 ForgeQuery               -> Refused WrongMode (combat)
-ForgeRuneCmd             -> Refused WrongMode (combat)
-SocketRuneCmd            -> Refused NoCampaign
-UnsocketRuneCmd          -> Refused NoCampaign
-MoveRuneCmd              -> Refused NoCampaign
-BreakRuneCmd             -> Refused NoCampaign
-MoveToRoomCmd            -> Refused WrongMode (combat)
-EnterBossCmd             -> Refused WrongMode (combat)
-SpendSurgesCmd           -> Refused WrongMode (combat)
-LeaveLevelCmd            -> Refused WrongMode (combat)
-ContinueCmd              -> Refused NothingToContinue (combat)
+ForgeRuneCmd             -> CommandResult WrongMode (combat)
+SocketRuneCmd            -> CommandResult NoCampaign (combat)
+UnsocketRuneCmd          -> CommandResult NoCampaign (combat)
+MoveRuneCmd              -> CommandResult NoCampaign (combat)
+BreakRuneCmd             -> CommandResult NoCampaign (combat)
+MoveToRoomCmd            -> CommandResult WrongMode (combat)
+EnterBossCmd             -> CommandResult WrongMode (combat)
+SpendSurgesCmd           -> CommandResult WrongMode (combat)
+LeaveLevelCmd            -> CommandResult WrongMode (combat)
+ContinueCmd              -> CommandResult NothingToContinue (combat)
 MoveCmd                  -> CommandResult BadPath (empty path)
 UsePowerCmd              -> CommandResult UnknownPower
 UseSurgeCmd              -> CommandResult NotAllowed
@@ -34,13 +34,13 @@ PreviewPowerQuery        -> Refused UnknownPower (nothing)
 PreviewApproachQuery     -> Refused NoApproach (nothing)
 LegalActionsQuery        -> LegalActionsReply
 AuraZonesQuery           -> AuraZonesReply
-HeroSheetQuery           -> Refused NoCampaign
-HeroSheetQuery(bad)      -> Refused NoCampaign
+HeroSheetQuery           -> Refused NoCampaign (combat)
+HeroSheetQuery(bad)      -> Refused NoCampaign (combat)
 WorldSummaryQuery        -> WorldSummaryReply
 NewGameCmd               -> CommandResult ok
 HeroOptionsQuery         -> HeroOptionsReply
 HeroPreviewQuery         -> HeroPreviewReply
-CreateHeroCmd            -> CommandResult HasParty
+CreateHeroCmd            -> CommandResult HasParty (combat)
 PickUpgradeCmd           -> CommandResult WrongMode (combat)
 LeaveLevelUpCmd          -> CommandResult WrongMode (combat)
 WelcomeHeroCmd           -> CommandResult WrongMode (combat)
