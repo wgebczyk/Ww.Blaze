@@ -19,8 +19,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
 
     private readonly GameClient _client;
     private readonly Random _seeds;
-    private readonly SemaphoreSlim _lock = new(1, 1);
-    private int _running;
+    private readonly UiCommand _ui;
     private bool _pickerOpen, _leaveArmed, _gateLeaveArmed;
     private BossWarningReply? _gate;       // the gate warning is open (a final boss is next door and the player has not confirmed yet)
     private int _level = 5, _rooms = 10;
@@ -29,6 +28,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
 
     public DungeonPresenter(GameClient client, int? seed = null)
     {
+        _ui = new UiCommand(n => Notice = n, () => Changed?.Invoke());
         _client = client;
         _seeds = seed is { } s ? new Random(s) : new Random();
     }
@@ -46,31 +46,13 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
 
     // ------------------------------------------------------------------------------------------------ running
 
-    private async Task Run(Func<Task> op)
-    {
-        Interlocked.Increment(ref _running);
-        await _lock.WaitAsync();
-        try { await op(); }
-        catch (Exception e) when (e is IOException or InvalidOperationException or TimeoutException or OperationCanceledException or System.Net.WebSockets.WebSocketException)
-        {
-            Notice = e is TimeoutException ? "The server did not answer." : e.Message;
-        }
-        finally
-        {
-            _lock.Release();
-            Interlocked.Decrement(ref _running);
-        }
-        Changed?.Invoke();
-    }
+    private Task Run(Func<Task> op) => _ui.RunAsync(op);
 
     /// <summary>A snapshot arrived: tell the view to redraw.</summary>
     public void Refresh() => Changed?.Invoke();
 
     /// <summary>Completes when no operation is running (tests, and the flow).</summary>
-    public async Task WhenIdleAsync()
-    {
-        while (Volatile.Read(ref _running) > 0) await Task.Delay(2);
-    }
+    public Task WhenIdleAsync() => _ui.WhenIdleAsync();
 
     /// <summary>Development only: asks the server for a sandbox level (a random seed each time).</summary>
     public Task StartLevelAsync(int level, string preset, int rooms = 10, bool finalBoss = false) => Run(async () =>
@@ -115,7 +97,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
 
     public void RoomClicked(string roomId)
     {
-        if (Snapshot is not { Phase: WirePhases.Map } snap || _running > 0) return;
+        if (Snapshot is not { Phase: WirePhases.Map } snap || _ui.Busy) return;
         var room = snap.Map.Rooms.FirstOrDefault(r => r.Id == roomId);
         if (room is null || room.HasParty) return;
         if (!room.CanEnter)
@@ -167,7 +149,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
 
     public void GateEnterClicked()
     {
-        if (_gate is null || _running > 0) return;
+        if (_gate is null || _ui.Busy) return;
         _gate = null;
         _ = Run(async () => await EnterBoss(confirmed: true));
     }
@@ -181,7 +163,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
 
     public void GateLeaveClicked()
     {
-        if (_gate is null || _running > 0) return;
+        if (_gate is null || _ui.Busy) return;
         if (!_gateLeaveArmed) { _gateLeaveArmed = true; Changed?.Invoke(); return; }
         _gate = null; _gateLeaveArmed = false;
         _ = Run(async () => await Send(q => new LeaveLevelCmd(q)));
@@ -205,13 +187,13 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
 
     public void SurgeHeroClicked(int hero)
     {
-        if (Snapshot is not { Phase: WirePhases.Map } || _running > 0) return;
+        if (Snapshot is not { Phase: WirePhases.Map } || _ui.Busy) return;
         _ = Run(async () => await Send(q => new SpendSurgesCmd(q, [hero])));
     }
 
     public void LeaveClicked()
     {
-        if (Snapshot is not { Phase: WirePhases.Map } || _running > 0) return;
+        if (Snapshot is not { Phase: WirePhases.Map } || _ui.Busy) return;
         if (!_leaveArmed)
         {
             _leaveArmed = true; _pickerOpen = false; Notice = null;
@@ -225,7 +207,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
     /// <summary>The result screen's "Back to the sandbox": a new sandbox level with the same level and party (town and the world map come in M4).</summary>
     public void ContinueClicked()
     {
-        if (Snapshot is not { Phase: WirePhases.Result } snap || _running > 0) return;
+        if (Snapshot is not { Phase: WirePhases.Result } snap || _ui.Busy) return;
         _level = snap.Level;
         _ = Run(async () =>
         {
@@ -238,7 +220,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
     public void NextLevelClicked()
     {
         if (Campaign) { ContinueClicked(); return; }
-        if (Snapshot is not { Phase: WirePhases.Result, Result: { NextLevelExists: true } } snap || _running > 0) return;
+        if (Snapshot is not { Phase: WirePhases.Result, Result: { NextLevelExists: true } } snap || _ui.Busy) return;
         _level = snap.Level + 1;
         _final = false;
         _ = Run(async () =>

@@ -14,11 +14,14 @@ public sealed class TownPresenter : ITownActions
     private static readonly string[] Tints = ["#e2b857", "#6fb0d6", "#7fc9a0", "#d98fc7", "#c9a27f", "#9a8fe0"];
 
     private readonly GameClient _client;
-    private readonly SemaphoreSlim _lock = new(1, 1);
-    private int _running;
+    private readonly UiCommand _ui;
     private bool _confirming;
 
-    public TownPresenter(GameClient client) => _client = client;
+    public TownPresenter(GameClient client)
+    {
+        _client = client;
+        _ui = new UiCommand(n => Notice = n, () => Changed?.Invoke());
+    }
 
     public event Action? Changed;
 
@@ -38,14 +41,11 @@ public sealed class TownPresenter : ITownActions
 
     public void HeroSheetsClicked() => OpenSheet?.Invoke();
 
-    public async Task WhenIdleAsync()
-    {
-        while (Volatile.Read(ref _running) > 0) await Task.Delay(2);
-    }
+    public Task WhenIdleAsync() => _ui.WhenIdleAsync();
 
     private void Do(Func<long, ClientMessage> make)
     {
-        if (_running > 0) return;
+        if (_ui.Busy) return;
         Notice = null;
         _ = Run(async () =>
         {
@@ -55,22 +55,7 @@ public sealed class TownPresenter : ITownActions
         });
     }
 
-    private async Task Run(Func<Task> op)
-    {
-        Interlocked.Increment(ref _running);
-        await _lock.WaitAsync();
-        try { await op(); }
-        catch (Exception e) when (e is IOException or InvalidOperationException or TimeoutException or OperationCanceledException or System.Net.WebSockets.WebSocketException)
-        {
-            Notice = e is TimeoutException ? "The server did not answer." : e.Message;
-        }
-        finally
-        {
-            _lock.Release();
-            Interlocked.Decrement(ref _running);
-        }
-        Changed?.Invoke();
-    }
+    private Task Run(Func<Task> op) => _ui.RunAsync(op);
 
     private static string Refusal(string? r) => r switch
     {
@@ -115,7 +100,7 @@ public sealed class TownPresenter : ITownActions
 
     public void QuestClicked(int place)
     {
-        if (!Locked(place) || _running > 0) return;
+        if (!Locked(place) || _ui.Busy) return;
         _quest = place;
         Notice = null;
         if (Snapshot is { Screen: not WireScreens.Town }) Do(q => new OpenTownScreenCmd(q, WireScreens.Town));   // the briefing is on the square: walk back to it from the stash

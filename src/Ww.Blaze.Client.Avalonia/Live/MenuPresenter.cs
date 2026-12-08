@@ -14,13 +14,13 @@ public sealed class MenuPresenter : IMainMenuActions
     public const string TakenOver = "Another connection took over";
 
     private readonly GameClient _client;
-    private readonly SemaphoreSlim _lock = new(1, 1);
-    private int _running;
+    private readonly UiCommand _ui;
     private WorldSummaryReply? _summary;
     private string? _lostBecause;
 
     public MenuPresenter(GameClient client)
     {
+        _ui = new UiCommand(n => Notice = n, () => Changed?.Invoke(), announceStart: true);
         _client = client;
         client.Disconnected += why => { _lostBecause = why; Changed?.Invoke(); };
     }
@@ -38,13 +38,10 @@ public sealed class MenuPresenter : IMainMenuActions
 
     public bool ConfirmingNew { get; private set; }
     public string? Notice { get; private set; }
-    public bool Busy => _running > 0;
+    public bool Busy => _ui.Busy;
     public WorldSummaryReply? Summary => _summary;
 
-    public async Task WhenIdleAsync()
-    {
-        while (Volatile.Read(ref _running) > 0) await Task.Delay(2);
-    }
+    public Task WhenIdleAsync() => _ui.WhenIdleAsync();
 
     /// <summary>Asks the server what the world card should say (a lost connection leaves the last answer).</summary>
     public Task RefreshAsync() => Run(LoadAsync);
@@ -55,27 +52,11 @@ public sealed class MenuPresenter : IMainMenuActions
         _summary = await _client.GetWorldSummaryAsync();
     }
 
-    private async Task Run(Func<Task> op)
-    {
-        Interlocked.Increment(ref _running);
-        Changed?.Invoke();
-        await _lock.WaitAsync();
-        try { await op(); }
-        catch (Exception e) when (e is IOException or InvalidOperationException or TimeoutException or OperationCanceledException or System.Net.WebSockets.WebSocketException or HttpRequestException or ServerRefusedException)
-        {
-            Notice = e is TimeoutException ? "The server did not answer." : e is HttpRequestException or System.Net.WebSockets.WebSocketException ? "The server could not be reached." : e.Message;
-        }
-        finally
-        {
-            _lock.Release();
-            Interlocked.Decrement(ref _running);
-        }
-        Changed?.Invoke();
-    }
+    private Task Run(Func<Task> op) => _ui.RunAsync(op);
 
     public void ContinueClicked()
     {
-        if (_running > 0) return;
+        if (_ui.Busy) return;
         Notice = null;
         _ = Run(async () =>
         {
@@ -91,7 +72,7 @@ public sealed class MenuPresenter : IMainMenuActions
 
     public void NewGameClicked()
     {
-        if (_running > 0) return;
+        if (_ui.Busy) return;
         Notice = null;
         // nothing to lose when there is no world: no question
         if (_summary is { HasWorld: false }) { NewGameConfirmed(); return; }
@@ -107,7 +88,7 @@ public sealed class MenuPresenter : IMainMenuActions
 
     public void NewGameConfirmed()
     {
-        if (_running > 0) return;
+        if (_ui.Busy) return;
         ConfirmingNew = false;
         Notice = null;
         _ = Run(async () =>

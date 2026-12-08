@@ -14,13 +14,16 @@ public sealed class HeroSheetPresenter : IHeroSheetActions
     private static readonly string[] Tints = ["#e2b857", "#6fb0d6", "#7fc9a0", "#d98fc7", "#c9a27f", "#9a8fe0"];
 
     private readonly GameClient _client;
-    private readonly SemaphoreSlim _lock = new(1, 1);
-    private int _running;
+    private readonly UiCommand _ui;
     private string? _target;
     private int? _moving;
     private int[]? _spend;   // points being placed, on top of the sheet's attributes
 
-    public HeroSheetPresenter(GameClient client) => _client = client;
+    public HeroSheetPresenter(GameClient client)
+    {
+        _client = client;
+        _ui = new UiCommand(n => Notice = n, () => Changed?.Invoke());
+    }
 
     /// <summary>The overlay changed (a new model, or it opened or closed).</summary>
     public event Action? Changed;
@@ -32,27 +35,9 @@ public sealed class HeroSheetPresenter : IHeroSheetActions
 
     public int HeroCount => _client.World?.Heroes.Count ?? _client.Town?.Heroes.Count ?? 0;
 
-    public async Task WhenIdleAsync()
-    {
-        while (Volatile.Read(ref _running) > 0) await Task.Delay(2);
-    }
+    public Task WhenIdleAsync() => _ui.WhenIdleAsync();
 
-    private async Task Run(Func<Task> op)
-    {
-        Interlocked.Increment(ref _running);
-        await _lock.WaitAsync();
-        try { await op(); }
-        catch (Exception e) when (e is IOException or InvalidOperationException or TimeoutException or OperationCanceledException or System.Net.WebSockets.WebSocketException)
-        {
-            Notice = e is TimeoutException ? "The server did not answer." : e.Message;
-        }
-        finally
-        {
-            _lock.Release();
-            Interlocked.Decrement(ref _running);
-        }
-        Changed?.Invoke();
-    }
+    private Task Run(Func<Task> op) => _ui.RunAsync(op);
 
     private async Task Load()
     {
@@ -88,7 +73,7 @@ public sealed class HeroSheetPresenter : IHeroSheetActions
 
     public void SpendClicked()
     {
-        if (Sheet?.Progress is not { CanSpend: true, Unspent: > 0 } || _running > 0) return;
+        if (Sheet?.Progress is not { CanSpend: true, Unspent: > 0 } || _ui.Busy) return;
         _spend = [0, 0, 0];
         Notice = null;
         Changed?.Invoke();
@@ -96,7 +81,7 @@ public sealed class HeroSheetPresenter : IHeroSheetActions
 
     public void SpendStepClicked(int attribute, int step)
     {
-        if (_spend is null || Sheet?.Progress is not { } p || attribute is < 0 or > 2 || _running > 0) return;
+        if (_spend is null || Sheet?.Progress is not { } p || attribute is < 0 or > 2 || _ui.Busy) return;
         if (step > 0 ? _spend.Sum() >= p.Unspent : _spend[attribute] == 0) return;
         _spend[attribute] += Math.Sign(step);
         Changed?.Invoke();
@@ -104,7 +89,7 @@ public sealed class HeroSheetPresenter : IHeroSheetActions
 
     public void SpendConfirmClicked()
     {
-        if (_spend is not { } add || Sheet is not { } s || add.Sum() == 0 || _running > 0) return;
+        if (_spend is not { } add || Sheet is not { } s || add.Sum() == 0 || _ui.Busy) return;
         _spend = null;
         Command(q => new RespecCmd(q, Hero, s.Might + add[0], s.Agility + add[1], s.Mind + add[2]));
     }
@@ -117,7 +102,7 @@ public sealed class HeroSheetPresenter : IHeroSheetActions
 
     public void TargetClicked(string socketId)
     {
-        if (_running > 0) return;
+        if (_ui.Busy) return;
         if (_moving is { } serial)
         {
             _moving = null;
@@ -143,7 +128,7 @@ public sealed class HeroSheetPresenter : IHeroSheetActions
 
     private void Command(Func<long, ClientMessage> make, string? newTarget = null)
     {
-        if (_running > 0) return;
+        if (_ui.Busy) return;
         Notice = null;
         _ = Run(async () =>
         {

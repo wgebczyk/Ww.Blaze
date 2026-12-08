@@ -12,13 +12,16 @@ namespace Ww.Blaze.Client.Avalonia.Live;
 public sealed class CreateHeroPresenter : INewHeroActions
 {
     private readonly GameClient _client;
-    private readonly SemaphoreSlim _lock = new(1, 1);
-    private int _running;
+    private readonly UiCommand _ui;
     private HeroOptionsReply? _options;
     private HeroNumbersDto? _numbers;
     private NewHeroState _state = new(null, null, "heavy", null, null, null, "");
 
-    public CreateHeroPresenter(GameClient client) => _client = client;
+    public CreateHeroPresenter(GameClient client)
+    {
+        _client = client;
+        _ui = new UiCommand(n => Notice = n, () => Changed?.Invoke());
+    }
 
     public event Action? Changed;
 
@@ -29,14 +32,11 @@ public sealed class CreateHeroPresenter : INewHeroActions
     public Action? Back { get; set; }
 
     public string? Notice { get; private set; }
-    public bool Busy => _running > 0;
+    public bool Busy => _ui.Busy;
     public NewHeroState State => _state;
     public HeroNumbersDto? Numbers => _numbers;
 
-    public async Task WhenIdleAsync()
-    {
-        while (Volatile.Read(ref _running) > 0) await Task.Delay(2);
-    }
+    public Task WhenIdleAsync() => _ui.WhenIdleAsync();
 
     /// <summary>Starts a fresh screen: nothing picked, the options asked again.</summary>
     public Task OpenAsync()
@@ -47,22 +47,7 @@ public sealed class CreateHeroPresenter : INewHeroActions
         return Run(async () => _options = ((HeroOptionsReply)await _client.RequestAsync(q => new HeroOptionsQuery(q))));
     }
 
-    private async Task Run(Func<Task> op)
-    {
-        Interlocked.Increment(ref _running);
-        await _lock.WaitAsync();
-        try { await op(); }
-        catch (Exception e) when (e is IOException or InvalidOperationException or TimeoutException or OperationCanceledException or System.Net.WebSockets.WebSocketException)
-        {
-            Notice = e is TimeoutException ? "The server did not answer." : e.Message;
-        }
-        finally
-        {
-            _lock.Release();
-            Interlocked.Decrement(ref _running);
-        }
-        Changed?.Invoke();
-    }
+    private Task Run(Func<Task> op) => _ui.RunAsync(op);
 
     private HeroPickDto? Pick()
     {
@@ -124,7 +109,7 @@ public sealed class CreateHeroPresenter : INewHeroActions
 
     public void RecruitClicked()
     {
-        if (_running > 0 || Pick() is not { } pick) return;
+        if (_ui.Busy || Pick() is not { } pick) return;
         _ = Run(async () =>
         {
             var result = await _client.CommandAsync(q => new CreateHeroCmd(q, pick));

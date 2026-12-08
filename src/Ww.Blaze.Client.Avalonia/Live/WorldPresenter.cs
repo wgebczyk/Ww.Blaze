@@ -12,10 +12,13 @@ namespace Ww.Blaze.Client.Avalonia.Live;
 public sealed class WorldPresenter : IWorldActions, IPrologueActions
 {
     private readonly GameClient _client;
-    private readonly SemaphoreSlim _lock = new(1, 1);
-    private int _running;
+    private readonly UiCommand _ui;
 
-    public WorldPresenter(GameClient client) => _client = client;
+    public WorldPresenter(GameClient client)
+    {
+        _client = client;
+        _ui = new UiCommand(n => Notice = n, () => Changed?.Invoke());
+    }
 
     /// <summary>The screen changed (a new model is ready).</summary>
     public event Action? Changed;
@@ -32,27 +35,9 @@ public sealed class WorldPresenter : IWorldActions, IPrologueActions
 
     public void HeroSheetsClicked() => OpenSheet?.Invoke();
 
-    public async Task WhenIdleAsync()
-    {
-        while (Volatile.Read(ref _running) > 0) await Task.Delay(2);
-    }
+    public Task WhenIdleAsync() => _ui.WhenIdleAsync();
 
-    private async Task Run(Func<Task> op)
-    {
-        Interlocked.Increment(ref _running);
-        await _lock.WaitAsync();
-        try { await op(); }
-        catch (Exception e) when (e is IOException or InvalidOperationException or TimeoutException or OperationCanceledException or System.Net.WebSockets.WebSocketException)
-        {
-            Notice = e is TimeoutException ? "The server did not answer." : e.Message;
-        }
-        finally
-        {
-            _lock.Release();
-            Interlocked.Decrement(ref _running);
-        }
-        Changed?.Invoke();
-    }
+    private Task Run(Func<Task> op) => _ui.RunAsync(op);
 
     /// <summary>Development only: puts a preset party on the world map with the prologue behind it.</summary>
     public Task StartCampaignAsync(string preset, int highestCleared = 5, double loot = 0, int[]? wounds = null, double essence = 0, string[]? runes = null) => Run(async () =>
@@ -72,7 +57,7 @@ public sealed class WorldPresenter : IWorldActions, IPrologueActions
 
     public void LevelStepClicked(int step)
     {
-        if (Snapshot is not { ReplayFrom: > 0 } w || _running > 0) return;
+        if (Snapshot is not { ReplayFrom: > 0 } w || _ui.Busy) return;
         _picked = Math.Clamp(Chosen(w) + step, w.ReplayFrom, Top(w));
         Notice = null;
         Changed?.Invoke();
@@ -80,7 +65,7 @@ public sealed class WorldPresenter : IWorldActions, IPrologueActions
 
     public void EnterLevelClicked()
     {
-        if (Snapshot is not { } w || w is { Finished: true, ReplayFrom: 0 } || _running > 0) return;
+        if (Snapshot is not { } w || w is { Finished: true, ReplayFrom: 0 } || _ui.Busy) return;
         int level = Chosen(w);
         Notice = null;
         _picked = null;
@@ -94,7 +79,7 @@ public sealed class WorldPresenter : IWorldActions, IPrologueActions
 
     public void TownClicked()
     {
-        if (Snapshot is null || _running > 0) return;
+        if (Snapshot is null || _ui.Busy) return;
         Notice = null;
         _ = Run(async () =>
         {
@@ -134,7 +119,7 @@ public sealed class WorldPresenter : IWorldActions, IPrologueActions
         if (!wounds) notes.Add(("Defeat is a free retry", "No loot lost, nothing to pay.", "If the party falls, the level starts again. HP is restored between levels. This holds until the temple is open."));
         string title = level == 1 ? "You wake in the dark" : level == 5 ? "The road out" : "The town";
         return new PrologueModel(level, stops, $"Level {level}", title, "[Story text. Where the party is, why, and what it is looking for. Not written yet.]", rooms, notes,
-            [.. w.Heroes.Select(h => CombatPresenter.DisplayName(h.Name).Split(' ').Last())], AtTownQuests ? "Go to the town" : $"Begin level {level}", _running == 0, Notice);
+            [.. w.Heroes.Select(h => CombatPresenter.DisplayName(h.Name).Split(' ').Last())], AtTownQuests ? "Go to the town" : $"Begin level {level}", !_ui.Busy, Notice);
     }
 
     public TopBarModel BuildTopBar() => IsPrologue ? new TopBarModel($"Prologue / Level {Snapshot!.NextLevel} of 5") : Snapshot is { } w

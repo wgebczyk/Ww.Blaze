@@ -15,13 +15,16 @@ public sealed class LevelUpPresenter : ILevelUpActions
     private static readonly string[] Attributes = ["Might", "Agility", "Mind"];
 
     private readonly GameClient _client;
-    private readonly SemaphoreSlim _lock = new(1, 1);
+    private readonly UiCommand _ui;
     private readonly Dictionary<int, int[]> _draft = [];
     private readonly Dictionary<int, RespecPreviewDto> _preview = [];
-    private int _running;
     private int _hero;
 
-    public LevelUpPresenter(GameClient client) => _client = client;
+    public LevelUpPresenter(GameClient client)
+    {
+        _client = client;
+        _ui = new UiCommand(n => Notice = n, () => Changed?.Invoke());
+    }
 
     public event Action? Changed;
 
@@ -33,10 +36,7 @@ public sealed class LevelUpPresenter : ILevelUpActions
     public LevelUpSnapshot? Snapshot => _client.LevelUp;
     public RespecPreviewDto? Preview => _preview.GetValueOrDefault(_hero);
 
-    public async Task WhenIdleAsync()
-    {
-        while (Volatile.Read(ref _running) > 0) await Task.Delay(2);
-    }
+    public Task WhenIdleAsync() => _ui.WhenIdleAsync();
 
     /// <summary>The screen was opened afresh: drafts are forgotten and the numbers of the first hero with a new level are asked.</summary>
     public void Reset()
@@ -45,22 +45,7 @@ public sealed class LevelUpPresenter : ILevelUpActions
         Reload(_hero);
     }
 
-    private async Task Run(Func<Task> op)
-    {
-        Interlocked.Increment(ref _running);
-        await _lock.WaitAsync();
-        try { await op(); }
-        catch (Exception e) when (e is IOException or InvalidOperationException or TimeoutException or OperationCanceledException or System.Net.WebSockets.WebSocketException)
-        {
-            Notice = e is TimeoutException ? "The server did not answer." : e.Message;
-        }
-        finally
-        {
-            _lock.Release();
-            Interlocked.Decrement(ref _running);
-        }
-        Changed?.Invoke();
-    }
+    private Task Run(Func<Task> op) => _ui.RunAsync(op);
 
     private void Reload(int hero)
     {
@@ -85,7 +70,7 @@ public sealed class LevelUpPresenter : ILevelUpActions
 
     public void UpgradePicked(int hero, string powerId)
     {
-        if (_running > 0) return;
+        if (_ui.Busy) return;
         Notice = null;
         _ = Run(async () =>
         {
@@ -129,7 +114,7 @@ public sealed class LevelUpPresenter : ILevelUpActions
 
     private void Leave(bool apply)
     {
-        if (_running > 0) return;
+        if (_ui.Busy) return;
         Notice = null;
         _ = Run(async () =>
         {
@@ -185,7 +170,7 @@ public sealed class LevelUpPresenter : ILevelUpActions
             if (p.Moved > 0 && !p.Free) { can = false; why = "Only the new points move here. Anything more is a respec in the party hall."; }
             else if (!p.Valid) { can = false; why = p.WhyNot; }
         }
-        return new LevelUpModel(s, _hero, attrs, note, changes, null, can, why, Notice, _running > 0, free, left, added, suggest, reset);
+        return new LevelUpModel(s, _hero, attrs, note, changes, null, can, why, Notice, _ui.Busy, free, left, added, suggest, reset);
     }
 
     public TopBarModel BuildTopBar() => new("Level cleared / Level up");   // the board has no counters here

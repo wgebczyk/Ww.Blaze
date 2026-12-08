@@ -11,23 +11,23 @@ namespace Ww.Blaze.Client.Avalonia.Live;
 public sealed class EpiloguePresenter : IEpilogueActions
 {
     private readonly GameClient _client;
-    private readonly SemaphoreSlim _lock = new(1, 1);
-    private int _running;
+    private readonly UiCommand _ui;
 
-    public EpiloguePresenter(GameClient client) => _client = client;
+    public EpiloguePresenter(GameClient client)
+    {
+        _client = client;
+        _ui = new UiCommand(n => Notice = n, () => Changed?.Invoke(), announceStart: true);
+    }
 
     public event Action? Changed;
 
     public string? Notice { get; private set; }
 
-    public async Task WhenIdleAsync()
-    {
-        while (Volatile.Read(ref _running) > 0) await Task.Delay(2);
-    }
+    public Task WhenIdleAsync() => _ui.WhenIdleAsync();
 
     public void LeaveClicked()
     {
-        if (_running > 0) return;
+        if (_ui.Busy) return;
         Notice = null;
         _ = Run(async () =>
         {
@@ -37,25 +37,9 @@ public sealed class EpiloguePresenter : IEpilogueActions
         });
     }
 
-    private async Task Run(Func<Task> op)
-    {
-        Interlocked.Increment(ref _running);
-        Changed?.Invoke();
-        await _lock.WaitAsync();
-        try { await op(); }
-        catch (Exception e) when (e is IOException or InvalidOperationException or TimeoutException or OperationCanceledException or System.Net.WebSockets.WebSocketException)
-        {
-            Notice = e is TimeoutException ? "The server did not answer." : e.Message;
-        }
-        finally
-        {
-            _lock.Release();
-            Interlocked.Decrement(ref _running);
-        }
-        Changed?.Invoke();
-    }
+    private Task Run(Func<Task> op) => _ui.RunAsync(op);
 
-    public EpilogueModel? BuildModel() => _client.Epilogue is { } s ? new EpilogueModel(s, Notice, _running > 0) : null;
+    public EpilogueModel? BuildModel() => _client.Epilogue is { } s ? new EpilogueModel(s, Notice, _ui.Busy) : null;
 
     public TopBarModel BuildTopBar() => new("After the last boss");
 }

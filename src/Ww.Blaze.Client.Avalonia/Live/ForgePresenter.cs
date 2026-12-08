@@ -17,8 +17,7 @@ public sealed class ForgePresenter : IForgeActions
 
     private readonly GameClient _client;
     private readonly TownPresenter _town;
-    private readonly SemaphoreSlim _lock = new(1, 1);
-    private int _running;
+    private readonly UiCommand _ui;
     private bool _loading;
     private bool _failed;
     private int _tab;
@@ -27,6 +26,7 @@ public sealed class ForgePresenter : IForgeActions
 
     public ForgePresenter(GameClient client, TownPresenter town)
     {
+        _ui = new UiCommand(n => Notice = n, () => Changed?.Invoke());
         _client = client;
         _town = town;
     }
@@ -39,10 +39,7 @@ public sealed class ForgePresenter : IForgeActions
     public int Tier => _tier;
     public string? Selected => _def;
 
-    public async Task WhenIdleAsync()
-    {
-        while (Volatile.Read(ref _running) > 0) await Task.Delay(2);
-    }
+    public Task WhenIdleAsync() => _ui.WhenIdleAsync();
 
     /// <summary>The forge is not showing any more: the choices are forgotten.</summary>
     public void Reset()
@@ -55,22 +52,7 @@ public sealed class ForgePresenter : IForgeActions
         if (Forge is null && !_loading && !_failed) Reload();
     }
 
-    private async Task Run(Func<Task> op)
-    {
-        Interlocked.Increment(ref _running);
-        await _lock.WaitAsync();
-        try { await op(); }
-        catch (Exception e) when (e is IOException or InvalidOperationException or TimeoutException or OperationCanceledException or System.Net.WebSockets.WebSocketException)
-        {
-            Notice = e is TimeoutException ? "The server did not answer." : e.Message;
-        }
-        finally
-        {
-            _lock.Release();
-            Interlocked.Decrement(ref _running);
-        }
-        Changed?.Invoke();
-    }
+    private Task Run(Func<Task> op) => _ui.RunAsync(op);
 
     private void Reload()
     {
