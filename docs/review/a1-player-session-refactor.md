@@ -1,7 +1,7 @@
 # A1: splitting `PlayerSession` — analysis and proposal
 
 Review item: [code-review-2026-12-07.md](code-review-2026-12-07.md) §3.1 A1 (also independent review M2, S4, S6, W4).
-Status: step 0 done (`tests/Ww.Blaze.Server.Tests/SessionRouteTests.cs`, golden files in `golden/session-routes/`); step 1 done (`Server/Outbox.cs`); step 2 done (`Server/FightController.cs`); step 3 done (`Server/SessionSaves.cs`); steps 4–9 not started.
+Status: step 0 done (`tests/Ww.Blaze.Server.Tests/SessionRouteTests.cs`, golden files in `golden/session-routes/`); step 1 done (`Server/Outbox.cs`); step 2 done (`Server/FightController.cs`); step 3 done (`Server/SessionSaves.cs`); steps 4 and 5 done together (`Server/SessionState.cs`, `Server/ScreenRenderer.cs`; the renderer needs the state; `SessionContext` waits for step 6, where the handlers need it); steps 6–9 not started.
 
 ---
 
@@ -157,8 +157,8 @@ hand-over) will work behind.
 | 1 ✅ | Extract `Outbox` (`Next`, `Send`, reply helpers). Mechanical. | low |
 | 2 ✅ | Extract `FightController` (fight, timer, events). | medium: timer generation |
 | 3 ✅ | Extract `SessionSaves` (Commit, Checkpoint, Load, stale, combat log, the hand-built `WorldSave`). | medium: S2 ordering |
-| 4 | Extract `ScreenRenderer`; one `SessionMode` derivation used by both `Mode()` and `SyncCampaign`. | low |
-| 5 | Introduce `SessionState` + `SessionContext`; move the remaining fields. | low |
+| 4 ✅ | Extract `ScreenRenderer`; one `SessionMode` derivation used by both `Mode()` and `SyncCampaign`. | low |
+| 5 ✅ | Introduce `SessionState` + `SessionContext`; move the remaining fields. | low |
 | 6 | Move handlers into the six groups (one commit per group). Split `OnContinue` into fight/result handlers. | low |
 | 7 | Replace the `OnMessage` switch with the route table. Golden file from step 0 must not change. | medium |
 | 8 | `Outcome` + `CommitAndReply`; `Ensure` on commit/load only. | medium: loadouts now saved on first commit |
