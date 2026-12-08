@@ -7,8 +7,9 @@ namespace Ww.Blaze.Server;
 /// One player's side of the store (A1 step 3): what is written, when, and what the session knows about it. Memory never runs ahead of the store:
 /// the session saves first and takes the change over after. Where the engine has already moved on (a level's checkpoint) the session is <see cref="Stale"/>
 /// until the save lands, and reloads if it does not. Used by the session actor's loop only.
+/// Every store call runs on the <see cref="StoreThread"/> and is awaited (S4): the loop waits for the disk without holding a thread.
 /// </summary>
-internal sealed class SessionSaves(string playerId, ISaveStore store, ILogger log)
+internal sealed class SessionSaves(string playerId, StoreThread io, ILogger log)
 {
     private long _loggedSeed = long.MinValue;
 
@@ -47,12 +48,17 @@ internal sealed class SessionSaves(string playerId, ISaveStore store, ILogger lo
     }
 
     /// <summary>A change to the campaign between levels (no run stored).</summary>
-    public void SaveCampaign(PartySpec party, R.CampaignState campaign) => store.SaveWorld(playerId, DungeonSaves.CaptureWorld(party, campaign));
+    public Task SaveCampaign(PartySpec party, R.CampaignState campaign)
+    {
+        var save = DungeonSaves.CaptureWorld(party, campaign);
+        return io.Run(s => s.SaveWorld(playerId, save));
+    }
 
     /// <summary>A new run starts: stored at its first checkpoint.</summary>
-    public void StartRun(R.DungeonState run, PartySpec party, LevelSpec level, R.CampaignState? campaign = null)
+    public async Task StartRun(R.DungeonState run, PartySpec party, LevelSpec level, R.CampaignState? campaign = null)
     {
-        store.SaveWorld(playerId, DungeonSaves.Capture(run, party, level, campaign));
+        var save = DungeonSaves.Capture(run, party, level, campaign);
+        await io.Run(s => s.SaveWorld(playerId, save));
         SavedVersion = run.Checkpoint.Version;
     }
 
@@ -60,10 +66,11 @@ internal sealed class SessionSaves(string playerId, ISaveStore store, ILogger lo
     public bool IsBehind(R.DungeonState run) => run.Checkpoint.Version > SavedVersion;
 
     /// <summary>Stores the run's checkpoint. The engine has moved on already, so until this lands the store is the truth: a failure leaves the session stale.</summary>
-    public void Checkpoint(R.DungeonState run, PartySpec party, LevelSpec level, R.CampaignState? campaign)
+    public async Task Checkpoint(R.DungeonState run, PartySpec party, LevelSpec level, R.CampaignState? campaign)
     {
         Stale = true;
-        store.SaveWorld(playerId, DungeonSaves.Capture(run, party, level, campaign));
+        var save = DungeonSaves.Capture(run, party, level, campaign);   // taken on the loop: the engine is not touched from the store's thread
+        await io.Run(s => s.SaveWorld(playerId, save));
         Stale = false;
         SavedVersion = run.Checkpoint.Version;
     }
@@ -72,26 +79,27 @@ internal sealed class SessionSaves(string playerId, ISaveStore store, ILogger lo
     public void EndRun() => SavedVersion = 0;
 
     /// <summary>A sandbox level that was left: a world with nothing to go back to.</summary>
-    public void SaveMenu(PartySpec party, LevelSpec level)
+    public async Task SaveMenu(PartySpec party, LevelSpec level)
     {
-        store.SaveWorld(playerId, new WorldSave(SaveMigrations.CurrentVersion, CatalogBuilder.Build().Version, DungeonSaves.MenuMode, party, level, null));
+        var save = new WorldSave(SaveMigrations.CurrentVersion, CatalogBuilder.Build().Version, DungeonSaves.MenuMode, party, level, null);
+        await io.Run(s => s.SaveWorld(playerId, save));
         SavedVersion = 0;
     }
 
     /// <summary>A new game: the world is thrown away. The combat logs stay.</summary>
-    public void Delete()
+    public async Task Delete()
     {
-        store.DeleteWorld(playerId);
+        await io.Run(s => s.DeleteWorld(playerId));
         SavedVersion = 0;
         _loggedSeed = long.MinValue;   // a fight of the new world is logged even if its seed matches the last one of the old
     }
 
     /// <summary>Stores the log of the run's last fight, once.</summary>
-    public void LogFight(R.DungeonState run)
+    public async Task LogFight(R.DungeonState run)
     {
         if (run.LastFight is not { } done || done.Seed == _loggedSeed) return;
         _loggedSeed = done.Seed;
-        if (DungeonSaves.LogOf(playerId, run) is { } entry) store.AddCombatLog(playerId, entry);
+        if (DungeonSaves.LogOf(playerId, run) is { } entry) await io.Run(s => s.AddCombatLog(playerId, entry));
     }
 
     /// <summary>What the store holds for the player. The campaign's loadouts are brought in line with the party (as <see cref="SessionContext.Commit"/> does).</summary>
@@ -102,20 +110,21 @@ internal sealed class SessionSaves(string playerId, ISaveStore store, ILogger lo
     /// Picks up what the player left (a restart, a crash, a reload): the level at its last checkpoint, or a campaign standing on the world map or in the town (a visit's fee
     /// is not remembered across a restart). Null when there is nothing to pick up, or the save cannot be read (logged). Clears <see cref="Stale"/> unless the store throws.
     /// </summary>
-    public Loaded? Load()
+    public async Task<Loaded?> Load()
     {
         SavedVersion = 0;
         Loaded? found = null;
         try
         {
-            if (DungeonSaves.Resume(store, playerId, log, Prepare) is { } r)
+            var stored = await io.Run(s => s.LoadWorld(playerId));     // read on the store's thread, rebuilt here
+            if (DungeonSaves.Resume(stored, playerId, log, Prepare) is { } r)
             {
                 Prepare(r.State);
-                found = new Loaded(r.Party, r.Level, store.LoadWorld(playerId)?.Campaign is { } k ? Normalize(k, r.Party) : null, r.State);
+                found = new Loaded(r.Party, r.Level, stored!.Campaign is { } k ? Normalize(k, r.Party) : null, r.State);
                 SavedVersion = r.State.Checkpoint.Version;
                 log.LogInformation("Session {Player}: level resumed at checkpoint {Version}{Fight}", playerId, SavedVersion, r.State.Phase == R.DungeonPhase.Fight ? ", in a fight" : "");
             }
-            else if (store.LoadWorld(playerId) is { Mode: DungeonSaves.WorldMode, Campaign: { } c } save)
+            else if (stored is { Mode: DungeonSaves.WorldMode, Campaign: { } c } save)
             {
                 found = new Loaded(save.Party, save.Level, Normalize(c, save.Party), null);
                 if (save.ContentVersion != CatalogBuilder.Build().Version) log.LogWarning("Session {Player}: the world was saved with content {Saved}", playerId, save.ContentVersion);

@@ -7,7 +7,7 @@ namespace Ww.Blaze.Server;
 internal sealed class DungeonHandlers(SessionContext ctx) : SessionHandlers(ctx)
 {
     /// <summary>A command on the level's map. A move into a fight puts the fight on screen; every change is checkpointed.</summary>
-    public void OnDungeonCommand(ClientMessage msg)
+    public async Task OnDungeonCommand(ClientMessage msg)
     {
         var d = _s.Dungeon!;
         R.DungeonResult result;
@@ -43,7 +43,7 @@ internal sealed class DungeonHandlers(SessionContext ctx) : SessionHandlers(ctx)
         else Fail(msg.Seq, result.Refusal.ToString(), result.Detail ?? (done > 0 ? $"done {done}" : null));
         if (!result.Ok && done == 0) return;
 
-        Checkpoint();
+        await Checkpoint();
         if (d.Phase == R.DungeonPhase.Fight) _combat.Start(d.Fight!, d, 0);
         else _out.Send(_screen.Dungeon(d, 0));
     }
@@ -52,7 +52,7 @@ internal sealed class DungeonHandlers(SessionContext ctx) : SessionHandlers(ctx)
     public void OnBossWarning(long seq) => _out.Send(Wire.BossWarning(_s.Dungeon!, _out.Next(), seq));
 
     /// <summary>Leaves the level's result: for the campaign's next screen, or for the menu after a sandbox level. A finished fight is left first (<see cref="FightHandlers.TryContinue"/>).</summary>
-    public void OnContinue(long seq)
+    public async Task OnContinue(long seq)
     {
         var over = _s.Dungeon!;
         if (_s.Campaign is not null)
@@ -64,14 +64,14 @@ internal sealed class DungeonHandlers(SessionContext ctx) : SessionHandlers(ctx)
             if (!step.Ok) { Fail(seq, Refusals.CampaignRefused, step.Refusal.ToString()); return; }
             var next = Armory.Ensure(step.State, party);   // the loadouts reach the new levels before a hero joins
             if (next.Mode == R.GameMode.HeroJoins) (party, next) = Armory.Join(party, next);   // nobody went up, so no level-up screen stands in between
-            CommitAndReply(seq, new Outcome(next, Party: party), show: 0, committed: () =>
+            await CommitAndReply(seq, new Outcome(next, Party: party), show: 0, committed: () =>
             {
                 _s.Dungeon = null;
                 _saves.EndRun();
             });
             return;
         }
-        _saves.SaveMenu(_s.Party!, _s.Level!);
+        await _saves.SaveMenu(_s.Party!, _s.Level!);
         _s.Dungeon = null;
         _out.Ok(seq);
     }

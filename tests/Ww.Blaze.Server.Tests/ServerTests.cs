@@ -167,6 +167,21 @@ public sealed class ServerTests
     }
 
     [Test]
+    public async Task The_welcome_says_when_the_clients_catalog_is_out_of_date()
+    {
+        await using var s = await Start();
+        string token = await s.RegisterAsync(), current = CatalogBuilder.Build().Version;
+        foreach (var (known, stale) in new[] { ((string?)null, false), (current, false), ("an-older-catalog", true) })
+        {
+            await using var c = await Client.Open(s);
+            await c.Send(q => new Hello(q, token, known));
+            var welcome = await c.Expect<Welcome>();
+            await Assert.That(welcome.CatalogStale).IsEqualTo(stale);
+            await Assert.That(welcome.ContentVersion).IsEqualTo(current);
+        }
+    }
+
+    [Test]
     public async Task A_bad_token_a_missing_hello_and_a_wrong_protocol_are_turned_away()
     {
         await using var s = await Start();

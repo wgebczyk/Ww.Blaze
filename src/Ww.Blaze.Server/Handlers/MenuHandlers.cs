@@ -20,7 +20,7 @@ internal sealed class MenuHandlers(SessionContext ctx) : SessionHandlers(ctx)
 
     /// <summary>Recruits the first hero of a world with no party (M5.2): the party is that one hero at level 1 and stands on the world map. Heroes who join later come with the prologue (M5.4).
     /// Only in a world with nothing in it (the route's guard).</summary>
-    public void OnCreateHero(CreateHeroCmd c)
+    public async Task OnCreateHero(CreateHeroCmd c)
     {
         var (pick, problem) = HeroOptions.Read(c.Pick);
         if (pick is null)
@@ -29,7 +29,7 @@ internal sealed class MenuHandlers(SessionContext ctx) : SessionHandlers(ctx)
             return;
         }
         var party = new PartySpec([Content.HeroCreation.Entry(pick)]);
-        Commit(R.CampaignState.New(1), party);   // the loadout made on commit keeps the attributes the hero was made with
+        await Commit(R.CampaignState.New(1), party);   // the loadout made on commit keeps the attributes the hero was made with
         _s.Level = new LevelSpec(1);
         _s.FeePaid = 0;
         _log.LogInformation("Session {Player}: hero {Name} recruited", PlayerId, pick.Name);
@@ -38,9 +38,9 @@ internal sealed class MenuHandlers(SessionContext ctx) : SessionHandlers(ctx)
     }
 
     /// <summary>A new game (M5.1): the player's world is thrown away, in memory and in the store. The client has asked the player to confirm.</summary>
-    public void OnNewGame(long seq)
+    public async Task OnNewGame(long seq)
     {
-        _saves.Delete();
+        await _saves.Delete();
         DropEverything();
         (_s.Campaign, _s.Party, _s.Level) = (null, null, null);
         _s.FeePaid = 0;

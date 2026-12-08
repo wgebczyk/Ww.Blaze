@@ -7,7 +7,7 @@ namespace Ww.Blaze.Server;
 internal sealed class FightHandlers(SessionContext ctx) : SessionHandlers(ctx)
 {
     /// <summary>An engine command for the fight on screen (the route's guard has checked that one is).</summary>
-    public void OnCommand(ClientMessage msg) => Apply(Wire.ToEngine(msg)!, msg.Seq);
+    public Task OnCommand(ClientMessage msg) => Apply(Wire.ToEngine(msg)!, msg.Seq);
 
     /// <summary>A query answered from the fight on screen.</summary>
     public void OnQuery(ClientMessage msg)

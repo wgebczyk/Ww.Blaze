@@ -11,7 +11,7 @@ namespace Ww.Blaze.Server;
 /// </summary>
 internal sealed class SessionContext
 {
-    public SessionContext(string playerId, ServerOptions options, ISaveStore store, ILogger log, Action<int, int> postTimeout)
+    public SessionContext(string playerId, ServerOptions options, StoreThread store, ILogger log, Action<int, int> postTimeout)
     {
         PlayerId = playerId;
         Options = options;
@@ -34,11 +34,11 @@ internal sealed class SessionContext
 
     /// <summary>A change to the campaign between levels: stored first, then taken over. If the store fails, nothing changed.
     /// The loadouts are brought in line with the party and the heroes' levels, and a world without a seed gets one, here and on load (<see cref="SessionSaves.Normalize"/>).</summary>
-    public void Commit(R.CampaignState campaign, PartySpec? party = null)
+    public async Task Commit(R.CampaignState campaign, PartySpec? party = null)
     {
         party ??= State.Party!;
         campaign = SessionSaves.Normalize(campaign, party);
-        Saves.SaveCampaign(party, campaign);
+        await Saves.SaveCampaign(party, campaign);
         (State.Campaign, State.Party) = (campaign, party);
     }
 
@@ -59,10 +59,10 @@ internal sealed class SessionContext
     /// when <paramref name="show"/> is given, the screen sent again in reply to it.
     /// </summary>
     /// <param name="committed">Runs after the commit and before the screen is sent (what the screen shows besides the campaign).</param>
-    public void CommitAndReply(long seq, Outcome outcome, long? show, Action? committed = null)
+    public async Task CommitAndReply(long seq, Outcome outcome, long? show, Action? committed = null)
     {
         if (outcome.Refusal is { } why) { Fail(seq, why, outcome.Detail); return; }
-        Commit(outcome.State, outcome.Party);
+        await Commit(outcome.State, outcome.Party);
         committed?.Invoke();
         Out.Ok(seq);
         if (show is { } replyTo) Screen.SendCurrent(replyTo);
@@ -84,20 +84,20 @@ internal sealed class SessionContext
     }
 
     /// <summary>Picks up what the player left (a restart, a crash, a reload): the level at its last checkpoint, back on the map, or the campaign between levels. Nothing stored leaves memory as it is.</summary>
-    public void ResumeLevel()
+    public async Task ResumeLevel()
     {
-        if (Saves.Load() is not { } found) return;
+        if (await Saves.Load() is not { } found) return;
         (State.Party, State.Level, State.Campaign, State.Dungeon) = (found.Party, found.Level, found.Campaign, found.Run);
         if (found.Run is { Phase: R.DungeonPhase.Fight, Fight: { } fight }) Fight.Resume(fight);   // a fight saved in the middle goes back on screen (the caller sends it)
         SyncCampaign();
     }
 
     /// <summary>Throws memory away and loads what is stored.</summary>
-    public void Reload()
+    public async Task Reload()
     {
         DropEverything();
         (State.Campaign, State.Party, State.Level) = (null, null, null);
-        ResumeLevel();
+        await ResumeLevel();
     }
 
     /// <summary>The fight and the level leave memory (the party and the campaign stay).</summary>
@@ -108,28 +108,28 @@ internal sealed class SessionContext
     }
 
     /// <summary>Writes the run's last checkpoint when it is newer than the one stored.</summary>
-    public void Checkpoint()
+    public async Task Checkpoint()
     {
         if (State.Dungeon is null || State.Party is null || State.Level is null || !Saves.IsBehind(State.Dungeon)) return;
         SyncCampaign();
-        Saves.Checkpoint(State.Dungeon, State.Party, State.Level, State.Campaign);
+        await Saves.Checkpoint(State.Dungeon, State.Party, State.Level, State.Campaign);
     }
 
     /// <summary>A fight of the level ended (the dungeon state has settled it): save the checkpoint and the combat log. The fight view stays until the player continues.</summary>
-    public void AfterDungeonFight()
+    public async Task AfterDungeonFight()
     {
         if (State.Dungeon is not { } d) return;
-        Checkpoint();
-        Saves.LogFight(d);
+        await Checkpoint();
+        await Saves.LogFight(d);
     }
 
     /// <summary>A command for the fight on screen, from the player or the reaction timeout; then the timer is armed for what the fight waits on next.</summary>
-    public void Apply(R.Command cmd, long? replyTo)
+    public async Task Apply(R.Command cmd, long? replyTo)
     {
         if (Fight.Apply(cmd, replyTo, State.Dungeon))
         {
-            if (State.Dungeon is { Phase: not R.DungeonPhase.Fight }) AfterDungeonFight();
-            else if (State.Dungeon is not null) Checkpoint();   // the fight's new state (a level's fight checkpoints every command)
+            if (State.Dungeon is { Phase: not R.DungeonPhase.Fight }) await AfterDungeonFight();
+            else if (State.Dungeon is not null) await Checkpoint();   // the fight's new state (a level's fight checkpoints every command)
         }
         Fight.ArmTimeout();
     }
@@ -157,11 +157,11 @@ internal abstract class SessionHandlers(SessionContext ctx)
 
     protected string PlayerId => ctx.PlayerId;
 
-    protected void Commit(R.CampaignState campaign, PartySpec? party = null) => ctx.Commit(campaign, party);
+    protected Task Commit(R.CampaignState campaign, PartySpec? party = null) => ctx.Commit(campaign, party);
     protected void Fail(long seq, string code, string? detail = null) => ctx.Fail(seq, code, detail);
-    protected void CommitAndReply(long seq, Outcome outcome, long? show, Action? committed = null) => ctx.CommitAndReply(seq, outcome, show, committed);
+    protected Task CommitAndReply(long seq, Outcome outcome, long? show, Action? committed = null) => ctx.CommitAndReply(seq, outcome, show, committed);
     protected void SyncCampaign() => ctx.SyncCampaign();
     protected void DropEverything() => ctx.DropEverything();
-    protected void Checkpoint() => ctx.Checkpoint();
-    protected void Apply(R.Command cmd, long? replyTo) => ctx.Apply(cmd, replyTo);
+    protected Task Checkpoint() => ctx.Checkpoint();
+    protected Task Apply(R.Command cmd, long? replyTo) => ctx.Apply(cmd, replyTo);
 }

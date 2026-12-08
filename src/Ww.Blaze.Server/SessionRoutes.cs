@@ -16,7 +16,8 @@ internal sealed record HandlerSet(MenuHandlers Menu, SandboxHandlers Sandbox, To
 internal delegate string? Guard(SessionContext ctx);
 
 /// <param name="Detail">The detail of a guard's refusal; null gives the mode.</param>
-internal sealed record Route(MessageKind Kind, Guard Guard, Action<HandlerSet, ClientMessage> Handle, string? Detail = null);
+/// <param name="Handle">Awaited by the session's loop: a handler that saves waits for the store (S4).</param>
+internal sealed record Route(MessageKind Kind, Guard Guard, Func<HandlerSet, ClientMessage, Task> Handle, string? Detail = null);
 
 /// <summary>
 /// Every client message, where it may be sent and who handles it (A1 step 7). The guards are the "allowed messages per mode" table: a message whose guard fails
@@ -27,11 +28,11 @@ internal static class SessionRoutes
     public static IReadOnlyDictionary<Type, Route> Table { get; } = Build();
 
     /// <summary>Answers one client message.</summary>
-    public static void Dispatch(SessionContext ctx, HandlerSet handlers, ClientMessage msg)
+    public static Task Dispatch(SessionContext ctx, HandlerSet handlers, ClientMessage msg)
     {
-        if (!Table.TryGetValue(msg.GetType(), out var route)) { ctx.Out.Refuse(msg.Seq, Refusals.UnknownMessage, msg.GetType().Name); return; }
-        if (route.Guard(ctx) is { } code) { ctx.TurnAway(route.Kind, msg.Seq, code, route.Detail ?? ctx.Screen.ModeName()); return; }
-        route.Handle(handlers, msg);
+        if (!Table.TryGetValue(msg.GetType(), out var route)) { ctx.Out.Refuse(msg.Seq, Refusals.UnknownMessage, msg.GetType().Name); return Task.CompletedTask; }
+        if (route.Guard(ctx) is { } code) { ctx.TurnAway(route.Kind, msg.Seq, code, route.Detail ?? ctx.Screen.ModeName()); return Task.CompletedTask; }
+        return route.Handle(handlers, msg);
     }
 
     private static readonly R.GameMode[] TownModes = [R.GameMode.Town, R.GameMode.Temple, R.GameMode.PartyHall, R.GameMode.Forge, R.GameMode.Stash];
@@ -71,16 +72,19 @@ internal static class SessionRoutes
     private static Dictionary<Type, Route> Build()
     {
         var t = new Dictionary<Type, Route>();
-        void Cmd<T>(Guard g, Action<HandlerSet, T> h) where T : ClientMessage => t.Add(typeof(T), new(MessageKind.Command, g, (s, m) => h(s, (T)m)));
-        void Req<T>(Guard g, Action<HandlerSet, T> h, string? detail = null) where T : ClientMessage => t.Add(typeof(T), new(MessageKind.Request, g, (s, m) => h(s, (T)m), detail));
+        // every command may save, so Cmd takes an async handler; Req is for a request that only answers, ReqAsync for one that saves
+        // (distinct names, so a Task is never dropped by an Action overload)
+        void Req<T>(Guard g, Action<HandlerSet, T> h, string? detail = null) where T : ClientMessage => t.Add(typeof(T), new(MessageKind.Request, g, (s, m) => { h(s, (T)m); return Task.CompletedTask; }, detail));
+        void Cmd<T>(Guard g, Func<HandlerSet, T, Task> h) where T : ClientMessage => t.Add(typeof(T), new(MessageKind.Command, g, (s, m) => h(s, (T)m)));
+        void ReqAsync<T>(Guard g, Func<HandlerSet, T, Task> h, string? detail = null) where T : ClientMessage => t.Add(typeof(T), new(MessageKind.Request, g, (s, m) => h(s, (T)m), detail));
 
         Req<Hello>(_ => Refusals.AlreadyHello, (_, _) => { }, "");
 
         // development only
         const string devOnly = "Sandbox commands exist only in development.";
         Req<StartSandboxEncounter>(Development, (h, m) => h.Sandbox.StartSandbox(m), devOnly);
-        Req<StartSandboxLevel>(Development, (h, m) => h.Sandbox.StartLevel(m), devOnly);
-        Req<StartSandboxCampaign>(Development, (h, m) => h.Sandbox.StartCampaign(m), devOnly);
+        ReqAsync<StartSandboxLevel>(Development, (h, m) => h.Sandbox.StartLevel(m), devOnly);
+        ReqAsync<StartSandboxCampaign>(Development, (h, m) => h.Sandbox.StartCampaign(m), devOnly);
 
         // the main menu
         Req<WorldSummaryQuery>(Always, (h, m) => h.Menu.OnWorldSummary(m.Seq));
@@ -120,7 +124,7 @@ internal static class SessionRoutes
         Cmd<SpendSurgesCmd>(OnMap, (h, m) => h.Dungeon.OnDungeonCommand(m));
         Cmd<LeaveLevelCmd>(OnMap, (h, m) => h.Dungeon.OnDungeonCommand(m));
         Req<BossWarningQuery>(AtBossGate, (h, m) => h.Dungeon.OnBossWarning(m.Seq));
-        Cmd<ContinueCmd>(CanContinue, (h, m) => { if (!h.Fight.TryContinue(m.Seq)) h.Dungeon.OnContinue(m.Seq); });
+        Cmd<ContinueCmd>(CanContinue, (h, m) => h.Fight.TryContinue(m.Seq) ? Task.CompletedTask : h.Dungeon.OnContinue(m.Seq));
 
         // a fight
         Cmd<MoveCmd>(InFight, (h, m) => h.Fight.OnCommand(m));

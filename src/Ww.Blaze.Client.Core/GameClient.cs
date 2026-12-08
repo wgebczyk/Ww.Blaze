@@ -129,14 +129,24 @@ public sealed class GameClient : IAsyncDisposable
         int generation = ++_generation;
         _reader = Task.Run(() => ReadLoop(ws, generation));
 
-        var reply = await RequestAsync(s => new Hello(s, token), ct);
+        string? known = Catalog?.Version;
+        var reply = await RequestAsync(s => new Hello(s, token, known), ct);
         if (reply is Refused r) { await CloseSocketAsync(); throw new ServerRefusedException(r); }
-        return Welcome = (Welcome)reply;
+        var welcome = Welcome = (Welcome)reply;
+        // the server's content changed since the catalog was fetched (a new build, another server): fetch it again (review P2)
+        if (Catalog is not null && (welcome.CatalogStale || welcome.ContentVersion != Catalog.Version)) await FetchCatalogAsync(ct);
+        return welcome;
     }
 
-    /// <summary>The display catalog (names and one-line descriptions) from the server; its <see cref="CatalogDto.Version"/> is the hash the Welcome also carries.</summary>
-    public async Task<CatalogDto> GetCatalogAsync(CancellationToken ct = default) =>
-        ProtocolJson.ReadCatalog(await _httpClient.GetStringAsync(new Uri(_http, "/catalog"), ct));
+    /// <summary>The display catalog last fetched, or null. Its version goes into Hello; a Welcome that says it is stale fetches it again.</summary>
+    public CatalogDto? Catalog { get; private set; }
+
+    /// <summary>The display catalog (names and one-line descriptions) from the server; its <see cref="CatalogDto.Version"/> is the hash the Welcome also carries.
+    /// Fetched once, then kept until the server's content version changes.</summary>
+    public async Task<CatalogDto> GetCatalogAsync(CancellationToken ct = default) => Catalog ?? await FetchCatalogAsync(ct);
+
+    private async Task<CatalogDto> FetchCatalogAsync(CancellationToken ct) =>
+        Catalog = ProtocolJson.ReadCatalog(await _httpClient.GetStringAsync(new Uri(_http, "/catalog"), ct));
 
     /// <summary>Drops the socket and connects again with the same token: the server sends a fresh snapshot (nothing is replayed).</summary>
     public Task<Welcome> ReconnectAsync(CancellationToken ct = default) => ConnectAsync(ct);

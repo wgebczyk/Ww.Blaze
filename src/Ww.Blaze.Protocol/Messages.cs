@@ -268,7 +268,8 @@ public sealed record BossWarningQuery(long Seq) : ClientMessage(Seq);
 public abstract record ServerMessage(long Seq);
 
 /// <summary>The answer to <see cref="Hello"/>: the server's versions. A snapshot follows.</summary>
-public sealed record Welcome(long Seq, long ReplyTo, int ProtocolVersion, string ContentVersion, string Mode) : ServerMessage(Seq);
+/// <param name="CatalogStale">The Hello named a content version and it is not this server's: the client fetches <c>/catalog</c> again (review P2).</param>
+public sealed record Welcome(long Seq, long ReplyTo, int ProtocolVersion, string ContentVersion, string Mode, bool CatalogStale = false) : ServerMessage(Seq);
 
 /// <summary>A command was accepted (<paramref name="Ok"/>; its events follow) or refused (<paramref name="Refusal"/> names why: the engine's reason, e.g. "TooFar"; nothing changed).</summary>
 public sealed record CommandResult(long Seq, long ReplyTo, bool Ok, string? Refusal = null, string? Detail = null) : ServerMessage(Seq);

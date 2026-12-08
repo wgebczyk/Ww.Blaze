@@ -37,7 +37,7 @@ public sealed class PlayerSession
     private readonly SessionContext _ctx;
     private readonly HandlerSet _handlers;
 
-    public PlayerSession(string playerId, ServerOptions options, ISaveStore store, ILogger log, Action<PlayerSession>? evicted = null)
+    public PlayerSession(string playerId, ServerOptions options, StoreThread store, ILogger log, Action<PlayerSession>? evicted = null)
     {
         _evicted = evicted;
         PlayerId = playerId;
@@ -74,12 +74,12 @@ public sealed class PlayerSession
     {
         await foreach (var work in _inbox.Reader.ReadAllAsync())
         {
-            try { Handle(work); }
+            try { await Handle(work); }      // the store is awaited (S4): the loop holds no thread while the disk works, and takes the next work only after
             catch (Exception e)
             {
                 _log.LogError(e, "Session {Player}: {Work} failed", PlayerId, work.GetType().Name);
                 if (work is Message m && m.Conn == Out.Conn) Out.Refuse(m.Msg.Seq, Refusals.InternalError);
-                Recover();
+                await Recover();
             }
         }
         _idle?.Cancel();
@@ -88,11 +88,11 @@ public sealed class PlayerSession
     }
 
     /// <summary>After a failure: if memory cannot be trusted, go back to what is stored and show it. A store that is still failing leaves the session stale, and the next work tries again.</summary>
-    private void Recover()
+    private async Task Recover()
     {
         if (!_ctx.Saves.Stale && _ctx.Fight.Current?.Failed != true) return;
         _ctx.Saves.MarkStale();
-        try { _ctx.Reload(); _ctx.Screen.SendCurrent(0); }
+        try { await _ctx.Reload(); _ctx.Screen.SendCurrent(0); }
         catch (Exception e) { _log.LogError(e, "Session {Player}: could not reload", PlayerId); }
     }
 
@@ -118,17 +118,20 @@ public sealed class PlayerSession
         _evicted?.Invoke(this);
     }
 
-    private void Handle(Work work)
+    private async Task Handle(Work work)
     {
-        if (_ctx.Saves.Stale && work is Attach or Message) _ctx.Reload();
+        if (_ctx.Saves.Stale && work is Attach or Message) await _ctx.Reload();
         switch (work)
         {
             case Attach a:
                 _idle?.Cancel();
                 _idleGeneration++;
                 if (Out.Attach(a.Conn) is { } old) _ = old.CloseAsync(WebSocketCloseStatus.PolicyViolation, "Another connection took over");
-                if (_ctx.State.Dungeon is null && _ctx.Fight.Current is null) _ctx.ResumeLevel();
-                Out.Send(new Welcome(Out.Next(), a.Hello.Seq, ProtocolInfo.Version, CatalogBuilder.Build().Version, _ctx.Screen.ModeName()));
+                if (_ctx.State.Dungeon is null && _ctx.Fight.Current is null) await _ctx.ResumeLevel();
+                string content = CatalogBuilder.Build().Version;
+                bool stale = a.Hello.ContentVersion is { } known && known != content;
+                if (stale) _log.LogInformation("Session {Player}: the client knows content {Known}, this is {Current}; it fetches the catalog again", PlayerId, a.Hello.ContentVersion, content);
+                Out.Send(new Welcome(Out.Next(), a.Hello.Seq, ProtocolInfo.Version, content, _ctx.Screen.ModeName(), stale));
                 _ctx.Screen.SendCurrent(a.Hello.Seq);
                 _ctx.Fight.ArmTimeout();
                 break;
@@ -142,7 +145,7 @@ public sealed class PlayerSession
                 break;
 
             case Message m when m.Conn == Out.Conn:
-                OnMessage(m.Msg);
+                await SessionRoutes.Dispatch(_ctx, _handlers, m.Msg);
                 break;
 
             case Rejected r when r.Conn == Out.Conn:
@@ -151,11 +154,9 @@ public sealed class PlayerSession
 
             case Timeout t when _ctx.Fight.IsDue(t.Generation, t.PromptId):
                 _log.LogInformation("Session {Player}: reaction prompt {Prompt} timed out, declined", PlayerId, t.PromptId);
-                _ctx.Apply(new R.DeclineCommand(), replyTo: null);
+                await _ctx.Apply(new R.DeclineCommand(), replyTo: null);
                 break;
         }
     }
 
-    /// <summary>Every message goes through the route table: its guard, then its handler (<see cref="SessionRoutes"/>).</summary>
-    private void OnMessage(ClientMessage msg) => SessionRoutes.Dispatch(_ctx, _handlers, msg);
 }

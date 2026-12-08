@@ -23,7 +23,7 @@ internal sealed class SandboxHandlers(SessionContext ctx) : SessionHandlers(ctx)
     }
 
     /// <summary>Development only: a whole level for a preset party. Replaces whatever the player was doing (it is a test tool, D12).</summary>
-    public void StartLevel(StartSandboxLevel s)
+    public async Task StartLevel(StartSandboxLevel s)
     {
         if (s.Level is < 1 or > 30) { _out.Refuse(s.Seq, Refusals.BadLevel); return; }
         if (s.Rooms is < 6 or > 12) { _out.Refuse(s.Seq, Refusals.BadRooms, s.Rooms.ToString()); return; }
@@ -33,14 +33,14 @@ internal sealed class SandboxHandlers(SessionContext ctx) : SessionHandlers(ctx)
         var level = new LevelSpec(s.Level, s.Rooms, s.FinalBoss || Ww.Blaze.Content.ContentIds.HasFinalBoss(s.Level));   // levels 10, 14, 19, 24 and 30 always end in their final boss
         var dungeon = DungeonSaves.Start(party, level, s.Seed);
         SessionSaves.Prepare(dungeon);
-        _saves.StartRun(dungeon, party, level);
+        await _saves.StartRun(dungeon, party, level);
         DropEverything();
         (_s.Campaign, _s.Party, _s.Level, _s.Dungeon) = (null, party, level, dungeon);
         _screen.SendCurrent(s.Seq);
     }
 
     /// <summary>Development only: a campaign on the world map with a preset party (M4.2). Replaces whatever the player was doing.</summary>
-    public void StartCampaign(StartSandboxCampaign s)
+    public async Task StartCampaign(StartSandboxCampaign s)
     {
         if (s.HighestCleared is < 1 or >= R.CampaignState.LastLevel) { _out.Refuse(s.Seq, Refusals.BadLevel); return; }   // 1 to 4: the prologue's town, its places locked
         if (!Sandbox.Presets.TryGetValue(s.PartyPreset, out var classes)) { _out.Refuse(s.Seq, Refusals.UnknownPreset, s.PartyPreset); return; }
@@ -55,7 +55,7 @@ internal sealed class SandboxHandlers(SessionContext ctx) : SessionHandlers(ctx)
         // a sandbox party stands at the level of the next dungeon level, one XP short of the next: a level played there shows the level-up screen
         int heroLevel = Math.Min(campaign.NextLevel, R.Progression.MaxHeroLevel);
         campaign = campaign with { Heroes = [.. classes.Select(_ => new R.HeroProgress(heroLevel, R.Progression.XpToNext(heroLevel) - 1))] };
-        Commit(campaign, party);
+        await Commit(campaign, party);
         DropEverything();
         _s.Level = new LevelSpec(campaign.NextLevel);
         _saves.EndRun();

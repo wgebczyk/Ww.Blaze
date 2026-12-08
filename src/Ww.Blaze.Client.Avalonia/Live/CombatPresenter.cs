@@ -29,7 +29,7 @@ public sealed class CombatPresenter : ICombatActions
 
     private readonly GameClient _client;
     private readonly Random _seeds;
-    private CatalogDto? _catalog;
+    private CatalogDto? _catalog => _client.Catalog;     // fetched again by the client when the server's content changes
 
     // what the server last told us about the hero's turn; what the player is choosing is in _t
     private LegalActionsReply? _legal;
@@ -89,7 +89,7 @@ public sealed class CombatPresenter : ICombatActions
     public Task StartAsync(int level, string preset, bool sandbox) => Run(async () =>
     {
         _level = level; _preset = preset;
-        _catalog ??= await _client.GetCatalogAsync();
+        await _client.GetCatalogAsync();
         var welcome = await _client.ConnectAsync();
         if (welcome.Mode == WireModes.Menu && sandbox) await StartSandbox();
         else await Sync();

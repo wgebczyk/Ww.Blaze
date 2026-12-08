@@ -9,7 +9,7 @@ internal sealed class TownHandlers(SessionContext ctx) : SessionHandlers(ctx)
     private static bool OnTownScreen(R.CampaignState c) => c.Mode is R.GameMode.Temple or R.GameMode.PartyHall or R.GameMode.Forge or R.GameMode.Stash;
 
     /// <summary>The world map and the town: moving between them, curing, respec and forging. The machine decides; every change is saved.</summary>
-    public void OnTownCommand(ClientMessage msg)
+    public Task OnTownCommand(ClientMessage msg)
     {
         var (c, party) = _s.RequireCampaign();
         decimal price = R.CampaignMachine.CureFee(Math.Min(c.NextLevel, R.CampaignState.LastLevel));
@@ -56,11 +56,11 @@ internal sealed class TownHandlers(SessionContext ctx) : SessionHandlers(ctx)
                 outcome = Outcome.No(c, Refusals.WrongMode);
                 break;
         }
-        CommitAndReply(msg.Seq, outcome, show: 0, committed: () => _s.FeePaid = paid ?? _s.FeePaid);
+        return CommitAndReply(msg.Seq, outcome, show: 0, committed: () => _s.FeePaid = paid ?? _s.FeePaid);
     }
 
     /// <summary>Socketing, unsocketing, moving and breaking runes: in the town only (powers-and-runes.md 5.3). Every change is saved.</summary>
-    public void OnRuneCommand(ClientMessage msg)
+    public Task OnRuneCommand(ClientMessage msg)
     {
         var (c, party) = _s.RequireCampaign();
         bool topBar = c.Mode is R.GameMode.Forge or R.GameMode.Stash;   // the essence on the top bar changes
@@ -72,7 +72,7 @@ internal sealed class TownHandlers(SessionContext ctx) : SessionHandlers(ctx)
             BreakRuneCmd b => Armory.Break(c, party, b.Serial),
             _ => new Armory.Change(c, Refusals.UnknownMessage),
         };
-        CommitAndReply(msg.Seq, Outcome.From(change), show: topBar ? 0 : null);
+        return CommitAndReply(msg.Seq, Outcome.From(change), show: topBar ? 0 : null);
     }
 
     /// <summary>What the forge can make: in the forge or the stash only.</summary>

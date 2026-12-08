@@ -285,6 +285,10 @@ public sealed class ClientCoreTests
         await Assert.That(welcome.ProtocolVersion).IsEqualTo(ProtocolInfo.Version);
         var catalog = await c.GetCatalogAsync(ct: TestContext.Current!.Execution.CancellationToken);
         await Assert.That(welcome.ContentVersion).IsEqualTo(catalog.Version);
+        // the Hello of a reconnect names the catalog the client has; the server's is the same, so it is kept (review P2)
+        var again = await c.ReconnectAsync(ct: TestContext.Current!.Execution.CancellationToken);
+        await Assert.That(again.CatalogStale).IsFalse();
+        await Assert.That(c.Catalog).IsSameReferenceAs(catalog);
         await StartFight(c, 5, "default", 12);
 
         var seen = new HashSet<string>();

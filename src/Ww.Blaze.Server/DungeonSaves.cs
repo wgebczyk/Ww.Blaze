@@ -60,9 +60,12 @@ public static class DungeonSaves
     /// <summary>The run a player left (a crash, a restart, a closed window), at its last checkpoint; null when there is none.</summary>
     /// <remarks>The level map is generated again from the seed. If the saved rooms are not in it (the generator or the content changed), the level starts over.</remarks>
     /// <param name="prepare">The state's switches, set before a fight saved in the middle is rebuilt (see <see cref="DungeonState.Restore"/>).</param>
-    public static (DungeonState State, PartySpec Party, LevelSpec Level)? Resume(ISaveStore store, string playerId, ILogger? log = null, Action<DungeonState>? prepare = null)
+    public static (DungeonState State, PartySpec Party, LevelSpec Level)? Resume(ISaveStore store, string playerId, ILogger? log = null, Action<DungeonState>? prepare = null) =>
+        Resume(store.LoadWorld(playerId), playerId, log, prepare);
+
+    /// <summary>The run in a save already read from the store; null when it holds none.</summary>
+    public static (DungeonState State, PartySpec Party, LevelSpec Level)? Resume(WorldSave? save, string playerId, ILogger? log = null, Action<DungeonState>? prepare = null)
     {
-        var save = store.LoadWorld(playerId);
         if (save is not { Mode: DungeonMode, Dungeon: { } snapshot }) return null;
         var (heroes, cfg) = Build(save.Party, save.Level, save.Campaign?.Loadouts);
         var levels = save.Campaign?.HeroLevels();

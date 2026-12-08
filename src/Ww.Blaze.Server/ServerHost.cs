@@ -10,7 +10,7 @@ using Ww.Blaze.Protocol;
 namespace Ww.Blaze.Server;
 
 /// <summary>One session actor per player, created on first connect and dropped after <see cref="ServerOptions.SessionIdleTimeout"/> without a socket (the world is in the store).</summary>
-public sealed class SessionHub(ServerOptions options, ISaveStore store, ILoggerFactory logs)
+public sealed class SessionHub(ServerOptions options, StoreThread store, ILoggerFactory logs)
 {
     // Lazy: GetOrAdd may run its factory twice, and a session starts a loop that somebody has to own
     private readonly ConcurrentDictionary<string, Lazy<PlayerSession>> _sessions = new();
@@ -39,7 +39,7 @@ public sealed class SessionHub(ServerOptions options, ISaveStore store, ILoggerF
 }
 
 /// <summary>Builds the battle maps at startup, off the request path (review E3), and stops every session actor when the host stops (no blocking: the host awaits it).</summary>
-public sealed class SessionShutdown(SessionHub hub) : IHostedService
+public sealed class SessionShutdown(SessionHub hub, StoreThread store) : IHostedService
 {
     public Task StartAsync(CancellationToken ct)
     {
@@ -47,7 +47,12 @@ public sealed class SessionShutdown(SessionHub hub) : IHostedService
         return Task.CompletedTask;
     }
 
-    public Task StopAsync(CancellationToken ct) => hub.StopAllAsync();
+    /// <summary>The sessions stop first (each awaits its last save), then the store's thread finishes what is queued.</summary>
+    public async Task StopAsync(CancellationToken ct)
+    {
+        await hub.StopAllAsync();
+        store.Dispose();
+    }
 }
 
 /// <summary>The web host: <c>GET /health</c>, <c>POST /register</c> (a device token), <c>GET /catalog</c>, and the <c>/ws</c> socket (architecture 6 and 7).</summary>
@@ -59,6 +64,7 @@ public static class ServerHost
         builder.Services.AddSingleton(options);
         if (store is null && options.SaveFile is { } file) Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
         builder.Services.AddSingleton(store ?? (options.SaveFile is { } saveFile ? new SqliteSaveStore(saveFile) : new MemorySaveStore()));
+        builder.Services.AddSingleton(sp => new StoreThread(sp.GetRequiredService<ISaveStore>()));
         builder.Services.AddSingleton<SessionHub>();
         builder.Services.AddHostedService<SessionShutdown>();
         var app = builder.Build();
@@ -67,14 +73,14 @@ public static class ServerHost
         app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(20) });
 
         app.MapGet("/health", () => Results.Json(new { status = "ok", mode = options.Development ? "development" : "production" }));
-        app.MapPost("/register", (ISaveStore s) => Results.Json(new { token = s.Register() }));
+        app.MapPost("/register", async (StoreThread io) => Results.Json(new { token = await io.Run(s => s.Register()) }));
         app.MapGet("/catalog", () => Results.Text(ProtocolJson.Write(CatalogBuilder.Build()), "application/json"));
-        app.Map("/ws", (HttpContext ctx, ISaveStore s, SessionHub hub) => Socket(ctx, s, hub, options));
+        app.Map("/ws", (HttpContext ctx, StoreThread io, SessionHub hub) => Socket(ctx, io, hub, options));
 
         return app;
     }
 
-    private static async Task Socket(HttpContext ctx, ISaveStore store, SessionHub hub, ServerOptions options)
+    private static async Task Socket(HttpContext ctx, StoreThread io, SessionHub hub, ServerOptions options)
     {
         if (!ctx.WebSockets.IsWebSocketRequest) { ctx.Response.StatusCode = StatusCodes.Status400BadRequest; return; }
         using var socket = await ctx.WebSockets.AcceptWebSocketAsync();
@@ -104,7 +110,7 @@ public static class ServerHost
             await conn.CloseAsync(WebSocketCloseStatus.PolicyViolation, "Protocol version");
             return;
         }
-        if (store.PlayerOf(h.Token) is not { } player)
+        if (await io.Run(s => s.PlayerOf(h.Token)) is not { } player)
         {
             conn.Send(ProtocolJson.Write(new Refused(1, h.Seq, Refusals.BadToken)));
             await conn.CloseAsync(WebSocketCloseStatus.PolicyViolation, "Bad token");
