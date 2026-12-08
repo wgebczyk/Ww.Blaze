@@ -32,6 +32,19 @@ public sealed class Rng
 
     public RngState State => new(_s0, _s1, _s2, _s3);
 
+    /// <summary>A seed derived from <paramref name="seed"/> and the parts, in order (A4): the same inputs give the same seed on every platform; any change in one part gives an unrelated one.</summary>
+    public static long Derive(long seed, params ReadOnlySpan<long> parts)
+    {
+        ulong x = unchecked((ulong)seed);
+        ulong h = SplitMix(ref x);
+        foreach (long p in parts)
+        {
+            x = h ^ unchecked((ulong)p);
+            h = SplitMix(ref x);
+        }
+        return unchecked((long)h);
+    }
+
     private static ulong SplitMix(ref ulong x)
     {
         ulong z = unchecked(x += 0x9E3779B97F4A7C15UL);

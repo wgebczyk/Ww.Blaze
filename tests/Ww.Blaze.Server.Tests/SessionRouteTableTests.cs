@@ -4,7 +4,7 @@ using Ww.Blaze.Rules;
 
 namespace Ww.Blaze.Server.Tests;
 
-/// <summary>The route table (A1 step 7) and the refusal codes (A2): every message has a route, and every code the rules give has its constant.</summary>
+/// <summary>The route table (A1 step 7) and the refusal codes (A2): every message has a route, and every code the rules and the content give has its constant.</summary>
 public sealed class SessionRouteTableTests
 {
     private static readonly Type[] Messages = typeof(ClientMessage).Assembly.GetTypes().Where(t => !t.IsAbstract && typeof(ClientMessage).IsAssignableFrom(t)).ToArray();
@@ -32,6 +32,17 @@ public sealed class SessionRouteTableTests
         var missing = enums.SelectMany(e => Enum.GetNames(e).Where(n => n != "None" && !codes.Contains(n)).Select(n => $"{e.Name}.{n}")).ToArray();
         await Assert.That(missing).IsEmpty();
     }
+
+    [Test]
+    public async Task Every_code_the_rules_and_the_content_refuse_with_has_its_constant()
+    {
+        var codes = Constants(typeof(Refusals)).ToHashSet();
+        Type[] lists = [typeof(LoadoutCodes), typeof(Ww.Blaze.Content.HeroCreationCodes)];
+        var missing = lists.SelectMany(t => Constants(t).Where(c => !codes.Contains(c)).Select(c => $"{t.Name}.{c}")).ToArray();
+        await Assert.That(missing).IsEmpty();
+    }
+
+    private static IEnumerable<string> Constants(Type t) => t.GetFields(BindingFlags.Public | BindingFlags.Static).Where(f => f.IsLiteral).Select(f => (string)f.GetRawConstantValue()!);
 
     [Test]
     public async Task Every_refusal_constant_is_its_own_name()

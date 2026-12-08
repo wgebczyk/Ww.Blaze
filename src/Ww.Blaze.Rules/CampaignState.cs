@@ -31,9 +31,11 @@ public enum TownFacility { None = 0, Temple = 1, Forge = 2, PartyHall = 4, All =
 /// <param name="Stash">The runes the player owns and has not socketed (M4.5). Null until needed.</param>
 /// <param name="Unlocked">The town places that are open. A new world has none; a world past the prologue has all (also the default, so a save from before the quests keeps every place).</param>
 /// <param name="Quest">The prologue quest being played (the place it unlocks); none outside a quest.</param>
+/// <param name="Seed">The world's seed (A4): every level's seed comes from it (<see cref="LevelSeed"/>), so a campaign can be played again from its seed and its commands. 0 is no seed yet: the session gives one.</param>
+/// <param name="Entries">How many times the party entered a level (a dungeon level or a quest): a level played again gets a new map and new rolls.</param>
 public sealed record CampaignState(GameMode Mode, int HighestCleared, double Loot, double Essence, int[] Wounds, int Level = 0, bool VisitFeePaid = false,
     System.Collections.Immutable.ImmutableList<Loadout>? Loadouts = null, Stash? Stash = null, int[]? FreeUndo = null, int RoomsCleared = 0, int WoundsTaken = 0,
-    TownFacility Unlocked = TownFacility.All, TownFacility Quest = TownFacility.None, HeroProgress[]? Heroes = null, int[]? LevelsGained = null)
+    TownFacility Unlocked = TownFacility.All, TownFacility Quest = TownFacility.None, HeroProgress[]? Heroes = null, int[]? LevelsGained = null, long Seed = 0, int Entries = 0)
 {
     public const int LastLevel = 30;
     public const int MaxWounds = 3;
@@ -45,6 +47,9 @@ public sealed record CampaignState(GameMode Mode, int HighestCleared, double Loo
     public static CampaignState New(int heroes) => new(GameMode.World, 0, 0, 0, new int[heroes], Unlocked: TownFacility.None);
 
     public int NextLevel => HighestCleared + 1;
+
+    /// <summary>The seed of the level being played: from the world's seed, the level and the entry that opened it (A4). The same for a run picked up again; new for each entry.</summary>
+    public long LevelSeed => Rng.Derive(Seed, Level, Entries);
 
     /// <summary>One entry for every hero (a hero is a place in <see cref="Wounds"/>). A save from before hero levels gives each what the next dungeon level expects, the part of a level as XP.</summary>
     public HeroProgress[] HeroProgresses()
@@ -139,7 +144,7 @@ public static class CampaignMachine
     {
         if (s.Mode != GameMode.World) return Refuse(s, CampaignRefusal.WrongMode);
         if (!s.CanEnter(level)) return Refuse(s, CampaignRefusal.LevelNotAvailable);
-        return Go(s, GameMode.Dungeon, s with { Level = level, FreeUndo = null, VisitFeePaid = false });   // entering a level ends the free undo; the next town visit pays its fee again
+        return Go(s, GameMode.Dungeon, s with { Level = level, FreeUndo = null, VisitFeePaid = false, Entries = s.Entries + 1 });   // entering a level ends the free undo; the next town visit pays its fee again
     }
 
     /// <summary>Town to a prologue quest (levels 2 to 4, in any order): the quest is the place it unlocks. Only a place still locked, only while the prologue goes on. The quest is played at the level the party has reached, so its size and strength follow the heroes, not the place.</summary>
@@ -148,7 +153,7 @@ public static class CampaignMachine
         if (s.Mode != GameMode.Town) return Refuse(s, CampaignRefusal.WrongMode);
         if (quest is not (TownFacility.Temple or TownFacility.Forge or TownFacility.PartyHall) || s.Unlocked.HasFlag(quest) || !CampaignState.IsQuestLevel(s.NextLevel))
             return Refuse(s, CampaignRefusal.LevelNotAvailable);
-        return Go(s, GameMode.Dungeon, s with { Level = s.NextLevel, Quest = quest, FreeUndo = null, VisitFeePaid = false });
+        return Go(s, GameMode.Dungeon, s with { Level = s.NextLevel, Quest = quest, FreeUndo = null, VisitFeePaid = false, Entries = s.Entries + 1 });
     }
 
     /// <summary>Dungeon map to a fight (a room, or the boss).</summary>

@@ -8,6 +8,12 @@ public sealed record CampaignChange(CampaignState State, string? Refusal = null)
     public bool Ok => Refusal is null;
 }
 
+/// <summary>The words <see cref="CampaignLoadouts"/> refuses with (<see cref="CampaignChange.Refusal"/>); the protocol lists each of them (a server test checks it).</summary>
+public static class LoadoutCodes
+{
+    public const string BadAttributes = "BadAttributes", NoUpgradeToPick = "NoUpgradeToPick", NotInStash = "NotInStash", NotSocketed = "NotSocketed", PowerFull = "PowerFull", UnknownHero = "UnknownHero", UnknownPower = "UnknownPower", UnknownTarget = "UnknownTarget", WrongMode = "WrongMode";
+}
+
 /// <summary>
 /// The campaign's rules about what the heroes wear and carry (plan M4.5 to M5.4): loadouts that keep up with the heroes, the upgrade pick, the respec, a hero who joins,
 /// and the runes between stash and sockets. Pure functions over <see cref="CampaignState"/>. <c>party</c> is the party's entries (<see cref="HeroEntry"/>).
@@ -69,20 +75,20 @@ public static class CampaignLoadouts
     /// <summary>The level-up screen's upgrade pick (M5.3): one more socket on a class power. Only when an upgrade is earned and not yet picked, on a power that can still take a socket.</summary>
     public static CampaignChange PickUpgrade(CampaignState c, IReadOnlyList<string> party, int hero, string powerId)
     {
-        if (c.Mode != GameMode.LevelUp) return No(c, "WrongMode");
-        if (Hero(c, party, hero) is not { } h) return No(c, "UnknownHero");
-        if (h.L.Upgrades.Count >= h.Ctx.UpgradesEarned) return No(c, "NoUpgradeToPick");
-        if (h.Ctx.Power(powerId) is not { } info) return No(c, "UnknownPower");
-        if (Sockets.Capacity(h.L, info) >= HeroContext.MaxSockets) return No(c, "PowerFull");
+        if (c.Mode != GameMode.LevelUp) return No(c, LoadoutCodes.WrongMode);
+        if (Hero(c, party, hero) is not { } h) return No(c, LoadoutCodes.UnknownHero);
+        if (h.L.Upgrades.Count >= h.Ctx.UpgradesEarned) return No(c, LoadoutCodes.NoUpgradeToPick);
+        if (h.Ctx.Power(powerId) is not { } info) return No(c, LoadoutCodes.UnknownPower);
+        if (Sockets.Capacity(h.L, info) >= HeroContext.MaxSockets) return No(c, LoadoutCodes.PowerFull);
         return new(c with { Loadouts = c.Loadouts!.SetItem(hero, h.L with { Upgrades = h.L.Upgrades.Add(powerId) }) });
     }
 
     /// <summary>Confirms a respec: the machine checks the screen, the price and the free undo; the pool and the floor are checked first.</summary>
     public static CampaignChange ApplyRespec(CampaignState c, IReadOnlyList<string> party, int hero, HeroAttributes proposed)
     {
-        if (hero < 0 || hero >= party.Count || c.Loadouts is null) return No(c, "UnknownHero");
+        if (hero < 0 || hero >= party.Count || c.Loadouts is null) return No(c, LoadoutCodes.UnknownHero);
         var l = c.Loadouts[hero];
-        if (Respec.WhyNot(l.Level, proposed, l.Attributes.Sum) is not null) return No(c, "BadAttributes");
+        if (Respec.WhyNot(l.Level, proposed, l.Attributes.Sum) is not null) return No(c, LoadoutCodes.BadAttributes);
         var step = CampaignMachine.ApplyRespec(c, hero, WithAttributes(l, proposed), Respec.Moved(l.Attributes, proposed), CampaignMachine.RespecFee(PartyLevel(c)));
         return step.Ok ? new(step.State) : No(c, step.Refusal.ToString());
     }
@@ -108,10 +114,10 @@ public static class CampaignLoadouts
     /// <summary>Stash to socket. A null target is one the caller could not read.</summary>
     public static CampaignChange Socket(CampaignState c, IReadOnlyList<string> party, int hero, int serial, SocketTarget? target)
     {
-        if (Hero(c, party, hero) is not { } h) return No(c, "UnknownHero");
-        if (target is not { } to) return No(c, "UnknownTarget");
+        if (Hero(c, party, hero) is not { } h) return No(c, LoadoutCodes.UnknownHero);
+        if (target is not { } to) return No(c, LoadoutCodes.UnknownTarget);
         var stash = c.Stash ?? Stash.Empty;
-        if (stash.Runes.FirstOrDefault(r => r.Serial == serial) is not { } rune) return No(c, "NotInStash");
+        if (stash.Runes.FirstOrDefault(r => r.Serial == serial) is not { } rune) return No(c, LoadoutCodes.NotInStash);
         var put = Sockets.Put(h.L, h.Ctx, rune, to);
         if (!put.Ok) return No(c, put.Refusal.ToString());
         return new(Put(c, hero, put.Loadout, stash with { Runes = stash.Runes.Remove(rune) }));
@@ -120,9 +126,9 @@ public static class CampaignLoadouts
     /// <summary>Socket to stash (wherever the rune sits on this hero).</summary>
     public static CampaignChange Unsocket(CampaignState c, IReadOnlyList<string> party, int hero, int serial)
     {
-        if (Hero(c, party, hero) is not { } h) return No(c, "UnknownHero");
+        if (Hero(c, party, hero) is not { } h) return No(c, LoadoutCodes.UnknownHero);
         var (loadout, rune) = TakeAnywhere(h.L, serial);
-        if (rune is null) return No(c, "NotSocketed");
+        if (rune is null) return No(c, LoadoutCodes.NotSocketed);
         var stash = c.Stash ?? Stash.Empty;
         return new(Put(c, hero, loadout, stash with { Runes = stash.Runes.Add(rune) }));
     }
@@ -130,8 +136,8 @@ public static class CampaignLoadouts
     /// <summary>Socket to another socket of the same hero.</summary>
     public static CampaignChange Move(CampaignState c, IReadOnlyList<string> party, int hero, int serial, SocketTarget? target)
     {
-        if (Hero(c, party, hero) is not { } h) return No(c, "UnknownHero");
-        if (target is not { } to) return No(c, "UnknownTarget");
+        if (Hero(c, party, hero) is not { } h) return No(c, LoadoutCodes.UnknownHero);
+        if (target is not { } to) return No(c, LoadoutCodes.UnknownTarget);
         foreach (var from in Filled(h.L))
         {
             var (_, found) = Sockets.Take(h.L, from, serial);
@@ -139,7 +145,7 @@ public static class CampaignLoadouts
             var moved = Sockets.Move(h.L, h.Ctx, from, serial, to);
             return moved.Ok ? new(Put(c, hero, moved.Loadout, c.Stash ?? Stash.Empty)) : No(c, moved.Refusal.ToString());
         }
-        return No(c, "NotSocketed");
+        return No(c, LoadoutCodes.NotSocketed);
     }
 
     /// <summary>Break a rune for half its price in essence. A socketed rune of any hero is taken out first.</summary>

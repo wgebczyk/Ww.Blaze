@@ -28,16 +28,26 @@ internal sealed class ScreenRenderer(Outbox output, SessionState s, FightControl
     /// <summary>The state the player's screen needs now: the fight, the dungeon map or result, or the campaign's screen. Nothing in the menu.</summary>
     public void SendCurrent(long replyTo)
     {
-        var c = s.Campaign;
         switch (s.Mode)
         {
+            case SessionMode.Menu: break;
             case SessionMode.Combat: combat.SendSnapshot(replyTo, s.Dungeon); break;
             case SessionMode.Dungeon or SessionMode.Result: output.Send(Dungeon(s.Dungeon!, replyTo)); break;
-            case SessionMode.World: output.Send(Wire.World(c!, s.Party!, output.Next(), replyTo)); break;
-            case SessionMode.Epilogue: output.Send(Armory.Epilogue(c!, s.Party!, output.Next(), replyTo)); break;
-            case SessionMode.HeroJoins: output.Send(Armory.HeroJoins(c!, s.Party!, output.Next(), replyTo)); break;
-            case SessionMode.LevelUp: output.Send(Armory.LevelUp(c!, s.Party!, output.Next(), replyTo)); break;
-            case SessionMode.Town or SessionMode.Temple or SessionMode.PartyHall or SessionMode.Forge or SessionMode.Stash: output.Send(Wire.Town(c!, s.Party!, s.FeePaid, output.Next(), replyTo)); break;
+            default: Campaign(s.Mode, replyTo); break;
+        }
+    }
+
+    /// <summary>A campaign screen between levels: the mode says one is on screen, so the campaign and its party are there.</summary>
+    private void Campaign(SessionMode mode, long replyTo)
+    {
+        var (c, party) = s.RequireCampaign();
+        switch (mode)
+        {
+            case SessionMode.World: output.Send(Wire.World(c, party, output.Next(), replyTo)); break;
+            case SessionMode.Epilogue: output.Send(Armory.Epilogue(c, party, output.Next(), replyTo)); break;
+            case SessionMode.HeroJoins: output.Send(Armory.HeroJoins(c, party, output.Next(), replyTo)); break;
+            case SessionMode.LevelUp: output.Send(Armory.LevelUp(c, party, output.Next(), replyTo)); break;
+            case SessionMode.Town or SessionMode.Temple or SessionMode.PartyHall or SessionMode.Forge or SessionMode.Stash: output.Send(Wire.Town(c, party, s.FeePaid, output.Next(), replyTo)); break;
         }
     }
 

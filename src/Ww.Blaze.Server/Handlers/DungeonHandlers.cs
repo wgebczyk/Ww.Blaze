@@ -59,9 +59,10 @@ internal sealed class DungeonHandlers(SessionContext ctx) : SessionHandlers(ctx)
         {
             SyncCampaign();
             var outcome = new R.LevelOutcome(over.Config.Level, over.Result.End == R.EndState.Completed, over.KeptLoot, Enumerable.Range(0, over.PartySize).Select(over.Wounds).ToArray(), over.KeptEssence, over.RoomsCleared, Enumerable.Range(0, over.PartySize).Select(over.Xp).ToArray());   // what the result screen shows is what the party keeps, the prologue too (only Wounds and the visit fee wait for the temple)
-            var step = R.CampaignMachine.Continue(_s.Campaign!, outcome);
+            var (campaign, party) = _s.RequireCampaign();
+            var step = R.CampaignMachine.Continue(campaign, outcome);
             if (!step.Ok) { Fail(seq, Refusals.CampaignRefused, step.Refusal.ToString()); return; }
-            var (party, next) = (_s.Party!, Armory.Ensure(step.State, _s.Party!));   // the loadouts reach the new levels before a hero joins
+            var next = Armory.Ensure(step.State, party);   // the loadouts reach the new levels before a hero joins
             if (next.Mode == R.GameMode.HeroJoins) (party, next) = Armory.Join(party, next);   // nobody went up, so no level-up screen stands in between
             CommitAndReply(seq, new Outcome(next, Party: party), show: 0, committed: () =>
             {

@@ -24,6 +24,11 @@ internal sealed class SessionState(FightController combat)
     /// <summary>Set when the player is in a campaign (M4); null in a sandbox level or fight.</summary>
     public R.CampaignState? Campaign { get; set; }
 
+    /// <summary>The campaign and its party, which a campaign route's guard has checked are there (A1 5.1). Ends the <c>!</c>s in the handlers: a broken invariant
+    /// fails here, with a clear message, and the session answers InternalError and reloads (<see cref="PlayerSession"/>).</summary>
+    public (R.CampaignState Campaign, PartySpec Party) RequireCampaign() =>
+        Campaign is { } c && Party is { } p ? (c, p) : throw new InvalidOperationException($"No campaign in memory ({Mode}): a route let a campaign message through without one.");
+
     /// <summary>What the arrival in the current town visit cost (shown in the temple).</summary>
     public double FeePaid { get; set; }
 

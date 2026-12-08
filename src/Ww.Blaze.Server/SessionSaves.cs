@@ -20,6 +20,23 @@ internal sealed class SessionSaves(string playerId, ISaveStore store, ILogger lo
 
     public void MarkStale() => Stale = true;
 
+    /// <summary>
+    /// What a campaign needs before it is kept, in memory or in the store: loadouts in line with the party and the heroes' levels, and a world seed (A4).
+    /// A new world, a sandbox one, or a save from before world seeds gets its seed here; the one place the session draws a random number.
+    /// </summary>
+    public static R.CampaignState Normalize(R.CampaignState campaign, PartySpec party)
+    {
+        campaign = Armory.Ensure(campaign, party);
+        return campaign.Seed != 0 ? campaign : campaign with { Seed = NewWorldSeed() };
+    }
+
+    private static long NewWorldSeed()
+    {
+        long seed;
+        do seed = Random.Shared.NextInt64(long.MinValue, long.MaxValue); while (seed == 0);
+        return seed;
+    }
+
     /// <summary>What a fresh dungeon state needs before the session drives it: the fight events recorded for the wire, and hero reactions asked of the player.</summary>
     public static void Prepare(R.DungeonState d)
     {
@@ -64,6 +81,7 @@ internal sealed class SessionSaves(string playerId, ISaveStore store, ILogger lo
     {
         store.DeleteWorld(playerId);
         SavedVersion = 0;
+        _loggedSeed = long.MinValue;   // a fight of the new world is logged even if its seed matches the last one of the old
     }
 
     /// <summary>Stores the log of the run's last fight, once.</summary>
@@ -91,13 +109,13 @@ internal sealed class SessionSaves(string playerId, ISaveStore store, ILogger lo
             if (DungeonSaves.Resume(store, playerId, log) is { } r)
             {
                 Prepare(r.State);
-                found = new Loaded(r.Party, r.Level, store.LoadWorld(playerId)?.Campaign is { } k ? Armory.Ensure(k, r.Party) : null, r.State);
+                found = new Loaded(r.Party, r.Level, store.LoadWorld(playerId)?.Campaign is { } k ? Normalize(k, r.Party) : null, r.State);
                 SavedVersion = r.State.Checkpoint.Version;
                 log.LogInformation("Session {Player}: level resumed at checkpoint {Version}", playerId, SavedVersion);
             }
             else if (store.LoadWorld(playerId) is { Mode: DungeonSaves.WorldMode, Campaign: { } c } save)
             {
-                found = new Loaded(save.Party, save.Level, Armory.Ensure(c, save.Party), null);
+                found = new Loaded(save.Party, save.Level, Normalize(c, save.Party), null);
                 if (save.ContentVersion != CatalogBuilder.Build().Version) log.LogWarning("Session {Player}: the world was saved with content {Saved}", playerId, save.ContentVersion);
                 log.LogInformation("Session {Player}: campaign resumed on the world map", playerId);
             }

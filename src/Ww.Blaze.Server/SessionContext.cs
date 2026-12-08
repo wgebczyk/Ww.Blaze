@@ -33,11 +33,11 @@ internal sealed class SessionContext
     public ScreenRenderer Screen { get; }
 
     /// <summary>A change to the campaign between levels: stored first, then taken over. If the store fails, nothing changed.
-    /// The loadouts are brought in line with the party and the heroes' levels here (and on load), so the campaign in memory always has them.</summary>
+    /// The loadouts are brought in line with the party and the heroes' levels, and a world without a seed gets one, here and on load (<see cref="SessionSaves.Normalize"/>).</summary>
     public void Commit(R.CampaignState campaign, PartySpec? party = null)
     {
         party ??= State.Party!;
-        campaign = Armory.Ensure(campaign, party);
+        campaign = SessionSaves.Normalize(campaign, party);
         Saves.SaveCampaign(party, campaign);
         (State.Campaign, State.Party) = (campaign, party);
     }

@@ -11,7 +11,7 @@ internal sealed class TownHandlers(SessionContext ctx) : SessionHandlers(ctx)
     /// <summary>The world map and the town: moving between them, curing, respec and forging. The machine decides; every change is saved.</summary>
     public void OnTownCommand(ClientMessage msg)
     {
-        var c = _s.Campaign!;
+        var (c, party) = _s.RequireCampaign();
         double price = R.CampaignMachine.CureFee(Math.Min(c.NextLevel, R.CampaignState.LastLevel));
         double? paid = null;
         Outcome outcome;
@@ -42,7 +42,7 @@ internal sealed class TownHandlers(SessionContext ctx) : SessionHandlers(ctx)
                 };
                 break;
             case RespecCmd r:
-                outcome = Outcome.From(Armory.Respec(c, _s.Party!, r.Hero, new Ww.Blaze.Content.HeroAttributes(r.Might, r.Agility, r.Mind)));
+                outcome = Outcome.From(Armory.Respec(c, party, r.Hero, new Ww.Blaze.Content.HeroAttributes(r.Might, r.Agility, r.Mind)));
                 break;
             case ForgeRuneCmd f:
                 outcome = c.Mode is not (R.GameMode.Forge or R.GameMode.Stash) ? Outcome.No(c, Refusals.WrongMode)
@@ -62,7 +62,7 @@ internal sealed class TownHandlers(SessionContext ctx) : SessionHandlers(ctx)
     /// <summary>Socketing, unsocketing, moving and breaking runes: in the town only (powers-and-runes.md 5.3). Every change is saved.</summary>
     public void OnRuneCommand(ClientMessage msg)
     {
-        var (c, party) = (_s.Campaign!, _s.Party!);
+        var (c, party) = _s.RequireCampaign();
         bool topBar = c.Mode is R.GameMode.Forge or R.GameMode.Stash;   // the essence on the top bar changes
         var change = msg switch
         {
@@ -76,12 +76,12 @@ internal sealed class TownHandlers(SessionContext ctx) : SessionHandlers(ctx)
     }
 
     /// <summary>What the forge can make: in the forge or the stash only.</summary>
-    public void OnForgeQuery(ForgeQuery q) => _out.Send(new ForgeReply(_out.Next(), q.Seq, Armory.Forge(_s.Campaign!)));
+    public void OnForgeQuery(ForgeQuery q) => _out.Send(new ForgeReply(_out.Next(), q.Seq, Armory.Forge(_s.RequireCampaign().Campaign)));
 
     /// <summary>The respec preview (M4.6): in the party hall or on the level-up screen, nothing changes.</summary>
     public void OnRespecPreview(RespecPreviewQuery q)
     {
-        var (c, party) = (_s.Campaign!, _s.Party!);
+        var (c, party) = _s.RequireCampaign();
         if (q.Hero < 0 || q.Hero >= party.Classes.Length) { _out.Refuse(q.Seq, Refusals.UnknownHero); return; }
         var cur = c.Loadouts![q.Hero].Attributes;
         _out.Send(new RespecPreviewReply(_out.Next(), q.Seq, Armory.RespecPreview(c, party, q.Hero, new Ww.Blaze.Content.HeroAttributes(q.Might ?? cur.Might, q.Agility ?? cur.Agility, q.Mind ?? cur.Mind))));

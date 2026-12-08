@@ -60,7 +60,7 @@ internal sealed class SandboxHandlers(SessionContext ctx) : SessionHandlers(ctx)
         _s.Level = new LevelSpec(campaign.NextLevel);
         _saves.EndRun();
         if (prologue) _screen.SendCurrent(s.Seq);
-        else _out.Send(Wire.World(_s.Campaign!, party, _out.Next(), s.Seq));   // as committed, with its loadouts
+        else _out.Send(Wire.World(_s.RequireCampaign().Campaign, party, _out.Next(), s.Seq));   // as committed, with its loadouts
     }
 
     private const int PrologueEnd = 5;   // the campaign (world map, town) starts after level 5

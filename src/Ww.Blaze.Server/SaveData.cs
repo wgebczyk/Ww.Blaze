@@ -76,13 +76,13 @@ internal sealed record LoadoutData(string ClassId, int Level, AttributesData Att
 
 internal sealed record CampaignData(R.GameMode Mode, int HighestCleared, double Loot, double Essence, int[] Wounds, int Level = 0, bool VisitFeePaid = false,
     LoadoutData[]? Loadouts = null, StashData? Stash = null, int[]? FreeUndo = null, int RoomsCleared = 0, int WoundsTaken = 0,
-    R.TownFacility Unlocked = R.TownFacility.All, R.TownFacility Quest = R.TownFacility.None, HeroData[]? Heroes = null, int[]? LevelsGained = null)
+    R.TownFacility Unlocked = R.TownFacility.All, R.TownFacility Quest = R.TownFacility.None, HeroData[]? Heroes = null, int[]? LevelsGained = null, long Seed = 0, int Entries = 0)
 {
     public static CampaignData From(R.CampaignState c) => new(c.Mode, c.HighestCleared, c.Loot, c.Essence, c.Wounds, c.Level, c.VisitFeePaid,
         c.Loadouts?.Select(LoadoutData.From).ToArray(), c.Stash is { } s ? new StashData([.. s.Runes.Select(RuneData.From)], s.NextSerial) : null,
-        c.FreeUndo, c.RoomsCleared, c.WoundsTaken, c.Unlocked, c.Quest, c.Heroes?.Select(h => new HeroData(h.Level, h.Xp)).ToArray(), c.LevelsGained);
+        c.FreeUndo, c.RoomsCleared, c.WoundsTaken, c.Unlocked, c.Quest, c.Heroes?.Select(h => new HeroData(h.Level, h.Xp)).ToArray(), c.LevelsGained, c.Seed, c.Entries);
 
     public R.CampaignState ToState() => new(Mode, HighestCleared, Loot, Essence, Wounds, Level, VisitFeePaid,
         Loadouts?.Select(l => l.ToState()).ToImmutableList(), Stash is { } s ? new R.Stash([.. s.Runes.Select(r => r.ToState())], s.NextSerial) : null,
-        FreeUndo, RoomsCleared, WoundsTaken, Unlocked, Quest, Heroes?.Select(h => new R.HeroProgress(h.Level, h.Xp)).ToArray(), LevelsGained);
+        FreeUndo, RoomsCleared, WoundsTaken, Unlocked, Quest, Heroes?.Select(h => new R.HeroProgress(h.Level, h.Xp)).ToArray(), LevelsGained, Seed, Entries);
 }

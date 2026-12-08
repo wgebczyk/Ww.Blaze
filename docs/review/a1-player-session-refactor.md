@@ -115,6 +115,8 @@ sealed class SessionState
 
 The fight lives in `FightController` (it is the owner of the timer and generation); `SessionState.InFight` asks it.
 
+As built: `SessionState.RequireCampaign()` gives the campaign and its party to every campaign handler and to the renderer's campaign screens; it throws with the mode in the message if a route ever lets a campaign message through without one (the loop answers InternalError and reloads). No `_s.Campaign!` or `_s.Party!` is left in the handlers.
+
 ### 5.2 Routes and guards
 
 ```csharp
@@ -170,7 +172,7 @@ hand-over) will work behind.
 
 Steps 1–8 change no wire behavior. Effort: steps 0–8 about 3 days, step 9 half a day plus client.
 
-As built: steps 7–9 went in together, so the golden files changed once. All 469 changed lines keep their refusal code: 189 move from `Refused` to `CommandResult` with the same detail, 126 move and gain the mode as detail, 97 requests and 57 command results only gain the mode. No other line changed. `Refusals` lists every name of the rules' refusal enums (campaign, dungeon, sockets, forge, fight engine) plus the session's and the connection's own codes; a test checks the enums against it. Server, `GameClient`, `HeadlessLevelPlayer` and the presenters use the constants.
+As built: steps 7–9 went in together, so the golden files changed once. All 469 changed lines keep their refusal code: 189 move from `Refused` to `CommandResult` with the same detail, 126 move and gain the mode as detail, 97 requests and 57 command results only gain the mode. No other line changed. `Refusals` lists every name of the rules' refusal enums (campaign, dungeon, sockets, forge, fight engine) plus the session's and the connection's own codes; a test checks the enums against it. The string codes of Rules and Content, which cannot see the protocol, are constants too (`Rules.LoadoutCodes`, `Content.HeroCreationCodes`), and a test checks them against `Refusals` as well. Server, `GameClient`, `HeadlessLevelPlayer` and the presenters use the constants.
 
 ### 5.5 Saves, as built (step 3)
 
@@ -188,9 +190,9 @@ campaign record then threw left the run in memory without its campaign.
   town. Fix in Rules: `LeaveTown` refuses unless `Mode == Town` (the session already closes a town screen first); then regenerate those
   three golden files.
 
-- **A4** is in `BeginLevel` (`Random.Shared.NextInt64()`), which lands in `ProgressHandlers`; derive the seed there when A4 is done.
+- ✅ **Done with A4.** `CampaignState` has `Seed` and `Entries`; `EnterLevel`/`EnterQuest` count the entry and `BeginLevel` uses `LevelSeed` = `Rng.Derive(Seed, Level, Entries)`. A world without a seed (new, sandbox, or saved before A4) gets one in `SessionSaves.Normalize`, on commit and on load: the one random draw left in the session.
 - `OnTownCommand` re-checks `_dungeon`/`_fight` but not the campaign mode; it relies on `CampaignMachine` to refuse. Fine, but the route
   guard should say "between levels" so the intent is visible.
-- `OnNewGame` does not reset `_loggedSeed`; harmless today (seeds are random), becomes a real dedupe bug once seeds are derived (A4).
+- ✅ **Fixed.** `SessionSaves.Delete` (a new game) resets `_loggedSeed`, so the first fight of a new world is logged even if its seed matches the old world's last one.
 - `StartLevel` saves before dropping the old run but after `DungeonSaves.Start`; if the save throws, the old fight is kept and nothing is
   stale — correct, keep the order when moving it.
