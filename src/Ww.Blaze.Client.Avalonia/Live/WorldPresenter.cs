@@ -126,18 +126,16 @@ public sealed class WorldPresenter : IWorldActions, IPrologueActions
         ? new TopBarModel("World map", "Loot", (int)Math.Round(w.Loot), "Essence", (int)Math.Round(w.Essence))
         : new TopBarModel("World map");
 
-    private static readonly string[] Tints = ["#e2b857", "#6fb0d6", "#7fc9a0", "#d98fc7", "#c9a27f", "#9a8fe0"];
 
     /// <summary>The party rail on the world map: every hero at full HP (the party heals between levels) with his Wounds, and the Wounds in the party as the footer.</summary>
     public PartyRailModel BuildRail()
     {
         if (Snapshot is not { } w) return new PartyRailModel(0, [], new RailFooterModel("Wounds in party", "-"));
         int level = w.Finished ? Math.Max(1, w.HighestCleared) : w.NextLevel;
-        var heroes = w.Heroes.Select(h => new HeroTileModel(CombatPresenter.DisplayName(h.Name).Split(' ').Last(), h.ClassId.Length > 0 ? char.ToUpperInvariant(h.ClassId[0]) + h.ClassId[1..] : ClassName(h.Name), h.Level > 0 ? h.Level : level, h.MaxHp, h.MaxHp, h.Wounds, [], Tints[h.Id % Tints.Length])).ToList();
+        var heroes = w.Heroes.Select(h => new HeroTileModel(HeroView.ShortName(h.Name), HeroView.Kind(h.RaceId, h.ClassId), h.Level > 0 ? h.Level : level, h.MaxHp, h.MaxHp, h.Wounds, [], HeroView.Tint(h.Id))).ToList();
         return new PartyRailModel(level, heroes, new RailFooterModel("Wounds in party", w.Heroes.Sum(h => h.Wounds).ToString()));
     }
 
-    private static string ClassName(string name) { var p = CombatPresenter.DisplayName(name).Split(' '); return p.Length > 1 ? string.Join(' ', p[..^1]) : "Hero"; }
 
     public WorldScreenModel BuildScreen()
     {

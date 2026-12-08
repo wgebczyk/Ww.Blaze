@@ -1,7 +1,7 @@
 # Blaze: UI review fix plan (milestone M7)
 
 Status: **draft**, written 2026-12-08. Part of [plan.md](plan.md) (milestone **M7**). It follows the same working rules (plan.md 0):
-one step per session, the status is set in the table below, problems go to [problems.md](problems.md), questions go to
+one step per session, the status is set in the table below (a finished step gets `[x]` in the Done column), problems go to [problems.md](problems.md), questions go to
 [decisions.md](decisions.md) and assets go to [assets.md](assets.md).
 
 Sources:
@@ -30,19 +30,19 @@ and content, never from the boards. Take only layout, wording patterns, glyphs a
 
 ## Steps
 
-| Step | Title | Findings | Status |
-|---|---|---|---|
-| M7.1 | Shared hero view: class from data, one tint list, identity line | H1–H4, K5 | todo |
-| M7.2 | Words: Floor/level, dismiss labels, dev leaks, glossary into UiStrings | §2.3, C1, §4, K1 (part) | todo |
-| M7.3 | Shell: right-panel head in dungeon and combat, Menu fixed, rail footer | S1–S8 | todo |
-| M7.4 | Kit states: wound pip, Disabled vs Spent, one stepper, deltas, counts | N1, N2, N4–N8, C2 | todo |
-| M7.5 | Kit chrome: themed ScrollBar, one tab style, initiative legend, zoom place | C3–C7 | todo |
-| M7.6 | Power icons: encounter glyphs, at-will notch, Movement badge colour | canvas 4 | todo |
-| M7.7 | XP display: rate chip rules, kill row, town loot after fee | canvas 5, V15, V18 | todo |
-| M7.8 | Text cuts, screen by screen (rules to tips, duplicates gone) | V1–V20 | todo |
-| M7.9 | Layout defects: truncation, overflow, overlaps, frame sizes | L1–L7, N3 | todo |
-| M7.10 | Tokens: type scale, colours out of controls, padding | K2–K4 | todo |
-| M7.11 | Check against the canvas, render tests, user play-through | all | todo |
+| Done | Step | Title | Findings | Status |
+|---|---|---|---|---|
+| [x] | M7.1 | Shared hero view: class from data, one tint list, identity line | H1–H4, K5 | done 2026-12-08 (check in the running app pending) |
+| [ ] | M7.2 | Words: Floor/level, dismiss labels, dev leaks, glossary into UiStrings | §2.3, C1, §4, K1 (part) | todo |
+| [ ] | M7.3 | Shell: right-panel head in dungeon and combat, Menu fixed, rail footer | S1–S8 | todo |
+| [ ] | M7.4 | Kit states: wound pip, Disabled vs Spent, one stepper, deltas, counts | N1, N2, N4–N8, C2 | todo |
+| [ ] | M7.5 | Kit chrome: themed ScrollBar, one tab style, initiative legend, zoom place | C3–C7 | todo |
+| [ ] | M7.6 | Power icons: encounter glyphs, at-will notch, Movement badge colour | canvas 4 | todo |
+| [ ] | M7.7 | XP display: rate chip rules, kill row, town loot after fee | canvas 5, V15, V18 | todo |
+| [ ] | M7.8 | Text cuts, screen by screen (rules to tips, duplicates gone) | V1–V20 | todo |
+| [ ] | M7.9 | Layout defects: truncation, overflow, overlaps, frame sizes | L1–L7, N3 | todo |
+| [ ] | M7.10 | Tokens: type scale, colours out of controls, padding | K2–K4 | todo |
+| [ ] | M7.11 | Check against the canvas, render tests, user play-through | all | todo |
 
 Order: M7.1 and M7.2 come first because they remove the copies that the later steps would otherwise fix five times. M7.3 then
 changes the frame every screen sits in. M7.4–M7.7 are kit work: each fixes a control once and the screens follow. M7.8 and M7.9
@@ -62,6 +62,22 @@ The identity pattern everywhere is the name, then "Race Class · level N". The p
 header has it. Use one avatar form, the monogram tile, for every screen that shows heroes: rail, dungeon, combat, temple rows,
 result, prologue, level up and hero joins (H1). **Done when:** a grep finds no `ClassOf` and no tint literal in presenters, and
 the render tests show the same identity line on the rail, the hero sheet, the result and level up.
+
+*Built 2026-12-08:*
+- **Class and race as data.** `CreatureDefinition` now carries `ClassId` and `RaceId`, which `GenericHero` sets. They are sent on
+  `UnitDto` (combat), `HeroStateDto` (dungeon, which also gets `Level`), `HeroWoundsDto` (world) and `TownHeroDto` (town, which
+  also gets `Level`). All of these are optional parameters added at the end, so older messages still read.
+- **The helper.** `Live/HeroView` has `Tint`, `Kind`, `Identity`, `ShortName` and `Letter`.
+- **The colours.** The single list is `Pigments.Heroes`, the dark parchment pigments, not theme resources, because models pass
+  colours as hex. `Pigments.For` returns these colours unchanged.
+- **Removed copies.** The private tint lists in `LevelUp`, `PrologueScreens` and `Epilogue` are gone too.
+- **One avatar.** The monogram tile (`CardUi.HeroLetter`) replaces the silhouette portrait on the rail, the hero sheet, level
+  up, hero joins and the epilogue.
+- **Level fix.** The dungeon and town rails now show each hero's own level. Before, they showed the dungeon level or the party
+  level.
+- **Deviation from the canvas.** The rail tile keeps "· level N". Heroes have their own levels since M6, so the rail header's
+  single level cannot stand in for them. This is noted in problems.md.
+- **Left as they are.** Gallery mock screens (`StoryScreens`, `CreationScreens`, the `BzLevelUp` mock) keep the old portrait.
 
 **M7.2 Words.**
 - Floor/level pass over presenters and controls. Places say "for heroes a–b". The "Level N" strings in `Shell.cs:90`,

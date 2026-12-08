@@ -180,7 +180,9 @@ public sealed class GenericHero
             Movement: new Movement(_race?.Speed ?? Baseline.DefaultSpeed),
             Attacks: attacks,
             Aura: _race?.Aura(_auraSide),
-            Passives: _config.PassivesEnabled ? _archetype.Passives?.Where(p => p.Level <= _level).Select(p => p.Id).ToArray() : null);
+            Passives: _config.PassivesEnabled ? _archetype.Passives?.Where(p => p.Level <= _level).Select(p => p.Id).ToArray() : null,
+            ClassId: _archetype.Name,
+            RaceId: _race?.Name);
 
         return new HeroBuild(def, _archetype, _distribution, attrs, _archetype.Armor, armorTier, _shield && armorTier > 0, weaponTier, _race, _race?.Aura(_auraSide));
     }

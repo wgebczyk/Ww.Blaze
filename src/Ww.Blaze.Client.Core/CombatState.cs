@@ -10,6 +10,9 @@ public sealed class UnitState
     public string DefinitionId { get; init; } = "";
     public string Name { get; init; } = "";
     public int Level { get; init; }
+    /// <summary>A hero's class and race ids ("duelist", "dwarf"); empty for a monster, and the race for a hero without one.</summary>
+    public string ClassId { get; init; } = "";
+    public string RaceId { get; init; } = "";
     public Square Pos { get; set; }
     public int Hp { get; set; }
     public int MaxHp { get; init; }
@@ -33,7 +36,7 @@ public sealed class UnitState
     {
         var s = new UnitState
         {
-            Id = u.Id, IsHero = u.IsHero, DefinitionId = u.DefinitionId, Name = u.Name, Level = u.Level, Pos = u.Pos, Hp = u.Hp, MaxHp = u.MaxHp, Alive = u.Alive,
+            Id = u.Id, IsHero = u.IsHero, DefinitionId = u.DefinitionId, Name = u.Name, Level = u.Level, ClassId = u.ClassId, RaceId = u.RaceId, Pos = u.Pos, Hp = u.Hp, MaxHp = u.MaxHp, Alive = u.Alive,
             Speed = u.Speed, Actions = u.Actions, Defenses = u.Defenses, Passives = u.Passives, ReactionSpent = u.ReactionSpent, Attacks = u.Attacks ?? []
         };
         s.Statuses.AddRange(u.Statuses.Select(x => x.Status));

@@ -788,3 +788,9 @@ under the log (as on `CombatIlluminated`, which also frees the height the taller
 - **Not built:** art (assets.md R3 to R9: portraits, tokens, room and backgrounds art, the manifest and the generic fallback token). No art exists, so the placeholders stay; the manifest and fallback loader can be built before the art arrives.
 - **Essence income:** already built (P48); the "not earned in a dungeon" notes above are history. What is left is balance, not a gap: powers-and-runes.md 5.4 says income is below the need at the pinch levels 10 and 18 to 20 when re-forging; that wants play data.
 - **Tests:** all pass (TUnit, five projects); the protocol boss test now looks for the final boss by name.
+
+## P58. M7.1 shared hero view (2026-12-08)
+
+- **The rail's level differs from the canvas.** The Iso Parchment rail drops "· level N" from the hero tile because the rail header shows a level. Since M6, heroes level one by one, so a single header level cannot stand in for each hero. The client keeps the level on the tile. The designer should decide: either the tile keeps the level, or the header stops showing one. This comes back in M7.3, where the rail footer is reworked.
+- **The rail header still shows the dungeon level** on the world and dungeon screens ("Level N"). Rename it or drop it in M7.2 (Floor/level) or M7.3.
+- **The hero sheet's Close button** has no board yet (M7.3).

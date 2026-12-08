@@ -29,8 +29,6 @@ public interface ILevelUpActions
 /// </summary>
 public sealed class BzLevelUpScreen : UserControl
 {
-    private static readonly string[] Tints = ["#2f4a7a", "#7a3a2f", "#3f6b4e", "#6b4a7a", "#7a6b2f", "#2f6b6b"];
-
     public BzLevelUpScreen(LevelUpModel m, ILevelUpActions? actions)
     {
         var hero = m.Snapshot.Heroes[m.Hero];
@@ -42,7 +40,7 @@ public sealed class BzLevelUpScreen : UserControl
             ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto"), ColumnSpacing = 16,
             Children =
             {
-                Parts.Portrait(64, Tints[m.Hero % Tints.Length]),
+                CardUi.HeroLetter(Live.HeroView.Letter(hero.Name), Live.HeroView.Tint(hero.Id), 64),
                 CardUi.Place(new StackPanel
                 {
                     VerticalAlignment = VerticalAlignment.Center,

@@ -19,7 +19,7 @@ public sealed record UnitBuffDto(string Kind, int Value, int Turns, int Source);
 /// <paramref name="DefinitionId"/> names it in the catalog.</summary>
 public sealed record UnitDto(int Id, bool IsHero, string DefinitionId, string Name, int Level, Square Pos, int Hp, int MaxHp, bool Alive, bool Bloodied, int Speed, DefensesDto Defenses,
     IReadOnlyList<string> Passives, IReadOnlyList<UnitStatusDto> Statuses, IReadOnlyList<UnitOngoingDto> Ongoing, IReadOnlyList<UnitBuffDto> Buffs, bool CounterArmed, bool ReactionSpent, int Actions = 1,
-    IReadOnlyList<UnitAttackDto>? Attacks = null);
+    IReadOnlyList<UnitAttackDto>? Attacks = null, string ClassId = "", string RaceId = "");
 
 /// <summary>An attack or power of a creature as its card shows it (M5.6 follow-up): what it is, the defense it hits, its numbers and a line of text. <paramref name="Damage"/> is the hit damage (0 when it has none).</summary>
 public sealed record UnitAttackDto(string Id, string? PowerId, string Name, string Kind, string Usage, bool Basic, bool Minor, string Defense, int AttackBonus, int Damage, int? Range, int? Radius, string Text);
@@ -80,7 +80,7 @@ public sealed record MapLinkDto(string A, string B);
 public sealed record DungeonMapDto(int Columns, int Rows, IReadOnlyList<MapRoomDto> Rooms, IReadOnlyList<MapLinkDto> Links);
 
 /// <summary>A hero between fights. <paramref name="Id"/> is the same number as in combat. Max HP already has the Wounds taken off.</summary>
-public sealed record HeroStateDto(int Id, string DefinitionId, string Name, int Hp, int MaxHp, int Wounds, bool Out, int NewWounds = 0);
+public sealed record HeroStateDto(int Id, string DefinitionId, string Name, int Hp, int MaxHp, int Wounds, bool Out, int NewWounds = 0, int Level = 0, string ClassId = "", string RaceId = "");
 
 /// <summary>How a level ended: "Completed", "WipedInRoom", "WipedAtBoss", "Exhausted" or "Left". <paramref name="KeptLoot"/> is what the party keeps (all when completed, otherwise half).
 /// <paramref name="CureCost"/> is the price to cure the Wounds the party has now, <paramref name="VisitFee"/> what a town visit costs on top of it. For the result screens (M3.7): <paramref name="RoomLoot"/> and
@@ -164,10 +164,10 @@ public sealed record LevelXpDto(int Level, int Expected, IReadOnlyList<XpCutDto>
 /// <summary>One hero's part of a kill. <paramref name="Percent"/> is 100 and <paramref name="Rate"/> "full" when nothing is cut.</summary>
 public sealed record XpShareDto(int Hero, int Xp, string Rate, int Percent);
 
-public sealed record HeroWoundsDto(int Id, string DefinitionId, string Name, int Wounds, int MaxHp = 0, string ClassId = "", int Level = 0);
+public sealed record HeroWoundsDto(int Id, string DefinitionId, string Name, int Wounds, int MaxHp = 0, string ClassId = "", int Level = 0, string RaceId = "");
 
 /// <summary>A hero in the town: his Wounds, his max HP now and without them, and what curing him costs.</summary>
-public sealed record TownHeroDto(int Id, string DefinitionId, string Name, int Wounds, int MaxHp, int CuredMaxHp, double CureCost, string ClassId = "");
+public sealed record TownHeroDto(int Id, string DefinitionId, string Name, int Wounds, int MaxHp, int CuredMaxHp, double CureCost, string ClassId = "", int Level = 0, string RaceId = "");
 
 // ---- hero creation (M5.2). Attributes are named "Might", "Agility", "Mind"; the aura side "Ally" or "Enemy".
 

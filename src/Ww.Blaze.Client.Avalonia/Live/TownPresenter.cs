@@ -11,7 +11,6 @@ namespace Ww.Blaze.Client.Avalonia.Live;
 /// </summary>
 public sealed class TownPresenter : ITownActions
 {
-    private static readonly string[] Tints = ["#e2b857", "#6fb0d6", "#7fc9a0", "#d98fc7", "#c9a27f", "#9a8fe0"];
 
     private readonly GameClient _client;
     private readonly UiCommand _ui;
@@ -148,8 +147,7 @@ public sealed class TownPresenter : ITownActions
 
     private static string Money(double v) => Math.Round(v).ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
     private static string Plural(int n, string word) => $"{n} {word}{(n == 1 ? "" : "s")}";
-    private static string ShortName(string name) => CombatPresenter.DisplayName(name).Split(' ').Last();
-    private static string ClassOf(string name) { var w = CombatPresenter.DisplayName(name).Split(' '); return w.Length > 1 ? string.Join(' ', w[..^1]) : "Hero"; }
+    private static string ShortName(string name) => HeroView.ShortName(name);
 
     public TopBarModel BuildTopBar() => Snapshot is { } t
         ? new TopBarModel(t.Screen switch { WireScreens.Temple => "World map / Town / Temple", WireScreens.PartyHall => "World map / Town / Party hall", WireScreens.Forge => "World map / Town / Forge", WireScreens.Stash => "World map / Town / Stash", _ => "World map / Town" }, "Loot", (int)Math.Round(t.Loot), "Essence", (int)Math.Round(t.Essence))
@@ -159,7 +157,7 @@ public sealed class TownPresenter : ITownActions
     public PartyRailModel BuildRail()
     {
         if (Snapshot is not { } t) return new PartyRailModel(0, [], new RailFooterModel("Loot", "-"));
-        var heroes = t.Heroes.Select(h => new HeroTileModel(ShortName(h.Name), h.ClassId.Length > 0 ? char.ToUpperInvariant(h.ClassId[0]) + h.ClassId[1..] : ClassOf(h.Name), t.PartyLevel, h.MaxHp, h.MaxHp, h.Wounds, [], Tints[h.Id % Tints.Length])).ToList();
+        var heroes = t.Heroes.Select(h => new HeroTileModel(ShortName(h.Name), HeroView.Kind(h.RaceId, h.ClassId), h.Level > 0 ? h.Level : t.PartyLevel, h.MaxHp, h.MaxHp, h.Wounds, [], HeroView.Tint(h.Id))).ToList();
         var footer = t.Screen switch
         {
             WireScreens.Temple => new RailFooterModel("Wounds in party", t.PartyWounds.ToString()),
@@ -203,7 +201,7 @@ public sealed class TownPresenter : ITownActions
             string hp = hurt ? $"{h.MaxHp} to {h.CuredMaxHp}" : h.MaxHp.ToString();
             string note = hurt ? $"Max HP {h.MaxHp}. Cured, it is {h.CuredMaxHp}." : $"Max HP {h.MaxHp}. Nothing to cure.";
             string wounds = hurt ? $"{Plural(h.Wounds, "Wound")}. Max HP is {h.Wounds * t.WoundPercent} per cent lower." : "No Wounds.";
-            return new TempleHeroModel(h.Id, ShortName(h.Name)[..1], Tints[h.Id % Tints.Length], ShortName(h.Name), $"{ClassOf(h.Name)} {t.PartyLevel}", h.Wounds, wounds, hp, note,
+            return new TempleHeroModel(h.Id, HeroView.Letter(h.Name), HeroView.Tint(h.Id), ShortName(h.Name), HeroView.Identity(h.RaceId, h.ClassId, h.Level > 0 ? h.Level : t.PartyLevel), h.Wounds, wounds, hp, note,
                 hurt ? Money(h.CureCost) : "—", hurt && afford, hurt && !afford ? $"It costs {Money(h.CureCost)} and the party has {Money(t.Loot)}." : null);
         }).ToList();
 

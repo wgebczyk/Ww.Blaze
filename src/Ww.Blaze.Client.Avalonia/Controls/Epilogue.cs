@@ -21,8 +21,6 @@ public interface IEpilogueActions
 /// </summary>
 public sealed class BzEpilogueScreen : UserControl
 {
-    private static readonly string[] Tints = ["#a8801f", "#2f4a7a", "#3f6b4e", "#8a4a12"];
-
     public BzEpilogueScreen(EpilogueModel m, IEpilogueActions? actions)
     {
         var s = m.Snapshot;
@@ -47,14 +45,14 @@ public sealed class BzEpilogueScreen : UserControl
         for (var i = 0; i < s.Party.Count; i++)
         {
             var h = s.Party[i];
-            string name = Live.CombatPresenter.DisplayName(h.Name).Split(' ').Last();
+            string name = Live.HeroView.ShortName(h.Name);
             party.Children.Add(CardUi.Place(new StackPanel
             {
                 Orientation = Orientation.Horizontal, Spacing = 10,
                 Children =
                 {
-                    Parts.Portrait(44, Tints[i % Tints.Length]),
-                    new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { CardUi.Text(name, 17, 20, null, FontWeight.Bold, title: true), CardUi.Text($"{h.RaceName} {h.ClassName}, level {s.PartyLevel}", 13, 16, CardUi.Res("InkSoft"), style: FontStyle.Italic) } },
+                    CardUi.HeroLetter(Live.HeroView.Letter(h.Name), Live.HeroView.Tint(i), 44),
+                    new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { CardUi.Text(name, 17, 20, null, FontWeight.Bold, title: true), CardUi.Text($"{h.RaceName} {h.ClassName} · level {s.PartyLevel}", 13, 16, CardUi.Res("InkSoft"), style: FontStyle.Italic) } },
                 },
             }, i));
         }

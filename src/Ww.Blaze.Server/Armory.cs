@@ -14,6 +14,7 @@ public static class Armory
     public static int PartyLevel(R.CampaignState c) => R.CampaignLoadouts.PartyLevel(c);
 
     public static string ClassOf(PartySpec party, int hero) => HeroEntry.Parse(party.Classes[hero]).Class;
+    public static string RaceIdOf(PartySpec party, int hero) => HeroEntry.Parse(party.Classes[hero]).Race ?? "";
 
     private static (Race? Race, AuraSide Side) RaceOf(PartySpec party, int hero)
     {

@@ -56,7 +56,10 @@ public sealed class BzHeroTile : UserControl
 
         var text = new StackPanel { Children = { nameRow, cls, hpRow } };
         var top = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 10 };
-        top.Children.Add(new BzPortrait { ClassBrush = new SolidColorBrush(Color.Parse(m.PortraitColour)), VerticalAlignment = VerticalAlignment.Center, Size = 46, Opacity = m.IsDown ? 0.45 : 1 });
+        var monogram = CardUi.HeroLetter(m.Name.Length > 0 ? char.ToUpperInvariant(m.Name[0]).ToString() : "?", m.PortraitColour, 46);   // one avatar form on every screen (UI review H1)
+        monogram.VerticalAlignment = VerticalAlignment.Center;
+        monogram.Opacity = m.IsDown ? 0.45 : 1;
+        top.Children.Add(monogram);
         Grid.SetColumn(text, 1);
         top.Children.Add(text);
 

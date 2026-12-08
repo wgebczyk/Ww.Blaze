@@ -15,7 +15,6 @@ namespace Ww.Blaze.Client.Avalonia.Live;
 /// </summary>
 public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
 {
-    private static readonly string[] Tints = ["#e2b857", "#6fb0d6", "#7fc9a0", "#d98fc7", "#c9a27f", "#9a8fe0"];
 
     private readonly GameClient _client;
     private readonly Random _seeds;
@@ -240,8 +239,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
 
     // ------------------------------------------------------------------------------------------------ models
 
-    private static string ShortName(string name) => CombatPresenter.DisplayName(name).Split(' ').Last();
-    private static string ClassOf(string name) { var w = CombatPresenter.DisplayName(name).Split(' '); return w.Length > 1 ? string.Join(' ', w[..^1]) : "Hero"; }
+    private static string ShortName(string name) => HeroView.ShortName(name);
 
     private static RoomKind KindOf(string? kind) => kind switch
     {
@@ -256,7 +254,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
     public PartyRailModel BuildRail()
     {
         if (Snapshot is not { } s) return new PartyRailModel(_level, [], new RailFooterModel("Surge pool", "-"));
-        var heroes = s.Heroes.Select(h => new HeroTileModel(ShortName(h.Name), ClassOf(h.Name), s.Level, h.Hp, h.MaxHp, h.Wounds, [], Tints[h.Id % Tints.Length])).ToList();
+        var heroes = s.Heroes.Select(h => new HeroTileModel(ShortName(h.Name), HeroView.Kind(h.RaceId, h.ClassId), h.Level > 0 ? h.Level : s.Level, h.Hp, h.MaxHp, h.Wounds, [], HeroView.Tint(h.Id))).ToList();
         string pool = s.Phase == WirePhases.Result ? $"{s.Pool} of {s.PoolMax}" : s.FreeSurges > 0 ? $"{s.Pool} + {s.FreeSurges} free" : $"{s.Pool}";
         return new PartyRailModel(s.Level, heroes, new RailFooterModel("Surge pool", pool));
     }
@@ -377,7 +375,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
             rewards.Add(new("Essence kept", $"{Math.Round(r.KeptEssence)} of {Math.Round(r.Essence)}", Big: true, DividerBefore: true));
         }
 
-        var heroes = s.Heroes.Select(h => new ResultHeroModel(ShortName(h.Name), Tints[h.Id % Tints.Length], h.NewWounds, h.Wounds >= r.WoundCap,
+        var heroes = s.Heroes.Select(h => new ResultHeroModel(ShortName(h.Name), HeroView.Tint(h.Id), h.NewWounds, h.Wounds >= r.WoundCap,
             r.Gains?.FirstOrDefault(g => g.Hero == h.Id) is { } g ? ResultXp(g) : null, h.Wounds, r.WoundCap)).ToList();
         int up = heroes.Count(h => h.Xp is { } x && x.Level > x.FromLevel);
 

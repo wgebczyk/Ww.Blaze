@@ -88,8 +88,7 @@ public sealed class BzPrologueScreen : UserControl
             Content = new StackPanel { Spacing = 2, Children = { CardUi.Text(head, 17, 21, null, FontWeight.Bold, title: true), CardUi.Text(line, 15, 20, wrap: true), CardUi.Text(detail, 13, 17, CardUi.Res("InkSoft"), wrap: true) } },
         };
         var party = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        string[] tints = ["#a8801f", "#2f4a7a", "#3f6b4e", "#7a3a2f"];
-        for (var i = 0; i < m.Party.Count; i++) party.Children.Add(CardUi.HeroLetter(m.Party[i][..1].ToUpperInvariant(), tints[i % tints.Length], 30));
+        for (var i = 0; i < m.Party.Count; i++) party.Children.Add(CardUi.HeroLetter(Live.HeroView.Letter(m.Party[i]), Live.HeroView.Tint(i), 30));
         var heroes = new BzFrame
         {
             Level = 1, Margin = new Thickness(4, 0), Padding = new Thickness(13, 9),
@@ -137,17 +136,16 @@ public sealed class BzHeroJoinsScreen : UserControl
     public BzHeroJoinsScreen(HeroJoinsModel m, IHeroJoinsActions? actions)
     {
         var s = m.Snapshot;
-        string[] tints = ["#a8801f", "#2f4a7a", "#3f6b4e", "#7a3a2f"];
-        string first = Live.CombatPresenter.DisplayName(s.Hero.Name).Split(' ').Last();
+        string first = Live.HeroView.ShortName(s.Hero.Name);
         var party = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         for (var i = 0; i < 4; i++)
         {
             if (i >= s.Party.Count) { party.Children.Add(new Grid { Children = { new global::Avalonia.Controls.Shapes.Rectangle { Width = 30, Height = 30, RadiusX = 7, RadiusY = 7, Stroke = CardUi.Res("InkFaint"), StrokeThickness = 1.5, StrokeDashArray = [3, 2] } } }); continue; }
-            string letter = Live.CombatPresenter.DisplayName(s.Party[i]).Split(' ').Last()[..1].ToUpperInvariant();
+            string letter = Live.HeroView.Letter(s.Party[i]);
             bool on = i == s.Party.Count - 1;
             party.Children.Add(on
-                ? new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(7), Background = CardUi.Hex(tints[i % tints.Length]), BorderBrush = CardUi.Res("Ink"), BorderThickness = new Thickness(1.2), Child = CardUi.Text(letter, 15, 18, CardUi.Res("PaperHighlight"), FontWeight.Bold, title: true).WithCentered() }
-                : CardUi.HeroLetter(letter, tints[i % tints.Length], 30));
+                ? new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(7), Background = CardUi.Hex(Live.HeroView.Tint(i)), BorderBrush = CardUi.Res("Ink"), BorderThickness = new Thickness(1.2), Child = CardUi.Text(letter, 15, 18, CardUi.Res("PaperHighlight"), FontWeight.Bold, title: true).WithCentered() }
+                : CardUi.HeroLetter(letter, Live.HeroView.Tint(i), 30));
         }
 
         var card = new BzFrame
@@ -158,13 +156,13 @@ public sealed class BzHeroJoinsScreen : UserControl
                 ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 14,
                 Children =
                 {
-                    Parts.Portrait(58, tints[(s.Party.Count - 1) % tints.Length]),
+                    CardUi.HeroLetter(Live.HeroView.Letter(s.Hero.Name), Live.HeroView.Tint(s.Party.Count - 1), 58),
                     CardUi.Place(new StackPanel
                     {
                         Children =
                         {
                             CardUi.Text(first, 20, 24, null, FontWeight.Bold, title: true),
-                            CardUi.Text($"{s.RaceName} {s.ClassName}, level {s.HeroLevel}", 14, 18, CardUi.Res("InkSoft"), style: FontStyle.Italic),
+                            CardUi.Text($"{s.RaceName} {s.ClassName} · level {s.HeroLevel}", 14, 18, CardUi.Res("InkSoft"), style: FontStyle.Italic),
                             CardUi.Text($"{s.Hero.Hp} HP · {s.Powers.Count} attacks · Aura {s.AuraName}", 13, 17, CardUi.Res("InkSoft")),
                             CardUi.Text($"Armor Class {s.Hero.ArmorClass} · Fortitude {s.Hero.Fortitude} · Reflex {s.Hero.Reflex} · Will {s.Hero.Will}", 13, 17, CardUi.Res("InkSoft")),
                         },
@@ -214,7 +212,7 @@ public sealed class BzHeroJoinsScreen : UserControl
         if (m.Notice is { } notice) text.Children.Add(CardUi.Text(notice, 14, 19, CardUi.Res("Rubric"), wrap: true));
         text.Children.Add(next);
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 34 };
-        row.Children.Add(Parts.ArtPlaceholder(400, 480, tints[(s.Party.Count - 1) % tints.Length]));
+        row.Children.Add(Parts.ArtPlaceholder(400, 480, Live.HeroView.Tint(s.Party.Count - 1)));
         row.Children.Add(CardUi.Place(text, 1));
         Content = new BzFrame
         {

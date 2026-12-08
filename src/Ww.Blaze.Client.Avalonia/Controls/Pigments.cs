@@ -14,9 +14,14 @@ public static class Pigments
         ["#e8833a"] = "#8a4a12",
     };
 
+    /// <summary>The hero colours, in party order (gilt, lapis, verdigris, plum, umber, violet). Never rubric: that is danger. Every screen takes a hero's colour from
+    /// <see cref="Live.HeroView.Tint"/>, which reads this list.</summary>
+    public static readonly IReadOnlyList<string> Heroes = ["#a8801f", "#2f4a7a", "#3f6b4e", "#7a3a6f", "#8a4a12", "#5b3f7a"];
+
     public static Color For(string hex)
     {
         if (Map.TryGetValue(hex, out var pigment)) return Color.Parse(pigment);
+        if (Heroes.Contains(hex, StringComparer.OrdinalIgnoreCase)) return Color.Parse(hex);
         var c = Color.Parse(hex);
         return Color.FromRgb((byte)(c.R * 0.6), (byte)(c.G * 0.6), (byte)(c.B * 0.6));
     }

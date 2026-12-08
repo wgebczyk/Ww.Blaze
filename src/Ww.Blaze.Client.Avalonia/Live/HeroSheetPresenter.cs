@@ -11,7 +11,6 @@ namespace Ww.Blaze.Client.Avalonia.Live;
 /// </summary>
 public sealed class HeroSheetPresenter : IHeroSheetActions
 {
-    private static readonly string[] Tints = ["#e2b857", "#6fb0d6", "#7fc9a0", "#d98fc7", "#c9a27f", "#9a8fe0"];
 
     private readonly GameClient _client;
     private readonly UiCommand _ui;
@@ -177,7 +176,7 @@ public sealed class HeroSheetPresenter : IHeroSheetActions
     {
         if (Sheet is not { } s) return MockHeroSheet.Model;
         string cls = Title(s.ClassId);
-        string shortName = CombatPresenter.DisplayName(s.Name).Split(' ').Last();
+        string shortName = HeroView.ShortName(s.Name);
         string family = s.Armor.Count > 0 ? Title(s.Armor[0].Family) : "No";
         int armorTier = s.Armor.Count > 0 ? s.Armor.Max(a => a.Tier) : 0;
 
@@ -216,7 +215,7 @@ public sealed class HeroSheetPresenter : IHeroSheetActions
         string upgrades = $"Upgrades: {s.UpgradesUsed} of {s.UpgradesEarned} picked" + (s.NextUpgradeLevel is { } n ? $"; next at level {n}." : ".");
         string passives = s.Passives.Count == 0 ? "" : "Passives: " + string.Join(", ", s.Passives.Select(Title)) + ". ";
 
-        return new HeroSheetModel(shortName[..1], Tints[s.Hero % Tints.Length], shortName, $"{(s.Race is null ? "" : Title(s.Race) + " ")}{cls}, level {s.Level}", "",
+        return new HeroSheetModel(HeroView.Letter(s.Name), HeroView.Tint(s.Hero), shortName, HeroView.Identity(s.Race, s.ClassId, s.Level), "",
             s.MaxHp == 0 ? 1 : (double)s.Hp / s.MaxHp, $"{s.Hp} of {s.MaxHp} HP", s.Wounds == 0 ? "no Wounds" : Plural(s.Wounds, "Wound"),
             s.Race is null ? "No race" : Title(s.Race), $"Speed {s.Speed}", s.Aura, s.AuraAlly, "The aura's effect and its socket come with the race rules.", null,
             $"{s.Might + s.Agility + s.Mind} of {s.Pool} points", [new("Might", s.Might.ToString()), new("Agility", s.Agility.ToString()), new("Mind", s.Mind.ToString())],

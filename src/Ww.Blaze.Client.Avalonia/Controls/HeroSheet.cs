@@ -88,7 +88,7 @@ public sealed class BzHeroSheet : UserControl
                 new StackPanel
                 {
                     Orientation = Orientation.Horizontal, Spacing = 14,
-                    Children = { Parts.Portrait(80, m.Tint), new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { CardUi.Text(m.Name, 30, 34, null, FontWeight.Bold, title: true), CardUi.Text(m.Line, 15, 20, CardUi.Res("InkSoft"), style: FontStyle.Italic), CardUi.Text(m.Descriptor, 14, 19, CardUi.Res("InkSoft")) } } },
+                    Children = { CardUi.HeroLetter(m.Letter, m.Tint, 80), new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { CardUi.Text(m.Name, 30, 34, null, FontWeight.Bold, title: true), CardUi.Text(m.Line, 15, 20, CardUi.Res("InkSoft"), style: FontStyle.Italic), CardUi.Text(m.Descriptor, 14, 19, CardUi.Res("InkSoft")) } } },
                 },
                 new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), ColumnSpacing = 10, Children = { new BzBar { Fraction = m.HpFraction, Fill = CardUi.Res("Verdigris"), VerticalAlignment = VerticalAlignment.Center }, CardUi.Place(CardUi.Text(m.HpText, 15, 19, null, FontWeight.Bold), 1), CardUi.Place(CardUi.Text(m.WoundText, 14, 19, CardUi.Res("InkSoft"), style: FontStyle.Italic), 2) } },
                 TownParts.Heading("Race and aura", "chosen at creation"),

@@ -67,7 +67,9 @@ public sealed record CreatureDefinition(
     bool SaveAtStart = false,
     bool ImmuneDominated = false,
     bool ImmuneStunned = false,
-    int Resist = 0)
+    int Resist = 0,
+    string? ClassId = null,
+    string? RaceId = null)
 {
     public int Reach => Traits?.Reach ?? 1;
 }

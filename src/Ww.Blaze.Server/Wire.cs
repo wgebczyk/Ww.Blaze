@@ -96,7 +96,7 @@ public static class Wire
             var info = CatalogBuilder.Attack(a);
             return new P.UnitAttackDto(a.Id, a.PowerId, a.Name, a.Kind.ToString(), a.Usage.ToString(), a.IsBasic, a.MinorAction, a.AttackHit.Defense.ToString(), a.AttackHit.AttackModifier,
                 a.Results.Where(r => r.Kind == Ww.Blaze.Content.ResultKind.Damage).Select(r => r.Value).FirstOrDefault(), a.Range, a.AreaRadius, info.Description);
-        }).ToArray());
+        }).ToArray(), c.Def.ClassId ?? "", c.Def.RaceId ?? "");
 
     // ------------------------------------------------------------------ the dungeon
 
@@ -120,7 +120,8 @@ public static class Wire
         }).ToArray();
         var links = map.Links.Where(l => shown.Contains(l.A) && shown.Contains(l.B) && (d.IsVisited(l.A) || d.IsVisited(l.B))).Select(l => new P.MapLinkDto(l.A, l.B)).ToArray();
 
-        var heroes = Enumerable.Range(0, d.PartySize).Select(i => new P.HeroStateDto(i, d.HeroDefinition(i).Id, d.HeroDefinition(i).Name, d.Hp(i), d.MaxHp(i), d.Wounds(i), d.IsOut(i), d.NewWounds(i))).ToArray();
+        var heroes = Enumerable.Range(0, d.PartySize).Select(i => new P.HeroStateDto(i, d.HeroDefinition(i).Id, d.HeroDefinition(i).Name, d.Hp(i), d.MaxHp(i), d.Wounds(i), d.IsOut(i), d.NewWounds(i),
+            d.HeroDefinition(i).Level, d.HeroDefinition(i).ClassId ?? "", d.HeroDefinition(i).RaceId ?? "")).ToArray();
         var res = d.Result;
         var result = d.Phase == R.DungeonPhase.Over
             ? ResultOf(d)
@@ -167,7 +168,7 @@ public static class Wire
             var (name, flavour) = ContentNames.Dungeons[d.Id];
             return new P.WorldDungeonDto(d.Id, name, flavour, d.FirstLevel, d.LastLevel, state, cleared);
         }).ToArray();
-        var wounds = heroes.Select((h, i) => new P.HeroWoundsDto(i, h.Id, h.Name, c.Wounds[i], R.DungeonRun.MaxHp(cfg, h.HitPoints, c.Wounds[i]), Armory.ClassOf(party, i), loadouts[i].Level)).ToArray();
+        var wounds = heroes.Select((h, i) => new P.HeroWoundsDto(i, h.Id, h.Name, c.Wounds[i], R.DungeonRun.MaxHp(cfg, h.HitPoints, c.Wounds[i]), Armory.ClassOf(party, i), loadouts[i].Level, Armory.RaceIdOf(party, i))).ToArray();
         return new P.WorldSnapshot(seq, replyTo, c.HighestCleared, c.Finished ? 0 : c.NextLevel, c.Finished, (double)c.Loot, (double)c.Essence, dungeons, wounds, cfg.Rooms, cfg.BossDoorAfter,
             R.DungeonRun.PoolSize(cfg, heroes.Length), (double)R.CampaignMachine.VisitFee(next), (double)R.DungeonRun.CureCost(cfg, c.TotalWounds), !c.Finished && cfg.FinalBoss, (int)c.Unlocked,
             c.IsReplay(R.Prologue.LastLevel + 1) ? R.Prologue.LastLevel + 1 : 0,
@@ -180,7 +181,7 @@ public static class Wire
         int next = c.Finished ? R.CampaignState.LastLevel : c.NextLevel;
         var (heroes, cfg) = DungeonSaves.Build(party, new LevelSpec(next, FinalBoss: ContentIds.HasFinalBoss(next)), Armory.Ensure(c, party).Loadouts);
         decimal price = R.CampaignMachine.CureFee(next, cfg.WoundCureFactor);
-        var rows = heroes.Select((h, i) => new P.TownHeroDto(i, h.Id, h.Name, c.Wounds[i], R.DungeonRun.MaxHp(cfg, h.HitPoints, c.Wounds[i]), h.HitPoints, (double)(price * c.Wounds[i]), Armory.ClassOf(party, i))).ToArray();
+        var rows = heroes.Select((h, i) => new P.TownHeroDto(i, h.Id, h.Name, c.Wounds[i], R.DungeonRun.MaxHp(cfg, h.HitPoints, c.Wounds[i]), h.HitPoints, (double)(price * c.Wounds[i]), Armory.ClassOf(party, i), h.Level, Armory.RaceIdOf(party, i))).ToArray();
         string screen = c.Mode switch { R.GameMode.Temple => P.WireScreens.Temple, R.GameMode.PartyHall => P.WireScreens.PartyHall, R.GameMode.Forge => P.WireScreens.Forge, R.GameMode.Stash => P.WireScreens.Stash, _ => P.WireScreens.Town };
         // the quest on offer: the prologue level the party stands at (2 to 4), while its places are locked
         P.TownQuestDto? quest = null;

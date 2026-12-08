@@ -19,7 +19,6 @@ public enum CombatMode { Idle, Move, Target, PlaceArea }
 /// </summary>
 public sealed class CombatPresenter : ICombatActions
 {
-    private static readonly string[] Tints = ["#e2b857", "#6fb0d6", "#7fc9a0", "#d98fc7", "#c9a27f", "#9a8fe0"];
     private const string IconMelee = "M4 20 L16 8 M14 4 V10 M11 7 H17 M19 14 V18 M17 16 H21";
     private const string IconRanged = "M4 20 C10 22 12 14 18 16 C22 17 22 10 20 7 M20 7 L17 9 M20 7 L22 10";
     private const string IconArea = "M12 3 V8 M12 16 V21 M3 12 H8 M16 12 H21 M6 6 L9.5 9.5 M14.5 14.5 L18 18 M18 6 L14.5 9.5 M9.5 14.5 L6 18 M10 12 a2 2 0 1 0 4 0 a2 2 0 1 0 -4 0";
@@ -307,20 +306,10 @@ public sealed class CombatPresenter : ICombatActions
 
     // ------------------------------------------------------------------------------------------------ models
 
-    /// <summary>A hero's short name (the last word: "Duelist") and the words before it ("Dwarf"), for the rail's name and class lines.</summary>
-    private static string ShortName(UnitState u) => DisplayName(u.Name).Split(' ').Last();
-    private static string ClassOf(UnitState u)
-    {
-        // a created hero has his own name; the class is in the definition id ("elf-wizard-L1-custom", "duelist-L10-balanced")
-        var m = System.Text.RegularExpressions.Regex.Match(u.DefinitionId, @"(?:^|-)([a-z]+)-L\d+");
-        if (m.Success && m.Groups[1].Value is { Length: > 0 } cls) return char.ToUpperInvariant(cls[0]) + cls[1..];
-        var w = DisplayName(u.Name).Split(' ');
-        return w.Length > 1 ? string.Join(' ', w[..^1]) : "Hero";
-    }
-
-    private string Tint(CombatState st, UnitState u) => Tints[Math.Max(0, st.Units.Where(x => x.IsHero).OrderBy(x => x.Id).ToList().FindIndex(x => x.Id == u.Id)) % Tints.Length];
-
-    private static string Letter(UnitState u) => ShortName(u) is { Length: > 0 } n ? char.ToUpperInvariant(n[0]).ToString() : "?";
+    // a hero's name, kind and colour come from HeroView (plan M7.1); the hero's combat id is their party position
+    private static string ShortName(UnitState u) => HeroView.ShortName(u.Name);
+    private static string Letter(UnitState u) => HeroView.Letter(u.Name);
+    private static string Tint(CombatState st, UnitState u) => HeroView.Tint(u.Id);
 
     public TopBarModel BuildTopBar()
     {
@@ -331,7 +320,7 @@ public sealed class CombatPresenter : ICombatActions
     public PartyRailModel BuildRail()
     {
         if (State is not { } st) return new PartyRailModel(_level, [], new RailFooterModel("Round", "-"));
-        var heroes = st.Units.Where(u => u.IsHero).OrderBy(u => u.Id).Select(u => new HeroTileModel(ShortName(u), ClassOf(u), u.Level, u.Hp, u.MaxHp, 0,
+        var heroes = st.Units.Where(u => u.IsHero).OrderBy(u => u.Id).Select(u => new HeroTileModel(ShortName(u), HeroView.Kind(u.RaceId, u.ClassId), u.Level, u.Hp, u.MaxHp, 0,
             u.Statuses.Select(s => Enum.TryParse<StatusKind>(s, out var k) ? (StatusKind?)k : null).Where(k => k is not null).Select(k => k!.Value).Distinct().ToArray(),
             Tint(st, u), st.Actor == u.Id)).ToList();
         return new PartyRailModel(heroes.FirstOrDefault()?.Level ?? _level, heroes, new RailFooterModel("Surge pool", $"{st.SurgesLeft ?? 0}"));
@@ -377,7 +366,7 @@ public sealed class CombatPresenter : ICombatActions
         }
         return new TurnBarModel(hero is null ? "?" : Letter(hero), hero is null || st is null ? "#6a5d4b" : Tint(st, hero), move, standard, minor, reaction, powers,
             _legal?.CanSurge == true, st?.SurgesLeft ?? 0, lostTitle, lostText, _legal is null || MoveButtonOn(),
-            hero is null ? null : new HeroBarModel(ShortName(hero), $"{ClassOf(hero)} · level {hero.Level}", hero.Hp, hero.MaxHp, 0, _legal?.SpeedLeft));
+            hero is null ? null : new HeroBarModel(ShortName(hero), HeroView.Identity(hero.RaceId, hero.ClassId, hero.Level), hero.Hp, hero.MaxHp, 0, _legal?.SpeedLeft));
     }
 
     /// <summary>The Move action is spent: no speed left, or the hero has walked and then used the standard action (the turn bar strikes Move out and the button is off).</summary>
@@ -495,8 +484,7 @@ public sealed class CombatPresenter : ICombatActions
         if (State is not { } st || st.Units.FirstOrDefault(u => u.Id == unitId) is not { } u) return null;
         string id = u.DefinitionId;
         var tier = id.EndsWith(".final", StringComparison.Ordinal) ? CreatureTier.FinalBoss : id.Contains(".boss", StringComparison.Ordinal) ? CreatureTier.LevelBoss : CreatureTier.Regular;
-        string role = u.IsHero ? ClassOf(u) : Humanize(id.Contains('.') ? id[(id.IndexOf('.') + 1)..] : id);
-        string subtitle = u.IsHero ? $"{role}, level {u.Level}" : $"Level {u.Level}, {role}";
+        string subtitle = u.IsHero ? HeroView.Identity(u.RaceId, u.ClassId, u.Level) : $"Level {u.Level}, {Humanize(id.Contains('.') ? id[(id.IndexOf('.') + 1)..] : id)}";
         var traits = u.Passives.Select(p => new CreatureTrait(ReactionName(p), "")).ToList();
         var attacks = u.Attacks.Select(a =>
         {
@@ -532,7 +520,7 @@ public sealed class CombatPresenter : ICombatActions
         var hero = st.Unit(actor);
         var a = hero.Attacks.FirstOrDefault(x => x.Id == p.AttackId);
         string name = Humanize(p.Name);
-        string subtitle = $"{ClassOf(hero)} {(p.Usage == "AtWill" ? "at-will" : "encounter")} power, level {hero.Level}";
+        string subtitle = $"{HeroView.Kind(null, hero.ClassId)} {(p.Usage == "AtWill" ? "at-will" : "encounter")} power, level {hero.Level}";
         var chips = new List<CardTag> { new(a is null ? p.Usage : Usage(a), p.Usage == "AtWill" ? TagKind.Plain : TagKind.Encounter) };
         var stats = new List<CardStat>();
         string effect = p.Usable ? "" : $"Cannot be used now: {Words(p.WhyNot)}. ";
