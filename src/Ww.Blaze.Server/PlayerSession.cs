@@ -39,7 +39,7 @@ public sealed class PlayerSession
 
     // owned by the loop
     private readonly Outbox _out = new();
-    private R.Encounter? _fight;          // the fight on screen (a dungeon's, or a sandbox encounter); stays after it ends until the player continues
+    private readonly FightController _combat;   // the fight on screen and its reaction timer
     private R.DungeonState? _dungeon;
     private PartySpec? _party;
     private LevelSpec? _level;
@@ -47,9 +47,6 @@ public sealed class PlayerSession
     private R.CampaignState? _campaign;   // set when the player is in a campaign (M4); null in a sandbox level or fight
     private long _savedVersion;
     private long _loggedSeed = long.MinValue;
-    private int _generation, _sentEvents;
-    private int _timerPrompt = -1;
-    private CancellationTokenSource? _timer;
 
     public PlayerSession(string playerId, ServerOptions options, ISaveStore store, ILogger log, Action<PlayerSession>? evicted = null)
     {
@@ -58,6 +55,7 @@ public sealed class PlayerSession
         _options = options;
         _store = store;
         _log = log;
+        _combat = new FightController(_out, options.ReactionTimeout, (generation, prompt) => _inbox.Writer.TryWrite(new Timeout(generation, prompt)));
         _loop = Task.Run(Loop);
     }
 
@@ -93,9 +91,8 @@ public sealed class PlayerSession
                 Recover();
             }
         }
-        CancelTimer();
         _idle?.Cancel();
-        _fight?.Dispose();
+        _combat.Drop();
         _dungeon?.Fight?.Dispose();
         if (_out.Conn is { } c) await c.CloseAsync(WebSocketCloseStatus.EndpointUnavailable, "Server stopping");
     }
@@ -103,7 +100,7 @@ public sealed class PlayerSession
     /// <summary>After a failure: if memory cannot be trusted, go back to what is stored and show it. A store that is still failing leaves the session stale, and the next work tries again.</summary>
     private void Recover()
     {
-        if (!_stale && _fight?.Failed != true) return;
+        if (!_stale && _combat.Current?.Failed != true) return;
         _stale = true;
         try { Reload(); SendCurrent(0); }
         catch (Exception e) { _log.LogError(e, "Session {Player}: could not reload", PlayerId); }
@@ -116,7 +113,6 @@ public sealed class PlayerSession
         _savedVersion = 0;
         ResumeLevel();
         _stale = false;
-        _generation++;
     }
 
     private void ArmIdle()
@@ -150,10 +146,10 @@ public sealed class PlayerSession
                 _idle?.Cancel();
                 _idleGeneration++;
                 if (_out.Attach(a.Conn) is { } old) _ = old.CloseAsync(WebSocketCloseStatus.PolicyViolation, "Another connection took over");
-                if (_dungeon is null && _fight is null) ResumeLevel();
+                if (_dungeon is null && _combat.Current is null) ResumeLevel();
                 _out.Send(new Welcome(_out.Next(), a.Hello.Seq, ProtocolInfo.Version, CatalogBuilder.Build().Version, Mode()));
                 SendCurrent(a.Hello.Seq);
-                ArmTimeout();
+                _combat.ArmTimeout();
                 break;
 
             case Detach d:
@@ -172,9 +168,8 @@ public sealed class PlayerSession
                 _out.Refuse(0, r.Reason);
                 break;
 
-            case Timeout t when t.Generation == _generation && _fight?.PendingReaction is { } p && p.Id == t.PromptId:
-                _timerPrompt = -1;
-                _log.LogInformation("Session {Player}: reaction prompt {Prompt} timed out, declined", PlayerId, p.Id);
+            case Timeout t when _combat.IsDue(t.Generation, t.PromptId):
+                _log.LogInformation("Session {Player}: reaction prompt {Prompt} timed out, declined", PlayerId, t.PromptId);
                 Apply(new R.DeclineCommand(), replyTo: null);
                 break;
         }
@@ -274,14 +269,14 @@ public sealed class PlayerSession
                 return;
         }
 
-        if (_fight is null)
+        if (_combat.Current is not { } fight)
         {
             _out.Refuse(msg.Seq, "NoFight");
             return;
         }
 
         if (Wire.ToEngine(msg) is { } cmd) Apply(cmd, msg.Seq);
-        else if (Wire.Answer(_fight, msg, _out.Next()) is { } reply) _out.Send(Armory.WithRunes(reply, _campaign, _party));
+        else if (Wire.Answer(fight, msg, _out.Next()) is { } reply) _out.Send(Armory.WithRunes(reply, _campaign, _party));
         else _out.Refuse(msg.Seq, "UnknownMessage", msg.GetType().Name);
     }
 
@@ -300,10 +295,7 @@ public sealed class PlayerSession
         if (fight is null) { _out.Refuse(s.Seq, why!, s.PartyPreset); return; }
 
         DropEverything();
-        _fight = fight;
-        _generation++;
-        SendSnapshot(s.Seq, opening: true);
-        ArmTimeout();
+        _combat.Start(fight, null, s.Seq);
     }
 
     /// <summary>Development only: a whole level for a preset party. Replaces whatever the player was doing (it is a test tool, D12).</summary>
@@ -326,7 +318,6 @@ public sealed class PlayerSession
         DropEverything();
         (_campaign, _party, _level, _dungeon) = (null, party, level, dungeon);
         _savedVersion = dungeon.Checkpoint.Version;
-        _generation++;
         SendCurrent(s.Seq);
     }
 
@@ -336,7 +327,7 @@ public sealed class PlayerSession
         d.HeroReactions = R.HeroReactionMode.Ask;
     }
 
-    private string Mode() => _fight is not null ? WireModes.Combat : _dungeon is null ? CampaignMode() : _dungeon.Phase == R.DungeonPhase.Over ? WireModes.Result : WireModes.Dungeon;
+    private string Mode() => _combat.Current is not null ? WireModes.Combat : _dungeon is null ? CampaignMode() : _dungeon.Phase == R.DungeonPhase.Over ? WireModes.Result : WireModes.Dungeon;
 
     private string CampaignMode() => _campaign?.Mode switch
     {
@@ -446,7 +437,7 @@ public sealed class PlayerSession
     /// <summary>The world map and the town: moving between them and curing. The machine decides; every change is saved.</summary>
     private void OnTownCommand(ClientMessage msg)
     {
-        if (_campaign is not { } c || _dungeon is not null || _fight is not null)
+        if (_campaign is not { } c || _dungeon is not null || _combat.Current is not null)
         {
             _out.Refuse(msg.Seq, "WrongMode", Mode());
             return;
@@ -543,7 +534,6 @@ public sealed class PlayerSession
         DropEverything();
         _level = new LevelSpec(campaign.NextLevel);
         _savedVersion = 0;
-        _generation++;
         if (prologue) SendCurrent(s.Seq);
         else _out.Send(Wire.World(campaign, party, _out.Next(), s.Seq));
     }
@@ -561,7 +551,7 @@ public sealed class PlayerSession
     /// <summary>World map to a dungeon level: the campaign's machine decides, the level is started with the party's Wounds carried in.</summary>
     private void OnEnterLevel(EnterLevelCmd e)
     {
-        if (_campaign is not { Mode: R.GameMode.World } c || _dungeon is not null || _fight is not null)
+        if (_campaign is not { Mode: R.GameMode.World } c || _dungeon is not null || _combat.Current is not null)
         {
             _out.Refuse(e.Seq, "WrongMode", Mode());
             return;
@@ -578,7 +568,7 @@ public sealed class PlayerSession
     /// <summary>Town to a prologue quest (levels 2 to 4, any order): the machine opens the level, the quest is the place it unlocks.</summary>
     private void OnEnterQuest(EnterQuestCmd e)
     {
-        if (_campaign is not { Mode: R.GameMode.Town } c || _dungeon is not null || _fight is not null)
+        if (_campaign is not { Mode: R.GameMode.Town } c || _dungeon is not null || _combat.Current is not null)
         {
             _out.Refuse(e.Seq, "WrongMode", Mode());
             return;
@@ -605,7 +595,6 @@ public sealed class PlayerSession
         _store.SaveWorld(PlayerId, DungeonSaves.Capture(dungeon, _party!, spec, campaign));
         (_campaign, _level, _dungeon) = (campaign, spec, dungeon);
         _savedVersion = dungeon.Checkpoint.Version;
-        _generation++;
         _out.Ok(seq);
         _out.Send(DungeonMessage(dungeon, 0));
     }
@@ -614,7 +603,7 @@ public sealed class PlayerSession
     private void SyncCampaign()
     {
         if (_campaign is not { } c || _dungeon is null) return;
-        var want = _fight is not null ? R.GameMode.Combat : _dungeon.Phase == R.DungeonPhase.Over ? R.GameMode.LevelResult : R.GameMode.Dungeon;
+        var want = _combat.Current is not null ? R.GameMode.Combat : _dungeon.Phase == R.DungeonPhase.Over ? R.GameMode.LevelResult : R.GameMode.Dungeon;
         if (c.Mode == want) return;
         var step = want switch
         {
@@ -676,7 +665,7 @@ public sealed class PlayerSession
     /// <summary>Recruits the first hero of a world with no party (M5.2): the party is that one hero at level 1 and stands on the world map. Heroes who join later come with the prologue (M5.4).</summary>
     private void OnCreateHero(CreateHeroCmd c)
     {
-        if (_party is not null || _campaign is not null || _dungeon is not null || _fight is not null)
+        if (_party is not null || _campaign is not null || _dungeon is not null || _combat.Current is not null)
         {
             _out.Fail(c.Seq, "HasParty");
             return;
@@ -710,10 +699,8 @@ public sealed class PlayerSession
 
     private void DropEverything()
     {
-        CancelTimer();
-        _fight?.Dispose();
+        _combat.Drop();
         _dungeon?.Fight?.Dispose();
-        _fight = null;
         _dungeon = null;
     }
 
@@ -731,7 +718,7 @@ public sealed class PlayerSession
     /// <summary>The state the player's screen needs now: the fight, or the dungeon map or result. Nothing in the menu.</summary>
     private void SendCurrent(long replyTo)
     {
-        if (_fight is not null) SendSnapshot(replyTo);
+        if (_combat.Current is not null) _combat.SendSnapshot(replyTo, _dungeon);
         else if (_dungeon is not null) _out.Send(DungeonMessage(_dungeon, replyTo));
         else if (_campaign is { Mode: R.GameMode.World } c) _out.Send(Wire.World(c, _party!, _out.Next(), replyTo));
         else if (_campaign is { Mode: R.GameMode.Epilogue } ep) _out.Send(Armory.Epilogue(ep, _party!, _out.Next(), replyTo));
@@ -742,7 +729,7 @@ public sealed class PlayerSession
 
     private void OnDungeonCommand(ClientMessage msg)
     {
-        if (_dungeon is null || _fight is not null || _dungeon.Phase != R.DungeonPhase.Map)
+        if (_dungeon is null || _combat.Current is not null || _dungeon.Phase != R.DungeonPhase.Map)
         {
             _out.Refuse(msg.Seq, _dungeon is null ? "NoLevel" : "WrongMode", Mode());
             return;
@@ -783,10 +770,7 @@ public sealed class PlayerSession
         Checkpoint();
         if (d.Phase == R.DungeonPhase.Fight)
         {
-            _fight = d.Fight;
-            _generation++;
-            SendSnapshot(0, opening: true);
-            ArmTimeout();
+            _combat.Start(d.Fight!, d, 0);
         }
         else _out.Send(DungeonMessage(d, 0));
     }
@@ -794,7 +778,7 @@ public sealed class PlayerSession
     /// <summary>The facts of the gate warning: only on the map, with an open boss door next to the party, on a final-boss level.</summary>
     private void OnBossWarning(long seq)
     {
-        if (_dungeon is not { Phase: R.DungeonPhase.Map } d || _fight is not null || !d.Config.FinalBoss || !d.BossDoorOpen || !d.Map.Neighbours(d.Here).Any(r => r.Kind == R.RoomKind.Boss))
+        if (_dungeon is not { Phase: R.DungeonPhase.Map } d || _combat.Current is not null || !d.Config.FinalBoss || !d.BossDoorOpen || !d.Map.Neighbours(d.Here).Any(r => r.Kind == R.RoomKind.Boss))
         {
             _out.Refuse(seq, "NoBossWarning", Mode());
             return;
@@ -814,17 +798,15 @@ public sealed class PlayerSession
     /// <summary>Leaves the finished fight for the map or the level result; leaves the result for the menu.</summary>
     private void OnContinue(long seq)
     {
-        if (_fight is { IsOver: true })
+        if (_combat.Current is { IsOver: true })
         {
-            CancelTimer();
-            _fight.Dispose();
-            _fight = null;
+            _combat.Drop();
             SyncCampaign();
             _out.Ok(seq);
             if (_dungeon is not null) _out.Send(DungeonMessage(_dungeon, 0));
             return;
         }
-        if (_fight is null && _dungeon is { Phase: R.DungeonPhase.Over } over && _campaign is not null)
+        if (_combat.Current is null && _dungeon is { Phase: R.DungeonPhase.Over } over && _campaign is not null)
         {
             SyncCampaign();
             var outcome = new R.LevelOutcome(over.Config.Level, over.Result.End == R.EndState.Completed, over.KeptLoot, Enumerable.Range(0, over.PartySize).Select(over.Wounds).ToArray(), over.KeptEssence, over.RoomsCleared, Enumerable.Range(0, over.PartySize).Select(over.Xp).ToArray());   // what the result screen shows is what the party keeps, the prologue too (only Wounds and the visit fee wait for the temple)
@@ -839,7 +821,7 @@ public sealed class PlayerSession
             SendCurrent(0);
             return;
         }
-        if (_fight is null && _dungeon is { Phase: R.DungeonPhase.Over })
+        if (_combat.Current is null && _dungeon is { Phase: R.DungeonPhase.Over })
         {
             _store.SaveWorld(PlayerId, new WorldSave(SaveMigrations.CurrentVersion, CatalogBuilder.Build().Version, DungeonSaves.MenuMode, _party!, _level!, null));
             _dungeon = null;
@@ -862,57 +844,9 @@ public sealed class PlayerSession
         }
     }
 
-    /// <summary>The snapshot is the whole state, so the events that made it need not be sent: only those after it.</summary>
-    /// <param name="opening">A new fight: the events that ran before the first snapshot (the monsters who act before the first hero) go along for the client's log only; the snapshot already includes their effects.</param>
-    private void SendSnapshot(long replyTo, bool opening = false)
-    {
-        var snap = Wire.Snapshot(_fight!, _out.Next(), replyTo);
-        _sentEvents = _fight!.Events.Count;
-        if (opening && _sentEvents > 0) snap = snap with { Opening = _fight.Events.SelectMany(e => e is R.UnitDowned down && _dungeon is { } run && Wire.XpShared(run, _fight, down.Unit, 0) is { } xp
-            ? new ServerMessage[] { Wire.Event(e, 0), xp } : [Wire.Event(e, 0)]).ToArray() };
-        _out.Send(snap);
-    }
-
     private void Apply(R.Command cmd, long? replyTo)
     {
-        var fight = _fight!;
-        var result = _dungeon is { Phase: R.DungeonPhase.Fight } d && ReferenceEquals(d.Fight, fight) ? d.ApplyFight(cmd) : fight.Apply(cmd);
-        if (replyTo is { } to) _out.Send(Wire.Result(_out.Next(), to, result));
-        if (result.Ok)
-        {
-            for (int i = _sentEvents; i < fight.Events.Count; i++)
-            {
-                _out.Send(Wire.Event(fight.Events[i], _out.Next()));
-                if (fight.Events[i] is R.UnitDowned down && _dungeon is { } run && Wire.XpShared(run, fight, down.Unit, 0) is { } xp) _out.Send(xp with { Seq = _out.Next() });
-            }
-            _sentEvents = fight.Events.Count;
-            if (_dungeon is { Phase: not R.DungeonPhase.Fight }) AfterDungeonFight();
-        }
-        ArmTimeout();
-    }
-
-    // ---------------------------------------------------------------- the reaction timeout
-
-    private void ArmTimeout()
-    {
-        var p = _fight?.PendingReaction;
-        if (p is null) { CancelTimer(); return; }
-        if (_timerPrompt == p.Id) return;
-        CancelTimer();
-        _timerPrompt = p.Id;
-        var cts = _timer = new CancellationTokenSource();
-        int generation = _generation, id = p.Id;
-        _ = Task.Delay(_options.ReactionTimeout, cts.Token).ContinueWith(t =>
-        {
-            if (!t.IsCanceled) _inbox.Writer.TryWrite(new Timeout(generation, id));
-        }, TaskScheduler.Default);
-    }
-
-    private void CancelTimer()
-    {
-        _timer?.Cancel();
-        _timer?.Dispose();
-        _timer = null;
-        _timerPrompt = -1;
+        if (_combat.Apply(cmd, replyTo, _dungeon) && _dungeon is { Phase: not R.DungeonPhase.Fight }) AfterDungeonFight();
+        _combat.ArmTimeout();
     }
 }
