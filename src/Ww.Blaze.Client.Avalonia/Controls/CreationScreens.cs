@@ -91,13 +91,14 @@ internal static class Patterns
     }
 
     /// <summary>An attribute row: a Level 1 frame with a name, a minus button, the value and a plus button.</summary>
-    public static Control AttributeRow(string name, int value) => new BzFrame
+    /// <summary>A new hero's attribute: the name and a stepper without "was" columns, on one ruled row (a frame per row did not leave the name room, UI review L1).</summary>
+    public static Control AttributeRow(string name, int value) => new Border
     {
-        Level = 1, Padding = new Thickness(11, 6), Margin = new Thickness(4, 0),
-        Content = new Grid
+        Padding = new Thickness(0, 4), BorderBrush = CardUi.Res("RuleSoft"), BorderThickness = new Thickness(0, 0, 0, 1),
+        Child = new Grid
         {
-            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
-            Children = { CardUi.Text(name, 16, 22, null, FontWeight.Bold, title: true), CardUi.Place(new BzStepper { Value = value, Minimum = 2, Maximum = 20 }, 1) },
+            ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8,
+            Children = { CardUi.Text(name, 16, 22, null, FontWeight.Bold, title: true).With(t => t.VerticalAlignment = VerticalAlignment.Center), CardUi.Place(new BzStepper { Value = value, Minimum = 2, Maximum = 20, ShowsChange = false }, 1) },
         },
     };
 
@@ -173,13 +174,13 @@ public sealed class BzNewHero : UserControl
                     Spacing = 4,
                     Children =
                     {
-                        new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { CardUi.Caps("Where the points go"), CardUi.Place(CardUi.Text("6 floor, 1 race, 2 class", 13, 17, CardUi.Res("InkSoft")), 1) } },
+                        new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Background = Brushes.Transparent, Children = { CardUi.Caps("Where the points go"), CardUi.Place(CardUi.Text("6 floor, 1 race, 2 class", 13, 17, CardUi.Res("InkSoft")), 1) } }
+                            .With(g => ToolTip.SetTip(g, "Each attribute has a floor of 2. Free points arrive at 3 per level from level 2.")),
                         new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { CardUi.Text("Elf point", 15, 30), CardUi.Place(Patterns.Seg(["Agility", "Mind"], 1), 1) } },
                         new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { CardUi.Text("Class points", 15, 30), CardUi.Place(Patterns.Seg(["Mind +2", "Might +2"], 0), 1) } },
                     },
                 },
-                Patterns.AttributeRow("Mind", 5), Patterns.AttributeRow("Might", 2), Patterns.AttributeRow("Agility", 2),
-                Patterns.Detail("Each attribute has a floor of 2. Free points arrive at 3 per level from level 2."),
+                new StackPanel { Children = { Patterns.AttributeRow("Mind", 5), Patterns.AttributeRow("Might", 2), Patterns.AttributeRow("Agility", 2) } },
                 new StackPanel
                 {
                     Children =

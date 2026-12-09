@@ -416,6 +416,7 @@ public class BzStepper : UserControl
     public static readonly StyledProperty<int> MaximumProperty = AvaloniaProperty.Register<BzStepper, int>(nameof(Maximum), 99);
     public static readonly StyledProperty<int?> WasProperty = AvaloniaProperty.Register<BzStepper, int?>(nameof(Was));
     public static readonly StyledProperty<bool> FiveProperty = AvaloniaProperty.Register<BzStepper, bool>(nameof(Five), true);
+    public static readonly StyledProperty<bool> ShowsChangeProperty = AvaloniaProperty.Register<BzStepper, bool>(nameof(ShowsChange), true);
 
     public const double WasWidth = 52, ValueWidth = 30, FiveWidth = 40, DeltaWidth = 30;
 
@@ -430,6 +431,7 @@ public class BzStepper : UserControl
         MaximumProperty.Changed.AddClassHandler<BzStepper>((s, _) => s.Refresh());
         WasProperty.Changed.AddClassHandler<BzStepper>((s, _) => s.Refresh());
         FiveProperty.Changed.AddClassHandler<BzStepper>((s, _) => s.Refresh());
+        ShowsChangeProperty.Changed.AddClassHandler<BzStepper>((s, _) => { s._was.IsVisible = s.ShowsChange; s._delta.IsVisible = s.ShowsChange; });
         IsEnabledProperty.Changed.AddClassHandler<BzStepper>((s, _) => s.Refresh());
     }
 
@@ -456,6 +458,9 @@ public class BzStepper : UserControl
 
     /// <summary>Whether +5 may show at all (it shows only when five steps are free).</summary>
     public bool Five { get => GetValue(FiveProperty); set => SetValue(FiveProperty, value); }
+
+    /// <summary>False drops the "was" and change columns altogether, for a stepper with nothing to compare (a new hero), so a narrow row keeps room for its name (UI review L1).</summary>
+    public bool ShowsChange { get => GetValue(ShowsChangeProperty); set => SetValue(ShowsChangeProperty, value); }
 
     public event EventHandler? ValueChanged;
 

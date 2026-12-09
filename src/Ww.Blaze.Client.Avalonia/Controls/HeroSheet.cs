@@ -144,12 +144,16 @@ public sealed class BzHeroSheet : UserControl
         wears.Children.Add(TownParts.Heading("Stash", m.StashNote));
         foreach (var st in m.Stash)
         {
-            var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto"), ColumnSpacing = 10, Opacity = st.Fits ? 1 : 0.65 };
+            // the rune's text takes the whole width; the buttons sit on their own row beneath it (UI review L7)
+            var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), RowDefinitions = new RowDefinitions("Auto,Auto"), ColumnSpacing = 10, RowSpacing = 4, Opacity = st.Fits ? 1 : 0.65 };
             g.Children.Add(TownParts.Rune(true));
             g.Children.Add(CardUi.Place(new StackPanel { Children = { CardUi.Text(st.Rune.Name, 16, 20, null, FontWeight.Bold, title: true), CardUi.Text(st.Rune.Detail, 13, 17, CardUi.Res("InkSoft"), wrap: true) } }, 1));
-            if (st.Fits) g.Children.Add(CardUi.Place(Button("Socket", ButtonKind.Secondary, () => actions!.SocketClicked(st.Rune.Serial)), 2));
-            else g.Children.Add(CardUi.Place(CardUi.Text(st.WhyNot ?? "", 12, 15, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true).With(t => { t.MaxWidth = 140; t.VerticalAlignment = VerticalAlignment.Center; }), 2));
-            g.Children.Add(CardUi.Place(Button("Break", ButtonKind.Ghost, () => actions!.BreakClicked(st.Rune.Serial)), 3));
+            var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+            if (st.Fits) tools.Children.Add(Button("Socket", ButtonKind.Secondary, () => actions!.SocketClicked(st.Rune.Serial)));
+            else tools.Children.Add(CardUi.Text(st.WhyNot ?? "", 12, 15, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true).With(t => { t.MaxWidth = 170; t.VerticalAlignment = VerticalAlignment.Center; }));
+            tools.Children.Add(Button("Break", ButtonKind.Ghost, () => actions!.BreakClicked(st.Rune.Serial)));
+            Grid.SetRow(tools, 1); Grid.SetColumn(tools, 1);
+            g.Children.Add(tools);
             wears.Children.Add(new Border { BorderBrush = CardUi.Res("RuleSoft"), BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(4, 5), Child = g });   // plain rows with a rule, as on the board
         }
         wears.Children.Add(new Grid
@@ -161,7 +165,7 @@ public sealed class BzHeroSheet : UserControl
         Control PowerRow(SheetPowerRowModel p)
         {
             var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8 };
-            g.Children.Add(new StackPanel { Children = { CardUi.Text(p.Name, 16, 20, null, FontWeight.Bold, title: true), CardUi.Text(p.Sub, 13, 17, CardUi.Res("InkSoft")) } });
+            g.Children.Add(new StackPanel { Children = { CardUi.Text(p.Name, 16, 20, null, FontWeight.Bold, title: true), CardUi.Text(p.Sub, 13, 17, CardUi.Res("InkSoft"), wrap: true) } });   // wraps rather than cuts (L1)
             var runes = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
             for (var i = 0; i < p.Sockets; i++) runes.Children.Add(TownParts.Rune(i < p.Filled));
             if (p.Sockets == 0) runes.Children.Add(CardUi.Text("no sockets", 13, 17, CardUi.Res("InkSoft")));
@@ -190,15 +194,14 @@ public sealed class BzHeroSheet : UserControl
                     new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Background = Brushes.Transparent, Children = { CardUi.Text(d.Name, 23, 27, null, FontWeight.Bold, title: true), CardUi.Chip(d.Usage, d.Usage == "Encounter" ? TagKind.Encounter : TagKind.Plain) } }
                         .With(h => ToolTip.SetTip(h, d.Note)),   // the rune rules are the title's tip
                     Patterns.Detail(d.Text),
-                    new Grid
+                    // one damage number, the one a fight uses; what the runes changed is its tip (UI review N3)
+                    new StackPanel
                     {
-                        ColumnDefinitions = new ColumnDefinitions("*,*"), ColumnSpacing = 12,
-                        Children =
-                        {
-                            new StackPanel { Children = { CardUi.Caps("Plain power"), CardUi.Text(d.PlainHit, 15, 19, null, FontWeight.Bold, wrap: true), CardUi.Text(d.PlainBonus, 13, 17, CardUi.Res("InkSoft")) } },
-                            CardUi.Place(new StackPanel { Children = { CardUi.Caps("With runes"), CardUi.Text(d.WithHit, 15, 19, null, FontWeight.Bold, wrap: true), CardUi.Text(d.WithBonus, 13, 17, CardUi.Res("InkSoft")) } }, 1),
-                        },
-                    },
+                        Orientation = Orientation.Horizontal, Spacing = 10, Background = Brushes.Transparent,
+                        Children = { CardUi.Text(d.WithHit, 17, 22, null, FontWeight.Bold), CardUi.Text(d.WithBonus, 14, 22, CardUi.Res("InkSoft")) },
+                    }.With(n => ToolTip.SetTip(n, d.PlainHit == d.WithHit && d.PlainBonus == d.WithBonus
+                        ? $"No runes change it: {d.WithHit}, {d.WithBonus}."
+                        : $"Without runes: {d.PlainHit}, {d.PlainBonus}.\nWith its runes: {d.WithHit}, {d.WithBonus}.")),
                 },
             };
             foreach (var sock in d.Sockets)

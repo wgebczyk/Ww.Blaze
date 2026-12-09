@@ -69,7 +69,7 @@ public sealed class BzPrologueScreen : UserControl
 
         var story = new BzFrame
         {
-            Level = 2, Padding = new Thickness(25, 22),
+            Level = 2, Padding = new Thickness(25, 22), VerticalAlignment = VerticalAlignment.Top,   // sized to its text, not to the column (L6)
             Content = new StackPanel
             {
                 Spacing = 12,
@@ -101,7 +101,8 @@ public sealed class BzPrologueScreen : UserControl
                 Children = { CardUi.Caps("Your party"), party, CardUi.Text(string.Join(", ", m.Party), 14, 18, CardUi.Res("InkSoft"), wrap: true) },
             },
         };
-        Begin = new BzButton { Content = m.Begin, Kind = ButtonKind.Primary, OnTable = true, HorizontalAlignment = HorizontalAlignment.Right, IsEnabled = m.CanBegin };
+        // the button ends on the frames' border line: their 4 px margin plus the room every frame keeps for its fleurons (UI review L5)
+        Begin = new BzButton { Content = m.Begin, Kind = ButtonKind.Primary, OnTable = true, HorizontalAlignment = HorizontalAlignment.Right, IsEnabled = m.CanBegin, Margin = new Thickness(0, 0, 4 + BzFrame.Outset.Right, 0) };
         if (actions is not null) Begin.Click += (_, _) => actions.BeginClicked();
         var right = new StackPanel { Width = 420, Spacing = 16 };
         foreach (var (head, line, detail) in m.Notes) right.Children.Add(Note(head, line, detail));

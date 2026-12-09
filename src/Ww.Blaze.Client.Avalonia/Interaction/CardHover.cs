@@ -38,6 +38,10 @@ public sealed class CardHover : IDisposable
         _timer.Tick += (_, _) => Tick();
     }
 
+    /// <summary>A control the card must stay above (its top is the lowest the card's bottom goes), such as the combat turn bar, so the card never hides its
+    /// buttons (UI review L3). Null lets the card use the whole layer.</summary>
+    public Func<Visual?>? Above { get; set; }
+
     /// <summary>The card on screen, for tests.</summary>
     public Control? Card => _card;
 
@@ -221,7 +225,9 @@ public sealed class CardHover : IDisposable
         var topRight = _host.TranslatePoint(_area.TopRight, _layer) ?? default;
         double room = _layer.Bounds.Width;
         double x = topRight.X + 10 + size.Width <= room ? topRight.X + 10 : Math.Max(0, topLeft.X - 10 - size.Width);
-        double y = Math.Clamp(topLeft.Y - 8, 0, Math.Max(0, _layer.Bounds.Height - size.Height));
+        double floor = _layer.Bounds.Height;
+        if (Above?.Invoke() is { } above && above.TranslatePoint(default, _layer) is { } top) floor = Math.Min(floor, top.Y - 6);
+        double y = Math.Clamp(topLeft.Y - 8, 0, Math.Max(0, floor - size.Height));
         Canvas.SetLeft(_card, x);
         Canvas.SetTop(_card, y);
     }

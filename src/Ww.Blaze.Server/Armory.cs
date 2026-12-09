@@ -60,6 +60,8 @@ public static class Armory
     }
 
     /// <summary>Everything a power does, in words (runes included: the hero is built with them).</summary>
+    private static readonly R.ValueMap<string, R.ValueArray<R.Rune>> PowerRunesNone = R.ValueMap<string, R.ValueArray<R.Rune>>.Empty;
+
     private static string EffectOf(CreatureDefinition hero, string powerId) =>
         hero.Attacks.FirstOrDefault(a => a.PowerId == powerId) is { } a ? AttackText.Effect(a) : "";
 
@@ -108,13 +110,18 @@ public static class Armory
         var shield = l.Shield is { } s ? new P.ShieldDto(s.Tier, s.ArmorClass, worn.Shield is not null, worn.Shield is null ? Problem("shield") : null) : null;
         var weapon = l.Weapon is { } w ? new P.WeaponDto(w.Type.ToString(), w.Tier, w.Damage, w.Accuracy, worn.Weapon is not null, worn.Weapon is null ? Problem("weapon") : null, l.WeaponRune is { } wr ? Rune(wr) : null, w.RuneList) : null;
 
+        // A power's numbers are the fight's own (UI review N3): the hero a fight builds, with its runes and without them. The sheet's sums leave out each
+        // power's own damage offset and status costs, so they disagreed with the card and the log.
+        var bare = R.LoadoutHero.Build(l with { PowerRunes = PowerRunesNone }, defs[hero], race, side, cfg.Rules);
+        static (int Hit, int Bonus)? Numbers(CreatureDefinition d, string id) =>
+            d.Attacks.FirstOrDefault(a => a.PowerId == id) is { } a ? (a.Results.Where(r => r.Kind == ResultKind.Damage).Sum(r => r.Value), a.AttackHit.AttackModifier) : null;
         var powers = sheet.Powers.Select(sp =>
         {
             var info = ctx.Power(sp.Id)!;
-            var plain = sp with { };    // the numbers without runes
-            int plainBonus = sp.AttackBonus - R.Runes.BonusAdjust(sp.Runes.Select(r => R.Runes.Effect(r, sp.Usage, worn.Weapon?.Tier ?? 0)));
+            var (hit, bonus) = Numbers(defs[hero], sp.Id) ?? (sp.HitDamage, sp.AttackBonus);
+            var (plainHit, plainBonus) = Numbers(bare, sp.Id) ?? (sp.PlainHit, sp.AttackBonus);
             return new P.PowerSheetDto(sp.Id, sp.Name, sp.Kind.ToString().ToLowerInvariant(), sp.Usage.ToString().ToLowerInvariant(), info.GainedLevel, info.Tier, l.Upgrades.Count(u => u == sp.Id), sp.Sockets,
-                sp.Runes.Select(Rune).ToArray(), sp.PlainHit, plainBonus, sp.HitDamage, sp.AttackBonus, EffectOf(defs[hero], sp.Id));
+                sp.Runes.Select(Rune).ToArray(), plainHit, plainBonus, hit, bonus, EffectOf(defs[hero], sp.Id));
         }).ToArray();
 
         int wounds = c.Wounds[hero];

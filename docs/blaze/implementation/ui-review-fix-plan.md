@@ -40,7 +40,7 @@ and content, never from the boards. Take only layout, wording patterns, glyphs a
 | [x] | M7.6 | Power icons: encounter glyphs, at-will notch, Movement badge colour | canvas 4 | done 2026-12-09 (check in the running app pending) |
 | [x] | M7.7 | XP display: rate chip rules, kill row, town loot after fee | canvas 5, V15, V18 | done 2026-12-09 (check in the running app pending) |
 | [x] | M7.8 | Text cuts, screen by screen (rules to tips, duplicates gone) | V1–V20 | done 2026-12-09 (check in the running app pending) |
-| [ ] | M7.9 | Layout defects: truncation, overflow, overlaps, frame sizes | L1–L7, N3 | todo |
+| [x] | M7.9 | Layout defects: truncation, overflow, overlaps, frame sizes | L1–L7, N3 | done 2026-12-09 (check in the running app pending) |
 | [ ] | M7.10 | Tokens: type scale, colours out of controls, padding | K2–K4 | todo |
 | [ ] | M7.11 | Check against the canvas, render tests, user play-through | all | todo |
 
@@ -367,6 +367,41 @@ canvas board, with placeholder numbers excepted.
   with `HeroSheets.Compute`.
 
 **Done when:** the render tests at 1600 × 900 show no cut text on the review's screen list.
+
+*Built 2026-12-09 against canvas version 1796765541-8c2b:*
+- **L1, truncation.**
+  - Forge rune tiles, stash rows and hero sheet power rows now wrap their detail line instead of cutting it.
+  - A combat log row wraps to two lines before an ellipsis, and the row's hover holds the whole entry.
+  - The new hero's attribute names were cut to "Min", "Mig" and "Agii": its stepper kept room for the "was" and change columns.
+    `BzStepper.ShowsChange = false` now drops those columns. The rows are plain ruled lines, not one frame each, and the
+    floor rule became the tip of "Where the points go", so the attributes panel no longer runs past its frame.
+- **L2, gate boss.** The three fact cards share a grid exactly as wide as the text column, so they end on the rule line.
+  `LiveDungeonTests` checks that no card ends past it; it used to check a fixed width of 250.
+- **L3, creature card.** `CardHover.Above` names a control the card must stay above. The live combat view passes the turn bar,
+  so a creature's card never covers Surge or End turn.
+- **L4, world map.**
+  - The river squiggle is gone.
+  - Each node's name sits on an opaque paper plaque that the trails pass under. A locked node fades its medallion and words,
+    not the plaque, so no trail shows through.
+- **L5, lone buttons.** "Begin floor 1" on the prologue and the level-up buttons end on the frames' border line. Their right margin
+  is `BzFrame.Outset` (plus the 4 px margin of the prologue notes), the room every frame keeps for its fleurons.
+- **L6, frame sizes.**
+  - The prologue story and the town panels (the square, and a quest brief) are sized to their content, up to 900 px wide, and
+    no longer stretch over the screen.
+  - An empty combat log says "Nothing has happened yet."
+  - The new hero's Race and Aura panels keep their column height: the four steps stay one row.
+- **L7, stash column.** A hero sheet stash row puts its Socket and Break buttons (or the reason it does not fit) on a second
+  line, so the rune's text has the whole width.
+- **N3, one damage number.**
+  - The sheet's sums (`HeroSheets.Compute`) leave out each power's own damage offset from `HeroClasses`, for example Marking
+    Strike −1 and Shield Bash +2. Pinning Thrust showed 14 in its row, which comes from the fight's definition, but 17 and 16 in
+    its detail.
+  - `Armory.Sheet` now takes a power's damage and attack bonus from the hero a fight builds (`LoadoutHero.Build`): with its runes
+    for the number shown, and with its power runes taken off for the plain one. The rune deltas of `Compute` already agreed with
+    fights (`LoadoutHeroTests`); only the base differed.
+  - The detail shows one number, "14 damage +14 to hit". Its tip gives the numbers without runes and with them.
+- **Tests.** The `LevelUpEndToEndTests` level-up test failed once under the parallel run and passed alone and in two later full
+  runs; nothing in M7.9 touches that flow.
 
 **M7.10 Tokens.**
 - K2: font sizes only from the token scale, so 12, 12.5 and 18–28 map to the nearest token.

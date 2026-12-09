@@ -166,7 +166,7 @@ public sealed class BzTown : UserControl
             if (actions is not null) { Begin.Click += (_, _) => actions.BeginQuestClicked(); notNow.Click += (_, _) => actions.QuestDismissed(); }
             panel = new BzFrame
             {
-                Level = 2, State = FrameState.Current, Padding = new Thickness(21, 17),
+                Level = 2, State = FrameState.Current, Padding = new Thickness(21, 17), VerticalAlignment = VerticalAlignment.Top, MaxWidth = 900, HorizontalAlignment = HorizontalAlignment.Left,   // sized to the brief (L6)
                 Content = new StackPanel
                 {
                     Spacing = 14,
@@ -190,7 +190,7 @@ public sealed class BzTown : UserControl
                 content.Children.Add(list);
             }
             content.Children.Add(Patterns.Detail(m.Text));
-            panel = new BzFrame { Level = 2, Padding = new Thickness(21, 17), Content = content };
+            panel = new BzFrame { Level = 2, Padding = new Thickness(21, 17), Content = content, VerticalAlignment = VerticalAlignment.Top, MaxWidth = 900, HorizontalAlignment = HorizontalAlignment.Left };
         }
         Nav = new BzTownNav(-1, actions, 0, 1, 2, 3);
         Content = BzTownNav.Frame(Nav, panel);

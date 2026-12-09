@@ -31,6 +31,7 @@ public sealed class LiveCombatView : ContentControl
         presenter.TargetsChanged += () => { if (_screen is null) return; _screen.SetTargets(presenter.BuildTargetsModel()); _screen.GridControl.State = presenter.BuildGrid(); };
         _unitCards = new Interaction.CardHover((id, view, wait, pinned) => presenter.CreatureCard(id, view, wait) is { } m ? new BzCreatureCard(m with { Pinned = pinned }) : null);
         _powerCards = new Interaction.CardHover((slot, view, wait, pinned) => presenter.PowerCard(slot, view, wait) is { } m ? new BzPowerCard(m with { Pinned = pinned }) : null);
+        _unitCards.Above = () => _screen?.TurnBar;   // a creature card stays above the turn bar, so Surge and End turn stay visible (L3)
         _poll.Tick += (_, _) => _ = presenter.PollAsync();
         AttachedToVisualTree += (_, _) => { _attached = true; _poll.Start(); _shell.SetImmersive(true); };
         DetachedFromVisualTree += (_, _) => { _attached = false; _poll.Stop(); _unitCards.ClearPinned(); _powerCards.ClearPinned(); };

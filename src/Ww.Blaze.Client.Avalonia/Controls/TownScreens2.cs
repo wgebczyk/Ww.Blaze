@@ -41,14 +41,14 @@ internal static class TownParts
     {
         var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 12 };
         g.Children.Add(Rune(true));
-        g.Children.Add(CardUi.Place(new StackPanel { Children = { CardUi.Text(name, 16, 20, null, FontWeight.Bold, title: true), CardUi.Text(detail, 13, 17, CardUi.Res("InkSoft")) } }, 1));
+        g.Children.Add(CardUi.Place(new StackPanel { Children = { CardUi.Text(name, 16, 20, null, FontWeight.Bold, title: true), CardUi.Text(detail, 13, 17, CardUi.Res("InkSoft"), wrap: true) } }, 1));
         if (button is not null) g.Children.Add(CardUi.Place(new BzButton { Content = button, Kind = button == "Socket" ? ButtonKind.Secondary : ButtonKind.Ghost, Size = ButtonSize.Small }, 2));
         if (note is not null) g.Children.Add(CardUi.Place(CardUi.Text(note, 12, 15, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true).With(t => { t.MaxWidth = 140; t.VerticalAlignment = VerticalAlignment.Center; }), 2));
         return new BzFrame { Level = 1, Margin = new Thickness(4, 0), Padding = new Thickness(11, 7), Content = g };
     }
 }
 
-/// <summary>The route lines of the world map: a bright ink trail on the open road, faint dashed trails to locked dungeons, a river. <see cref="OpenTrails"/> has one flag per trail, town to the first dungeon first.</summary>
+/// <summary>The route lines of the world map: a bright ink trail on the open road, faint dashed trails to locked dungeons. <see cref="OpenTrails"/> has one flag per trail, town to the first dungeon first.</summary>
 internal sealed class WorldRoutes : Control
 {
     private static readonly string[] Trails =
@@ -66,7 +66,7 @@ internal sealed class WorldRoutes : Control
 
     public override void Render(DrawingContext ctx)
     {
-        ctx.DrawGeometry(null, new Pen(new SolidColorBrush(Color.Parse("#2f4a7a"), 0.35), 6, lineCap: PenLineCap.Round), Geometry.Parse("M20 600 C120 560 180 620 260 590 S380 640 460 610"));
+        // no river: the grey line read as a leftover (UI review L4)
         for (int i = 0; i < Trails.Length; i++)
         {
             bool open = i < OpenTrails.Count && OpenTrails[i];
@@ -112,15 +112,28 @@ public sealed class BzWorldMap : UserControl
             bool current = n.State == WorldNodeState.Current, locked = n.State == WorldNodeState.Locked;
             var box = new StackPanel
             {
-                Width = 160, Spacing = 4, Opacity = locked ? 0.7 : 1,
+                Width = 200, Spacing = 4,   // a locked node fades its medallion and words, not the plaque, so no trail shows through
                 Children =
                 {
-                    new BzMedallion { Diameter = 56, Icon = Geometry.Parse(i == 0 ? Castle : Peak), IconBrush = CardUi.Res(current ? "GiltInk" : "Ink"), HorizontalAlignment = HorizontalAlignment.Center },
-                    CardUi.Text(n.Name, 16, 20, null, current ? FontWeight.Bold : FontWeight.Normal, title: true).WithCentered(),
-                    CardUi.Text(n.Voice, 13, 16, CardUi.Res("InkSoft"), style: FontStyle.Italic).WithCentered(),
+                    new BzMedallion { Diameter = 56, Icon = Geometry.Parse(i == 0 ? Castle : Peak), IconBrush = CardUi.Res(current ? "GiltInk" : "Ink"), HorizontalAlignment = HorizontalAlignment.Center, Opacity = locked ? 0.7 : 1 },
+                    // the name sits on a paper plaque, so a trail passing under it never cuts the text (L4)
+                    new Border
+                    {
+                        HorizontalAlignment = HorizontalAlignment.Center, Padding = new Thickness(6, 1, 6, 2), CornerRadius = new CornerRadius(3),
+                        Background = CardUi.Res("Paper"),
+                        Child = new StackPanel
+                        {
+                            Opacity = locked ? 0.7 : 1,
+                            Children =
+                            {
+                                CardUi.Text(n.Name, 16, 20, null, current ? FontWeight.Bold : FontWeight.Normal, title: true).WithCentered(),
+                                CardUi.Text(n.Voice, 13, 16, CardUi.Res("InkSoft"), style: FontStyle.Italic).WithCentered(),
+                            },
+                        },
+                    },
                 },
             };
-            Canvas.SetLeft(box, Spots[i].X - 80); Canvas.SetTop(box, Spots[i].Y - 28);
+            Canvas.SetLeft(box, Spots[i].X - 100); Canvas.SetTop(box, Spots[i].Y - 28);
             canvas.Children.Add(box);
             if (n.Xp is { } cut)
             {
@@ -291,7 +304,7 @@ public sealed class BzForge : UserControl
         {
             var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 10 };
             g.Children.Add(TownParts.Rune(false));
-            g.Children.Add(CardUi.Place(new StackPanel { Children = { CardUi.Text(it.Name, 16, 20, null, FontWeight.Bold, title: true), CardUi.Text(it.Sub, 13, 17, CardUi.Res("InkSoft")) } }, 1));
+            g.Children.Add(CardUi.Place(new StackPanel { Children = { CardUi.Text(it.Name, 16, 20, null, FontWeight.Bold, title: true), CardUi.Text(it.Sub, 13, 17, CardUi.Res("InkSoft"), wrap: true) } }, 1));   // wraps rather than cuts (L1)
             g.Children.Add(CardUi.Place(TownParts.Cost(it.Cost), 2));
             var frame = new BzFrame { Level = 1, State = it.Selected ? FrameState.Current : FrameState.Normal, Margin = new Thickness(4, 0), Padding = new Thickness(11, 7), Content = g };
             string def = it.Def;

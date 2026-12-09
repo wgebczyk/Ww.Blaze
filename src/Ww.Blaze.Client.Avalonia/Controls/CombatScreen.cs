@@ -136,13 +136,15 @@ public sealed class BzCombatLog : UserControl
         int lastDivider = -1;   // rows above the newest round divider belong to earlier rounds and are dimmed (board: .log-row.old)
         for (int i = 0; i < m.Rows.Count; i++) if (m.Rows[i].RoundDivider) lastDivider = i;
         bool anyDivider = lastDivider >= 0;
+        if (!m.Rows.Any(r => !r.RoundDivider))   // an empty log says so instead of standing blank (L6)
+            rows.Children.Add(new TextBlock { Text = "Nothing has happened yet.", FontSize = 14, LineHeight = 19, FontStyle = FontStyle.Italic, Foreground = ShellRes.Brush("InkSoft"), Margin = new Thickness(6, 4) });
         for (int i = 0; i < m.Rows.Count; i++)
         {
             var r = m.Rows[i];
             if (r.RoundDivider) { rows.Children.Add(RoundDividerRow(r.Text)); continue; }
             if (r.Xp is { Summary: not null } won) { rows.Children.Add(XpKit.LogLine(won)); continue; }
             var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 10 };
-            var who = new TextBlock { FontSize = 14, LineHeight = 19, TextTrimming = TextTrimming.CharacterEllipsis };
+            var who = new TextBlock { FontSize = 14, LineHeight = 19, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis };   // two lines before any cut (L1); the row's hover has it all
             who.Inlines!.Add(new Run(r.Text));
             if (r.Power is not null) who.Inlines.Add(new Run(" · " + r.Power) { FontStyle = FontStyle.Italic, Foreground = ShellRes.Brush("InkSoft") });
             g.Children.Add(who);

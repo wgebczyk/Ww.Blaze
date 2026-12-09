@@ -32,16 +32,17 @@ public sealed class BzGateBoss : UserControl
         var portrait = new BzPortrait { Size = 96, ClassBrush = ShellRes.Brush("Rubric"), VerticalAlignment = VerticalAlignment.Top };
         head.Children.Add(CardUi.Place(portrait, 1));
 
-        var facts = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Margin = new Thickness(0, 16, 0, 0) };
+        // the facts share the text column's width, so they end at the rule line (UI review L2)
+        var facts = new Grid { ColumnDefinitions = new ColumnDefinitions(string.Join(",", m.Facts.Select(_ => "*"))), ColumnSpacing = 12, Width = 776, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 16, 0, 0) };
         foreach (var f in m.Facts)
         {
             var frame = new BzFrame
             {
-                Level = 1, Width = 250, Padding = new Thickness(12, 8),
+                Level = 1, Padding = new Thickness(12, 8),
                 Content = new StackPanel { Children = { CardUi.Text(f.Label, 13, 17, CardUi.Res("InkSoft")), CardUi.Text(f.Value, 19, 24, CardUi.Res("Ink"), FontWeight.Bold) } },
             };
             Hover.SetTip(frame, f.TipId);
-            facts.Children.Add(frame);
+            facts.Children.Add(CardUi.Place(frame, facts.Children.Count));
         }
 
         var strip = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*") };

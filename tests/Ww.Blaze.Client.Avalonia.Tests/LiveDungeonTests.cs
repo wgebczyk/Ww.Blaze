@@ -367,7 +367,11 @@ public class LiveDungeonTests
         var panel = screen.GetVisualDescendants().OfType<BzGateBoss>().Single();
         var frames = panel.GetVisualDescendants().OfType<BzFrame>().ToList();
         await Assert.That(frames.Any(f => f.Level == 3 && f.State == FrameState.Danger)).IsTrue();
-        await Assert.That(frames.Count(f => f.Level == 1 && f.Width == 250)).IsEqualTo(3);
+        var facts = frames.Where(f => f.Level == 1).ToList();
+        await Assert.That(facts.Count).IsEqualTo(3);
+        // the facts end inside the text column, on the rule line, not past it (UI review L2)
+        double column = facts[0].Parent is Control row ? row.Bounds.Width : 0;
+        await Assert.That(facts.All(f => f.Bounds.Right <= column + 0.5)).IsTrue();
         await Assert.That(panel.EnterButton.Kind).IsEqualTo(ButtonKind.Primary);
         await Assert.That(panel.SurgesButton.Kind).IsEqualTo(ButtonKind.Secondary);
         await Assert.That(panel.LeaveButton.Kind).IsEqualTo(ButtonKind.Ghost);

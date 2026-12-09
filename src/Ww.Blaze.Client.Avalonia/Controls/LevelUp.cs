@@ -190,7 +190,8 @@ public sealed class BzLevelUpScreen : UserControl
         Later = new BzButton { Content = Words.Later, Kind = ButtonKind.Ghost, OnTable = true, IsEnabled = !m.Busy };
         Confirm = new BzButton { Content = $"Confirm level {hero.Level}", Kind = ButtonKind.Primary, OnTable = true, IsEnabled = m.CanConfirm && !m.Busy };
         if (actions is not null) { Later.Click += (_, _) => actions.DecideLaterClicked(); Confirm.Click += (_, _) => actions.ConfirmClicked(); }
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, HorizontalAlignment = HorizontalAlignment.Right, Children = { Later } };
+        // the buttons end on the panels' border line, not in the room the frames keep for their fleurons (UI review L5)
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, BzFrame.Outset.Right, 0), Children = { Later } };
         // the next hero who went up, after this one
         var waiting = Enumerable.Range(1, m.Snapshot.Heroes.Count - 1).Select(i => (m.Hero + i) % m.Snapshot.Heroes.Count).Where(i => Went(m.Snapshot.Heroes[i])).ToList();
         if (waiting.Count > 0)
