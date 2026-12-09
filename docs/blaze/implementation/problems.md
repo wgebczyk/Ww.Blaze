@@ -1,54 +1,69 @@
 # Blaze UI implementation: problems and risks
 
 Companion of [plan.md](plan.md). Problems found while planning (2026-11-20) and during steps. Each has an id, where it hits, and
-what to do. When a problem is solved, set its status to `solved` with the step and date; do not delete it.
+what to do. When a problem is solved, set its status to `solved` with the step and date, and put ✅ in the Done column; do not delete it.
 
-| Id | Problem | Hits | Status |
-|---|---|---|---|
-| P1 | Avalonia on .NET 11 | M1.1 | solved 2026-11-20: Avalonia 12.1.5 |
-| P2 | CSS effects have no direct Avalonia equivalent | M1.4–M1.11 | open |
-| P3 | No image export of the canvas | M1.2, M1.12 | settled 2026-11-20: view boards in the browser pane (needs the user's sign-in once) |
-| P4 | The engine is one bot loop | M2.3 | solved 2026-11-20 by the stepped `Encounter` (M2.3, P23) |
-| P5 | `System.Random` cannot be saved | M2.2, M3.3 | solved 2026-11-20 by `Rng` (M2.2) |
-| P6 | Room size and doors differ from the simulator | M1.8, M2.6 | open (size settled by D6; doors D17) |
-| P7 | A level has no layout | M3.1 | solved 2026-11-21 (see P32) |
-| P8 | Fixture data before Content exists | M1.7 | solved by D1 (mock view models), 2026-11-20 |
-| P9 | Equipment, runes and sockets are mostly design only | M4.4 | open |
-| P10 | Creatures have no names or art | M1, M5.7 | open |
-| P11 | Level up comes late in the plan | M3.7, M4 | open |
-| P12 | Static mutable switches in the engine | M2.2, M2.8 | solved 2026-11-20 by `RulesConfig` (M2.2); only the tool-only `Diagnostics.Class` stays static |
-| P13 | Display text and the catalog are needed earlier | M1.6, M2.7 | solved 2026-11-21 (minimal catalog, see P26); prose rules text stays in the client string table |
-| P14 | Undesigned screens and buttons | M1.7, M5.8 | open |
-| P15 | Reactions pause the engine mid-action | M2.5 | solved 2026-11-21; see P15 |
-| P16 | Illuminated frames eat space | M1.9, M1.10 | open |
-| P17 | Fog and unseen neighbours | M3.4 | open |
-| P18 | Tooltip timing differs from Avalonia's tooltips | M1.6 | solved 2026-11-20: own overlay tip (`Hover.Tip`), not Avalonia's ToolTip |
-| P19 | The design's numbers are made up | all | open |
-| P20 | M1.12 side-by-side check blocked by sign-in; differences list | M1.12 | solved 2026-11-20: boards compared from exports; M1 accepted, remaining differences recorded |
-| P21 | Content and Rules were one tangle; how M2.1 cut it | M2.1 | solved 2026-11-20; leftovers for M2.2 and M2.3 recorded |
-| P22 | New RNG and RulesConfig: effect on the simulator numbers | M2.2 | solved 2026-11-20 (P5 and P12 solved by it) |
-| P23 | M2.3 step engine: what it does, what it leaves for M2.4 and M2.5 | M2.3 | solved 2026-11-20; follow-ups listed |
-| P24 | M2.4 previews: what they cover and what they leave out | M2.4 | solved 2026-11-21; leftovers listed |
-| P25 | M2.6 doors and combat maps: balance and look | M2.6 | solved 2026-11-21 (west door unchanged; other doors unmeasured) |
-| P26 | M2.7 protocol for combat | M2.7 | solved 2026-11-21 |
-| P27 | M2.8 server | M2.8 | solved 2026-11-21 |
-| P28 | M2.9 Client.Core | M2.9 | solved 2026-11-21 |
-| P29 | M2.10 live combat screen (and its test rounds) | M2.10 | built 2026-11-21; play-through pending |
-| P30 | M2 review: what M2 delivered, findings, carried items | M2.11 | written 2026-11-21; acceptance pending |
-| P31 | Canvas 1795283415-ab6d vs the app: kit-versus-screen conflicts | M5.6 | solved 2026-11-21: kit followed in app and boards (canvas now 1795284677-c646) |
-| P32 | M3.1 level generator | M3.1 | built 2026-11-21 |
-| P33 | M3.2 dungeon state machine | M3.2 | built 2026-11-21 |
-| P34 | M3.3 persistence | M3.3 | built 2026-11-21 |
-| P35 | M3.4 dungeon protocol and server modes | M3.4 | built 2026-11-21 |
-| P36 | M3.5 live Dungeon screen | M3.5 | done 2026-11-24 (accepted with M3) |
-| P37 | M3.6 gate boss warning | M3.6 | built 2026-11-21 |
-| P38 | M3.7 level result screens | M3.7 | built 2026-11-21 |
-| P39 | M3 review: what M3 delivered, findings, carried items | M3.8 | accepted by the user 2026-11-24 |
-| P40 | M4.1 campaign state and mode machine | M4.1 | built 2026-11-24 |
-| P41 | M4.2 world map | M4.2 | built 2026-11-24; play-through pending |
-| P42 | M4.3 town and temple | M4.3 | built 2026-11-24; play-through pending |
-| P43 | M4.4 equipment and runes in Rules | M4.4 | built 2026-11-24 |
-| P44 | M4.5 hero sheet overlay | M4.5 | built 2026-11-24; play-through pending |
+| Done | Id | Problem | Hits | Status |
+|---|---|---|---|---|
+| ✅ | P1 | Avalonia on .NET 11 | M1.1 | solved 2026-11-20: Avalonia 12.1.5 |
+| ✅ | P2 | CSS effects have no direct Avalonia equivalent | M1.4–M1.11 | solved: frames, hatch and glows drawn as geometry (`BzFrame`, grid `Render`); M1 accepted 2026-11-20 |
+| ✅ | P3 | No image export of the canvas | M1.2, M1.12 | settled 2026-11-20: view boards in the browser pane (needs the user's sign-in once) |
+| ✅ | P4 | The engine is one bot loop | M2.3 | solved 2026-11-20 by the stepped `Encounter` (M2.3, P23) |
+| ✅ | P5 | `System.Random` cannot be saved | M2.2, M3.3 | solved 2026-11-20 by `Rng` (M2.2) |
+| ✅ | P6 | Room size and doors differ from the simulator | M1.8, M2.6 | solved: 16 × 16 rooms (D6) and the door ring (D17), built in M2.6 (P25) |
+| ✅ | P7 | A level has no layout | M3.1 | solved 2026-11-21 (see P32) |
+| ✅ | P8 | Fixture data before Content exists | M1.7 | solved by D1 (mock view models), 2026-11-20 |
+| ✅ | P9 | Equipment, runes and sockets are mostly design only | M4.4 | solved: equipment and runes in Rules (M4.4, P43), forge (M4.7, P46), counted in fights (P49); M4 accepted 2026-11-27 |
+|  | P10 | Creatures have no names or art | M1, M5.7 | partly solved: names done in M5.7 (P57); art still to come (no art exists) |
+| ✅ | P11 | Level up comes late in the plan | M3.7, M4 | solved: level up built in M5.3 (P52), per-hero XP in M6 |
+| ✅ | P12 | Static mutable switches in the engine | M2.2, M2.8 | solved 2026-11-20 by `RulesConfig` (M2.2); only the tool-only `Diagnostics.Class` stays static |
+| ✅ | P13 | Display text and the catalog are needed earlier | M1.6, M2.7 | solved 2026-11-21 (minimal catalog, see P26); prose rules text stays in the client string table |
+|  | P14 | Undesigned screens and buttons | M1.7, M5.8 | open: Options, Journal and the full log view wait for M5.8 (D15) |
+| ✅ | P15 | Reactions pause the engine mid-action | M2.5 | solved 2026-11-21; see P15 |
+| ✅ | P16 | Illuminated frames eat space | M1.9, M1.10 | solved: long names and effects wrap, M7.8 and M7.9 (P59); M7 accepted 2026-12-09 |
+| ✅ | P17 | Fog and unseen neighbours | M3.4 | solved: the snapshot carries door stubs of unseen neighbours, which the map draws as "?" (M3.4, P35) |
+| ✅ | P18 | Tooltip timing differs from Avalonia's tooltips | M1.6 | solved 2026-11-20: own overlay tip (`Hover.Tip`), not Avalonia's ToolTip |
+|  | P19 | The design's numbers are made up | all | standing rule: never take a number from the canvas |
+| ✅ | P20 | M1.12 side-by-side check blocked by sign-in; differences list | M1.12 | solved 2026-11-20: boards compared from exports; M1 accepted, remaining differences recorded |
+| ✅ | P21 | Content and Rules were one tangle; how M2.1 cut it | M2.1 | solved 2026-11-20; leftovers for M2.2 and M2.3 recorded |
+| ✅ | P22 | New RNG and RulesConfig: effect on the simulator numbers | M2.2 | solved 2026-11-20 (P5 and P12 solved by it) |
+| ✅ | P23 | M2.3 step engine: what it does, what it leaves for M2.4 and M2.5 | M2.3 | solved 2026-11-20; follow-ups listed |
+| ✅ | P24 | M2.4 previews: what they cover and what they leave out | M2.4 | solved 2026-11-21; leftovers listed |
+| ✅ | P25 | M2.6 doors and combat maps: balance and look | M2.6 | solved 2026-11-21 (west door unchanged; other doors unmeasured) |
+| ✅ | P26 | M2.7 protocol for combat | M2.7 | solved 2026-11-21 |
+| ✅ | P27 | M2.8 server | M2.8 | solved 2026-11-21 |
+| ✅ | P28 | M2.9 Client.Core | M2.9 | solved 2026-11-21 |
+| ✅ | P29 | M2.10 live combat screen (and its test rounds) | M2.10 | built 2026-11-21; M2 accepted 2026-11-21 |
+| ✅ | P30 | M2 review: what M2 delivered, findings, carried items | M2.11 | M2 accepted by the user 2026-11-21 |
+| ✅ | P31 | Canvas 1795283415-ab6d vs the app: kit-versus-screen conflicts | M5.6 | solved 2026-11-21: kit followed in app and boards (canvas now 1795284677-c646) |
+| ✅ | P32 | M3.1 level generator | M3.1 | built 2026-11-21; M3 accepted 2026-11-24 |
+| ✅ | P33 | M3.2 dungeon state machine | M3.2 | built 2026-11-21; M3 accepted 2026-11-24 |
+| ✅ | P34 | M3.3 persistence | M3.3 | built 2026-11-21; M3 accepted 2026-11-24 |
+| ✅ | P35 | M3.4 dungeon protocol and server modes | M3.4 | built 2026-11-21; M3 accepted 2026-11-24 |
+| ✅ | P36 | M3.5 live Dungeon screen | M3.5 | done 2026-11-24 (accepted with M3) |
+| ✅ | P37 | M3.6 gate boss warning | M3.6 | built 2026-11-21; M3 accepted 2026-11-24 |
+| ✅ | P38 | M3.7 level result screens | M3.7 | built 2026-11-21; M3 accepted 2026-11-24 |
+| ✅ | P39 | M3 review: what M3 delivered, findings, carried items | M3.8 | accepted by the user 2026-11-24 |
+| ✅ | P40 | M4.1 campaign state and mode machine | M4.1 | built 2026-11-24; M4 accepted 2026-11-27 |
+| ✅ | P41 | M4.2 world map | M4.2 | built 2026-11-24; M4 accepted 2026-11-27 |
+| ✅ | P42 | M4.3 town and temple | M4.3 | built 2026-11-24; M4 accepted 2026-11-27 |
+| ✅ | P43 | M4.4 equipment and runes in Rules | M4.4 | built 2026-11-24; M4 accepted 2026-11-27 |
+| ✅ | P44 | M4.5 hero sheet overlay | M4.5 | built 2026-11-24; M4 accepted 2026-11-27 |
+| ✅ | P45 | M4.6 party hall and respec | M4.6 | built 2026-11-25; M4 accepted 2026-11-27 |
+| ✅ | P46 | M4.7 forge and stash | M4.7 | built 2026-11-25; M4 accepted 2026-11-27 |
+| ✅ | P47 | M4 review: what M4 delivered, findings, carried items | M4.8 | M4 accepted by the user 2026-11-27 |
+| ✅ | P48 | Essence income | after M4.8 | built 2026-11-25; what is left is balance (P57) |
+| ✅ | P49 | Runes and gear count in fights | after M4.8 | built 2026-11-25 |
+|  | P50 | M5.1 main menu | M5.1 | built 2026-11-27; user play pending |
+|  | P51 | M5.2 new hero | M5.2 | built 2026-11-27; user play pending |
+|  | P52 | M5.3 level up | M5.3 | built 2026-11-27; user play pending |
+|  | P53 | M5.4 prologue and a hero joins | M5.4 | built 2026-11-27; user play pending |
+|  | P54 | M5.5 epilogue (placeholder) | M5.5 | built 2026-11-27; user play pending (story text and D14 open) |
+| ✅ | P55 | M5.6 first pass from the Parchment kit | M5.6 | superseded by the Iso Parchment canvas and M7 (accepted 2026-12-09) |
+| ✅ | P56 | The other screens against the Parchment kit | M5.6 | superseded by the Iso Parchment canvas and M7 (accepted 2026-12-09) |
+|  | P57 | M5.7 names | M5.7 | partly done 2026-11-28: names done; art, tokens and the asset manifest to do |
+|  | P58 | M7.1 shared hero view | M7.1, M7.3 | open: the rail tile's level against the header's waits on the designer; the rest done in M7 |
+| ✅ | P59 | M7.11 check | M7.11 | leftovers fixed 2026-12-09; M7 accepted 2026-12-09 |
 
 ## P1. Avalonia on .NET 11
 

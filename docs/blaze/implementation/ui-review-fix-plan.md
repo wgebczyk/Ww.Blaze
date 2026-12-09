@@ -42,7 +42,7 @@ and content, never from the boards. Take only layout, wording patterns, glyphs a
 | [x] | M7.8 | Text cuts, screen by screen (rules to tips, duplicates gone) | V1–V20 | done 2026-12-09 (check in the running app pending) |
 | [x] | M7.9 | Layout defects: truncation, overflow, overlaps, frame sizes | L1–L7, N3 | done 2026-12-09 (check in the running app pending) |
 | [x] | M7.10 | Tokens: type scale, colours out of controls, padding | K2–K4 | done 2026-12-09 (check in the running app pending) |
-| [ ] | M7.11 | Check against the canvas, render tests, user play-through | all | checks done 2026-12-09; the user's play-through and acceptance pending |
+| [x] | M7.11 | Check against the canvas, render tests, user play-through | all | done 2026-12-09: the user accepted M7 |
 
 Order: M7.1 and M7.2 come first because they remove the copies that the later steps would otherwise fix five times. M7.3 then
 changes the frame every screen sits in. M7.4–M7.7 are kit work: each fixes a control once and the screens follow. M7.8 and M7.9
@@ -457,4 +457,4 @@ outside `Pigments.cs` and `Theme/` finds nothing, and the font sizes in use are 
 - What is left is listed in problems.md P59: narrow forge tiles, temple columns, the dungeon footer's broken number, the "AtWill"
   wording and the three stepper looks.
 - The P59 leftovers were fixed the same day, at the user's request (see the P59 update).
-- Open: the user plays world → floor → result → town and accepts M7, or names fixes.
+- **Accepted 2026-12-09:** the user played it through and accepted M7. Still open is the rail level in problems.md P58, which waits on the designer.
