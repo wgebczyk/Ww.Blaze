@@ -73,7 +73,11 @@ public sealed record CatalogPassiveDto(int Level, string Id);
 
 /// <summary>A room the player may see. <paramref name="Kind"/> ("start", "easy", "normal", "hard", "boss") is null for a room only next to a visited one (drawn as "?"); <paramref name="Visibility"/>
 /// is "visited" or "seen". <paramref name="CanEnter"/>: the party can walk in now (next to it, and for the boss room with the door open; the boss room is entered with EnterBoss).</summary>
-public sealed record MapRoomDto(string Id, int Col, int Row, string? Kind, string Visibility, bool Cleared, bool HasParty, bool CanEnter);
+public sealed record MapRoomDto(string Id, int Col, int Row, string? Kind, string Visibility, bool Cleared, bool HasParty, bool CanEnter, RoomLookDto? Look = null);
+
+/// <summary>The authored look of a visited room, turned to the side the party comes in by: <paramref name="Rows"/> is the drawing as it lies on the map (first row at the top), its <paramref name="Name"/> is shown under the room; each character
+/// named in <paramref name="Legend"/> (character to tile: "floor", "wall" or "rubble"). The client chooses how to draw its <paramref name="Name"/> is shown under the room; each character.</summary>
+public sealed record RoomLookDto(string Theme, string Id, string Name, IReadOnlyList<string> Rows, IReadOnlyDictionary<string, string> Legend);
 
 public sealed record MapLinkDto(string A, string B);
 

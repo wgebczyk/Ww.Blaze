@@ -78,13 +78,14 @@ public sealed class BzLevelMap : Control
     // -- the plans ------------------------------------------------------------------------------------------------------------------
 
     private enum Side { W, E, N, S }
-    private sealed class Plan { public int N; public byte[,] T = new byte[0, 0]; public List<(Side Side, int Tile)> Doors = []; public List<(double X, double Y, double R)> Stones = []; }   // T: 0 floor, 1 wall, 2 rubble
+    private sealed class Plan { public int N; public byte[,] T = new byte[0, 0]; public List<(Side Side, int Tile)> Doors = []; public List<(double X, double Y, double R)> Stones = []; public char[,]? G; public int DoorWidth = 2; }   // T: 0 floor, 1 wall, 2 rubble
 
     private static int Hash(string s) { unchecked { int h = 17; foreach (var c in s) h = h * 31 + c; return h; } }
 
     private Plan PlanFor(MapRoom room, DungeonMapState s)
     {
-        if (_plans.TryGetValue(room.Id, out var cached) && cached.N == (room.Kind == RoomKind.Hall ? 6 : 12)) return cached;
+        if (room.Look is { } look) return LookPlan(room, look, s);
+        if (_plans.TryGetValue(room.Id, out var cached) && cached.N == (room.Kind == RoomKind.Hall ? 6 : 12) && cached.G is null) return cached;
         bool hall = room.Kind == RoomKind.Hall;
         int n = hall ? 6 : 12;
         var p = new Plan { N = n, T = new byte[n, n] };
@@ -131,6 +132,30 @@ public sealed class BzLevelMap : Control
                     c = Math.Clamp(c + rng.Next(3) - 1, 1, n - 2); r = Math.Clamp(r + rng.Next(3) - 1, 1, n - 2);
                 }
             }
+        }
+        _plans[room.Id] = p;
+        return p;
+    }
+
+    /// <summary>The plan of an authored room: its own squares (16 by 16, no wall ring in the grid), doors four squares wide in the middle of each side that has a corridor.</summary>
+    private Plan LookPlan(MapRoom room, MapLook look, DungeonMapState s)
+    {
+        if (_plans.TryGetValue(room.Id, out var cached) && cached.G is not null) return cached;
+        int n = look.Rows.Count;
+        var p = new Plan { N = n, T = new byte[n, n], G = new char[n, n], DoorWidth = 4 };
+        for (int r = 0; r < n; r++)
+            for (int c = 0; c < n; c++)
+            {
+                char ch = look.Rows[r][c];
+                p.G[c, r] = ch;
+                p.T[c, r] = look.Tiles.GetValueOrDefault(ch, '.') switch { 'w' => (byte)1, 'r' => (byte)2, _ => (byte)0 };
+            }
+        foreach (var l in s.Links)
+        {
+            var other = l.A == room.Id ? l.B : l.B == room.Id ? l.A : null;
+            if (other is null || s.Find(other) is not { } o) continue;
+            int dc = o.Col - room.Col, dr = o.Row - room.Row;
+            p.Doors.Add((dc > 0 ? Side.E : dc < 0 ? Side.W : dr > 0 ? Side.S : Side.N, (n - 4) / 2));
         }
         _plans[room.Id] = p;
         return p;
@@ -233,8 +258,8 @@ public sealed class BzLevelMap : Control
         var dim = room.Visibility == RoomVisibility.Revealed;
         using var _ = dim ? ctx.PushOpacity(0.6) : default;
         ctx.DrawRectangle(WallHatch, new Pen(new SolidColorBrush(Ink), 1.2), box);
-        double x0 = box.X + LevelView.Ring, y0 = box.Y + LevelView.Ring, t = LevelView.TileSize;
         int n = plan.N;
+        double x0 = box.X + LevelView.Ring, y0 = box.Y + LevelView.Ring, t = (box.Width - 2 * LevelView.Ring) / n;
         var floor = new SolidColorBrush(Floor);
         var rubble = new SolidColorBrush(Rubble);
         var ledge = new SolidColorBrush(Ledge);
@@ -245,6 +270,7 @@ public sealed class BzLevelMap : Control
             {
                 var tile = new Rect(x0 + c * t, y0 + r * t, t, t);
                 byte k = plan.T[c, r];
+                if (plan.G is not null) { DrawSquare(ctx, tile, plan.G[c, r], k, floor, line); continue; }
                 if (k == 1)
                 {
                     // a wall tile with floor below it shows its face: a darker strip and an ink line
@@ -267,7 +293,7 @@ public sealed class BzLevelMap : Control
         // doors: gilt dashes across the opening, on the wall's outer edge
         var dash = new Pen(new SolidColorBrush(Gilt), 2.4, new DashStyle([4 / 2.4, 2 / 2.4], 0));
         foreach (var (side, tile) in plan.Doors)
-            for (int k = 0; k < 2; k++)
+            for (int k = 0; k < plan.DoorWidth; k++)
             {
                 double a = tile + k;
                 var (p1, p2) = side switch
@@ -280,7 +306,8 @@ public sealed class BzLevelMap : Control
                 ctx.DrawLine(dash, p1, p2);
             }
 
-        if (room.Kind != RoomKind.Hall) DrawMedallion(ctx, room, box.Center);
+        // an authored room keeps its middle free: the badge is small and sits on the corner of the wall
+        if (room.Kind != RoomKind.Hall) { if (room.Look is null) DrawMedallion(ctx, room, box.Center); else DrawMedallion(ctx, room, new Point(box.X + 5, box.Y + 5), 0.5); }
         if (room.Cleared && room.Visibility == RoomVisibility.Visited && room.Kind != RoomKind.Hall) DrawCheck(ctx, new Point(box.Right - 2, box.Y + 2));
         if (room.HasParty)
         {
@@ -290,15 +317,61 @@ public sealed class BzLevelMap : Control
         }
     }
 
+    /// <summary>One square of an authored room. The characters are the Cellar's (cellar.theme.json): C crate, B barrel, W wine rack, P pillar, # masonry, r stones, k coal, ~ water; any other character is drawn by its tile.</summary>
+    private static void DrawSquare(DrawingContext ctx, Rect tile, char glyph, byte kind, IBrush floor, Pen line)
+    {
+        var ink = new Pen(new SolidColorBrush(Ink), 0.9);
+        var c = tile.Center;
+        double u = tile.Width;
+        if (kind != 1)
+        {
+            ctx.DrawRectangle(floor, null, tile);
+            if (kind == 2) ctx.DrawRectangle(glyph == '~' ? WaterTint : glyph == 'k' ? CoalTint : RubbleTint, null, tile);
+            ctx.DrawRectangle(null, line, tile);
+            if (glyph == 'r') { ctx.DrawEllipse(new SolidColorBrush(Palette.Pebble), ink, new Point(c.X - u * 0.15, c.Y - u * 0.1), u * 0.17, u * 0.17); ctx.DrawEllipse(new SolidColorBrush(Palette.Pebble), ink, new Point(c.X + u * 0.18, c.Y + u * 0.2), u * 0.11, u * 0.11); }
+            else if (glyph == 'k') { ctx.DrawEllipse(CoalBrush, null, new Point(c.X - u * 0.2, c.Y - u * 0.15), u * 0.2, u * 0.2); ctx.DrawEllipse(CoalBrush, null, new Point(c.X + u * 0.18, c.Y + u * 0.15), u * 0.15, u * 0.15); }
+            else if (glyph == '~') ctx.DrawLine(new Pen(new SolidColorBrush(Palette.Ink, 0.45), 0.8), new Point(tile.X + u * 0.2, c.Y), new Point(tile.Right - u * 0.2, c.Y));
+            return;
+        }
+        ctx.DrawRectangle(new SolidColorBrush(Floor), null, tile);
+        switch (glyph)
+        {
+            case 'C':
+                var crate = tile.Deflate(u * 0.08);
+                ctx.DrawRectangle(new SolidColorBrush(Palette.Ledge), ink, crate);
+                ctx.DrawLine(ink, crate.TopLeft, crate.BottomRight); ctx.DrawLine(ink, crate.TopRight, crate.BottomLeft);
+                break;
+            case 'B':
+                ctx.DrawEllipse(new SolidColorBrush(Palette.Ledge), ink, c, u * 0.42, u * 0.42);
+                ctx.DrawEllipse(null, ink, c, u * 0.22, u * 0.22);
+                break;
+            case 'W':
+                var rack = new Rect(tile.X + u * 0.1, tile.Y, u * 0.8, u);
+                ctx.DrawRectangle(new SolidColorBrush(Palette.WallTop), ink, rack);
+                ctx.DrawEllipse(new SolidColorBrush(Palette.Rubric), null, new Point(c.X, tile.Y + u * 0.3), u * 0.15, u * 0.15);
+                ctx.DrawEllipse(new SolidColorBrush(Palette.Rubric), null, new Point(c.X, tile.Y + u * 0.7), u * 0.15, u * 0.15);
+                break;
+            case 'P':
+                ctx.DrawEllipse(new SolidColorBrush(Palette.WallTop), new Pen(new SolidColorBrush(Ink), 1.2), c, u * 0.46, u * 0.46);
+                ctx.DrawEllipse(null, ink, c, u * 0.26, u * 0.26);
+                break;
+            default:
+                ctx.DrawRectangle(WallHatch, ink, tile.Deflate(0.4));
+                break;
+        }
+    }
+
+    private static readonly IBrush RubbleTint = new SolidColorBrush(Color.FromArgb(46, 90, 62, 30)), WaterTint = new SolidColorBrush(Color.FromArgb(66, 70, 110, 140)), CoalTint = new SolidColorBrush(Color.FromArgb(52, 43, 33, 24)), CoalBrush = new SolidColorBrush(Color.FromRgb(58, 46, 34));
+
     private static readonly Dictionary<RoomKind, Geometry> Icons = Enum.GetValues<RoomKind>().Where(k => k != RoomKind.Hall).ToDictionary(k => k, k => Geometry.Parse(BzDungeonMap.IconPathFor(k)));
 
-    private static void DrawMedallion(DrawingContext ctx, MapRoom room, Point c)
+    private static void DrawMedallion(DrawingContext ctx, MapRoom room, Point c, double scale = 1)
     {
         bool boss = room.Kind == RoomKind.Boss;
         var ink = new SolidColorBrush(boss ? Palette.Rubric : Ink);
-        ctx.DrawEllipse(new SolidColorBrush(Palette.Paper), new Pen(ink, 1.6), c, 27, 27);
-        ctx.DrawEllipse(null, new Pen(new SolidColorBrush(Ink, 0.4), 0.8), c, 22.5, 22.5);
-        double size = 30;
+        ctx.DrawEllipse(new SolidColorBrush(Palette.Paper), new Pen(ink, 1.6), c, 27 * scale, 27 * scale);
+        ctx.DrawEllipse(null, new Pen(new SolidColorBrush(Ink, 0.4), 0.8), c, 22.5 * scale, 22.5 * scale);
+        double size = 30 * scale;
         using (ctx.PushOpacity(room.Cleared && !room.HasParty ? 0.6 : 1))
         using (ctx.PushTransform(Matrix.CreateScale(size / 24, size / 24) * Matrix.CreateTranslation(c.X - size / 2, c.Y - size / 2)))
             ctx.DrawGeometry(null, new Pen(ink, 1.9, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), Icons[room.Kind]);
@@ -354,7 +427,7 @@ public sealed class BzLevelLabels : Control
             var anchor = _view.ToScreen.Transform(new Point(LevelView.CentreOf(room).X, LevelView.BoxRect(room).Bottom + 12));
             string what = room.HasParty ? $"you are here · {WhatOf(room.Kind)}" : room.Cleared ? $"{WhatOf(room.Kind)} · cleared" : WhatOf(room.Kind);
             double z = Math.Clamp(_view.Zoom, 0.7, 1.3);
-            var name = BzLevelMap.Text(NameOf(room.Kind), 15 * z, Palette.Ink, true, title: true);
+            var name = BzLevelMap.Text(room.Look?.Name ?? NameOf(room.Kind), 15 * z, Palette.Ink, true, title: true);
             var sub = BzLevelMap.Text(what, 12 * z, Palette.InkSoft, false, italic: true);
             double w = name.Width + 8 * z + sub.Width + 20 * z, h = Math.Max(name.Height, sub.Height) + 2 * z;
             var chip = new Rect(anchor.X - w / 2, anchor.Y - h / 2, w, h);

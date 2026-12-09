@@ -243,6 +243,9 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
 
     private static string ShortName(string name) => HeroView.ShortName(name);
 
+    private static MapLook? LookOf(RoomLookDto? look) => look is null ? null
+        : new MapLook(look.Name, look.Rows, look.Legend.ToDictionary(e => e.Key[0], e => e.Value switch { "wall" => 'w', "rubble" => 'r', _ => '.' }));
+
     private static RoomKind KindOf(string? kind) => kind switch
     {
         "corridor" => RoomKind.Hall, "start" => RoomKind.Start, "easy" => RoomKind.Easy, "normal" => RoomKind.Normal, "hard" => RoomKind.Hard, "boss" => RoomKind.Boss,
@@ -277,7 +280,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
     {
         if (Snapshot is not { } s) return MockDungeonShell();
 
-        var rooms = s.Map.Rooms.Select(r => new MapRoom(r.Id, r.Col, r.Row, KindOf(r.Kind), r.Visibility == "visited" ? RoomVisibility.Visited : RoomVisibility.Seen, r.Cleared, r.HasParty, r.CanEnter && s.Phase == WirePhases.Map)).ToList();
+        var rooms = s.Map.Rooms.Select(r => new MapRoom(r.Id, r.Col, r.Row, KindOf(r.Kind), r.Visibility == "visited" ? RoomVisibility.Visited : RoomVisibility.Seen, r.Cleared, r.HasParty, r.CanEnter && s.Phase == WirePhases.Map, LookOf(r.Look))).ToList();
         var links = s.Map.Links.Select(l => new MapLink(l.A, l.B)).ToList();
         var map = new DungeonMapState { Rooms = rooms, Links = links, FogOn = true };
         var panel = new MapPanelModel($"{Words.Floor(s.Floors > 0 ? s.Floor : s.Level)} map", "", map,

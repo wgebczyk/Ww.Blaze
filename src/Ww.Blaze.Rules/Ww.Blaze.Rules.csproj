@@ -5,6 +5,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Themes\*.theme.json" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Ww.Blaze.Content\Ww.Blaze.Content.csproj" />
   </ItemGroup>
 

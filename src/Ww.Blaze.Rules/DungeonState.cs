@@ -182,7 +182,10 @@ public sealed class DungeonState
     {
         _budget = new SurgeBudget { Left = Pool };
         var heroes = Enumerable.Range(0, _party.Length).Select(i => _party[i] with { HitPoints = _maxHp[i] }).ToArray();
-        return new FightSetup(heroes, Map.Room(Here).Content!.Enemies, Config.Rules, _hp.ToArray(), _budget, null, Map.DoorTowards(Here, _cameFrom ?? Map.Start.Id));
+        var room = Map.Room(Here);
+        var entry = Map.DoorTowards(Here, _cameFrom ?? Map.Start.Id);
+        var layout = room.Look is { } look && Config.Rules.Obstacles ? look.Resolve().Oriented(entry).Layout(heroes.Length, room.Content!.Enemies.Count) : null;
+        return new FightSetup(heroes, room.Content!.Enemies, Config.Rules, _hp.ToArray(), _budget, layout, entry);
     }
 
     /// <summary>Does every room the checkpoint names exist on the map that its seed generates now?</summary>

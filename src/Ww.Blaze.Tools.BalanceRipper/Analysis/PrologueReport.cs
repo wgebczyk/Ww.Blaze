@@ -26,7 +26,7 @@ public static class PrologueReport
             double D(int i) => double.Parse(v[i], System.Globalization.CultureInfo.InvariantCulture);
             int idx = list.FindIndex(x => x.Level == level);
             if (idx < 0) throw new ArgumentException($"--plevel: no prologue level {level}.");
-            list[idx] = new PrologueSpec(level, v.Length > 8 ? int.Parse(v[8]) : list[idx].PartySize, int.Parse(v[0]), D(1), D(3), int.Parse(v[4]), int.Parse(v[5]), D(6), D(2), D(7), list[idx].ExtraMinions);
+            list[idx] = new PrologueSpec(level, v.Length > 8 ? int.Parse(v[8]) : list[idx].PartySize, int.Parse(v[0]), D(1), D(3), int.Parse(v[4]), int.Parse(v[5]), D(6), D(2), D(7), list[idx].ExtraMinions, list[idx].Recipe);
         }
         return list;
     }

@@ -264,3 +264,14 @@ tiles; entering a level warns about a penalty. Integrated in M6.
 - **Wound glyph.** The designer's choice: a cracked heart pip. Diamonds never mean wounds.
 
 The design is on the "Blaze - Iso Parchment" canvas. Integrated in M7 ([ui-review-fix-plan.md](ui-review-fix-plan.md)).
+
+## D25. Authored levels: recipes, themes and room looks
+
+**Decided 2026-12-09.** Level 1 of the prologue is a chain of 3 fight rooms (at most one corridor) and the boss, every room an authored **look** of the Cellar theme.
+
+- **Recipes.** A level is built by a `LevelRecipe`: an ordered list of `ILevelStage`s over a `LevelDraft` (`Rules/Levels/`). `DungeonConfig.Recipe` names it; `classic` is the old generator split into four stages with the same random order, so saved seeds are unchanged. A new kind of level is a new stage and a line in `LevelRecipes`.
+- **Themes.** A theme is a `*.theme.json` file in `Rules/Themes/`, embedded and read with the standard serializer (`ThemeCodec`): a legend (character, name, tile kind) and the looks. The Cellar has 6 fight looks and 2 boss looks; they are drawn on the "Level 1 - Prologue" page of the Iso Parchment canvas.
+- **Looks.** 16 x 16, drawn once for a party entering by the west door; the fight turns the look to the door the party really used (`RoomLook.Oriented`). Crates, barrels, racks, pillars, stones, coal and water are drawn differently but play as wall or rubble. `LookValidator` (run over every theme by a test) keeps the party columns and door lanes clear and every open square reachable.
+- **Fights.** `DungeonState.NewFightSetup` builds the `FightLayout` from the look: heroes by the door, enemies on the look's starts in order, the boss on its square. No random draw, so a saved fight rebuilds the same.
+- **Measured** (one duelist, 1500 runs, hero bot): 84.6 % completion on random layouts, 82.3 % on the Cellar looks. `BalanceRipper --prologue` still plays the old level path and does not see the looks.
+- **Open.** The quest levels 2 to 4 each get a theme, at least one of them Cellar; the client does not show the look on the level map yet.

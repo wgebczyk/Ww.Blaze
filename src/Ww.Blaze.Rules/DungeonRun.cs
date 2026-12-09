@@ -36,7 +36,8 @@ public sealed record DungeonConfig(
     double PayFactor = 1.0,            // the part of the loot and essence paid: less on a replay (M6.5)
     int[]? ExtraMinions = null,        // extra melee-only minions per fight room, by room number (prologue level 1: 1, 3, 3)
     double ExtraMinionHp = 0.2,        // their HP as a share of the typical monster's
-    int ExtraMinionAttack = -3)        // their attack modifier change (fewer hits)
+    int ExtraMinionAttack = -3,        // their attack modifier change (fewer hits)
+    string Recipe = "classic")         // how the level is built (see LevelRecipes): "classic", or a special level such as "cellar-prologue"
 {
     /// <summary>The rules switches every fight of this run is played under (one object per session).</summary>
     public required RulesConfig Rules { get; init; }

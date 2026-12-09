@@ -6,7 +6,10 @@ public enum RoomKind { Hall, Start, Easy, Normal, Hard, Boss }
 /// <summary>How much of a room the player knows: Seen (next to a visited room, drawn as "?"), Visited, or Revealed (fog off, never visited).</summary>
 public enum RoomVisibility { Seen, Visited, Revealed }
 
-public sealed record MapRoom(string Id, int Col, int Row, RoomKind Kind, RoomVisibility Visibility, bool Cleared = false, bool HasParty = false, bool CanEnter = false);
+/// <summary>An authored room drawing, as it lies on the map: one string per row, each character a square; <paramref name="Tiles"/> says what the rules see there ('w' wall, 'r' rubble, '.' floor).</summary>
+public sealed record MapLook(string Name, IReadOnlyList<string> Rows, IReadOnlyDictionary<char, char> Tiles);
+
+public sealed record MapRoom(string Id, int Col, int Row, RoomKind Kind, RoomVisibility Visibility, bool Cleared = false, bool HasParty = false, bool CanEnter = false, MapLook? Look = null);
 
 /// <summary>A door or passage between two rooms. <see cref="Offset"/> places the door along the shared edge (0-8 of 12 steps, default 4 = centre).</summary>
 public sealed record MapLink(string A, string B, double Offset = 4);

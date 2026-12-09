@@ -1,0 +1,268 @@
+{
+  "id": "cellar",
+  "name": "Cellar",
+  "about": "The first theme (level 1 of the prologue). Each room is drawn once for a party that comes in by the west door; the engine turns it to the door the party really used.",
+  "legend": {
+    ".": { "name": "Flagstone", "tile": "floor" },
+    "#": { "name": "Masonry", "tile": "wall" },
+    "C": { "name": "Crate stack", "tile": "wall" },
+    "B": { "name": "Barrel", "tile": "wall" },
+    "W": { "name": "Wine rack", "tile": "wall" },
+    "P": { "name": "Pillar", "tile": "wall" },
+    "r": { "name": "Loose stones", "tile": "rubble" },
+    "k": { "name": "Coal heap", "tile": "rubble" },
+    "~": { "name": "Shallow water", "tile": "rubble" }
+  },
+  "looks": [
+    {
+      "id": "storeroom",
+      "kind": "fight",
+      "name": "Storeroom",
+      "tag": "Crate lanes",
+      "note": "Crate stacks cut the room into lanes and break sight lines. The middle block splits the way in two; spilled sacks slow the east side.",
+      "rows": [
+        "................",
+        "................",
+        "................",
+        "....CCC..CCC....",
+        "............B...",
+        "......r.........",
+        "................",
+        ".....B.CC.rr....",
+        ".....B.CC.r.....",
+        "................",
+        "......r.........",
+        "............B...",
+        "....CCC..CCC....",
+        "................",
+        "................",
+        "................"
+      ],
+      "starts": [
+        { "x": 12, "y": 6 },
+        { "x": 12, "y": 9 },
+        { "x": 10, "y": 5 },
+        { "x": 10, "y": 10 },
+        { "x": 13, "y": 8 }
+      ]
+    },
+    {
+      "id": "wine",
+      "kind": "fight",
+      "name": "Wine rack hall",
+      "tag": "Slalom",
+      "note": "Three long racks, each open at the opposite end from the last: the party must zigzag. Nothing sees past a rack. Broken glass (rubble) lies at the gaps.",
+      "rows": [
+        "................",
+        ".....W.....W....",
+        ".....W.....W....",
+        "...B.W.....W....",
+        ".....W.....W....",
+        ".....W...r.W....",
+        ".....W...r.W....",
+        "................",
+        "......rr....r...",
+        "........W.......",
+        "........W.......",
+        "........W.......",
+        "...B....W.......",
+        "........W.......",
+        "................",
+        "................"
+      ],
+      "starts": [
+        { "x": 12, "y": 9 },
+        { "x": 13, "y": 4 },
+        { "x": 13, "y": 11 },
+        { "x": 14, "y": 8 },
+        { "x": 10, "y": 12 }
+      ]
+    },
+    {
+      "id": "drain",
+      "kind": "fight",
+      "name": "Flooded drain",
+      "tag": "Water channel",
+      "note": "A channel of shallow water splits the floor. The plank bridge is the fast way across (two squares wide); wading costs double. Posts either side of the bridge give cover.",
+      "rows": [
+        ".......~~~......",
+        ".......~~~......",
+        ".......~~~......",
+        "....P..~~~..P...",
+        ".......~~~......",
+        ".......~#~......",
+        ".......~~~......",
+        "................",
+        "................",
+        ".......~~~......",
+        ".......~#~......",
+        ".......~~~......",
+        "....P..~~~..P...",
+        ".......~~~......",
+        ".......~~~......",
+        ".......~~~......"
+      ],
+      "starts": [
+        { "x": 11, "y": 6 },
+        { "x": 11, "y": 9 },
+        { "x": 13, "y": 7 },
+        { "x": 13, "y": 8 },
+        { "x": 12, "y": 4 }
+      ]
+    },
+    {
+      "id": "vault",
+      "kind": "fight",
+      "name": "Collapsed vault",
+      "tag": "Rubble band",
+      "note": "A fallen arch lies as a diagonal band of rubble across the room, with two clear footholds in the middle. Ruined wall stubs sit at the ends of the band.",
+      "rows": [
+        "................",
+        "................",
+        "................",
+        "......##...##...",
+        "......#...rr....",
+        ".........rrr....",
+        "........rrr.....",
+        ".......r.r......",
+        "......r.r.......",
+        ".....rrr........",
+        "....rrr.........",
+        "....#r...##.....",
+        "....#.....#.....",
+        "................",
+        "................",
+        "................"
+      ],
+      "starts": [
+        { "x": 13, "y": 3 },
+        { "x": 13, "y": 6 },
+        { "x": 12, "y": 9 },
+        { "x": 13, "y": 12 },
+        { "x": 11, "y": 13 }
+      ]
+    },
+    {
+      "id": "bays",
+      "kind": "fight",
+      "name": "Vaulted bays",
+      "tag": "Pillar grid",
+      "note": "A grid of pillars leaves an open central aisle and covered bays above and below it. Fights are about who steps into the aisle first.",
+      "rows": [
+        "................",
+        "................",
+        "..B..P..P..P..B.",
+        "................",
+        "................",
+        ".....P..P..P....",
+        "................",
+        "......rr........",
+        "......r.........",
+        "................",
+        ".....P..P..P....",
+        "................",
+        "................",
+        "..B..P..P..P..B.",
+        "................",
+        "................"
+      ],
+      "starts": [
+        { "x": 11, "y": 3 },
+        { "x": 11, "y": 12 },
+        { "x": 13, "y": 7 },
+        { "x": 13, "y": 8 },
+        { "x": 9, "y": 8 }
+      ]
+    },
+    {
+      "id": "coal",
+      "kind": "fight",
+      "name": "Coal cellar",
+      "tag": "Coal heaps",
+      "note": "Two big coal heaps are difficult terrain, set diagonally, with the chute housings walled off in the far corners. Two barrels hold the centre.",
+      "rows": [
+        "................",
+        "................",
+        "............##..",
+        ".....kkk....##..",
+        ".....kkk..k.....",
+        ".....kkk........",
+        "................",
+        "........B.......",
+        "....k...B.......",
+        "................",
+        ".........kkk....",
+        ".........kkk....",
+        ".........kkk##..",
+        "............##..",
+        "................",
+        "................"
+      ],
+      "starts": [
+        { "x": 12, "y": 8 },
+        { "x": 11, "y": 6 },
+        { "x": 11, "y": 9 },
+        { "x": 13, "y": 10 },
+        { "x": 13, "y": 5 }
+      ]
+    },
+    {
+      "id": "master",
+      "kind": "boss",
+      "name": "Cellar Master's vault",
+      "tag": "Boss",
+      "note": "A nave of wine racks leads to a dais at the far end. Two pillars flank the dais steps with fallen stone in front, so the last squares to the boss are slow and open to its attack.",
+      "rows": [
+        "................",
+        "................",
+        ".............B..",
+        "..............B.",
+        "....WWW..WWW..B.",
+        "................",
+        "...........P....",
+        "..........r.....",
+        "..........r.....",
+        "...........P....",
+        "................",
+        "....WWW..WWW..B.",
+        "..............B.",
+        ".............B..",
+        "................",
+        "................"
+      ],
+      "starts": [
+        { "x": 13, "y": 7 }
+      ],
+      "boss": { "x": 13, "y": 7 }
+    },
+    {
+      "id": "cistern",
+      "kind": "boss",
+      "name": "Cistern",
+      "tag": "Boss",
+      "note": "A sunk pool fills the centre. The boss stands on an island, reached by a two-square plank from the west or by wading, which costs double. Four pillars on the pool corners block sight.",
+      "rows": [
+        "................",
+        "................",
+        "................",
+        "................",
+        ".....P~~~~P.....",
+        ".....~~~~~~.....",
+        ".....~~~~~~.....",
+        ".........~~.....",
+        ".........~~.....",
+        ".....~~~~~~.....",
+        ".....~~~~~~.....",
+        ".....P~~~~P.....",
+        "................",
+        "................",
+        "................",
+        "................"
+      ],
+      "starts": [
+        { "x": 8, "y": 7 }
+      ],
+      "boss": { "x": 8, "y": 7 }
+    }
+  ]
+}

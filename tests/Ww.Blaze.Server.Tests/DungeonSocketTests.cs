@@ -159,6 +159,33 @@ public sealed class DungeonSocketTests
     }
 
     [Test]
+    public async Task A_visited_room_with_an_authored_look_sends_its_drawing_turned_to_the_door_the_party_came_in_by()
+    {
+        var rules = new Ww.Blaze.Content.RulesConfig();
+        var cfg = R.Prologue.Config(new R.DungeonConfig(1) { Rules = rules }, R.Prologue.Of(1));
+        var party = R.DungeonFactory.Party(rules, 1, ["duelist"], Ww.Blaze.Content.Distribution.Balanced).Select(b => b.Definition).ToArray();
+        var state = R.DungeonState.Start(party, cfg, 5);
+
+        var before = Wire.Dungeon(state, 1, 0);
+        foreach (var r in before.Map.Rooms) await Assert.That(r.Look).IsNull();      // nothing about a room until the party has been in it
+
+        var first = state.Map.Neighbours("start").First();
+        state.Apply(new R.MoveToRoom(first.Id));
+        var snap = Wire.Dungeon(state, 2, 0);
+        var sent = snap.Map.Rooms.Single(r => r.Id == first.Id);
+        if (first.Look is { } reference)
+        {
+            await Assert.That(sent.Look).IsNotNull();
+            await Assert.That(sent.Look!.Rows.Count).IsEqualTo(16);
+            await Assert.That(sent.Look.Rows).IsEquivalentTo(reference.Resolve().Oriented(state.Map.EntryOf(first.Id)).Rows);
+            await Assert.That(sent.Look.Name).IsEqualTo(reference.Resolve().Name);
+            await Assert.That(sent.Look.Legend["."]).IsEqualTo("floor");
+            foreach (var c in sent.Look.Rows.SelectMany(r => r).Distinct()) await Assert.That(sent.Look.Legend.ContainsKey(c.ToString())).IsTrue();
+        }
+        foreach (var r in snap.Map.Rooms.Where(r => r.Visibility == "seen")) await Assert.That(r.Look).IsNull();
+    }
+
+    [Test]
     public async Task Undiscovered_rooms_are_never_sent_over_the_wire()
     {
         // A whole level played by the bot: at every decision the JSON on the wire holds only rooms that are visited or next to a visited one.

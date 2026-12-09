@@ -104,6 +104,15 @@ public static class Wire
     /// The dungeon snapshot. Fog by omission (architecture 7): a room is sent only if the party has been in it or it is next to one it has been in, and then without its kind unless it is visited;
     /// a link is sent only if both its rooms are shown and one of them is visited. Nothing about the monsters of a room leaves the server.
     /// </summary>
+    /// <summary>The look of a room the party has seen, turned to the side the party comes in by (null for a room with a random layout).</summary>
+    private static P.RoomLookDto? Look(R.LevelMap map, R.LevelRoom room)
+    {
+        if (room.Look is not { } reference) return null;
+        var look = reference.Resolve();
+        return new P.RoomLookDto(reference.Theme, reference.Look, look.Name, look.Oriented(map.EntryOf(room.Id)).Rows,
+            look.Legend.ToDictionary(e => e.Key.ToString(), e => Lower(e.Value.Tile.ToString())));
+    }
+
     public static P.DungeonSnapshot Dungeon(R.DungeonState d, long seq, long replyTo)
     {
         var map = d.Map;
@@ -116,7 +125,7 @@ public static class Wire
         {
             bool visited = d.IsVisited(r.Id);
             return new P.MapRoomDto(r.Id, r.Col, r.Row, visited ? Lower(r.Kind.ToString()) : null, visited ? "visited" : "seen", d.IsCleared(r.Id), r.Id == d.Here && d.Phase != R.DungeonPhase.Over,
-                next.Contains(r.Id) && (r.Kind != R.RoomKind.Boss || d.BossDoorOpen));
+                next.Contains(r.Id) && (r.Kind != R.RoomKind.Boss || d.BossDoorOpen), visited ? Look(map, r) : null);
         }).ToArray();
         var links = map.Links.Where(l => shown.Contains(l.A) && shown.Contains(l.B) && (d.IsVisited(l.A) || d.IsVisited(l.B))).Select(l => new P.MapLinkDto(l.A, l.B)).ToArray();
 
