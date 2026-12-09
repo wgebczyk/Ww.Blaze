@@ -203,7 +203,7 @@ public sealed class BzHeroJoinsScreen : UserControl
             var reason = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right, Children = { CardUi.Text($"Joins at level {s.HeroLevel}", 24, 28, CardUi.Hex(XpKit.GiltInk), FontWeight.Bold, title: true) } };
             if (s.Milestone is { } milestone) reason.Children.Add(CardUi.Text($"Milestone: {milestone}", 13, 17, CardUi.Res("InkSoft"), style: FontStyle.Italic).With(t => t.HorizontalAlignment = HorizontalAlignment.Right));
             text.Children.Add(reason);
-            text.Children.Add(XpKit.Bar(new XpBarModel(s.HeroLevel, 0, s.ToNext, $"starts level {s.HeroLevel} at 0 XP", FromLevel: 1), XpBarSize.M, 520).With(c => c.HorizontalAlignment = HorizontalAlignment.Left));
+            text.Children.Add(XpKit.Bar(new XpBarModel(s.HeroLevel, 0, s.ToNext, "", FromLevel: 1), XpBarSize.M, 520).With(c => c.HorizontalAlignment = HorizontalAlignment.Left));
             if (s.FreePoints > 0)
                 text.Children.Add(new Border
                 {

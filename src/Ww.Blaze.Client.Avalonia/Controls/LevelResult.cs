@@ -174,7 +174,7 @@ public sealed class BzLevelResult : UserControl
                 Height = 26, Padding = new Thickness(10, 0), BorderThickness = new Thickness(1.5), BorderBrush = CardUi.Hex(XpKit.Gilt), Background = CardUi.Hex(XpKit.Paper), BoxShadow = BoxShadows.Parse("0 0 8 0 #8cc99628"),
                 Child = CardUi.Text(x.Level - x.FromLevel > 1 ? $"↑ Level {x.FromLevel} → {x.Level}" : $"↑ Level {x.Level}", 14, 18, CardUi.Hex(XpKit.GiltInk), FontWeight.Bold, title: true).With(t => t.VerticalAlignment = VerticalAlignment.Center),
             });
-            if (x.Rate != XpRateKind.Full)
+            if (x.Rate != XpRateKind.Full && !x.Bar.Max)   // no rate chip at full rate or at the top level (M7.7)
             {
                 var chip = XpKit.Chip(x.Rate);
                 ToolTip.SetTip(chip, XpKit.Tooltip(x.Rate, x.Percent));

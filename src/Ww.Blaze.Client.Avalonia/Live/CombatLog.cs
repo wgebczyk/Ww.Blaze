@@ -100,7 +100,7 @@ public sealed class CombatLog
     {
         foreach (var s in x.Shares) _fightXp[s.Hero] = s with { Xp = s.Xp + (_fightXp.TryGetValue(s.Hero, out var had) ? had.Xp : 0) };
         if (x.Shares.Count == 0 || _rows.Count == 0) return;
-        var line = XpLine(x.Shares);
+        var line = XpLine(x.Shares, st);
         var cut = x.Shares.Where(s => s.Rate != "full").ToList();
         var detail = new List<string> { $"Kill   {NameOf(st, x.Monster)}, worth {x.Worth} XP" };
         var whole = x.Shares.Where(s => s.Rate == "full").ToList();
@@ -114,20 +114,40 @@ public sealed class CombatLog
         UiStrings.Set(id, string.Join("\n", (UiStrings.Has(id) ? new[] { UiStrings.Get(id) } : []).Concat(detail)));
     }
 
-    private static XpLogModel XpLine(IReadOnlyCollection<XpShareDto> shares)
+    /// <summary>The XP of a kill or a fight in one line (board XpRoom): the full share, then each cut share by the hero's short name, "+12 XP · Brann +5".
+    /// Everyone on the same share is one number, "+12 XP" (the coin marks it cut). Cut shares with no full share to lead: "XP · Brann +5, Kess +7".</summary>
+    private static XpLogModel XpLine(IReadOnlyCollection<XpShareDto> shares, CombatState st)
     {
-        var cut = shares.FirstOrDefault(s => s.Rate != "full");
-        return new XpLogModel($"+{shares.Max(s => s.Xp)} XP each", cut is null ? XpRateKind.Full : XpKit.Rate(cut.Rate));
+        var whole = shares.Where(s => s.Rate == "full").ToList();
+        var cut = shares.Where(s => s.Rate != "full").ToList();
+        var rate = cut.Count == 0 ? XpRateKind.Full : XpKit.Rate(cut[0].Rate);
+        if (shares.Select(s => s.Xp).Distinct().Count() == 1) return new XpLogModel($"+{shares.First().Xp} XP", rate);
+        string lead = whole.Count > 0 ? $"+{whole.Max(s => s.Xp)} XP" : "XP";
+        string text = cut.Count == 0 ? lead : $"{lead} · {string.Join(", ", cut.Select(s => $"{Short(st, s.Hero)} +{s.Xp}"))}";
+        return new XpLogModel(text, rate);
     }
+
+    /// <summary>Why the shares of a fight were cut, under its summary: "Brann too strong, about 40%", or "All too strong, about 10%" when it is everyone's reason.</summary>
+    private static string? CutReasons(IReadOnlyCollection<XpShareDto> shares, CombatState st)
+    {
+        var cut = shares.Where(s => s.Rate != "full").ToList();
+        if (cut.Count == 0) return null;
+        string Why(XpShareDto s) => $"{XpKit.Why(XpKit.Rate(s.Rate))}, about {s.Percent}%";
+        if (cut.Count == shares.Count && cut.Select(Why).Distinct().Count() == 1) return $"All {Why(cut[0])}";
+        return string.Join("; ", cut.Select(s => $"{Short(st, s.Hero)} {Why(s)}"));
+    }
+
+    private static string Short(CombatState st, int hero) => NameOf(st, hero).Split(' ').Last();
 
     /// <summary>One row ends the fight: what the kills gave, and who got less.</summary>
     private void Summarise(FightEndedEvent f, CombatState st)
     {
         _cur = null;
         if (_fightXp.Count == 0) return;
-        var line = XpLine(_fightXp.Values.ToList()) with { Summary = f.Outcome == "HeroesWin" ? "Fight won" : "Fight over" };
-        var cut = _fightXp.Values.Where(s => s.Rate != "full").Select(s => $"{NameOf(st, s.Hero)} {s.Xp} (about {s.Percent}%)").ToList();
-        Add(new LogRowModel("", "", LogTone.Note, "live.log.xp", Xp: cut.Count == 0 ? line : line with { CutLine = string.Join(", ", cut) }));
+        var shares = _fightXp.Values.ToList();
+        // the numbers are on the summary line; under it only why shares were cut
+        var line = XpLine(shares, st) with { Summary = f.Outcome == "HeroesWin" ? "Fight won" : "Fight over", CutLine = CutReasons(shares, st) };
+        Add(new LogRowModel("", "", LogTone.Note, "live.log.xp", Xp: line));
         _fightXp.Clear();
     }
 

@@ -172,7 +172,8 @@ public static class XpKit
         return icon;
     }
 
-    /// <summary>Under a kill row: "+12 XP each", with the coin when a share was cut. The summary form is the row that ends a fight.</summary>
+    /// <summary>Under a kill row: "+12 XP · Brann +5", with the coin when a share was cut. The summary form is the row that ends a fight; under it, why each
+    /// cut share was cut.</summary>
     public static Control LogLine(XpLogModel m)
     {
         var each = CardUi.Text(m.Each, 13, 17, CardUi.Hex(GiltInk), FontWeight.Bold);
@@ -251,8 +252,9 @@ public sealed class BzXpBlock : UserControl
         var panel = new StackPanel { Spacing = 8 };
         panel.Children.Add(XpKit.Bar(m.Bar, XpBarSize.L));
 
+        // no rate chip at full rate or at the top level: plain words, so the chip only ever appears as a warning
         Control rate;
-        if (m.Bar.Max) rate = CardUi.Text("no further XP", 14, 19, null, FontWeight.Bold);
+        if (m.Bar.Max) rate = CardUi.Text("none at max level", 14, 19, null, FontWeight.Bold);
         else if (m.Rate == XpRateKind.Full) rate = CardUi.Text("full rate", 14, 19, null, FontWeight.Bold);
         else
         {
@@ -263,7 +265,7 @@ public sealed class BzXpBlock : UserControl
         panel.Children.Add(new Border
         {
             BorderBrush = CardUi.Res("RuleSoft"), BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(0, 5, 0, 0),
-            Child = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Children = { CardUi.Text("XP this floor", 14, 19, CardUi.Res("InkSoft"), style: FontStyle.Italic), CardUi.Place(rate, 1) } },
+            Child = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Children = { CardUi.Text(m.Bar.Gain > 0 ? $"XP this floor +{m.Bar.Gain}" : "XP this floor", 14, 19, CardUi.Res("InkSoft"), style: FontStyle.Italic), CardUi.Place(rate, 1) } },
         });
 
         if (m.Waiting is { } waiting)

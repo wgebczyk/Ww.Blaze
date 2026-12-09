@@ -140,7 +140,8 @@ public static class Wire
     private static int Percent(int heroLevel, int dungeonLevel) => R.Progression.Rate(heroLevel, dungeonLevel) == R.XpRate.Full ? 100 : (int)Math.Round(100 * R.Progression.GapModifier(heroLevel, dungeonLevel));
 
     private static P.LevelXpDto LevelXp(int dungeonLevel, IReadOnlyList<(string Name, int Level)> heroes) => new(dungeonLevel, (int)Math.Round(R.Progression.ExpectedLevel(dungeonLevel)),
-        heroes.Select((h, i) => (h, i)).Where(x => R.Progression.Rate(x.h.Level, dungeonLevel) != R.XpRate.Full)
+        // a hero at the top level earns no XP, so their rate is no warning (M7.7)
+        heroes.Select((h, i) => (h, i)).Where(x => x.h.Level < R.Progression.MaxHeroLevel && R.Progression.Rate(x.h.Level, dungeonLevel) != R.XpRate.Full)
             .Select(x => new P.XpCutDto(x.i, x.h.Name, x.h.Level, RateWord(R.Progression.Rate(x.h.Level, dungeonLevel)), Percent(x.h.Level, dungeonLevel))).ToArray());
 
     /// <summary>The result screen's XP rows (M6.8): what a level that ended gives each hero, with the rate of the level they went in at.</summary>

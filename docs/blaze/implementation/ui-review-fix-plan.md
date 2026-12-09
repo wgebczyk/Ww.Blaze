@@ -38,7 +38,7 @@ and content, never from the boards. Take only layout, wording patterns, glyphs a
 | [x] | M7.4 | Kit states: wound pip, Disabled vs Spent, one stepper, deltas, counts | N1, N2, N4–N8, C2 | done 2026-12-08 (check in the running app pending) |
 | [x] | M7.5 | Kit chrome: themed ScrollBar, one tab style, initiative legend, zoom place | C3–C7 | done 2026-12-09 (check in the running app pending) |
 | [x] | M7.6 | Power icons: encounter glyphs, at-will notch, Movement badge colour | canvas 4 | done 2026-12-09 (check in the running app pending) |
-| [ ] | M7.7 | XP display: rate chip rules, kill row, town loot after fee | canvas 5, V15, V18 | todo |
+| [x] | M7.7 | XP display: rate chip rules, kill row, town loot after fee | canvas 5, V15, V18 | done 2026-12-09 (check in the running app pending) |
 | [ ] | M7.8 | Text cuts, screen by screen (rules to tips, duplicates gone) | V1–V20 | todo |
 | [ ] | M7.9 | Layout defects: truncation, overflow, overlaps, frame sizes | L1–L7, N3 | todo |
 | [ ] | M7.10 | Tokens: type scale, colours out of controls, padding | K2–K4 | todo |
@@ -262,6 +262,31 @@ is reachable from every screen.
 - Town loot is shown after the visit fee.
 
 **Done when:** render tests for the XP gallery page, the result, and hero joins match the canvas XP pages.
+
+*Built 2026-12-09 against canvas version 1796765541-8c2b:*
+- **Rate chip.** The chip appears only as a warning. At full rate the hero sheet row reads "full rate" in plain words. At the top
+  level it reads "none at max level", and the result row shows no chip.
+  - **Server.** The world, dungeon and combat warnings no longer list a hero at the top level: such a hero earns no XP, so the
+    rate is not a warning. This was the review's Orm case, "Max level" together with "Reduced XP". The change is in
+    `Wire.LevelXp`.
+- **Kill row.** The kill row is one line, as on board XpRoom: "+12 XP · Brann +5", with the full share first and then each cut
+  share by the hero's short name. When everyone got the same share it is one number, "+12 XP", and the coin marks it as cut.
+  When every share was cut and they differ, it reads "XP · Brann +5, Kess +7". "each" is gone. Holding the row still lists the
+  kill, the full shares and the cut shares.
+  - **Fight summary.** The summary row uses the same line. Under it is only the reason: "Brann too strong, about 40%", or "All
+    too strong, about 10%" when everyone shares one reason.
+- **XP once (V15, V18).** On the hero sheet, the bar's right note shows only "level-up waiting". The note no longer reads "N to
+  level M", "kills fill the bar", "+N this floor" or "no further XP". This floor's gain moved to the rate row, as "XP this floor
+  +40". Hero joins shows the bar and "0 / 550 XP" only. The result keeps its notes, which are the earned amount and "Level 6 → 8".
+- **"XP this floor".** The gallery's "Gain this level" now reads "this floor", and nothing else still said "level" for a floor.
+- **Town loot after fee.** It was already right in the live game. `EnterTown` takes the fee from the loot on arrival, so every
+  town screen shows loot after the fee, and `LiveWorldTests` checks "Loot = 1000 − FeePaid". The mock temple's "Leaves 1,132"
+  also assumes the fee is paid. The review's §3 finding was about the canvas, not the client.
+- **Gallery (Kit · XP).** The Full chip is shown as "Full: no chip". The log lines and the hero sheet blocks use the new forms.
+- **Tests.** The live XP test checks the kill line's form, that no line says "each", and that the summary's cut line gives the
+  reason.
+- **Deviation from the canvas.** The XP boards still show "260 to level 8" beside "340 / 600 XP" on the hero sheet, and "starts
+  level 6 at 0 XP" on the recruit board. The plan (V15, V18) asks for XP once, so the client follows the plan.
 
 **M7.8 Text cuts, screen by screen.** Apply V1–V20 as the canvas shows them. Rule paragraphs move into tooltips on the label
 they explain, or go:

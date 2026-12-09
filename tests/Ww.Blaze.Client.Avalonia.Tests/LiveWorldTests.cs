@@ -172,6 +172,11 @@ public class LiveWorldTests
         for (int i = 0; i < 400 && !g.Combat.BuildScreen().Log.Rows.Any(r => r.Xp?.Summary is not null); i++) { await Task.Delay(10); Dispatcher.UIThread.RunJobs(); }
         var rows = g.Combat.BuildScreen().Log.Rows;
         await Assert.That(rows.Any(r => r.Xp is { Summary: not null, CutLine: not null })).IsTrue();
+        // M7.7: one line per kill, "+12 XP · Brann +5", or one number when everyone got the same; here every hero is far above the level, so every share is cut
+        var lines = rows.Where(r => r.Xp is not null).Select(r => r.Xp!.Each).ToList();
+        await Assert.That(lines.All(l => System.Text.RegularExpressions.Regex.IsMatch(l, @"^(\+\d+ XP|XP)( · \w+ \+\d+(, \w+ \+\d+)*)?$"))).IsTrue().Because(string.Join(" | ", lines));
+        await Assert.That(lines.Any(l => l.Contains("each"))).IsFalse();
+        await Assert.That(rows.Last(r => r.Xp?.Summary is not null).Xp!.CutLine!).Contains("too strong, about");
         var shot = new Window { Width = 470, Height = 640, Content = new Controls.BzCombatLog(g.Combat.BuildScreen().Log, 440) };
         shot.Show();
         await Save(shot, "live-combat-log-xp.png");

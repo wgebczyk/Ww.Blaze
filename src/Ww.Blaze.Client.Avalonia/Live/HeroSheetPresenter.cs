@@ -230,7 +230,8 @@ public sealed class HeroSheetPresenter : IHeroSheetActions
         if (s.Progress is not { } p) return null;
         bool top = p.ToNext == 0, waiting = p.ReadyLevel > p.Level;
         int xp = top ? 0 : Math.Min(p.Xp + p.Gain, p.ToNext);
-        string note = top ? "no further XP" : waiting ? "level-up waiting" : p.Gain > 0 ? $"+{p.Gain} this floor" : p.Level == 1 && p.Xp == 0 ? "kills fill the bar" : $"{p.ToNext - xp} to level {p.Level + 1}";
+        // XP once (V15): the bar and "a / b XP"; the note only says a level-up waits, and this floor's gain is on the rate row
+        string note = waiting ? "level-up waiting" : "";
         var rate = p.Rate switch { "strong" => XpRateKind.Strong, "weak" => XpRateKind.Weak, _ => XpRateKind.Full };
         int levels = p.ReadyLevel - p.Level;
         string? ready = !waiting ? null : $"{(levels == 1 ? $"Level {p.ReadyLevel} is" : $"Levels {p.Level + 1} to {p.ReadyLevel} are")} waiting. Applied on the level result screen, with {3 * levels} points to spend.";

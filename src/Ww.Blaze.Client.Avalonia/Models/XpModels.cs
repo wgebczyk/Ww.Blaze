@@ -34,5 +34,6 @@ public sealed record XpWarningModel(int Expected, IReadOnlyList<XpCutModel> Cuts
     public XpRateKind Icon => Cuts[0].Rate;
 }
 
-/// <summary>The XP line under a kill in the combat log, or the summary row that ends a fight (<paramref name="Summary"/> is its title).</summary>
+/// <summary>The XP line under a kill in the combat log ("+12 XP · Brann +5"), or the summary row that ends a fight (<paramref name="Summary"/> is its title,
+/// <paramref name="CutLine"/> says why shares were cut).</summary>
 public sealed record XpLogModel(string Each, XpRateKind Cut = XpRateKind.Full, string? CutLine = null, string? Summary = null);
