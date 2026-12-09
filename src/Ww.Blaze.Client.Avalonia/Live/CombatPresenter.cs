@@ -369,7 +369,7 @@ public sealed class CombatPresenter : ICombatActions
                 powers.Add(new PowerSlotModel(n, p.Kind switch { "Melee" => IconMelee, "Ranged" => IconRanged, "Area" => IconArea, _ => IconClose }, state, p.Sockets, p.Runes?.Count ?? 0, $"live.power.{n}", UseCard: true, Label: Humanize(p.Name), Icon: Controls.PowerIcons.Find(p.AttackId, p.Name)));
             }
         }
-        return new TurnBarModel(hero is null ? "?" : Letter(hero), hero is null || st is null ? "#6a5d4b" : Tint(st, hero), move, standard, minor, reaction, powers,
+        return new TurnBarModel(hero is null ? "?" : Letter(hero), hero is null || st is null ? Palette.Hex.NoHero : Tint(st, hero), move, standard, minor, reaction, powers,
             _legal?.CanSurge == true, st?.SurgesLeft ?? 0, lostTitle, lostText, _legal is null || MoveButtonOn(),
             hero is null ? null : new HeroBarModel(ShortName(hero), HeroView.Identity(hero.RaceId, hero.ClassId, hero.Level), hero.Hp, hero.MaxHp, 0, _legal?.SpeedLeft));
     }

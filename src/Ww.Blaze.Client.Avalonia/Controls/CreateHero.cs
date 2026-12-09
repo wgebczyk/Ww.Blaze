@@ -115,8 +115,8 @@ public sealed class BzCreateHero : UserControl
             foreach (var (name, value) in new[] { ("Might", m.Numbers?.Might), ("Agility", m.Numbers?.Agility), ("Mind", m.Numbers?.Mind) })
                 attrCol.Children.Add(new BzFrame
                 {
-                    Level = 1, Padding = new Thickness(11, 3), Margin = new Thickness(4, 0),
-                    Content = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { CardUi.Text(name, 16, 22, null, FontWeight.Bold, title: true), CardUi.Place(CardUi.Text(value?.ToString() ?? "", 18, 22, null, FontWeight.Bold), 1) } },
+                    Level = 1, Padding = Space.Tight, Margin = new Thickness(4, 0),
+                    Content = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { CardUi.Text(name, 16, 22, null, FontWeight.Bold, title: true), CardUi.Place(CardUi.Text(value?.ToString() ?? "", 16, 20, null, FontWeight.Bold), 1) } },
                 });
             if (m.Numbers is { } n)
                 attrCol.Children.Add(new StackPanel
@@ -135,7 +135,7 @@ public sealed class BzCreateHero : UserControl
         foreach (var p in new Control[] { raceCol, auraCol, classCol, attrCol }) panels.Children.Add(CardUi.Place(Patterns.Panel(p, double.NaN), col++));
 
         // the bar: name, summary, Recruit
-        NameBox = new TextBox { Text = st.Name, MaxLength = 20, PlaceholderText = "Name your hero", FontSize = 20, FontWeight = FontWeight.Bold, BorderThickness = new Thickness(0, 0, 0, 1.5), Background = Brushes.Transparent, Foreground = CardUi.Res("Ink"), Padding = new Thickness(0, 2) };
+        NameBox = new TextBox { Text = st.Name, MaxLength = 20, PlaceholderText = "Name your hero", FontSize = 21, FontWeight = FontWeight.Bold, BorderThickness = new Thickness(0, 0, 0, 1.5), Background = Brushes.Transparent, Foreground = CardUi.Res("Ink"), Padding = new Thickness(0, 2) };
         // The default text box theme turns dark when hovered or focused; on paper the field stays an ink line on the bar in every state.
         foreach (var key in new[] { "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused", "TextControlBackgroundDisabled" })
             NameBox.Resources[key] = Brushes.Transparent;
@@ -166,7 +166,7 @@ public sealed class BzCreateHero : UserControl
         if (actions is not null) Back.Click += (_, _) => actions.BackClicked();
         var bar = new BzFrame
         {
-            Level = 1, Margin = new Thickness(4, 0), Padding = new Thickness(18, 10),
+            Level = 1, Margin = new Thickness(4, 0), Padding = Space.Roomy,
             Content = new Grid
             {
                 ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto"), ColumnSpacing = 24,

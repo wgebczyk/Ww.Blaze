@@ -61,7 +61,7 @@ public sealed class BzHeroSheet : UserControl
 
     public BzHeroSheet(HeroSheetModel m, IHeroSheetActions? actions)
     {
-        Control Stat(string cap, string v) => new StackPanel { Spacing = 0, Children = { CardUi.Caps(cap, 10).WithCentered(), CardUi.Text(v, 24, 28, null, FontWeight.Bold).WithCentered() } };
+        Control Stat(string cap, string v) => new StackPanel { Spacing = 0, Children = { CardUi.Caps(cap, 11).WithCentered(), CardUi.Text(v, 23, 27, null, FontWeight.Bold).WithCentered() } };
         var attrs = new Grid();
         for (int i = 0; i < m.Attributes.Count; i++)
         {
@@ -71,7 +71,7 @@ public sealed class BzHeroSheet : UserControl
 
         var raceFrame = m.AuraName is null ? null : new BzFrame
         {
-            Level = 1, State = FrameState.Current, Margin = new Thickness(4, 0), Padding = new Thickness(11, 7),
+            Level = 1, State = FrameState.Current, Margin = new Thickness(4, 0), 
             Content = new StackPanel
             {
                 Children =
@@ -126,7 +126,7 @@ public sealed class BzHeroSheet : UserControl
                 g.Children.Add(CardUi.Place(TownParts.Rune(rune is not null), 2));
                 g.Children.Add(CardUi.Place(CardUi.Text(rune?.Name ?? "empty", 13, 17, CardUi.Res("InkSoft")).With(t => t.VerticalAlignment = VerticalAlignment.Center), 3));
             }
-            var tile = new BzFrame { Level = 1, State = empty || problem is not null ? FrameState.Locked : selected ? FrameState.Current : FrameState.Normal, Margin = new Thickness(4, 0), Padding = new Thickness(11, 6), Content = g };
+            var tile = new BzFrame { Level = 1, State = empty || problem is not null ? FrameState.Locked : selected ? FrameState.Current : FrameState.Normal, Margin = new Thickness(4, 0), Padding = Space.Tight, Content = g };
             if (socketId is not null && actions is not null)
             {
                 tile.Cursor = new Cursor(StandardCursorType.Hand);
@@ -150,7 +150,7 @@ public sealed class BzHeroSheet : UserControl
             g.Children.Add(CardUi.Place(new StackPanel { Children = { CardUi.Text(st.Rune.Name, 16, 20, null, FontWeight.Bold, title: true), CardUi.Text(st.Rune.Detail, 13, 17, CardUi.Res("InkSoft"), wrap: true) } }, 1));
             var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
             if (st.Fits) tools.Children.Add(Button("Socket", ButtonKind.Secondary, () => actions!.SocketClicked(st.Rune.Serial)));
-            else tools.Children.Add(CardUi.Text(st.WhyNot ?? "", 12, 15, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true).With(t => { t.MaxWidth = 170; t.VerticalAlignment = VerticalAlignment.Center; }));
+            else tools.Children.Add(CardUi.Text(st.WhyNot ?? "", 13, 16, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true).With(t => { t.MaxWidth = 170; t.VerticalAlignment = VerticalAlignment.Center; }));
             tools.Children.Add(Button("Break", ButtonKind.Ghost, () => actions!.BreakClicked(st.Rune.Serial)));
             Grid.SetRow(tools, 1); Grid.SetColumn(tools, 1);
             g.Children.Add(tools);
@@ -170,7 +170,7 @@ public sealed class BzHeroSheet : UserControl
             for (var i = 0; i < p.Sockets; i++) runes.Children.Add(TownParts.Rune(i < p.Filled));
             if (p.Sockets == 0) runes.Children.Add(CardUi.Text("no sockets", 13, 17, CardUi.Res("InkSoft")));
             g.Children.Add(CardUi.Place(runes, 1));
-            var row = new BzFrame { Level = 1, State = p.Selected ? FrameState.Current : FrameState.Normal, Margin = new Thickness(4, 0), Padding = new Thickness(11, 7), Content = g };
+            var row = new BzFrame { Level = 1, State = p.Selected ? FrameState.Current : FrameState.Normal, Margin = new Thickness(4, 0), Content = g };
             if (actions is not null && p.Sockets > 0)
             {
                 row.Cursor = new Cursor(StandardCursorType.Hand);
@@ -228,13 +228,13 @@ public sealed class BzHeroSheet : UserControl
                 }
                 else det.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { TownParts.Rune(false), CardUi.Text("Empty. Pick a rune in the stash.", 13, 17, CardUi.Res("InkSoft")) } });
             }
-            powers.Children.Add(new BzFrame { Level = 1, Margin = new Thickness(4, 0), Padding = new Thickness(13, 10), Content = det });
+            powers.Children.Add(new BzFrame { Level = 1, Margin = new Thickness(4, 0), Content = det });
         }
         if (m.Notice is not null) powers.Children.Add(CardUi.Text(m.Notice, 14, 19, CardUi.Res("Rubric"), wrap: true));
 
         var row3 = new Grid { ColumnDefinitions = new ColumnDefinitions("380,400,*"), ColumnSpacing = 16, Margin = new Thickness(20, 4, 20, 16) };
         static Control Scroll(Control c) => new ScrollViewer { VerticalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = new Border { Padding = new Thickness(0, 0, 8, 0), Child = c } };
-        static Control Book(Control c) => new BzFrame { Level = 2, Padding = new Thickness(18, 16), VerticalAlignment = VerticalAlignment.Stretch, Content = Scroll(c) };
+        static Control Book(Control c) => new BzFrame { Level = 2, VerticalAlignment = VerticalAlignment.Stretch, Content = Scroll(c) };
         row3.Children.Add(Book(who));
         row3.Children.Add(CardUi.Place(Book(wears), 1));
         row3.Children.Add(CardUi.Place(Book(powers), 2));

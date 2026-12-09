@@ -20,7 +20,7 @@ public static class XpKitPage
 
     private static Control Block(string caption, SheetXpModel m) => new BzFrame
     {
-        Level = 2, Width = 372, Padding = new Thickness(18, 14), VerticalAlignment = VerticalAlignment.Top,
+        Level = 2, Width = 372, VerticalAlignment = VerticalAlignment.Top,
         Content = new StackPanel { Spacing = 10, Children = { CardUi.Caps(caption), new BzXpBlock(m, null) } },
     };
 

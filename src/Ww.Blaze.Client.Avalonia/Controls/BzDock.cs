@@ -33,12 +33,12 @@ public static class BzDock
         };
         if (menu is not null) menuButton.Click += (_, _) => menu();
         var mark = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        mark.Children.Add(new TextBlock { Text = "Blaze", FontFamily = font, FontWeight = FontWeight.Bold, FontSize = 26, LineHeight = 30, Foreground = ShellRes.Brush("Rubric"), VerticalAlignment = VerticalAlignment.Center });
+        mark.Children.Add(new TextBlock { Text = "Blaze", FontFamily = font, FontWeight = FontWeight.Bold, FontSize = 23, LineHeight = 27, Foreground = ShellRes.Brush("Rubric"), VerticalAlignment = VerticalAlignment.Center });
         Grid.SetColumn(menuButton, 1);
         mark.Children.Add(menuButton);
 
         var name = new StackPanel();
-        name.Children.Add(new TextBlock { Text = title, FontFamily = font, FontWeight = FontWeight.Bold, FontSize = 19, LineHeight = 22, Foreground = ShellRes.Brush("Ink") });
+        name.Children.Add(new TextBlock { Text = title, FontFamily = font, FontWeight = FontWeight.Bold, FontSize = 21, LineHeight = 24, Foreground = ShellRes.Brush("Ink") });
         if (subtitle is not null) name.Children.Add(new TextBlock { Text = subtitle, Classes = { "voice" }, FontSize = 13, LineHeight = 16 });
         var nameRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         nameRow.Children.Add(name);
@@ -73,7 +73,7 @@ public static class BzDock
             {
                 new Border { Padding = new Thickness(18, 14, 18, 12), Child = new StackPanel { Spacing = 10, Children = { mark, nameRow } } },
                 new Border { Height = 1, Background = ShellRes.Brush("Ink") },
-                new Border { Height = 1, Background = new SolidColorBrush(Color.Parse("#efe3c6")) },
+                new Border { Height = 1, Background = new SolidColorBrush(Palette.Paper) },
                 new Border { Height = 1, Background = ShellRes.Brush("Rule") },
             },
         };
@@ -91,7 +91,7 @@ public static class BzDock
             Background = new LinearGradientBrush
             {
                 StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
-                GradientStops = { new GradientStop(Color.Parse("#b8a480"), 0), new GradientStop(Color.Parse("#c3af8a"), 1) },
+                GradientStops = { new GradientStop(Palette.DockShadeTop, 0), new GradientStop(Palette.DockShadeBottom, 1) },
             },
             BorderBrush = ShellRes.Brush("Ink"), BorderThickness = new Thickness(1, 0, 0, 0),
             BoxShadow = BoxShadows.Parse("-6 0 18 0 #593C2814"),

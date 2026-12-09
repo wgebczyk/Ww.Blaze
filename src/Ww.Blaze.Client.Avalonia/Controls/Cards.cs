@@ -85,8 +85,8 @@ internal static class CardUi
             },
             new Border
             {
-                Height = 1, Background = new SolidColorBrush(Color.Parse("#2b2118"), 0.08), ClipToBounds = true,
-                Child = new Border { Height = 1, Background = new SolidColorBrush(Color.Parse("#a8801f"), 0.45), HorizontalAlignment = HorizontalAlignment.Left, Width = 250 * Math.Clamp(wait, 0, 1) },
+                Height = 1, Background = new SolidColorBrush(Palette.Ink, 0.08), ClipToBounds = true,
+                Child = new Border { Height = 1, Background = new SolidColorBrush(Palette.Gilt, 0.45), HorizontalAlignment = HorizontalAlignment.Left, Width = 250 * Math.Clamp(wait, 0, 1) },
             },
         },
     };
@@ -189,7 +189,7 @@ public sealed class BzCreatureCard : UserControl
 
         Content = new BzFrame
         {
-            Level = 2, State = m.Pinned ? FrameState.Current : t.State, Padding = new Thickness(11, 9), Content = body,
+            Level = 2, State = m.Pinned ? FrameState.Current : t.State, Padding = Space.Row, Content = body,
         };
     }
 
@@ -222,7 +222,7 @@ public sealed class BzCreatureCard : UserControl
             g.Children.Add(CardUi.Place(new StackPanel
             {
                 HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 2),
-                Children = { CardUi.Caps(items[i].Item1, 10).WithCentered(), CardUi.Text(items[i].Item2.ToString(), 20, 24, null, FontWeight.Bold).WithCentered() },
+                Children = { CardUi.Caps(items[i].Item1, 11).WithCentered(), CardUi.Text(items[i].Item2.ToString(), 21, 25, null, FontWeight.Bold).WithCentered() },
             }, i));
         return new Border { BorderBrush = CardUi.Res("RuleSoft"), BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(0, 6, 0, 0), Child = g };
     }
@@ -322,7 +322,7 @@ public sealed class BzPowerCard : UserControl
             stats.Children.Add(CardUi.Place(new StackPanel
             {
                 HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 2),
-                Children = { CardUi.Caps(m.Stats[i].Label, 10).WithCentered(), CardUi.Text(m.Stats[i].Value, 18, 22, null, FontWeight.Bold, wrap: true).WithCentered() },
+                Children = { CardUi.Caps(m.Stats[i].Label, 11).WithCentered(), CardUi.Text(m.Stats[i].Value, 16, 20, null, FontWeight.Bold, wrap: true).WithCentered() },
             }, i));
 
         var body = new StackPanel { Spacing = 10 };
@@ -363,7 +363,7 @@ public sealed class BzPowerCard : UserControl
 
         // the archetype band: 4 px of the class colour along the top edge inside the frame (Parchment kit "Cards")
         var band = new Border { Height = 4, Background = tint, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(5, 5, 5, 0), IsHitTestVisible = false };
-        var framed = new BzFrame { Level = 2, State = m.Pinned ? FrameState.Current : FrameState.Normal, Padding = new Thickness(11, 13, 11, 9), Content = body };
+        var framed = new BzFrame { Level = 2, State = m.Pinned ? FrameState.Current : FrameState.Normal, Padding = Space.Row, Content = body };
         // a power with an icon of the Try 4 design carries its identity in the icon: no coloured band over the frame
         Content = m.Icon is null ? new Grid { Children = { framed, band } } : framed;
     }
@@ -392,7 +392,7 @@ public sealed class BzPowerCard : UserControl
         row.Children.Add(diamond);
         text.VerticalAlignment = VerticalAlignment.Center;
         row.Children.Add(CardUi.Place(text, 1));
-        return new BzFrame { Level = 1, State = k.Filled ? FrameState.Normal : FrameState.Locked, Padding = new Thickness(8, 4), Content = row };
+        return new BzFrame { Level = 1, State = k.Filled ? FrameState.Normal : FrameState.Locked, Padding = Space.Tight, Content = row };
     }
 }
 
@@ -428,7 +428,7 @@ public sealed class BzCardStrip : UserControl
         var chevron = CardUi.Icon("M3 5 L7 9 L11 5", 14, CardUi.Res("InkSoft"), 1.8, null, 14);
         chevron.VerticalAlignment = VerticalAlignment.Center;
         row.Children.Add(CardUi.Place(chevron, 3));
-        Content = new BzFrame { Level = 1, Height = 44, State = FrameState.Normal, Padding = new Thickness(8, 0), Content = row };
+        Content = new BzFrame { Level = 1, Height = 44, State = FrameState.Normal, Padding = Space.Tight, Content = row };
         Cursor = new Cursor(StandardCursorType.Hand);
     }
 }

@@ -50,7 +50,7 @@ internal static class HeroParts
         if (badge is not null) { badge.VerticalAlignment = VerticalAlignment.Center; title = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { title, badge } }; }
         g.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { title, CardUi.Text(a.Voice, 13, 17, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true) } });
         g.Children.Add(CardUi.Place(step, 1));
-        return new BzFrame { Level = 1, Margin = new Thickness(4, 0), Padding = new Thickness(11, 5), Content = g };
+        return new BzFrame { Level = 1, Margin = new Thickness(4, 0), Padding = Space.Tight, Content = g };
     }
 
     public static Control Note(string bold, string text, bool? good)
@@ -58,7 +58,7 @@ internal static class HeroParts
         var t = new TextBlock { FontSize = 14, LineHeight = 19, TextWrapping = TextWrapping.Wrap };
         t.Inlines!.Add(new Run(bold + " ") { FontWeight = FontWeight.Bold });
         t.Inlines.Add(new Run(text));
-        return new Border { Background = new SolidColorBrush(Color.Parse(good is null ? "#3a2a14" : good.Value ? "#3f6b4e" : "#9e2a1f"), good is null ? 0.07 : good.Value ? 0.11 : 0.09), Padding = new Thickness(12, 8), Child = t };
+        return new Border { Background = new SolidColorBrush(Color.Parse(good is null ? Palette.Hex.NoteInk : good.Value ? Palette.Hex.Verdigris : Palette.Hex.Rubric), good is null ? 0.07 : good.Value ? 0.11 : 0.09), Padding = new Thickness(12, 8), Child = t };
     }
 }
 
@@ -112,7 +112,7 @@ public sealed class BzRespec : UserControl
             ToolTip.SetTip(Move, "Moving an upgrade pick is not built yet.");
             left.Children.Add(new BzFrame
             {
-                Level = 1, Margin = new Thickness(4, 0), Padding = new Thickness(11, 8),
+                Level = 1, Margin = new Thickness(4, 0), 
                 Content = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12, Children = { CardUi.Text(up, 15, 20, wrap: true), CardUi.Place(Move, 1) } },
             });
         }
@@ -154,7 +154,7 @@ public sealed class BzRespec : UserControl
         if (actions is not null) { DialogBack.Click += (_, _) => actions.DialogBack(); DialogConfirm.Click += (_, _) => actions.DialogConfirmed(); }
         var dialog = new BzFrame
         {
-            Level = 3, State = FrameState.Current, Width = 760, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(33, 30, 33, 24),
+            Level = 3, State = FrameState.Current, Width = 760, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, 
             Content = new StackPanel
             {
                 Spacing = 12,
@@ -173,7 +173,7 @@ public sealed class BzRespec : UserControl
         };
         var root = new Grid();
         root.Children.Add(main);
-        root.Children.Add(new Border { Background = new SolidColorBrush(Color.Parse("#0a0705"), 0.55), Child = dialog });
+        root.Children.Add(new Border { Background = new SolidColorBrush(Palette.Scrim, 0.55), Child = dialog });
         Content = root;
     }
 
@@ -198,7 +198,7 @@ public sealed class BzLevelUp : UserControl
             ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 16,
             Children =
             {
-                Parts.Portrait(64, "#2f4a7a"),
+                Parts.Portrait(64, Palette.Hex.Lapis),
                 CardUi.Place(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { CardUi.Text("Isolde reaches level 8", 30, 36, CardUi.Res("TableTitle"), FontWeight.Bold, title: true), CardUi.Text("Elf Wizard. This level brings an upgrade and 3 attribute points.", 15, 20, CardUi.Res("TableMuted"), style: FontStyle.Italic) } }, 1),
                 CardUi.Place(new Border { Background = CardUi.Res("PanelGradient"), Padding = new Thickness(8, 4, 8, 0), VerticalAlignment = VerticalAlignment.Center, Child = Patterns.Tabs([("Isolde", "8"), ("Brann", "9"), ("Kess", "9"), ("Orm", "9")], 0) }, 2),
             },
@@ -216,14 +216,14 @@ public sealed class BzLevelUp : UserControl
             var medal = new Grid
             {
                 Width = 44, Height = 44, HorizontalAlignment = HorizontalAlignment.Center, Opacity = state == 3 ? 0.7 : 1,
-                Children = { new BzMedallion { Diameter = 44, IconBrush = CardUi.Res(state == 1 ? "GiltInk" : "Ink") }, CardUi.Text(lv.ToString(), 20, 24, CardUi.Res(state == 1 ? "GiltInk" : "Ink"), FontWeight.Bold, title: true).WithCentered() },
+                Children = { new BzMedallion { Diameter = 44, IconBrush = CardUi.Res(state == 1 ? "GiltInk" : "Ink") }, CardUi.Text(lv.ToString(), 21, 25, CardUi.Res(state == 1 ? "GiltInk" : "Ink"), FontWeight.Bold, title: true).WithCentered() },
             };
-            var cell = new StackPanel { Spacing = 4, Margin = new Thickness(4, 0), Children = { medal, CardUi.Text(text, 12, 15, null, state == 1 ? FontWeight.Bold : FontWeight.Normal, wrap: true).WithCentered() } };
+            var cell = new StackPanel { Spacing = 4, Margin = new Thickness(4, 0), Children = { medal, CardUi.Text(text, 13, 16, null, state == 1 ? FontWeight.Bold : FontWeight.Normal, wrap: true).WithCentered() } };
             track.Children.Add(CardUi.Place(cell, i));
         }
         var path = new BzFrame
         {
-            Level = 2, Padding = new Thickness(18, 14),
+            Level = 2, 
             Content = new StackPanel { Spacing = 10, Children = { new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 16, Children = { CardUi.Text("Wizard path", 21, 24, null, FontWeight.Bold, title: true), CardUi.Place(CardUi.Text("Powers are fixed by your class, so you can see the whole path.", 15, 20, CardUi.Res("InkSoft"), style: FontStyle.Italic).With(t => t.VerticalAlignment = VerticalAlignment.Bottom), 1) } }, track } },
         };
 
@@ -234,7 +234,7 @@ public sealed class BzLevelUp : UserControl
             var runes = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
             for (var i = 0; i < sockets; i++) runes.Children.Add(TownParts.Rune(i < filled, i < filled && gain ? "Gilt" : "Lapis"));
             g.Children.Add(CardUi.Place(runes, 1));
-            return new BzFrame { Level = 1, State = disabled ? FrameState.Locked : FrameState.Normal, Margin = new Thickness(4, 0), Padding = new Thickness(11, 7), Content = g };
+            return new BzFrame { Level = 1, State = disabled ? FrameState.Locked : FrameState.Normal, Margin = new Thickness(4, 0), Content = g };
         }
         var upgrade = new StackPanel
         {
@@ -277,7 +277,7 @@ public sealed class BzLevelUp : UserControl
                 Patterns.Detail("Armor Class stays 13: cloth tier 3 until level 10. Weapon tier 2 until 10."),
                 new BzFrame
                 {
-                    Level = 1, Margin = new Thickness(4, 0), Padding = new Thickness(11, 8),
+                    Level = 1, Margin = new Thickness(4, 0), 
                     Content = new StackPanel { Spacing = 2, Children = { CardUi.Caps("Coming at level 10"), CardUi.Text("Withering Wave, tier 2. Cloth armor tier 4, +3 armor, needs Mind and Might 11. Aura radius grows from 4 to 5 squares.", 14, 19, wrap: true) } },
                 },
             },

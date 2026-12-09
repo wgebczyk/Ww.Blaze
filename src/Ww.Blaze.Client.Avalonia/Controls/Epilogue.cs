@@ -28,13 +28,13 @@ public sealed class BzEpilogueScreen : UserControl
         var s = m.Snapshot;
         Control Choice(string name, string text) => new BzFrame
         {
-            Level = 1, Padding = new Thickness(14, 12),
+            Level = 1, Padding = Space.Roomy,
             Content = new StackPanel
             {
                 Spacing = 4,
                 Children =
                 {
-                    new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { CardUi.Text(name, 18, 22, null, FontWeight.Bold, title: true), CardUi.Place(Parts.Stamp("Undecided", true), 1) } },
+                    new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { CardUi.Text(name, 16, 20, null, FontWeight.Bold, title: true), CardUi.Place(Parts.Stamp("Undecided", true), 1) } },
                     CardUi.Text(text, 13, 17, CardUi.Res("InkSoft"), wrap: true),
                 },
             },
@@ -82,7 +82,7 @@ public sealed class BzEpilogueScreen : UserControl
         Content = new BzFrame
         {
             Level = 3, State = FrameState.Current, Width = 1040, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-            Padding = new Thickness(35, 43, 35, 37), Content = body,
+            Padding = Space.Story, Content = body,
         };
     }
 

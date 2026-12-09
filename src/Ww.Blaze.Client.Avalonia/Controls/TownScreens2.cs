@@ -43,8 +43,8 @@ internal static class TownParts
         g.Children.Add(Rune(true));
         g.Children.Add(CardUi.Place(new StackPanel { Children = { CardUi.Text(name, 16, 20, null, FontWeight.Bold, title: true), CardUi.Text(detail, 13, 17, CardUi.Res("InkSoft"), wrap: true) } }, 1));
         if (button is not null) g.Children.Add(CardUi.Place(new BzButton { Content = button, Kind = button == "Socket" ? ButtonKind.Secondary : ButtonKind.Ghost, Size = ButtonSize.Small }, 2));
-        if (note is not null) g.Children.Add(CardUi.Place(CardUi.Text(note, 12, 15, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true).With(t => { t.MaxWidth = 140; t.VerticalAlignment = VerticalAlignment.Center; }), 2));
-        return new BzFrame { Level = 1, Margin = new Thickness(4, 0), Padding = new Thickness(11, 7), Content = g };
+        if (note is not null) g.Children.Add(CardUi.Place(CardUi.Text(note, 13, 16, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true).With(t => { t.MaxWidth = 140; t.VerticalAlignment = VerticalAlignment.Center; }), 2));
+        return new BzFrame { Level = 1, Margin = new Thickness(4, 0), Content = g };
     }
 }
 
@@ -148,7 +148,7 @@ public sealed class BzWorldMap : UserControl
             Orientation = Orientation.Horizontal, Spacing = 24, Margin = new Thickness(0, 6, 0, 0),
             Children = { CardUi.Text("Bright trail: open road", 13, 17, CardUi.Res("InkSoft")), CardUi.Text("Faint trail: locked until the final boss before it falls", 13, 17, CardUi.Res("InkSoft")) },
         };
-        var map = new BzFrame { Level = 2, Width = 896, Padding = new Thickness(7, 6), Content = new StackPanel { Children = { canvas, legend } } };
+        var map = new BzFrame { Level = 2, Width = 896, Padding = Space.Row, Content = new StackPanel { Children = { canvas, legend } } };
 
         var p = m.Panel;
         var segs = new Grid { ColumnSpacing = 4 };
@@ -212,12 +212,12 @@ public sealed class BzWorldMap : UserControl
             foreach (var same in xp.Cuts.GroupBy(c => (c.Rate, c.Percent)))   // heroes cut alike share a line, so a whole party reads as one
                 lines.Children.Add(CardUi.Text($"{string.Join(", ", same.Select(c => c.Name))}: {XpKit.Why(same.Key.Rate)} for this floor. Their kills give about {same.Key.Percent}% XP.", 14, 19, wrap: true));
             lines.Children.Add(CardUi.Text("You can still enter.", 14, 19, CardUi.Res("InkSoft"), style: FontStyle.Italic));
-            buttons.Children.Add(new Border { Padding = new Thickness(12, 8), BorderThickness = new Thickness(1), BorderBrush = CardUi.Hex(XpKit.GiltInk), Background = new SolidColorBrush(Color.Parse("#a8801f"), 0.08), Child = lines });
+            buttons.Children.Add(new Border { Padding = new Thickness(12, 8), BorderThickness = new Thickness(1), BorderBrush = CardUi.Hex(XpKit.GiltInk), Background = new SolidColorBrush(Palette.Gilt, 0.08), Child = lines });
         }
         if (p.Warning is { } warn)
             buttons.Children.Add(new Border
             {
-                Background = new SolidColorBrush(Color.Parse("#9e2a1f"), 0.09), Padding = new Thickness(12, 8),
+                Background = new SolidColorBrush(Palette.Rubric, 0.09), Padding = new Thickness(12, 8),
                 Child = CardUi.Text(warn, 14, 19, null, wrap: true),
             });
         if (p.LevelChoice is { } choice)   // no board for this yet: a plain stepper over Enter
@@ -236,7 +236,7 @@ public sealed class BzWorldMap : UserControl
 
         var facts = new ScrollViewer { HorizontalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, Content = stack };
         DockPanel.SetDock(buttons, Dock.Bottom);
-        var details = new BzFrame { Level = 2, Padding = new Thickness(21, 17), Content = new DockPanel { Children = { buttons, facts } } };
+        var details = new BzFrame { Level = 2, Content = new DockPanel { Children = { buttons, facts } } };
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 16, Margin = new Thickness(20, 16) };
         row.Children.Add(map);
         row.Children.Add(CardUi.Place(details, 1));
@@ -294,7 +294,7 @@ public sealed class BzForge : UserControl
             if (actions is not null) { int serial = r.Serial; b.Click += (_, _) => actions.BreakClicked(serial); }
             BreakButtons.Add(b);
             row.Children.Add(CardUi.Place(b, 2));
-            stash.Children.Add(new BzFrame { Level = 1, Margin = new Thickness(4, 0), Padding = new Thickness(11, 7), Content = row });
+            stash.Children.Add(new BzFrame { Level = 1, Margin = new Thickness(4, 0), Content = row });
         }
         if (m.Stash.Count == 0) stash.Children.Add(CardUi.Text("The stash is empty. Runes you forge, or take out of a socket, wait here.", 14, 19, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true));
         stash.Children.Add(Patterns.Detail(m.StashNote));
@@ -306,7 +306,7 @@ public sealed class BzForge : UserControl
             g.Children.Add(TownParts.Rune(false));
             g.Children.Add(CardUi.Place(new StackPanel { Children = { CardUi.Text(it.Name, 16, 20, null, FontWeight.Bold, title: true), CardUi.Text(it.Sub, 13, 17, CardUi.Res("InkSoft"), wrap: true) } }, 1));   // wraps rather than cuts (L1)
             g.Children.Add(CardUi.Place(TownParts.Cost(it.Cost), 2));
-            var frame = new BzFrame { Level = 1, State = it.Selected ? FrameState.Current : FrameState.Normal, Margin = new Thickness(4, 0), Padding = new Thickness(11, 7), Content = g };
+            var frame = new BzFrame { Level = 1, State = it.Selected ? FrameState.Current : FrameState.Normal, Margin = new Thickness(4, 0), Content = g };
             string def = it.Def;
             Items.Add(frame);
             return Clickable(frame, () => actions!.ItemPicked(def));
@@ -359,7 +359,7 @@ public sealed class BzForge : UserControl
                 CardUi.Text(m.SelectedNote, 15, 20, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true),
                 Parts.Rule(),
                 // the price and what you have; the formula is the price's tip, and "After forging" shows only when the party can pay (V14)
-                new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Background = Brushes.Transparent, Children = { CardUi.Text("Price", 18, 22, null, FontWeight.Bold, title: true), CardUi.Place(CardUi.Text(m.PriceValue, 22, 26, null, FontWeight.Bold), 1) } }
+                new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Background = Brushes.Transparent, Children = { CardUi.Text("Price", 16, 20, null, FontWeight.Bold, title: true), CardUi.Place(CardUi.Text(m.PriceValue, 23, 27, null, FontWeight.Bold), 1) } }
                     .With(g => ToolTip.SetTip(g, m.PriceText)),
                 new StackPanel { Children = { Parts.Kv("You have", m.Have) } }.With(s => { if (m.After is not ("" or "—")) s.Children.Add(Parts.Kv("After forging", m.After, total: true)); }),
                 Patterns.Detail(m.FitNote),

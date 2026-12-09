@@ -1,5 +1,7 @@
 using Ww.Blaze.Client.Avalonia.Models;
 
+using Ww.Blaze.Client.Avalonia.Controls;
+
 namespace Ww.Blaze.Client.Avalonia.Mock;
 
 public enum GridMode { Plain, Attack, Move, Aura }
@@ -52,10 +54,10 @@ public static class MockCombatGrid
         for (var r = LeftDoor.From; r <= LeftDoor.To; r++) { s.Terrain[0, r] = Terrain.Door; s.EntryDoors.Add((0, r)); }
 
         var active = mode != GridMode.Plain;
-        s.Units.Add(new GridUnit(4, 8, UnitSide.Hero, "B", "#e2b857", 56 / 75.0, Name: "Brann"));
-        s.Units.Add(new GridUnit(3, 6, UnitSide.Hero, "I", "#6fb0d6", 31 / 55.0, active, "Isolde"));
-        s.Units.Add(new GridUnit(3, 8, UnitSide.Hero, "K", "#7fc9a0", 52 / 65.0, Name: "Kess"));
-        s.Units.Add(new GridUnit(5, 5, UnitSide.Hero, "O", "#e2b857", 1, Name: "Orm"));
+        s.Units.Add(new GridUnit(4, 8, UnitSide.Hero, "B", Palette.Hex.GiltBright, 56 / 75.0, Name: "Brann"));
+        s.Units.Add(new GridUnit(3, 6, UnitSide.Hero, "I", Palette.Hex.BrightLapis, 31 / 55.0, active, "Isolde"));
+        s.Units.Add(new GridUnit(3, 8, UnitSide.Hero, "K", Palette.Hex.BrightVerdigris, 52 / 65.0, Name: "Kess"));
+        s.Units.Add(new GridUnit(5, 5, UnitSide.Hero, "O", Palette.Hex.GiltBright, 1, Name: "Orm"));
         s.Units.Add(new GridUnit(12, 6, UnitSide.Monster, "", "", 52 / 75.0, Name: "Cinder Brute"));
         s.Units.Add(new GridUnit(15, 9, UnitSide.Monster, "", "", 1, Name: "Ash Acolyte"));
 

@@ -13,7 +13,7 @@ namespace Ww.Blaze.Client.Avalonia.Controls;
 /// <summary>The XP kit (board <c>XpKit</c>, plan M6.6): the bar between its two level badges, the rate chip, the icon-only XP coin and the tooltip. XP is never shown on tokens, combat tiles or the party rail.</summary>
 public static class XpKit
 {
-    internal const string Ink = "#2b2118", Paper = "#efe3c6", Gilt = "#a8801f", GiltInk = "#7a5c12", Soft = "#5a4a38", Faint = "#8a7b63";
+    internal const string Ink = Palette.Hex.Ink, Paper = Palette.Hex.Paper, Gilt = Palette.Hex.Gilt, GiltInk = Palette.Hex.GiltInk, Soft = Palette.Hex.InkSoft, Faint = Palette.Hex.InkFaint;
 
     private static (double Badge, double Font, double Bar, double Text, double Width) Sizes(XpBarSize s) => s switch
     {
@@ -98,7 +98,7 @@ public static class XpKit
         return new Border
         {
             Height = 24, CornerRadius = new CornerRadius(12), Padding = new Thickness(cut ? 8 : 10, 0, 10, 0), BorderThickness = new Thickness(1), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
-            BorderBrush = cut ? CardUi.Hex(GiltInk) : new SolidColorBrush(Color.Parse(Ink), 0.35), Background = cut ? CardUi.Hex("#e9dab4") : Brushes.Transparent, Child = content,
+            BorderBrush = cut ? CardUi.Hex(GiltInk) : new SolidColorBrush(Color.Parse(Ink), 0.35), Background = cut ? CardUi.Hex(Palette.Hex.GiltWash) : Brushes.Transparent, Child = content,
         };
     }
 
@@ -112,7 +112,7 @@ public static class XpKit
             Canvas.SetLeft(e, cx - r - thickness / 2); Canvas.SetTop(e, cy - r - thickness / 2);
             canvas.Children.Add(e);
         }
-        Circle(11.5, 12, 10, CardUi.Hex("#f3e3b3"), CardUi.Hex(GiltInk), 1.6);
+        Circle(11.5, 12, 10, CardUi.Hex(Palette.Hex.CoinPaper), CardUi.Hex(GiltInk), 1.6);
         Circle(11.5, 12, 7.6, null, new SolidColorBrush(Color.Parse(GiltInk), 0.55), 0.7);
         var label = CardUi.Text("XP", 9.6, 12, CardUi.Hex(GiltInk), FontWeight.Bold, title: true);
         label.Width = 23; label.TextAlignment = TextAlignment.Center;
@@ -121,11 +121,11 @@ public static class XpKit
         if (rate != XpRateKind.Full)
         {
             double cy = rate == XpRateKind.Strong ? 6.8 : 17.2;
-            Circle(23.5, cy, 5.9, CardUi.Hex(GiltInk), CardUi.Hex("#f3e3b3"), 1.4);
+            Circle(23.5, cy, 5.9, CardUi.Hex(GiltInk), CardUi.Hex(Palette.Hex.CoinPaper), 1.4);
             canvas.Children.Add(new Path
             {
                 Data = Geometry.Parse(rate == XpRateKind.Strong ? "M23.5 10.3 V3.6 M20.9 6.2 L23.5 3.6 L26.1 6.2" : "M23.5 13.7 V20.4 M20.9 17.8 L23.5 20.4 L26.1 17.8"),
-                Stroke = CardUi.Hex("#f7ecd2"), StrokeThickness = 1.9, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round,
+                Stroke = CardUi.Hex(Palette.Hex.PaperLight), StrokeThickness = 1.9, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round,
             });
         }
         return new Viewbox { Height = height, Width = height * 30 / 24, Child = canvas };
@@ -165,7 +165,7 @@ public static class XpKit
     {
         var icon = new Border
         {
-            Height = 28, Padding = new Thickness(6, 0), CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(1), BorderBrush = CardUi.Hex(GiltInk), Background = CardUi.Hex("#e9dab4"),
+            Height = 28, Padding = new Thickness(6, 0), CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(1), BorderBrush = CardUi.Hex(GiltInk), Background = CardUi.Hex(Palette.Hex.GiltWash),
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Child = Coin(m.Icon),
         };
         ToolTip.SetTip(icon, CutsTooltip(m));
@@ -226,10 +226,10 @@ public sealed class BzXpTrack : Control
         if (gain > 0)
         {
             var part = new Rect(fill, 0, gain, all.Height);
-            ctx.FillRectangle(CardUi.Hex("#e8cf8c"), part);
+            ctx.FillRectangle(CardUi.Hex(Palette.Hex.XpFill), part);
             using (ctx.PushClip(part))
             {
-                var stripe = new Pen(CardUi.Hex("#d6b25c"), 3);
+                var stripe = new Pen(CardUi.Hex(Palette.Hex.XpStripe), 3);
                 for (double x = part.X; x < part.Right + all.Height; x += 8) ctx.DrawLine(stripe, new Point(x, 0), new Point(x - all.Height, all.Height));
             }
             ctx.DrawLine(new Pen(CardUi.Hex(XpKit.Ink), 1), new Point(fill, 0), new Point(fill, all.Height));

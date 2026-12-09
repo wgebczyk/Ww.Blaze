@@ -15,14 +15,14 @@ public static class StatusCatalog
 {
     private static readonly (string Id, string Path, string Colour)[] Table =
     [
-        ("slowed", "M9 3 H14 V10 C14 12.5 17 12.5 19.5 15 V18 H7 V13 L9 10 Z M4 21 H21", "#5fb8cf"),
-        ("immobilized", "M12 6.5 a1.8 1.8 0 1 0 .01 0 M12 8.5 V20 M7 12 H17 M5 15 C6 19 9 20 12 20 C15 20 18 19 19 15", "#5fb8cf"),
-        ("dazed", "M12 12 m0 0 a1.6 1.6 0 0 1 3.2 0 a3.2 3.2 0 0 1 -6.4 0 a4.8 4.8 0 0 1 9.6 0 a6.4 6.4 0 0 1 -12.8 0", "#e2b857"),
-        ("weakened", "M12 4 V16 M6 11 L12 17 L18 11 M6 21 H18", "#e0604f"),
-        ("stunned", "M13 3 L6 13 H11 L10 21 L18 10 H13 Z", "#e2b857"),
-        ("blinded", "M2 12 C5 6 19 6 22 12 C19 18 5 18 2 12 Z M12 9.5 a2.5 2.5 0 1 0 .01 0 M4 20 L20 4", "#b3a690"),
-        ("dominated", "M12 3 V9 M6 3 V8 M18 3 V8 M4 12 H20 L17 21 H7 Z", "#c58ae0"),
-        ("marked", "M9 12 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0 M12 3 V7 M12 17 V21 M3 12 H7 M17 12 H21", "#e8833a"),
+        ("slowed", "M9 3 H14 V10 C14 12.5 17 12.5 19.5 15 V18 H7 V13 L9 10 Z M4 21 H21", Palette.Hex.StatusCyan),
+        ("immobilized", "M12 6.5 a1.8 1.8 0 1 0 .01 0 M12 8.5 V20 M7 12 H17 M5 15 C6 19 9 20 12 20 C15 20 18 19 19 15", Palette.Hex.StatusCyan),
+        ("dazed", "M12 12 m0 0 a1.6 1.6 0 0 1 3.2 0 a3.2 3.2 0 0 1 -6.4 0 a4.8 4.8 0 0 1 9.6 0 a6.4 6.4 0 0 1 -12.8 0", Palette.Hex.GiltBright),
+        ("weakened", "M12 4 V16 M6 11 L12 17 L18 11 M6 21 H18", Palette.Hex.StatusRed),
+        ("stunned", "M13 3 L6 13 H11 L10 21 L18 10 H13 Z", Palette.Hex.GiltBright),
+        ("blinded", "M2 12 C5 6 19 6 22 12 C19 18 5 18 2 12 Z M12 9.5 a2.5 2.5 0 1 0 .01 0 M4 20 L20 4", Palette.Hex.StatusGrey),
+        ("dominated", "M12 3 V9 M6 3 V8 M18 3 V8 M4 12 H20 L17 21 H7 Z", Palette.Hex.StatusViolet),
+        ("marked", "M9 12 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0 M12 3 V7 M12 17 V21 M3 12 H7 M17 12 H21", Palette.Hex.StatusOrange),
     ];
 
     private static readonly Geometry[] Geometries = Table.Select(t => Geometry.Parse(t.Path)).ToArray();

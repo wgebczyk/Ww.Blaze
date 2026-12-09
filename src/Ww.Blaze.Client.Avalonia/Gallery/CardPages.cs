@@ -13,7 +13,7 @@ internal static class PageParts
     public static Control Col(string title, string note, double width, Control card)
     {
         var p = new StackPanel { Spacing = 8, Width = width, Margin = new Thickness(0, 0, 40, 24) };
-        p.Children.Add(new TextBlock { Text = title, Classes = { "heading" }, FontSize = 22, LineHeight = 28 });
+        p.Children.Add(new TextBlock { Text = title, Classes = { "heading" }, FontSize = 23, LineHeight = 29 });
         p.Children.Add(new TextBlock { Text = note, Classes = { "voice" }, FontStyle = FontStyle.Normal, Foreground = (IBrush)Application.Current!.FindResource("BzTextSoftBrush")!, TextWrapping = TextWrapping.Wrap, MinHeight = 60 });
         card.HorizontalAlignment = HorizontalAlignment.Left;
         p.Children.Add(card);

@@ -26,7 +26,7 @@ public sealed class BzLevelResult : UserControl
         }
         bool failed = m.Tone == ResultTone.Failed;
 
-        var rewards = new StackPanel { Children = { CardUi.Text("Rewards", 22, 26, CardUi.Res("Ink"), FontWeight.Bold, title: true) } };
+        var rewards = new StackPanel { Children = { CardUi.Text("Rewards", 23, 27, CardUi.Res("Ink"), FontWeight.Bold, title: true) } };
         var rows = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
         foreach (var r in m.Rewards)
         {
@@ -42,7 +42,7 @@ public sealed class BzLevelResult : UserControl
         rewards.Children.Add(rows);
 
         // only the heroes with a new Wound are listed; the rule is the heading's tip (V17)
-        var wounds = new StackPanel { Spacing = 8, Children = { CardUi.Text("Wounds", 22, 26, CardUi.Res("Ink"), FontWeight.Bold, title: true).With(t => ToolTip.SetTip(t, UiStrings.Get("result.wounds.tip"))) } };
+        var wounds = new StackPanel { Spacing = 8, Children = { CardUi.Text("Wounds", 23, 27, CardUi.Res("Ink"), FontWeight.Bold, title: true).With(t => ToolTip.SetTip(t, UiStrings.Get("result.wounds.tip"))) } };
         foreach (var h in m.Heroes.Where(h => h.NewWounds > 0)) wounds.Children.Add(HeroRow(h));
         if (!m.Heroes.Any(h => h.NewWounds > 0)) wounds.Children.Add(CardUi.Text("No new Wounds.", 16, 22, CardUi.Res("InkSoft"), style: FontStyle.Italic));
 
@@ -51,8 +51,8 @@ public sealed class BzLevelResult : UserControl
             Orientation = Orientation.Horizontal, Spacing = 24, Margin = new Thickness(0, 22, 0, 0), HorizontalAlignment = HorizontalAlignment.Center,
             Children =
             {
-                new BzFrame { Level = 1, Width = 470, Padding = new Thickness(20, 14), Content = rewards, VerticalAlignment = VerticalAlignment.Top },
-                new BzFrame { Level = 1, Width = 510, Padding = new Thickness(20, 14), Content = wounds, VerticalAlignment = VerticalAlignment.Top },
+                new BzFrame { Level = 1, Width = 470, Padding = Space.Roomy, Content = rewards, VerticalAlignment = VerticalAlignment.Top },
+                new BzFrame { Level = 1, Width = 510, Padding = Space.Roomy, Content = wounds, VerticalAlignment = VerticalAlignment.Top },
             },
         };
 
@@ -66,7 +66,7 @@ public sealed class BzLevelResult : UserControl
             Children =
             {
                 PanelText.Caps("What is next", "InkSoft"),
-                CardUi.Text(m.NextText, 18, 26, CardUi.Res("Ink"), wrap: true),
+                CardUi.Text(m.NextText, 16, 23, CardUi.Res("Ink"), wrap: true),
             },
         };
         if (m.NextNote is not null) text.Children.Add(CardUi.Text(m.NextNote, 15, 20, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true));
@@ -83,7 +83,7 @@ public sealed class BzLevelResult : UserControl
                 PanelText.Caps(Words.FloorResult).With(t => t.HorizontalAlignment = HorizontalAlignment.Center),
                 new TextBlock
                 {
-                    Text = m.Title, FontSize = 46, LineHeight = 52, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center,
+                    Text = m.Title, FontSize = 42, LineHeight = 47, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center,
                     FontFamily = (FontFamily)Application.Current!.FindResource("BzTitleFont")!, Foreground = CardUi.Res("Ink"),
                 },
                 CardUi.Text(m.Subtitle, 17, 22, CardUi.Res("InkSoft"), style: FontStyle.Italic).With(t => { t.HorizontalAlignment = HorizontalAlignment.Center; t.Margin = new Thickness(0, 2, 0, 10); }),
@@ -94,7 +94,7 @@ public sealed class BzLevelResult : UserControl
         Content = new Border
         {
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 30, 0, 0),
-            Child = new BzFrame { Level = 3, State = failed ? FrameState.Danger : FrameState.Normal, Width = 1100, Padding = new Thickness(36, 34, 36, 30), Content = body },
+            Child = new BzFrame { Level = 3, State = failed ? FrameState.Danger : FrameState.Normal, Width = 1100, Content = body },
         };
     }
 
@@ -125,7 +125,7 @@ public sealed class BzLevelResult : UserControl
         };
         var totals = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 26, VerticalAlignment = VerticalAlignment.Bottom };
         foreach (var r in m.Rewards.Where(r => r.Big))
-            totals.Children.Add(new StackPanel { Children = { PanelText.Caps(r.Label, "InkSoft"), CardUi.Text(r.Value, 22, 28, CardUi.Res("Ink"), FontWeight.Bold).With(t => t.HorizontalAlignment = HorizontalAlignment.Right) } });
+            totals.Children.Add(new StackPanel { Children = { PanelText.Caps(r.Label, "InkSoft"), CardUi.Text(r.Value, 23, 29, CardUi.Res("Ink"), FontWeight.Bold).With(t => t.HorizontalAlignment = HorizontalAlignment.Right) } });
 
         var body = new StackPanel
         {
@@ -149,14 +149,14 @@ public sealed class BzLevelResult : UserControl
 
         return new BzFrame
         {
-            Level = 3, State = m.Tone == ResultTone.Failed ? FrameState.Danger : FrameState.Normal, Width = 1200, Padding = new Thickness(32, 28),
+            Level = 3, State = m.Tone == ResultTone.Failed ? FrameState.Danger : FrameState.Normal, Width = 1200, 
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Content = body,
         };
     }
 
     private static Control XpRow(ResultHeroModel h)
     {
-        var who = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Children = { CardUi.Text(h.Name, 19, 23, CardUi.Res("Ink"), FontWeight.Bold, title: true) } };
+        var who = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Children = { CardUi.Text(h.Name, 21, 25, CardUi.Res("Ink"), FontWeight.Bold, title: true) } };
         var pips = new BzWoundPip { Total = h.WoundCap, Filled = h.Wounds, HorizontalAlignment = HorizontalAlignment.Left };
         who.Children.Add(pips);
         if (h.NewWounds > 0) who.Children.Add(CardUi.Text(h.NewWounds == 1 ? "new Wound" : $"{h.NewWounds} new Wounds", 13, 17, CardUi.Res("Rubric"), style: FontStyle.Italic));
@@ -215,7 +215,7 @@ public sealed class BzLevelResult : UserControl
         if (h.NewWounds > 0 && h.AtLimit) status += ", at the limit";
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 12 };
         row.Children.Add(CardUi.HeroLetter(h.Name.Length > 0 ? h.Name[..1] : "?", h.Tint, 32));
-        var name = CardUi.Text(h.Name, 18, 22, CardUi.Res("Ink"), FontWeight.Bold, title: true);
+        var name = CardUi.Text(h.Name, 16, 20, CardUi.Res("Ink"), FontWeight.Bold, title: true);
         name.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(name, 1);
         row.Children.Add(name);

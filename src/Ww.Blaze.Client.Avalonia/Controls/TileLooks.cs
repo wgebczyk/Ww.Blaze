@@ -15,9 +15,9 @@ internal static class TileLooks
     private static readonly int[] FloorWeights = [30, 14, 14, 8, 8, 4, 5, 5, 4, 4, 2, 2];   // plain, hairline across, hairline down, hairline + fork, two slabs, four slabs, chipped corner, worn hollow, old stain, scuffs, grit, spider crack
     private static readonly int[] RubbleWeights = [30, 15, 12, 8, 5, 12, 10, 8];            // scatter, dense, corner heap, fallen block, broken drum, wall spill, gravel, heavy stones
 
-    private static readonly Color Ink = Color.Parse("#2b2118");
-    private static readonly Color Stone = Color.Parse("#c9b285");
-    private static readonly Color Grit = Color.Parse("#5a4a38");
+    private static readonly Color Ink = Palette.Ink;
+    private static readonly Color Stone = Palette.Pebble;
+    private static readonly Color Grit = Palette.InkSoft;
 
     /// <summary>What a tile shows: its mark (0 is plain) and its quarter turns (0 to 3).</summary>
     public readonly record struct Look(int Mark, int Turns);
@@ -107,10 +107,10 @@ internal static class TileLooks
             case 6:
                 double a = U(rng, 8, 11), b = U(rng, 9, 12);
                 var chip = Poly([new(0, 0), new(a, 0), new(a * .45, U(rng, 5, 6.5)), new(0, b)]);
-                ctx.DrawGeometry(new SolidColorBrush(Color.Parse("#dfcda4")), Line(.35, .8), chip);
+                ctx.DrawGeometry(new SolidColorBrush(Palette.FloorChip), Line(.35, .8), chip);
                 break;
             case 7:
-                ctx.DrawEllipse(new SolidColorBrush(Color.Parse("#96682f"), .09), null, new Point(U(rng, 22, 34), U(rng, 22, 34)), U(rng, 13, 19), U(rng, 8, 12));
+                ctx.DrawEllipse(new SolidColorBrush(Palette.Stain, .09), null, new Point(U(rng, 22, 34), U(rng, 22, 34)), U(rng, 13, 19), U(rng, 8, 12));
                 break;
             case 8:
                 double cx = U(rng, 16, 40), cy = U(rng, 16, 40), rad = U(rng, 8, 13);

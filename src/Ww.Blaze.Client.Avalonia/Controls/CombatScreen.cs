@@ -47,7 +47,7 @@ public sealed class BzTargetChip : Control
     {
         var paper = this.ColorOf("Paper"); var ink = this.ColorOf("Ink");
         var box = new Rect(0.75, 0.75, ChipWidth - 1.5, ChipHeight - 1.5);
-        ctx.DrawRectangle(new SolidColorBrush(_seen ? Color.Parse("#efe3c6") : Color.Parse("#ddd3bd")),
+        ctx.DrawRectangle(new SolidColorBrush(_seen ? Palette.Paper : Palette.PaperFaded),
             _seen ? new Pen(new SolidColorBrush(ink, 0.55), 1) : new Pen(new SolidColorBrush(this.ColorOf("InkFaint")), 1, new DashStyle([3, 2], 0)), box);
         var family = Application.Current!.FindResource("BzBodyFont") as FontFamily ?? FontFamily.Default;
         double x = 8;
@@ -57,7 +57,7 @@ public sealed class BzTargetChip : Control
             x = 38;
         }
         var f = new FormattedText(_short, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(family, FontStyle.Normal, FontWeight.Bold), 16,
-            new SolidColorBrush(_seen ? this.ColorOf("Verdigris") : Color.Parse("#8a7b63")));
+            new SolidColorBrush(_seen ? this.ColorOf("Verdigris") : Palette.InkFaint));
         ctx.DrawText(f, new Point(x + (ChipWidth - x - 8 - f.Width) / 2, (ChipHeight - f.Height) / 2));
     }
 }
@@ -92,7 +92,7 @@ public sealed class BzTargetsPanel : UserControl
         // the explanation sits beside the buttons: up to three small lines, the rest of the row
         var note = new TextBlock
         {
-            Text = m.Rows.Count == 0 ? "" : m.Note ?? "", FontSize = 12.5, LineHeight = 15, MaxLines = 3, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis,
+            Text = m.Rows.Count == 0 ? "" : m.Note ?? "", FontSize = 13, LineHeight = 16, MaxLines = 3, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis,
             Foreground = ShellRes.Brush("InkSoft"), FontStyle = FontStyle.Italic, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0),
         };
         var bottom = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Height = 48 };
@@ -102,7 +102,7 @@ public sealed class BzTargetsPanel : UserControl
 
         Content = new BzFrame
         {
-            Level = 2, State = FrameState.Current, Padding = new Thickness(16, 12),
+            Level = 2, State = FrameState.Current, 
             Content = new StackPanel { Children = { PanelText.Caps(m.Heading, "Rubric"), chips, bottom } },
         };
     }
@@ -173,7 +173,7 @@ public sealed class BzCombatLog : UserControl
         scroll.AttachedToVisualTree += (_, _) => global::Avalonia.Threading.Dispatcher.UIThread.Post(scroll.ScrollToEnd);
         var body = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Children = { title, scroll } };
         Grid.SetRow(scroll, 1);
-        if (framed) Content = new BzFrame { Level = 2, Padding = new Thickness(16, 12), Content = body };
+        if (framed) Content = new BzFrame { Level = 2, Content = body };
         else Content = body;
     }
 
@@ -217,8 +217,8 @@ public sealed class BzMapKey : UserControl
         public override void Render(DrawingContext ctx)
         {
             var box = new Rect(0.5, 0.5, 17, 17);
-            var ink = new SolidColorBrush(Color.Parse("#2b2118"));
-            var edge = new Pen(new SolidColorBrush(Color.FromArgb(90, 43, 33, 24)), 1);
+            var ink = new SolidColorBrush(Palette.Ink);
+            var edge = new Pen(new SolidColorBrush(Palette.Alpha(Palette.Ink, 90)), 1);
             void Stripes(Color c, double pitch, double w, bool up)
             {
                 var pen = new Pen(new SolidColorBrush(c), w);
@@ -229,38 +229,38 @@ public sealed class BzMapKey : UserControl
             switch (id)
             {
                 case "key.wall":
-                    ctx.DrawRectangle(new SolidColorBrush(Color.Parse("#cdbb93")), new Pen(ink, 1.5), box);
-                    Stripes(Color.Parse("#2b2118"), 4, 1.5, true);
+                    ctx.DrawRectangle(new SolidColorBrush(Palette.WallTop), new Pen(ink, 1.5), box);
+                    Stripes(Palette.Ink, 4, 1.5, true);
                     break;
                 case "key.pillar":
-                    ctx.DrawRectangle(new SolidColorBrush(Color.Parse("#e9d9b0")), edge, box);
-                    ctx.DrawRectangle(new SolidColorBrush(Color.Parse("#cdbb93")), new Pen(ink, 1.3), new RoundedRect(new Rect(3.5, 3.5, 11, 11), 2.5));
-                    Stripes(Color.Parse("#2b2118"), 4, 1.2, true);
+                    ctx.DrawRectangle(new SolidColorBrush(Palette.Rubble), edge, box);
+                    ctx.DrawRectangle(new SolidColorBrush(Palette.WallTop), new Pen(ink, 1.3), new RoundedRect(new Rect(3.5, 3.5, 11, 11), 2.5));
+                    Stripes(Palette.Ink, 4, 1.2, true);
                     break;
                 case "key.entrance":
-                    ctx.DrawRectangle(new SolidColorBrush(Color.Parse("#e9d9b0")), edge, box);
-                    ctx.DrawLine(new Pen(new SolidColorBrush(Color.Parse("#a8801f")), 2), new Point(2.5, 1), new Point(2.5, 17));
-                    ctx.DrawLine(new Pen(new SolidColorBrush(Color.Parse("#a8801f")), 2), new Point(15.5, 1), new Point(15.5, 17));
-                    ctx.DrawGeometry(null, new Pen(new SolidColorBrush(Color.Parse("#9e2a1f")), 1.6, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), Geometry.Parse("M7 5 L11.5 9 L7 13"));
+                    ctx.DrawRectangle(new SolidColorBrush(Palette.Rubble), edge, box);
+                    ctx.DrawLine(new Pen(new SolidColorBrush(Palette.Gilt), 2), new Point(2.5, 1), new Point(2.5, 17));
+                    ctx.DrawLine(new Pen(new SolidColorBrush(Palette.Gilt), 2), new Point(15.5, 1), new Point(15.5, 17));
+                    ctx.DrawGeometry(null, new Pen(new SolidColorBrush(Palette.Rubric), 1.6, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), Geometry.Parse("M7 5 L11.5 9 L7 13"));
                     break;
                 case "key.door":
-                    ctx.DrawRectangle(new SolidColorBrush(Color.Parse("#e9d9b0")), edge, box);
-                    ctx.DrawLine(new Pen(new SolidColorBrush(Color.Parse("#a8801f")), 3, new DashStyle([1.3, 1], 0)), new Point(1, 9), new Point(17, 9));
+                    ctx.DrawRectangle(new SolidColorBrush(Palette.Rubble), edge, box);
+                    ctx.DrawLine(new Pen(new SolidColorBrush(Palette.Gilt), 3, new DashStyle([1.3, 1], 0)), new Point(1, 9), new Point(17, 9));
                     break;
                 case "key.rubble":
-                    ctx.DrawRectangle(new SolidColorBrush(Color.FromArgb(26, 90, 62, 30)), edge, box);
+                    ctx.DrawRectangle(new SolidColorBrush(Palette.Alpha(Palette.RubbleWash, 26)), edge, box);
                     foreach (var (x, y, r) in new[] { (5.0, 6.0, 2.4), (12.0, 5.0, 1.4), (11.0, 12.0, 2.6), (4.0, 14.0, 1.4) })
-                        ctx.DrawEllipse(new SolidColorBrush(Color.Parse("#c9b285")), new Pen(ink, 1), new Point(x, y), r, r);
+                        ctx.DrawEllipse(new SolidColorBrush(Palette.Pebble), new Pen(ink, 1), new Point(x, y), r, r);
                     break;
                 case "key.reach":
-                    ctx.DrawRectangle(new SolidColorBrush(Color.FromArgb(46, 47, 74, 122)), new Pen(new SolidColorBrush(Color.FromArgb(150, 47, 74, 122)), 1), box);
+                    ctx.DrawRectangle(new SolidColorBrush(Palette.Alpha(Palette.Lapis, 46)), new Pen(new SolidColorBrush(Palette.Alpha(Palette.Lapis, 150)), 1), box);
                     break;
                 case "key.area":
-                    ctx.DrawRectangle(new SolidColorBrush(Color.FromArgb(51, 158, 42, 31)), new Pen(new SolidColorBrush(Color.FromArgb(170, 158, 42, 31)), 1), box);
+                    ctx.DrawRectangle(new SolidColorBrush(Palette.Alpha(Palette.Rubric, 51)), new Pen(new SolidColorBrush(Palette.Alpha(Palette.Rubric, 170)), 1), box);
                     break;
                 default:
-                    ctx.DrawRectangle(null, new Pen(new SolidColorBrush(Color.FromArgb(150, 158, 42, 31)), 1), box);
-                    Stripes(Color.FromArgb(153, 158, 42, 31), 3, 1.2, false);
+                    ctx.DrawRectangle(null, new Pen(new SolidColorBrush(Palette.Alpha(Palette.Rubric, 150)), 1), box);
+                    Stripes(Palette.Alpha(Palette.Rubric, 153), 3, 1.2, false);
                     break;
             }
         }
@@ -284,7 +284,7 @@ public sealed class BzMapKey : UserControl
             g.Children.Add(item);
         }
         // 4 px in on each side: the Level 2 panels above have their paper inside the inner rule, and the key's single rule lines up with it.
-        Content = new BzFrame { Level = 1, Margin = new Thickness(BzFrame.InsetOf(2) - 1, 0), Padding = new Thickness(14 - 1, 6 - 1), Content = g };
+        Content = new BzFrame { Level = 1, Margin = new Thickness(BzFrame.InsetOf(2) - 1, 0), Content = g };
     }
 }
 
@@ -330,7 +330,7 @@ public sealed class BzReactionPrompt : UserControl
 
         Content = new BzFrame
         {
-            Level = 2, State = FrameState.Current, Padding = new Thickness(25, 23),
+            Level = 2, State = FrameState.Current, Padding = Space.Wide,
             Content = new StackPanel
             {
                 Spacing = 12,
@@ -352,7 +352,7 @@ public sealed class BzRoomShade : Control
     private const int Steps = 28;
     private const double Reach = 2.6;   // the fade spans this many sigmas either side of the room's edge
     public const double FadeReach = Reach;
-    private static readonly Color Ink = Color.Parse("#24170c");
+    private static readonly Color Ink = Palette.InkDeep;
     /// <summary>How dark the shade gets far from the clear patch: the room board 0.55, the level board (its Shadow tweak) 0.45.</summary>
     public double Strength { get; set; } = 0.55;
 
@@ -511,7 +511,7 @@ public sealed class BzCombatScreen : UserControl
     public const double DockWidth = BzDock.Width, BarHeight = 172, StripBottom = 84;
     private const double PartyLeft = 18, PartyWidth = BzPartyPanel.PanelWidth;
 
-    private readonly Grid _root = new() { Background = new SolidColorBrush(Color.Parse("#e8dbbb")) };
+    private readonly Grid _root = new() { Background = new SolidColorBrush(Palette.Room) };
     private readonly Canvas _holder = new() { Background = Brushes.Transparent, ClipToBounds = true };
     private readonly List<(LayoutTransformControl Wrap, Thickness Margin)> _scaled = [];
     private readonly MapPan _pan;
@@ -560,7 +560,7 @@ public sealed class BzCombatScreen : UserControl
         if (m.Reaction is not null)
             _root.Children.Add(new Border
             {
-                Background = new SolidColorBrush(Color.Parse("#0a0705"), 0.55),
+                Background = new SolidColorBrush(Palette.Scrim, 0.55),
                 Child = new BzReactionPrompt(m.Reaction, actions) { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
             });
         if (m.Result is not null)
@@ -569,17 +569,17 @@ public sealed class BzCombatScreen : UserControl
             if (actions is not null) again.Click += (_, _) => actions.NewFightClicked();
             _root.Children.Add(new Border
             {
-                Background = new SolidColorBrush(Color.Parse("#0a0705"), 0.55),
+                Background = new SolidColorBrush(Palette.Scrim, 0.55),
                 Child = new BzFrame
                 {
-                    Level = 3, State = m.Result.Won ? FrameState.Normal : FrameState.Danger, Width = 520, Padding = new Thickness(19, 15),
+                    Level = 3, State = m.Result.Won ? FrameState.Normal : FrameState.Danger, Width = 520, Padding = Space.Panel,
                     HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
                     Content = new StackPanel
                     {
                         Spacing = 14,
                         Children =
                         {
-                            new TextBlock { Text = m.Result.Title, FontSize = 34, LineHeight = 40, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center,
+                            new TextBlock { Text = m.Result.Title, FontSize = 42, LineHeight = 49, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center,
                                 FontFamily = (FontFamily)Application.Current!.FindResource("BzTitleFont")!, Foreground = ShellRes.Brush(m.Result.Won ? "Ink" : "Rubric") },
                             new BzDivider { StyleKind = DividerStyle.Ornate, Width = 260, HorizontalAlignment = HorizontalAlignment.Center },
                             new TextBlock { Text = m.Result.Text, FontSize = 17, LineHeight = 24, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Foreground = ShellRes.Brush("InkSoft") },

@@ -63,7 +63,7 @@ public static class PowerIcons
             double band = e.Frame == PowerFrame.Encounter ? 1.5 : 1;
             double inset = (bw + 3 + band / 2) * k;
             var ring = new Rect(tile.X + inset, tile.Y + inset, tile.Width - 2 * inset, tile.Height - 2 * inset);
-            var ringColour = e.Frame == PowerFrame.Encounter ? Gilt : round ? Color.FromArgb(77, 43, 33, 24) : Color.FromArgb(56, 43, 33, 24);
+            var ringColour = e.Frame == PowerFrame.Encounter ? Gilt : round ? Palette.Alpha(Palette.Ink, 77) : Palette.Alpha(Palette.Ink, 56);
             double rr = round ? ring.Width / 2 : Math.Max(0, 9 * k - inset);
             ctx.DrawRectangle(null, new Pen(new SolidColorBrush(ringColour), band * k), ring, rr, rr);
         }

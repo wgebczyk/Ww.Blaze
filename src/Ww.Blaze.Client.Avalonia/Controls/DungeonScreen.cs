@@ -21,7 +21,7 @@ public sealed class BzDungeonScreen : UserControl
 {
     private const double DesignWidth = 1500, DesignHeight = 860, PartyLeft = 18, StripTop = 14, ZoomStep = 1.15;
 
-    private readonly Grid _root = new() { Background = new SolidColorBrush(Color.Parse("#e8dbbb")) };
+    private readonly Grid _root = new() { Background = new SolidColorBrush(Palette.Room) };
     private readonly Grid _mapHost = new() { ClipToBounds = true };
     private readonly List<(LayoutTransformControl Wrap, Thickness Margin)> _scaled = [];
     private readonly LevelView _view = new();
@@ -60,7 +60,7 @@ public sealed class BzDungeonScreen : UserControl
         Float(Dock(m, actions, menu), HorizontalAlignment.Right, VerticalAlignment.Stretch, default);
 
         if (m.Gate is { } gate)
-            _root.Children.Add(new Border { Background = new SolidColorBrush(Color.Parse("#0a0705"), 0.55), Child = new BzGateBoss(gate, actions) });
+            _root.Children.Add(new Border { Background = new SolidColorBrush(Palette.Scrim, 0.55), Child = new BzGateBoss(gate, actions) });
         SizeChanged += (_, e) => Layout(e.NewSize);
         Content = _root;
     }
@@ -194,14 +194,14 @@ public sealed class BzDungeonScreen : UserControl
         return new Border
         {
             Padding = new Thickness(20, 8), BorderBrush = ShellRes.Brush("Ink"), BorderThickness = new Thickness(0, 1),
-            Background = new SolidColorBrush(Color.Parse("#efe3c6")),
+            Background = new SolidColorBrush(Palette.Paper),
             BoxShadow = BoxShadows.Parse("inset 0 0 40 0 #40783E1E, 0 6 18 0 #593C2814"),
             Child = new StackPanel
             {
                 Orientation = Orientation.Horizontal, Spacing = 18,
                 Children =
                 {
-                    new TextBlock { Text = m.LevelLabel ?? m.Map.Title, FontFamily = title, FontWeight = FontWeight.Bold, FontSize = 22, LineHeight = 28, VerticalAlignment = VerticalAlignment.Center },
+                    new TextBlock { Text = m.LevelLabel ?? m.Map.Title, FontFamily = title, FontWeight = FontWeight.Bold, FontSize = 23, LineHeight = 29, VerticalAlignment = VerticalAlignment.Center },
                     Rule(), door,
                 },
             }.With(p => { if (m.ShowHint) { p.Children.Add(Rule()); p.Children.Add(hint); } }),   // the hint shows until the first move (V8)
@@ -223,7 +223,7 @@ public sealed class BzDungeonScreen : UserControl
         var medal = new Border
         {
             Width = 36, Height = 36, CornerRadius = new CornerRadius(18), BorderBrush = ShellRes.Brush("Gilt"), BorderThickness = new Thickness(1.5), Margin = new Thickness(0, 0, 0, 0),
-            BoxShadow = BoxShadows.Parse("0 0 8 0 #80C99628"), Background = new SolidColorBrush(Color.Parse("#efe3c6")),
+            BoxShadow = BoxShadows.Parse("0 0 8 0 #80C99628"), Background = new SolidColorBrush(Palette.Paper),
             Child = CardUi.Icon(BzDungeonMap.IconPathFor(hereKind), 18, ShellRes.Brush("GiltInk"), 1.8).WithCentered(),
         };
         var here = new StackPanel { Spacing = 0 };
@@ -337,7 +337,7 @@ public sealed class BzDungeonScreen : UserControl
             var kind = i < kinds.Length ? kinds[i] : RoomKind.Normal;
             var medal = new Border
             {
-                Width = 30, Height = 30, CornerRadius = new CornerRadius(15), BorderBrush = ShellRes.Brush(kind == RoomKind.Boss ? "Rubric" : "Ink"), BorderThickness = new Thickness(1.2), Background = new SolidColorBrush(Color.Parse("#efe3c6")),
+                Width = 30, Height = 30, CornerRadius = new CornerRadius(15), BorderBrush = ShellRes.Brush(kind == RoomKind.Boss ? "Rubric" : "Ink"), BorderThickness = new Thickness(1.2), Background = new SolidColorBrush(Palette.Paper),
                 VerticalAlignment = VerticalAlignment.Center,
                 Child = CardUi.Icon(BzDungeonMap.IconPathFor(kind), 15, ShellRes.Brush(kind == RoomKind.Boss ? "Rubric" : "Ink"), 1.7).WithCentered(),
             };
@@ -347,7 +347,7 @@ public sealed class BzDungeonScreen : UserControl
                 Children =
                 {
                     new TextBlock { Text = row.Name, FontFamily = title, FontWeight = FontWeight.Bold, FontSize = 14, LineHeight = 16 },
-                    new TextBlock { Text = row.Text, Classes = { "tip-detail" }, FontSize = 12, LineHeight = 15 },
+                    new TextBlock { Text = row.Text, Classes = { "tip-detail" }, FontSize = 13, LineHeight = 16 },
                 },
             };
             var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 10 };

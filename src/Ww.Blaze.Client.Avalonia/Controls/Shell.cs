@@ -30,10 +30,10 @@ public sealed class BzHeroTile : UserControl
         {
             Level = 2,
             State = m.IsDown ? FrameState.Locked : m.IsActive ? FrameState.Current : FrameState.Normal,
-            Padding = new Thickness(8, 8, 12, 6),
+            Padding = Space.Row,
         };
 
-        var name = new TextBlock { Text = m.Name, Classes = { "frame-title" }, FontSize = 20, LineHeight = 23, TextTrimming = TextTrimming.CharacterEllipsis };
+        var name = new TextBlock { Text = m.Name, Classes = { "frame-title" }, FontSize = 21, LineHeight = 24, TextTrimming = TextTrimming.CharacterEllipsis };
         var cls = new TextBlock { Text = $"{m.ClassName} · level {m.Level}", Classes = { "voice" }, FontSize = 13, LineHeight = 16 };
 
         // the Wounds sit at the right of the name (Parchment kit "Hero tiles"); a downed hero shows "Down" in rubric where the numbers were
@@ -141,7 +141,7 @@ public sealed class BzPartyRail : UserControl
     {
         var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         g.Children.Add(new TextBlock { Text = f.Label, FontSize = 15, Foreground = ShellRes.Brush("TableMuted"), VerticalAlignment = VerticalAlignment.Center });
-        var v = new TextBlock { Text = f.Value, FontSize = 19, FontWeight = FontWeight.Bold, Foreground = ShellRes.Brush("TableTitle") };
+        var v = new TextBlock { Text = f.Value, FontSize = 21, FontWeight = FontWeight.Bold, Foreground = ShellRes.Brush("TableTitle") };
         Grid.SetColumn(v, 1);
         g.Children.Add(v);
         return g;
@@ -160,7 +160,7 @@ public sealed class BzTopBar : UserControl
         {
             Text = "Blaze",
             FontFamily = (FontFamily)Application.Current!.FindResource("BzTitleFont")!,
-            FontWeight = FontWeight.Bold, FontSize = 28, LineHeight = 34, LetterSpacing = 1.2,
+            FontWeight = FontWeight.Bold, FontSize = 30, LineHeight = 36, LetterSpacing = 1.2,
             Foreground = ShellRes.Brush("GiltBright"),
         };
         var crumb = new TextBlock { Text = m.Breadcrumb, FontSize = 16, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 3), Foreground = ShellRes.Brush("TopBarText") };

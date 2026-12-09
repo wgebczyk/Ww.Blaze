@@ -13,10 +13,10 @@ public static class MockShell
     public static PartyRailModel Rail(int activeIndex = -1) => new(
         10,
         [
-            new HeroTileModel("Brann", "Duelist", 10, 49, 68, 1, [StatusKind.Weakened], "#e2b857", activeIndex == 0),
-            new HeroTileModel("Isolde", "Wizard", 10, 41, 55, 0, [], "#6fb0d6", activeIndex == 1),
-            new HeroTileModel("Kess", "Scout", 10, 38, 52, 2, [StatusKind.Slowed, StatusKind.Marked], "#7fc9a0", activeIndex == 2),
-            new HeroTileModel("Orm", "Marshal", 10, 55, 75, 0, [], "#e2b857", activeIndex == 3),
+            new HeroTileModel("Brann", "Duelist", 10, 49, 68, 1, [StatusKind.Weakened], Palette.Hex.GiltBright, activeIndex == 0),
+            new HeroTileModel("Isolde", "Wizard", 10, 41, 55, 0, [], Palette.Hex.BrightLapis, activeIndex == 1),
+            new HeroTileModel("Kess", "Scout", 10, 38, 52, 2, [StatusKind.Slowed, StatusKind.Marked], Palette.Hex.BrightVerdigris, activeIndex == 2),
+            new HeroTileModel("Orm", "Marshal", 10, 55, 75, 0, [], Palette.Hex.GiltBright, activeIndex == 3),
         ],
         new RailFooterModel("Surge pool", "14 / 20"));
 }

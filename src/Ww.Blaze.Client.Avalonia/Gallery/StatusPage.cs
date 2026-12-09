@@ -38,7 +38,7 @@ public sealed class StatusPage : UserControl
         var p = new StackPanel { Width = 220, Spacing = 8 };
         p.Children.Add(new TextBlock { Text = title, Classes = { "kit-heading" } });
         p.Children.Add(new TextBlock { Text = note, Classes = { "voice" }, TextWrapping = TextWrapping.Wrap, Height = 40 });
-        var frame = new BzFrame { Level = 2, Padding = new Thickness(10, 8) };
+        var frame = new BzFrame { Level = 2, Padding = Space.Row };
         var inner = new StackPanel { Spacing = 6 };
         inner.Children.Add(new TextBlock { Text = "Brann", Classes = { "frame-title" }, FontSize = 17 });
         inner.Children.Add(new BzStatusRow { Statuses = statuses });

@@ -75,7 +75,7 @@ public sealed class BzMainMenu : UserControl
                     Children =
                     {
                         CardUi.Text("Blaze", 84, 90, CardUi.Res("Rubric"), FontWeight.Bold, title: true),
-                        CardUi.Text("A party, a dungeon, and nothing heals for free.", 19, 25, CardUi.Res("InkSoft"), style: FontStyle.Italic),
+                        CardUi.Text("A party, a dungeon, and nothing heals for free.", 21, 28, CardUi.Res("InkSoft"), style: FontStyle.Italic),
                     },
                 },
                 new BzDivider { StyleKind = DividerStyle.Ornate, Width = 360, HorizontalAlignment = HorizontalAlignment.Left },
@@ -108,11 +108,11 @@ public sealed class BzMainMenu : UserControl
 
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 56 };
         row.Children.Add(left);
-        row.Children.Add(CardUi.Place(new BzFrame { Level = 2, Width = 400, VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(14, 12), Content = world }, 1));
+        row.Children.Add(CardUi.Place(new BzFrame { Level = 2, Width = 400, VerticalAlignment = VerticalAlignment.Center, Content = world }, 1));
         var main = new BzFrame
         {
             Level = 3, Width = 1060, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-            Padding = new Thickness(47, 43, 47, 37), Content = row,
+            Padding = Space.Story, Content = row,
         };
         if (m.ShowOptions)
         {
@@ -128,7 +128,7 @@ public sealed class BzMainMenu : UserControl
             if (actions is not null) done.Click += (_, _) => actions.OptionsClosed();
             var options = new BzFrame
             {
-                Level = 3, Width = 560, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(33, 30, 33, 24),
+                Level = 3, Width = 560, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, 
                 Content = new StackPanel
                 {
                     Spacing = 12,
@@ -146,7 +146,7 @@ public sealed class BzMainMenu : UserControl
             };
             var oroot = new Grid();
             oroot.Children.Add(main);
-            oroot.Children.Add(new Border { Background = new SolidColorBrush(Color.Parse("#0a0705"), 0.55), Child = options });
+            oroot.Children.Add(new Border { Background = new SolidColorBrush(Palette.Scrim, 0.55), Child = options });
             Content = oroot;
             return;
         }
@@ -157,7 +157,7 @@ public sealed class BzMainMenu : UserControl
         if (actions is not null) { KeepWorld.Click += (_, _) => actions.NewGameCancelled(); ReplaceWorld.Click += (_, _) => actions.NewGameConfirmed(); }
         var dialog = new BzFrame
         {
-            Level = 3, State = FrameState.Danger, Width = 560, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(33, 30, 33, 24),
+            Level = 3, State = FrameState.Danger, Width = 560, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, 
             Content = new StackPanel
             {
                 Spacing = 12,
@@ -172,7 +172,7 @@ public sealed class BzMainMenu : UserControl
         };
         var root = new Grid();
         root.Children.Add(main);
-        root.Children.Add(new Border { Background = new SolidColorBrush(Color.Parse("#0a0705"), 0.55), Child = dialog });
+        root.Children.Add(new Border { Background = new SolidColorBrush(Palette.Scrim, 0.55), Child = dialog });
         Content = root;
     }
 

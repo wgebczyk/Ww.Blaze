@@ -1,3 +1,5 @@
+using Ww.Blaze.Client.Avalonia.Controls;
+
 namespace Ww.Blaze.Client.Avalonia.Models;
 
 /// <summary>One hero row of the temple: who, Wounds, max HP now and after the cure, the price, and whether Cure works (and if not, why).</summary>
@@ -26,10 +28,10 @@ public static class MockTemple
     public static TempleModel Model(bool withDialog) => new(
         "18 loot per Wound.",
         [
-            new(0, "B", "#a8801f", "Brann", "Duelist 10", 1, "1 Wound. Max HP is 10% lower.", "68 to 75", "Max HP 68. Cured, it is 75.", "18", true, null),
-            new(1, "I", "#2f4a7a", "Isolde", "Wizard 10", 0, "No Wounds.", "55", "Max HP 55. Nothing to cure.", "—", false, null),
-            new(2, "K", "#3f6b4e", "Kess", "Scout 10", 2, "2 Wounds. Max HP is 20% lower.", "52 to 65", "Max HP 52. Cured, it is 65.", "36", true, null),
-            new(3, "O", "#8a4a12", "Orm", "Marshal 10", 0, "No Wounds.", "75", "Max HP 75. Nothing to cure.", "—", false, null),
+            new(0, "B", Palette.Hex.Gilt, "Brann", "Duelist 10", 1, "1 Wound. Max HP is 10% lower.", "68 to 75", "Max HP 68. Cured, it is 75.", "18", true, null),
+            new(1, "I", Palette.Hex.Lapis, "Isolde", "Wizard 10", 0, "No Wounds.", "55", "Max HP 55. Nothing to cure.", "—", false, null),
+            new(2, "K", Palette.Hex.Verdigris, "Kess", "Scout 10", 2, "2 Wounds. Max HP is 20% lower.", "52 to 65", "Max HP 52. Cured, it is 65.", "36", true, null),
+            new(3, "O", Palette.Hex.Umber, "Orm", "Marshal 10", 0, "No Wounds.", "75", "Max HP 75. Nothing to cure.", "—", false, null),
         ],
         "54 loot", "You paid 54 loot to enter town. The fee is the same however many Wounds you cure. It is why a trip home is a real choice.",
         "54 loot", "3 Wounds. Leaves 1,132 loot.", true, null,

@@ -102,28 +102,28 @@ public class BzCombatGrid : Control
     // -- colours of the board ----------------------------------------------------------------------------------------
 
     // Parchment kit: the room is vellum, walls are hatched in ink, overlays are pigments.
-    private static readonly Color FloorBg = Color.Parse("#f1e6cb");
-    private static readonly Color FloorLine = Color.FromArgb(36, 43, 33, 24);
-    private static readonly Color WallBg = Color.Parse("#cdbb93");
-    private static readonly Color RubbleBg = Color.FromArgb(26, 90, 62, 30);
-    private static readonly Color DoorBg = Color.Parse("#e9d9b0");
-    private static readonly Color Gilt = Color.Parse("#a8801f");
-    private static readonly Color Red = Color.Parse("#9e2a1f");
-    private static readonly Color Ember = Color.Parse("#9e2a1f");
-    private static readonly Color Lapis = Color.Parse("#2f4a7a");
-    private static readonly Color Verdigris = Color.Parse("#3f6b4e");
-    private static readonly Color Text = Color.Parse("#2b2118");
-    private static readonly Color Dark = Color.Parse("#f7ecd2");
-    private static readonly Color Paper = Color.Parse("#efe3c6");
+    private static readonly Color FloorBg = Palette.FloorPaper;
+    private static readonly Color FloorLine = Palette.Alpha(Palette.Ink, 36);
+    private static readonly Color WallBg = Palette.WallTop;
+    private static readonly Color RubbleBg = Palette.Alpha(Palette.RubbleWash, 26);
+    private static readonly Color DoorBg = Palette.Rubble;
+    private static readonly Color Gilt = Palette.Gilt;
+    private static readonly Color Red = Palette.Rubric;
+    private static readonly Color Ember = Palette.Rubric;
+    private static readonly Color Lapis = Palette.Lapis;
+    private static readonly Color Verdigris = Palette.Verdigris;
+    private static readonly Color Text = Palette.Ink;
+    private static readonly Color Dark = Palette.PaperLight;
+    private static readonly Color Paper = Palette.Paper;
 
     private static readonly Geometry Skull = Geometry.Parse("M12 4 C8 4 5 7 5 10.5 C5 13 6.5 14 7.5 14.8 V18 H16.5 V14.8 C17.5 14 19 13 19 10.5 C19 7 16 4 12 4 Z M9.5 10.5 a1.4 1.4 0 1 0 0.01 0 M14.5 10.5 a1.4 1.4 0 1 0 0.01 0 M10.5 18 V16 M13.5 18 V16");
 
     private static readonly (string Points, string Fill)[] RubblePolys =
     [
-        ("5,24 12,18 19,22 16,30 8,31", "#6b5c4b"),
-        ("19,11 27,8 31,16 24,20", "#5a4d3f"),
-        ("22,25 30,23 33,31 25,33", "#7a6a57"),
-        ("5,7 12,5 14,12 7,14", "#5a4d3f"),
+        ("5,24 12,18 19,22 16,30 8,31", Palette.Hex.RubbleShade),
+        ("19,11 27,8 31,16 24,20", Palette.Hex.RubbleDark),
+        ("22,25 30,23 33,31 25,33", Palette.Hex.RubbleMid),
+        ("5,7 12,5 14,12 7,14", Palette.Hex.RubbleDark),
     ];
 
     private FormattedText Format(string text, double size, Color colour, bool bold)
@@ -311,13 +311,13 @@ public class BzCombatGrid : Control
     private static readonly LinearGradientBrush Face = new()
     {
         StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
-        GradientStops = { new GradientStop(Color.Parse("#b39f72"), 0), new GradientStop(Color.Parse("#7d6a46"), 1) },
+        GradientStops = { new GradientStop(Palette.WallFaceTop, 0), new GradientStop(Palette.WallFaceBottom, 1) },
     };
 
     private static readonly LinearGradientBrush Cast = new()
     {
         StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
-        GradientStops = { new GradientStop(Color.FromArgb(70, 0x24, 0x17, 0x0c), 0), new GradientStop(Color.FromArgb(0, 0x24, 0x17, 0x0c), 1) },
+        GradientStops = { new GradientStop(Palette.Alpha(Palette.InkDeep, 70), 0), new GradientStop(Palette.Alpha(Palette.InkDeep, 0), 1) },
     };
 
     /// <summary>A wall or pillar as a block: hatched top lifted by its height, the face you see below it (darker, ink at the foot and corners), and what it casts on the floor in front.</summary>
@@ -377,7 +377,7 @@ public class BzCombatGrid : Control
 
         if (s.Labels[c, r] is { } label)
         {
-            var f = Format(label, Math.Max(9, 15 * k), Color.Parse("#5a4a38"), true);
+            var f = Format(label, Math.Max(9, 15 * k), Palette.InkSoft, true);
             using (ctx.PushTransform(Upright(new Point(box.Right - 4.5 * k - f.Width / 2, box.Bottom))))
                 ctx.DrawText(f, new Point(box.Right - 4.5 * k - f.Width, box.Bottom - f.Height));
         }
@@ -398,7 +398,7 @@ public class BzCombatGrid : Control
     {
         k *= 1.5;   // the kit draws on a 32 px tile; k is relative to the older 48 px tile
         var rng = new Random(c * 7919 + r * 104729 + 17);
-        var fill = new SolidColorBrush(Color.Parse("#c9b285"));
+        var fill = new SolidColorBrush(Palette.Pebble);
         var pen = new Pen(new SolidColorBrush(Text), Math.Max(0.7, 0.9 * k), lineJoin: PenLineJoin.Round);
         for (var i = 0; i < 7; i++)
         {
@@ -425,18 +425,18 @@ public class BzCombatGrid : Control
         void Fill(Color c) => ctx.DrawRectangle(new SolidColorBrush(c), null, box);
         void Edge(Color c) => ctx.DrawRectangle(null, new Pen(new SolidColorBrush(c), 1), new Rect(box.X + 0.5, box.Y + 0.5, box.Width - 1, box.Height - 1));
 
-        if (ov.HasFlag(CellOverlay.Reach)) { Fill(Color.FromArgb(46, 47, 74, 122)); Edge(Color.FromArgb(120, 47, 74, 122)); }
-        if (ov.HasFlag(CellOverlay.Dash)) { Fill(Color.FromArgb(46, 168, 128, 31)); Edge(Color.FromArgb(130, 168, 128, 31)); }
-        if (ov.HasFlag(CellOverlay.Approach)) { Fill(Color.FromArgb(70, 63, 140, 90)); Edge(Color.FromArgb(190, 63, 140, 90)); }
+        if (ov.HasFlag(CellOverlay.Reach)) { Fill(Palette.Alpha(Palette.Lapis, 46)); Edge(Palette.Alpha(Palette.Lapis, 120)); }
+        if (ov.HasFlag(CellOverlay.Dash)) { Fill(Palette.Alpha(Palette.Gilt, 46)); Edge(Palette.Alpha(Palette.Gilt, 130)); }
+        if (ov.HasFlag(CellOverlay.Approach)) { Fill(Palette.Alpha(Palette.Approach, 70)); Edge(Palette.Alpha(Palette.Approach, 190)); }
         if (ov.HasFlag(CellOverlay.ApproachBest))
         {
-            Fill(Color.FromArgb(110, 63, 140, 90));
-            ctx.DrawRectangle(null, new Pen(new SolidColorBrush(Color.FromRgb(36, 96, 58)), 2.5), new Rect(box.X + 1.5, box.Y + 1.5, box.Width - 3, box.Height - 3));
+            Fill(Palette.Alpha(Palette.Approach, 110));
+            ctx.DrawRectangle(null, new Pen(new SolidColorBrush(Palette.ApproachEdge), 2.5), new Rect(box.X + 1.5, box.Y + 1.5, box.Width - 3, box.Height - 3));
         }
-        if (ov.HasFlag(CellOverlay.Area)) Fill(Color.FromArgb(51, 158, 42, 31));
-        if (ov.HasFlag(CellOverlay.AllyAura)) { Fill(Color.FromArgb(46, 63, 107, 78)); Edge(Color.FromArgb(130, 63, 107, 78)); }
-        if (ov.HasFlag(CellOverlay.NoLos)) Hatch(ctx, box, Color.FromArgb(153, 158, 42, 31));
-        if (ov.HasFlag(CellOverlay.EnemyAura)) { Hatch(ctx, box, Color.FromArgb(120, 158, 42, 31)); Edge(Color.FromArgb(150, 158, 42, 31)); }
+        if (ov.HasFlag(CellOverlay.Area)) Fill(Palette.Alpha(Palette.Rubric, 51));
+        if (ov.HasFlag(CellOverlay.AllyAura)) { Fill(Palette.Alpha(Palette.Verdigris, 46)); Edge(Palette.Alpha(Palette.Verdigris, 130)); }
+        if (ov.HasFlag(CellOverlay.NoLos)) Hatch(ctx, box, Palette.Alpha(Palette.Rubric, 153));
+        if (ov.HasFlag(CellOverlay.EnemyAura)) { Hatch(ctx, box, Palette.Alpha(Palette.Rubric, 120)); Edge(Palette.Alpha(Palette.Rubric, 150)); }
     }
 
     private static Geometry RoundedRectGeometry(Rect r, double radius) => new RectangleGeometry(r, radius, radius);
@@ -522,7 +522,7 @@ public class BzCombatGrid : Control
         if (!string.IsNullOrEmpty(a.HitChance))
             DrawLabel(ctx, a.HitChance.EndsWith('%') ? a.HitChance + " to hit" : a.HitChance, new Point(target.X + 18 * k, target.Y - 28 * k), Verdigris, 80, k);
         if (!string.IsNullOrEmpty(a.NoLosText))
-            DrawLabel(ctx, a.NoLosText == "no LOS" ? "no line of sight" : a.NoLosText, new Point(a.NoLosCol * T + 2 * k, a.NoLosRow * T + 4 * k), Color.Parse("#6d604c"), 108, k);
+            DrawLabel(ctx, a.NoLosText == "no LOS" ? "no line of sight" : a.NoLosText, new Point(a.NoLosCol * T + 2 * k, a.NoLosRow * T + 4 * k), Palette.NoSightInk, 108, k);
     }
 
     /// <summary>The aim line: black when the power can be used from here, red when it cannot be this turn, green up to the first square the hero can use it from and black after it.</summary>
@@ -533,7 +533,7 @@ public class BzCombatGrid : Control
         var from = Center(a.FromCol, a.FromRow, T);
         var to = Center(a.ToCol, a.ToRow, T);
         Pen LinePen(Color c) => new(new SolidColorBrush(c), w, lineCap: PenLineCap.Round);
-        var black = Color.Parse("#1b1510");
+        var black = Palette.Black;
         switch (a.Kind)
         {
             case AimLineKind.Red: DrawStroke(ctx, LinePen(Red), from, to, 0, 1, a.Arc, T); break;
@@ -613,7 +613,7 @@ public class BzCombatGrid : Control
         double cx = x0 + 16 * k;
         var frac = Math.Clamp(u.HpFraction, 0, 1);
         var bar = new Rect(cx - 11 * k, y0 + 27 * k, 22 * k, Math.Max(3, 3 * k));
-        string hp = u.Side == UnitSide.Hero ? (u.HpFraction > 0.5 ? "#3f6b4e" : u.HpFraction > 0.25 ? "#7a5c12" : "#9e2a1f") : "#9e2a1f";
+        string hp = u.Side == UnitSide.Hero ? (u.HpFraction > 0.5 ? Palette.Hex.Verdigris : u.HpFraction > 0.25 ? Palette.Hex.GiltInk : Palette.Hex.Rubric) : Palette.Hex.Rubric;
         var ink = new Pen(new SolidColorBrush(Text), Math.Max(1, 1.2 * k));
         double h = WallHeight / 2 * Sin;                       // token height on screen
         int steps = (int)Math.Round(h);
@@ -622,7 +622,7 @@ public class BzCombatGrid : Control
         {
             var tint = Pigments.For(u.Tint);
             var token = new Rect(x0 + 4 * k, y0 + 3 * k, 24 * k, 24 * k);
-            var side = u.IsActive ? Darken(tint, .55) : Color.Parse("#b9a67a");
+            var side = u.IsActive ? Darken(tint, .55) : Palette.TokenSide;
             for (var i = 0; i <= steps; i++)
                 using (ctx.PushTransform(Lift(i)))
                     ctx.DrawRectangle(new SolidColorBrush(side), ink, token, 5 * k, 5 * k, i == 0 ? BoxShadows.Parse("0 3 6 0 #66231508") : default);
@@ -634,7 +634,7 @@ public class BzCombatGrid : Control
             }
             else ctx.DrawRectangle(new SolidColorBrush(Paper), new Pen(new SolidColorBrush(Color.FromArgb(153, tint.R, tint.G, tint.B)), Math.Max(1.2, 1.5 * k)), token, 5 * k, 5 * k);
             using (ctx.PushTransform(Upright(token.Center)))
-                DrawCentered(ctx, u.Letter, Math.Max(11, 14 * k), u.IsActive ? Dark : Color.Parse("#5a4a38"), token);
+                DrawCentered(ctx, u.Letter, Math.Max(11, 14 * k), u.IsActive ? Dark : Palette.InkSoft, token);
         }
         else
         {
@@ -648,7 +648,7 @@ public class BzCombatGrid : Control
             var ik = 0.667 * k;
             using (ctx.PushTransform(Upright(centre)))
             using (ctx.PushTransform(Matrix.CreateScale(ik, ik) * Matrix.CreateTranslation(centre.X - 8 * k, centre.Y - 8 * k)))
-                ctx.DrawGeometry(null, new Pen(new SolidColorBrush(Color.Parse("#f3e6c4")), 2.2, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), Skull);
+                ctx.DrawGeometry(null, new Pen(new SolidColorBrush(Palette.BadgeInk), 2.2, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), Skull);
         }
         using (ctx.PushTransform(Upright(bar.TopLeft)))
         {

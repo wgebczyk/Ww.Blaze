@@ -23,7 +23,7 @@ public sealed class FramesPage : UserControl
         {
             var col = new StackPanel { Spacing = 3 }; // each frame brings its own reserved outset (BzFrame.Outset) as space between rows
             var head = new StackPanel { Margin = new Thickness(76 + BzFrame.Outset.Left, 0, 0, 0), Width = width, Height = 100 };
-            head.Children.Add(new TextBlock { Text = title, FontFamily = (FontFamily)Application.Current!.FindResource("BzTitleFont")!, FontWeight = FontWeight.Bold, FontSize = 24, LineHeight = 28, Foreground = (IBrush)Application.Current!.FindResource("BzTableTitleBrush")! });
+            head.Children.Add(new TextBlock { Text = title, FontFamily = (FontFamily)Application.Current!.FindResource("BzTitleFont")!, FontWeight = FontWeight.Bold, FontSize = 23, LineHeight = 27, Foreground = (IBrush)Application.Current!.FindResource("BzTableTitleBrush")! });
             head.Children.Add(new TextBlock { Text = note, Classes = { "voice" }, TextWrapping = TextWrapping.Wrap, FontStyle = FontStyle.Normal, Foreground = (IBrush)Application.Current!.FindResource("BzTableMutedBrush")! });
             col.Children.Add(head);
 

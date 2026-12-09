@@ -18,26 +18,26 @@ namespace Ww.Blaze.Client.Avalonia.Controls;
 public sealed class LinenTable : Control
 {
     // ---- palette (ARGB) -------------------------------------------------------
-    static readonly Color Base = Color.Parse("#CBB894");
+    static readonly Color Base = Palette.Table;
 
     // (centerX%, centerY%, radiusX%, radiusY%, colour, fade-out stop) — drawn bottom to top
     static readonly (double cx, double cy, double rx, double ry, Color c, double end)[] Blotches =
     {
-        (0.40, 0.10, 0.22, 0.40, Color.FromArgb(20,  60,  38, 22), 0.70), // dark, top
-        (0.60, 0.52, 0.45, 0.35, Color.FromArgb(20, 150, 100, 55), 0.70), // warm glow, centre
-        (0.88, 0.16, 0.30, 0.26, Color.FromArgb(23,  95,  62, 35), 0.70), // dark, top right
-        (0.18, 0.78, 0.38, 0.30, Color.FromArgb(26, 110,  72, 40), 0.70), // dark, bottom left
+        (0.40, 0.10, 0.22, 0.40, Palette.Alpha(Palette.LinenDark, 20), 0.70), // dark, top
+        (0.60, 0.52, 0.45, 0.35, Palette.Alpha(Palette.LinenLight, 20), 0.70), // warm glow, centre
+        (0.88, 0.16, 0.30, 0.26, Palette.Alpha(Palette.LinenMid, 23), 0.70), // dark, top right
+        (0.18, 0.78, 0.38, 0.30, Palette.Alpha(Palette.LinenWarm, 26), 0.70), // dark, bottom left
     };
 
     // map rings: centre in %, first radius, step, colour
     static readonly (double cx, double cy, double first, double step, Color c)[] Rings =
     {
-        (0.12, 0.18, 110, 220, Color.FromArgb( 8, 226, 184, 87)),
-        (0.82, 0.74,  70, 140, Color.FromArgb(11, 226, 184, 87)),
+        (0.12, 0.18, 110, 220, Palette.Alpha(Palette.GiltBright, 8)),
+        (0.82, 0.74,  70, 140, Palette.Alpha(Palette.GiltBright, 11)),
     };
 
     // vignette: ellipse 120% x 100% centred at 50%,45%; clear to 45%, then to this colour at the edge
-    static readonly Color Vignette = Color.FromArgb(36, 70, 48, 25);
+    static readonly Color Vignette = Palette.Alpha(Palette.LinenDeep, 36);
 
     const string NoiseUri = "avares://Ww.Blaze.Client.Avalonia/Assets/Textures/linen-noise-220.png";
     const double NoiseTile = 220;

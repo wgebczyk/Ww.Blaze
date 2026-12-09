@@ -50,7 +50,7 @@ public sealed class BzActionChip : Control
         var reaction = Kind == ActionKind.Reaction;
         var ink = this.ColorOf("Ink");
         var accent = reaction ? this.ColorOf("Lapis") : ink;
-        var colour = ready ? accent : Color.Parse(State == ActionChipState.Used ? "#8a7b63" : "#a89a80");
+        var colour = ready ? accent : Color.Parse(State == ActionChipState.Used ? Palette.Hex.InkFaint : Palette.Hex.ChipSpent);
         var w = Bounds.Width; var h = Bounds.Height;
         var left = (w - IconSize) / 2; var top = (h - 2 - IconSize) / 2;
         using (ctx.PushTransform(Matrix.CreateScale(IconSize / 24.0, IconSize / 24.0) * Matrix.CreateTranslation(left, top)))
@@ -129,8 +129,8 @@ public sealed class BzIconButton : Control
         {
             // End turn: the screen's one primary, an ink slab with a double rule.
             var hot = IsPointerOver;
-            ctx.DrawRectangle(new SolidColorBrush(hot ? Color.Parse("#3e3024") : ink), null, new Rect(0, 0, w, h));
-            ctx.DrawRectangle(null, new Pen(new SolidColorBrush(hot ? this.ColorOf("Gilt") : Color.Parse("#6b5a45")), 1), new Rect(2.5, 2.5, w - 5, h - 5));
+            ctx.DrawRectangle(new SolidColorBrush(hot ? Palette.InkHover : ink), null, new Rect(0, 0, w, h));
+            ctx.DrawRectangle(null, new Pen(new SolidColorBrush(hot ? this.ColorOf("Gilt") : Palette.ButtonInner), 1), new Rect(2.5, 2.5, w - 5, h - 5));
             var text = new FormattedText("End turn", CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(title, FontStyle.Normal, FontWeight.Bold), 17, new SolidColorBrush(this.ColorOf("Paper")));
             var tx = (w - text.Width + 26) / 2;
             using (ctx.PushTransform(Matrix.CreateScale(18 / 24.0, 18 / 24.0) * Matrix.CreateTranslation(tx - 26, (h - 18) / 2)))
@@ -141,22 +141,22 @@ public sealed class BzIconButton : Control
 
         // Power slot: a Level 1 paper square, Current (gilt rule and glow) when selected, faded when used.
         if (selected)
-            ctx.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, _entry is null ? w : 58, _entry is null ? h : 58), _entry is null ? 0 : 9, _entry is null ? 0 : 9, new BoxShadows(new BoxShadow { Blur = 8, Color = Color.FromArgb(0x80, 0xc9, 0x96, 0x28) }));
+            ctx.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, _entry is null ? w : 58, _entry is null ? h : 58), _entry is null ? 0 : 9, _entry is null ? 0 : 9, new BoxShadows(new BoxShadow { Blur = 8, Color = Palette.Alpha(Palette.GiltGlow, 0x80) }));
         if (_entry is not null)
         {
             // the design's icon: frame by how often, glyph, badges; the hotkey stays top left, the rune pips move bottom left
             PowerIcons.Draw(ctx, new Rect(0, 0, 58, 58), _entry, selected ? PowerIconState.Selected : used ? PowerIconState.Used : PowerIconState.Normal);
             if (_number is not null)
                 ctx.DrawText(new FormattedText(_number, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(family, FontStyle.Normal, FontWeight.Bold), 11,
-                    new SolidColorBrush(used ? Color.Parse("#8a7b63") : this.ColorOf("InkSoft"))), new Point(7, 5));
+                    new SolidColorBrush(used ? Palette.InkFaint : this.ColorOf("InkSoft"))), new Point(7, 5));
             for (var i = 0; i < _sockets; i++) DrawPip(ctx, new Point(11 + i * 10, 58 - 11), i < _filled);
             return;
         }
-        ctx.DrawRectangle(new SolidColorBrush(Color.Parse(used ? "#ddd3bd" : "#efe3c6")), null, new Rect(0, 0, w, h));
+        ctx.DrawRectangle(new SolidColorBrush(Color.Parse(used ? Palette.Hex.PaperFaded : Palette.Hex.Paper)), null, new Rect(0, 0, w, h));
         ctx.DrawRectangle(null, used ? new Pen(new SolidColorBrush(this.ColorOf("InkFaint")), 1, new DashStyle([3, 2], 0))
             : selected ? new Pen(new SolidColorBrush(this.ColorOf("Gilt")), 1.5) : new Pen(new SolidColorBrush(ink, 0.55), 1), new Rect(0.5, 0.5, w - 1, h - 1));
 
-        var iconColour = selected ? this.ColorOf("GiltInk") : used ? Color.Parse("#8a7b63") : ink;
+        var iconColour = selected ? this.ColorOf("GiltInk") : used ? Palette.InkFaint : ink;
         var dy = _sockets > 0 ? -4 : 0;
         using (ctx.PushTransform(Matrix.CreateScale(28 / 24.0, 28 / 24.0) * Matrix.CreateTranslation(15, 15 + dy)))
         {
@@ -167,7 +167,7 @@ public sealed class BzIconButton : Control
         if (_number is not null)
         {
             var f = new FormattedText(_number, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(family, FontStyle.Normal, FontWeight.Bold), 11,
-                new SolidColorBrush(used ? Color.Parse("#8a7b63") : this.ColorOf("InkSoft")));
+                new SolidColorBrush(used ? Palette.InkFaint : this.ColorOf("InkSoft")));
             ctx.DrawText(f, new Point(5, 2));
         }
 
@@ -228,8 +228,8 @@ public sealed class BzSurgeButton : Control
     {
         // Kit secondary button: 1.5 px ink outline on paper; dashed and faint once the pool is used up.
         var box = new Rect(Bounds.Size);
-        var colour = _available ? this.ColorOf("Ink") : Color.Parse("#7d6f5a");
-        ctx.DrawRectangle(null, _available ? new Pen(new SolidColorBrush(this.ColorOf("Ink")), 1.5) : new Pen(new SolidColorBrush(Color.Parse("#9a8b72")), 1.5, new DashStyle([3, 2], 0)),
+        var colour = _available ? this.ColorOf("Ink") : Palette.Disabled;
+        ctx.DrawRectangle(null, _available ? new Pen(new SolidColorBrush(this.ColorOf("Ink")), 1.5) : new Pen(new SolidColorBrush(Palette.DashedEdge), 1.5, new DashStyle([3, 2], 0)),
             new Rect(0.75, 0.75, box.Width - 1.5, box.Height - 1.5));
         using (ctx.PushTransform(Matrix.CreateScale(18 / 16.0, 18 / 16.0) * Matrix.CreateTranslation(22, 12)))
             ctx.DrawGeometry(null, new Pen(new SolidColorBrush(this.ColorOf(_available ? "Lapis" : "InkFaint")), 1.4, lineJoin: PenLineJoin.Round), Drop);   // an outline in the Parchment kit
@@ -313,21 +313,21 @@ public sealed class BzTurnBar : UserControl
         {
             overlay.Children.Add(new Border
             {
-                Background = new SolidColorBrush(Color.Parse("#efe3c6"), 0.86),
+                Background = new SolidColorBrush(Palette.Paper, 0.86),
                 Child = new StackPanel
                 {
                     Orientation = Orientation.Horizontal, Spacing = 12, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
                     Children =
                     {
-                        new TextBlock { Text = m.LostTitle, FontSize = 18, FontWeight = FontWeight.Bold, Foreground = ShellRes.Brush("Rubric") },
-                        new TextBlock { Text = m.LostText ?? "", FontSize = 18, Foreground = ShellRes.Brush("InkSoft") },
+                        new TextBlock { Text = m.LostTitle, FontSize = 16, FontWeight = FontWeight.Bold, Foreground = ShellRes.Brush("Rubric") },
+                        new TextBlock { Text = m.LostText ?? "", FontSize = 16, Foreground = ShellRes.Brush("InkSoft") },
                     },
                 },
             });
         }
 
         // DSUsage: the action bar is a Level 2 frame (board: 1264 x 78, content 30 px from the edge).
-        Content = new BzFrame { Level = 2, Padding = new Thickness(25, 0), Content = overlay };
+        Content = new BzFrame { Level = 2, Padding = new Thickness(Space.Wide.Left, 0), Content = overlay };
     }
 
     private static IBrush Br(string hex) => new SolidColorBrush(Color.Parse(hex));
@@ -365,7 +365,7 @@ public sealed class BzTurnBar : UserControl
         Control Pill(ActionKind kind, ActionChipState state, string word, string? number = null)
         {
             bool ready = state == ActionChipState.Ready;
-            var colour = kind == ActionKind.Reaction && ready ? "#2f4a7a" : ready ? "#2b2118" : "#8a7b63";
+            var colour = kind == ActionKind.Reaction && ready ? Palette.Hex.Lapis : ready ? Palette.Hex.Ink : Palette.Hex.InkFaint;
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
             row.Children.Add(new BzActionChip(kind, state));
             row.Children.Add(new TextBlock { Text = word, FontFamily = title, FontWeight = FontWeight.Bold, FontSize = 15, Foreground = Br(colour), VerticalAlignment = VerticalAlignment.Center });
@@ -426,23 +426,23 @@ public sealed class BzTurnBar : UserControl
         if (m.LostTitle is not null)
             overlay.Children.Add(new Border
             {
-                Background = new SolidColorBrush(Color.Parse("#efe3c6"), 0.86),
+                Background = new SolidColorBrush(Palette.Paper, 0.86),
                 Child = new StackPanel
                 {
                     Orientation = Orientation.Horizontal, Spacing = 12, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
                     Children =
                     {
-                        new TextBlock { Text = m.LostTitle, FontSize = 18, FontWeight = FontWeight.Bold, Foreground = ShellRes.Brush("Rubric") },
-                        new TextBlock { Text = m.LostText ?? "", FontSize = 18, Foreground = ShellRes.Brush("InkSoft") },
+                        new TextBlock { Text = m.LostTitle, FontSize = 16, FontWeight = FontWeight.Bold, Foreground = ShellRes.Brush("Rubric") },
+                        new TextBlock { Text = m.LostText ?? "", FontSize = 16, Foreground = ShellRes.Brush("InkSoft") },
                     },
                 },
             });
-        Content = new BzFrame { Level = 2, Padding = new Thickness(25, 0), Content = overlay };
+        Content = new BzFrame { Level = 2, Padding = new Thickness(Space.Wide.Left, 0), Content = overlay };
     }
 
     private static TextBlock SmallLabel(string text, bool dim = false) => new()
     {
-        Text = text, FontSize = 12, LineHeight = 14, Width = 92, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
+        Text = text, FontSize = 13, LineHeight = 15, Width = 92, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
         Foreground = ShellRes.Brush(dim ? "Dim" : "InkSoft"),
     };
 

@@ -89,11 +89,11 @@ public sealed class BzTownNav : UserControl
             };
             var tile = new BzFrame
             {
-                Level = 2, State = i == current || selected ? FrameState.Current : quest is not null ? FrameState.Locked : FrameState.Normal, Padding = new Thickness(10, 9), VerticalAlignment = VerticalAlignment.Stretch,
+                Level = 2, State = i == current || selected ? FrameState.Current : quest is not null ? FrameState.Locked : FrameState.Normal, Padding = Space.Row, VerticalAlignment = VerticalAlignment.Stretch,
                 Content = new Grid
                 {
                     ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 10, VerticalAlignment = VerticalAlignment.Center,
-                    Children = { medal, CardUi.Place(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { CardUi.Text(name, 18, 21, null, FontWeight.Bold, title: true), CardUi.Text(voice, 13, 16, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true) } }, 1) },
+                    Children = { medal, CardUi.Place(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { CardUi.Text(name, 16, 19, null, FontWeight.Bold, title: true), CardUi.Text(voice, 13, 16, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true) } }, 1) },
                 },
             };
             if (actions is not null)
@@ -166,7 +166,7 @@ public sealed class BzTown : UserControl
             if (actions is not null) { Begin.Click += (_, _) => actions.BeginQuestClicked(); notNow.Click += (_, _) => actions.QuestDismissed(); }
             panel = new BzFrame
             {
-                Level = 2, State = FrameState.Current, Padding = new Thickness(21, 17), VerticalAlignment = VerticalAlignment.Top, MaxWidth = 900, HorizontalAlignment = HorizontalAlignment.Left,   // sized to the brief (L6)
+                Level = 2, State = FrameState.Current, VerticalAlignment = VerticalAlignment.Top, MaxWidth = 900, HorizontalAlignment = HorizontalAlignment.Left,   // sized to the brief (L6)
                 Content = new StackPanel
                 {
                     Spacing = 14,
@@ -190,7 +190,7 @@ public sealed class BzTown : UserControl
                 content.Children.Add(list);
             }
             content.Children.Add(Patterns.Detail(m.Text));
-            panel = new BzFrame { Level = 2, Padding = new Thickness(21, 17), Content = content, VerticalAlignment = VerticalAlignment.Top, MaxWidth = 900, HorizontalAlignment = HorizontalAlignment.Left };
+            panel = new BzFrame { Level = 2, Content = content, VerticalAlignment = VerticalAlignment.Top, MaxWidth = 900, HorizontalAlignment = HorizontalAlignment.Left };
         }
         Nav = new BzTownNav(-1, actions, 0, 1, 2, 3);
         Content = BzTownNav.Frame(Nav, panel);
@@ -224,12 +224,12 @@ public sealed class BzTemple : UserControl
             var who = new StackPanel
             {
                 Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center,
-                Children = { CardUi.HeroLetter(r.Letter, r.Tint, 40), new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { CardUi.Text(r.Name, 18, 21, null, FontWeight.Bold, title: true), CardUi.Text(r.Class, 13, 16, CardUi.Res("InkSoft"), style: FontStyle.Italic) } } },
+                Children = { CardUi.HeroLetter(r.Letter, r.Tint, 40), new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { CardUi.Text(r.Name, 16, 19, null, FontWeight.Bold, title: true), CardUi.Text(r.Class, 13, 16, CardUi.Res("InkSoft"), style: FontStyle.Italic) } } },
             };
             var pips = new BzWoundPip { Total = 3, Filled = r.Wounds, VerticalAlignment = VerticalAlignment.Center };
             var w = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center, Children = { pips, CardUi.Text(r.WoundText, 14, 19, null, wrap: true).With(t => t.MaxWidth = 170) } };
-            var h = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { CardUi.Text(r.Hp, 15, 19, null, FontWeight.Bold), CardUi.Text(r.HpNote, 12, 15, CardUi.Res("InkSoft")) } };
-            var p = CardUi.Text(r.Price, 18, 22, null, FontWeight.Bold).With(t => t.VerticalAlignment = VerticalAlignment.Center);
+            var h = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { CardUi.Text(r.Hp, 15, 19, null, FontWeight.Bold), CardUi.Text(r.HpNote, 13, 16, CardUi.Res("InkSoft")) } };
+            var p = CardUi.Text(r.Price, 16, 20, null, FontWeight.Bold).With(t => t.VerticalAlignment = VerticalAlignment.Center);
             Control action;
             if (r.Wounds > 0)
             {
@@ -242,7 +242,7 @@ public sealed class BzTemple : UserControl
             else action = CardUi.Text("Healthy", 14, 18, CardUi.Res("InkSoft"), style: FontStyle.Italic).With(t => { t.HorizontalAlignment = HorizontalAlignment.Right; t.VerticalAlignment = VerticalAlignment.Center; });
             var g = new Grid { ColumnDefinitions = new ColumnDefinitions(Columns), ColumnSpacing = 12 };
             for (var c = 0; c < 5; c++) g.Children.Add(CardUi.Place(new Control[] { who, w, h, p, action }[c], c));
-            return new BzFrame { Level = 1, State = r.Wounds > 0 ? FrameState.Normal : FrameState.Locked, Padding = new Thickness(13, 8), Content = g };
+            return new BzFrame { Level = 1, State = r.Wounds > 0 ? FrameState.Normal : FrameState.Locked, Content = g };
         }
 
         var rows = new StackPanel { Spacing = 8 };
@@ -250,7 +250,7 @@ public sealed class BzTemple : UserControl
 
         var fee = new BzFrame
         {
-            Level = 1, Padding = new Thickness(13, 9), VerticalAlignment = VerticalAlignment.Stretch,
+            Level = 1, VerticalAlignment = VerticalAlignment.Stretch,
             Content = new StackPanel
             {
                 Spacing = 3,
@@ -266,7 +266,7 @@ public sealed class BzTemple : UserControl
         var note = CardUi.Text(m.CureAllWhyNot ?? m.CureAllNote, 13, 17, CardUi.Res("InkSoft"), wrap: true);
         var cureAll = new BzFrame
         {
-            Level = 1, Padding = new Thickness(13, 9),
+            Level = 1, 
             Content = new Grid
             {
                 ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 14,
@@ -290,7 +290,7 @@ public sealed class BzTemple : UserControl
 
         var panel = new BzFrame
         {
-            Level = 2, Padding = new Thickness(21, 17),
+            Level = 2, 
             Content = BzTownNav.Docked(
                 new StackPanel
                 {
@@ -309,7 +309,7 @@ public sealed class BzTemple : UserControl
         if (m.Dialog is not { } d) { Content = main; return; }
         var dialog = new BzFrame
         {
-            Level = 3, State = FrameState.Current, Width = 560, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(33, 30, 33, 24),
+            Level = 3, State = FrameState.Current, Width = 560, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, 
             Content = null,
         };
         var lines = new StackPanel { Children = { CardUi.Caps("Wounds to cure") } };
@@ -339,7 +339,7 @@ public sealed class BzTemple : UserControl
         };
         var root = new Grid();
         root.Children.Add(main);
-        root.Children.Add(new Border { Background = new SolidColorBrush(Color.Parse("#0a0705"), 0.55), Child = dialog });
+        root.Children.Add(new Border { Background = new SolidColorBrush(Palette.Scrim, 0.55), Child = dialog });
         Content = root;
     }
 

@@ -83,12 +83,12 @@ public class BzDungeonMap : Control
     // Parchment kit: rooms are paper squares ruled in ink; the kinds differ by icon (and rubric for the boss), not by fill.
     private static readonly Dictionary<RoomKind, Look> Looks = new()
     {
-        [RoomKind.Start] = new("#efe3c6", "#2b2118", "#2b2118", "M12 20 V5 M6 11 L12 5 L18 11"),
-        [RoomKind.Easy] = new("#efe3c6", "#2b2118", "#2b2118", "M6 21 V10 H8 V7 H10 V10 H14 V7 H16 V10 H18 V21 Z M10 21 V15 H14 V21"),
-        [RoomKind.Normal] = new("#efe3c6", "#2b2118", "#2b2118", "M4 4 V20 M20 4 V20 M4 9 H20 M4 15 H20 M7 9 V7 H11 V9 M7 15 V13 H11 V15"),
-        [RoomKind.Hard] = new("#efe3c6", "#2b2118", "#2b2118", "M6 4 L8 9 M18 4 L16 9 M7 10 C7 6 17 6 17 10 V14 L15 16 V20 H9 V16 L7 14 Z M10 12 L10.5 12 M14 12 L13.5 12"),
-        [RoomKind.Boss] = new("#efe3c6", "#9e2a1f", "#9e2a1f", "M4 18 L3 7 L8 11 L12 4 L16 11 L21 7 L20 18 Z M4 21 H20"),
-        [RoomKind.Hall] = new("#e4d3ab", "#8a7b63", "#5a4a38", "M3 12 H21 M12 3 V21 M9.5 12 a2.5 2.5 0 1 0 5 0 a2.5 2.5 0 1 0 -5 0"),   // a corridor junction
+        [RoomKind.Start] = new(Palette.Hex.Paper, Palette.Hex.Ink, Palette.Hex.Ink, "M12 20 V5 M6 11 L12 5 L18 11"),
+        [RoomKind.Easy] = new(Palette.Hex.Paper, Palette.Hex.Ink, Palette.Hex.Ink, "M6 21 V10 H8 V7 H10 V10 H14 V7 H16 V10 H18 V21 Z M10 21 V15 H14 V21"),
+        [RoomKind.Normal] = new(Palette.Hex.Paper, Palette.Hex.Ink, Palette.Hex.Ink, "M4 4 V20 M20 4 V20 M4 9 H20 M4 15 H20 M7 9 V7 H11 V9 M7 15 V13 H11 V15"),
+        [RoomKind.Hard] = new(Palette.Hex.Paper, Palette.Hex.Ink, Palette.Hex.Ink, "M6 4 L8 9 M18 4 L16 9 M7 10 C7 6 17 6 17 10 V14 L15 16 V20 H9 V16 L7 14 Z M10 12 L10.5 12 M14 12 L13.5 12"),
+        [RoomKind.Boss] = new(Palette.Hex.Paper, Palette.Hex.Rubric, Palette.Hex.Rubric, "M4 18 L3 7 L8 11 L12 4 L16 11 L21 7 L20 18 Z M4 21 H20"),
+        [RoomKind.Hall] = new(Palette.Hex.PaperDeep, Palette.Hex.InkFaint, Palette.Hex.InkSoft, "M3 12 H21 M12 3 V21 M9.5 12 a2.5 2.5 0 1 0 5 0 a2.5 2.5 0 1 0 -5 0"),   // a corridor junction
     };
 
     private static readonly Dictionary<RoomKind, Geometry> Icons = Looks.ToDictionary(k => k.Key, k => Geometry.Parse(k.Value.Path));
@@ -117,7 +117,7 @@ public class BzDungeonMap : Control
         (_pitch, _ox, _oy) = LayoutFor(s);
         _box = BoxFor(_pitch);
         // Faint column guides only (Parchment kit): the rooms and the lines between them carry the map.
-        var guide = new Pen(new SolidColorBrush(C("#2b2118"), 0.06), 1);
+        var guide = new Pen(new SolidColorBrush(C(Palette.Hex.Ink), 0.06), 1);
         int firstCol = s.Rooms.Count == 0 ? 0 : s.Rooms.Min(rm => rm.Col), lastCol = s.Rooms.Count == 0 ? 0 : s.Rooms.Max(rm => rm.Col) + 1;
         for (var c = firstCol; c <= lastCol; c++) ctx.DrawLine(guide, new Point(_ox + c * _pitch + 0.5, OriginY + 6), new Point(_ox + c * _pitch + 0.5, OriginY + 600));
 
@@ -134,9 +134,9 @@ public class BzDungeonMap : Control
         var box = Cell(room);
         if (room.Visibility == RoomVisibility.Seen)
         {
-            ctx.DrawRectangle(B("#e4d3ab"), null, box.Deflate(3));
-            ctx.DrawRectangle(null, new Pen(B("#8a7b63"), 1.5, new DashStyle([3.3, 2], 0)), box.Deflate(3.75));
-            var q = Format("?", 26, "#5a4a38", true);
+            ctx.DrawRectangle(B(Palette.Hex.PaperDeep), null, box.Deflate(3));
+            ctx.DrawRectangle(null, new Pen(B(Palette.Hex.InkFaint), 1.5, new DashStyle([3.3, 2], 0)), box.Deflate(3.75));
+            var q = Format("?", 26, Palette.Hex.InkSoft, true);
             ctx.DrawText(q, new Point(box.X + (box.Width - q.Width) / 2, box.Y + (box.Height - q.Height) / 2));
             return;
         }
@@ -145,7 +145,7 @@ public class BzDungeonMap : Control
         {
             // A junction: corridor ink to each neighbour and a small paper knot in the middle.
             var visited = room.Visibility == RoomVisibility.Visited;
-            var pen = new Pen(new SolidColorBrush(C("#2b2118"), 0.75), 2, visited ? null : new DashStyle([2, 2], 0));
+            var pen = new Pen(new SolidColorBrush(C(Palette.Hex.Ink), 0.75), 2, visited ? null : new DashStyle([2, 2], 0));
             var centre = box.Center;
             var ends = new List<Point>();
             foreach (var l in s.Links)
@@ -156,7 +156,7 @@ public class BzDungeonMap : Control
                 ends.Add(new Point(centre.X + dc * _pitch / 2, centre.Y + dr * _pitch / 2));
             }
             foreach (var e in ends) ctx.DrawLine(pen, centre, e);
-            ctx.DrawEllipse(B(visited ? "#efe3c6" : "#e4d3ab"), new Pen(B("#2b2118"), 1.5), centre, 7, 7);
+            ctx.DrawEllipse(B(visited ? Palette.Hex.Paper : Palette.Hex.PaperDeep), new Pen(B(Palette.Hex.Ink), 1.5), centre, 7, 7);
             return;
         }
 
@@ -165,11 +165,11 @@ public class BzDungeonMap : Control
         string bg = look.Bg, border = look.Border, icon = look.Icon;
         var dashed = false;
         var inner = box.Deflate(3);
-        if (room.Visibility == RoomVisibility.Revealed) { bg = "#e4d3ab"; border = "#8a7b63"; icon = "#5a4a38"; dashed = true; }
-        else if (room.Cleared) { icon = "#2b2118"; }
+        if (room.Visibility == RoomVisibility.Revealed) { bg = Palette.Hex.PaperDeep; border = Palette.Hex.InkFaint; icon = Palette.Hex.InkSoft; dashed = true; }
+        else if (room.Cleared) { icon = Palette.Hex.Ink; }
         ctx.DrawRectangle(B(bg), null, inner);
         ctx.DrawRectangle(null, new Pen(B(border), 1.5, dashed ? new DashStyle([3.3, 2], 0) : null), inner.Deflate(0.75));
-        ctx.DrawRectangle(null, new Pen(new SolidColorBrush(C("#2b2118"), 0.45), 1), inner.Deflate(3.5));
+        ctx.DrawRectangle(null, new Pen(new SolidColorBrush(C(Palette.Hex.Ink), 0.45), 1), inner.Deflate(3.5));
 
         double iconSize = box.Width * 0.5;
         using (ctx.PushOpacity(room.Cleared && room.Visibility == RoomVisibility.Visited ? 0.45 : 1))
@@ -178,7 +178,7 @@ public class BzDungeonMap : Control
         if (room.Cleared && room.Visibility == RoomVisibility.Visited)
         {
             var badge = new Rect(box.Right - 4 - 18, box.Y + 4, 18, 18);
-            ctx.DrawEllipse(B("#3f6b4e"), new Pen(B("#efe3c6"), 1.5), badge.Center, 9, 9);
+            ctx.DrawEllipse(B(Palette.Hex.Verdigris), new Pen(B(Palette.Hex.Paper), 1.5), badge.Center, 9, 9);
             var g = new StreamGeometry();
             using (var gc = g.Open())
             {
@@ -187,7 +187,7 @@ public class BzDungeonMap : Control
                 gc.LineTo(new Point(badge.X + 18 * 11.5 / 16, badge.Y + 18 * 5.5 / 16));
                 gc.EndFigure(false);
             }
-            ctx.DrawGeometry(null, new Pen(B("#efe3c6"), 2, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), g);
+            ctx.DrawGeometry(null, new Pen(B(Palette.Hex.Paper), 2, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), g);
         }
     }
 
@@ -199,7 +199,7 @@ public class BzDungeonMap : Control
             if (s.Find(l.A) is not { } a || s.Find(l.B) is not { } b) continue;
             if (a.Kind == RoomKind.Hall && b.Kind == RoomKind.Hall) continue;
             var both = a.Visibility == RoomVisibility.Visited && b.Visibility == RoomVisibility.Visited;
-            var pen = new Pen(B(both ? "#2b2118" : "#8a7b63"), 2, both ? null : new DashStyle([2.5, 2], 0));
+            var pen = new Pen(B(both ? Palette.Hex.Ink : Palette.Hex.InkFaint), 2, both ? null : new DashStyle([2.5, 2], 0));
             ctx.DrawLine(pen, Cell(a).Center, Cell(b).Center);
         }
     }
@@ -208,19 +208,19 @@ public class BzDungeonMap : Control
     private void DrawEnterable(DrawingContext ctx, MapRoom room)
     {
         var box = Cell(room);
-        ctx.DrawRectangle(null, new Pen(B("#a8801f"), 2, new DashStyle([2.5, 1.5], 0)), box.Inflate(2));
+        ctx.DrawRectangle(null, new Pen(B(Palette.Hex.Gilt), 2, new DashStyle([2.5, 1.5], 0)), box.Inflate(2));
     }
 
     private void DrawParty(DrawingContext ctx, MapRoom room)
     {
         var box = Cell(room);
         // You are here: a gilt double rule round the room (the board's Current look) and the four hero tokens along its foot.
-        ctx.DrawRectangle(null, new Pen(B("#a8801f"), 2.5), box.Inflate(3));
-        var tints = new[] { "#a8801f", "#2f4a7a", "#3f6b4e", "#8a4a12" };
+        ctx.DrawRectangle(null, new Pen(B(Palette.Hex.Gilt), 2.5), box.Inflate(3));
+        var tints = new[] { Palette.Hex.Gilt, Palette.Hex.Lapis, Palette.Hex.Verdigris, Palette.Hex.Umber };
         var x = box.X + (box.Width - (4 * 14 + 3 * 3)) / 2;
         foreach (var t in tints)
         {
-            ctx.DrawRectangle(B(t), new Pen(B("#2b2118"), 1), new Rect(x + 0.5, box.Bottom - 6 - 14 + 0.5, 13, 13), 3, 3);
+            ctx.DrawRectangle(B(t), new Pen(B(Palette.Hex.Ink), 1), new Rect(x + 0.5, box.Bottom - 6 - 14 + 0.5, 13, 13), 3, 3);
             x += 17;
         }
     }
@@ -233,7 +233,7 @@ public sealed class BzDungeonMapPanel : UserControl
     {
         Width = 800; Height = 772;
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        head.Children.Add(new TextBlock { Text = m.Title, FontFamily = (FontFamily)Application.Current!.FindResource("BzTitleFont")!, FontWeight = FontWeight.Bold, FontSize = 26, LineHeight = 32 });
+        head.Children.Add(new TextBlock { Text = m.Title, FontFamily = (FontFamily)Application.Current!.FindResource("BzTitleFont")!, FontWeight = FontWeight.Bold, FontSize = 23, LineHeight = 28 });
         head.Children.Add(CardUi.Place(new TextBlock { Text = $"{(m.Seed.Length > 0 ? $"Seed {m.Seed}, " : "")}{(m.Map.FogOn ? "fog of war on" : "fog of war off")}", FontSize = 15, LineHeight = 20, Foreground = ShellRes.Brush("InkSoft"), VerticalAlignment = VerticalAlignment.Bottom }, 1));
         var grid = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*"), RowSpacing = 12, Margin = new Thickness(16) };
         grid.Children.Add(head);

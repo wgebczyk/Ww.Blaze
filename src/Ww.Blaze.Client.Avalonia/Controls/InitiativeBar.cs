@@ -36,7 +36,7 @@ internal static class InitiativeBadge
                 {
                     var family = Application.Current!.FindResource("BzTitleFont") as FontFamily ?? FontFamily.Default;
                     var f = new FormattedText(letter, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(family, FontStyle.Normal, FontWeight.Bold), 17,
-                        new SolidColorBrush(acting ? Color.Parse("#f7ecd2") : Color.Parse("#5a4a38")));
+                        new SolidColorBrush(acting ? Palette.PaperLight : Palette.InkSoft));
                     ctx.DrawText(f, new Point((34 - f.Width) / 2, (34 - f.Height) / 2));
                 }
             }
@@ -44,7 +44,7 @@ internal static class InitiativeBadge
             {
                 ctx.DrawEllipse(new SolidColorBrush(rubric), new Pen(inkBrush, 1.5), new Point(17, 17), 16.25, 16.25);
                 using (ctx.PushTransform(Matrix.CreateScale(0.7, 0.7) * Matrix.CreateTranslation(8.6, 8.6)))
-                    ctx.DrawGeometry(null, new Pen(new SolidColorBrush(Color.Parse("#f7ecd2")), 2, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), Skull);
+                    ctx.DrawGeometry(null, new Pen(new SolidColorBrush(Palette.PaperLight), 2, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), Skull);
             }
         }
     }
@@ -81,7 +81,7 @@ public sealed class BzInitiativeToken : Control
         using (done ? ctx.PushOpacity(0.45) : default)
         {
             InitiativeBadge.Draw(ctx, m.IsHero, default, 34, this.ColorOf("Paper"), this.ColorOf("Ink"), this.ColorOf("Rubric"),
-                m.IsHero ? Pigments.For(m.Tint) : Color.Parse("#9e2a1f"), m.Letter, acting, done);
+                m.IsHero ? Pigments.For(m.Tint) : Palette.Rubric, m.Letter, acting, done);
             var name = NameText();
             ctx.DrawText(name, new Point(34 + 8, (34 - name.Height) / 2));
         }
@@ -97,7 +97,7 @@ public sealed class BzInitiativeBar : UserControl
     {
         private static readonly Geometry Path = Geometry.Parse("M2 2L8 8L2 14");
         public Chevron() { Width = 10; Height = 16; VerticalAlignment = VerticalAlignment.Center; }
-        public override void Render(DrawingContext ctx) => ctx.DrawGeometry(null, new Pen(new SolidColorBrush(Color.Parse("#8a7b63")), 1.5, lineCap: PenLineCap.Round), Path);
+        public override void Render(DrawingContext ctx) => ctx.DrawGeometry(null, new Pen(new SolidColorBrush(Palette.InkFaint), 1.5, lineCap: PenLineCap.Round), Path);
     }
 
     private sealed class LegendItem : StackPanel
@@ -125,7 +125,7 @@ public sealed class BzInitiativeBar : UserControl
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
         row.Children.Add(new TextBlock
         {
-            Text = $"Round {m.Round}", FontFamily = (FontFamily)Application.Current!.FindResource("BzTitleFont")!, FontSize = 22, LineHeight = 28, FontWeight = FontWeight.Bold,
+            Text = $"Round {m.Round}", FontFamily = (FontFamily)Application.Current!.FindResource("BzTitleFont")!, FontSize = 23, LineHeight = 29, FontWeight = FontWeight.Bold,
             Foreground = ShellRes.Brush("Ink"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0),
         });
         for (int i = 0; i < m.Tokens.Count; i++)

@@ -74,21 +74,21 @@ public sealed class BzLevelUpScreen : UserControl
             var medal = new Grid
             {
                 Width = 44, Height = 44, HorizontalAlignment = HorizontalAlignment.Center,   // opaque: the line behind the path must not show through
-                Children = { new BzMedallion { Diameter = 44, IconBrush = CardUi.Res(now ? "GiltInk" : "Ink") }, CardUi.Text(st.Level.ToString(), 20, 24, CardUi.Res(now ? "GiltInk" : st.State == "later" ? "InkSoft" : "Ink"), FontWeight.Bold, title: true).WithCentered() },
+                Children = { new BzMedallion { Diameter = 44, IconBrush = CardUi.Res(now ? "GiltInk" : "Ink") }, CardUi.Text(st.Level.ToString(), 21, 25, CardUi.Res(now ? "GiltInk" : st.State == "later" ? "InkSoft" : "Ink"), FontWeight.Bold, title: true).WithCentered() },
             };
             // an upgrade step is its glyph and one word; what it gives is the tip (V16)
             Control label = st.Text.StartsWith("Upgrade", StringComparison.Ordinal)
                 ? new StackPanel
                 {
                     Orientation = Orientation.Horizontal, Spacing = 5, HorizontalAlignment = HorizontalAlignment.Center, Background = Brushes.Transparent,
-                    Children = { TownParts.Rune(true, "Gilt"), CardUi.Text("Upgrade", 12, 15, null, now ? FontWeight.Bold : FontWeight.Normal) },
+                    Children = { TownParts.Rune(true, "Gilt"), CardUi.Text("Upgrade", 13, 16, null, now ? FontWeight.Bold : FontWeight.Normal) },
                 }.With(u => ToolTip.SetTip(u, st.Text + "."))
-                : CardUi.Text(st.Text, 12, 15, null, now ? FontWeight.Bold : FontWeight.Normal, wrap: true).WithCentered();
+                : CardUi.Text(st.Text, 13, 16, null, now ? FontWeight.Bold : FontWeight.Normal, wrap: true).WithCentered();
             track.Children.Add(CardUi.Place(new StackPanel { Spacing = 4, Margin = new Thickness(4, 0), Children = { medal, label } }, i));
         }
         var path = new BzFrame
         {
-            Level = 2, Padding = new Thickness(18, 14),
+            Level = 2, 
             Content = new StackPanel
             {
                 Spacing = 10,
@@ -114,7 +114,7 @@ public sealed class BzLevelUpScreen : UserControl
                 if (p.CanUpgrade) runes.Children.Add(TownParts.Rune(true, "Gilt"));
                 g.Children.Add(CardUi.Place(runes, 1));
                 string id = p.Id;
-                var frame = new BzFrame { Level = 1, State = p.CanUpgrade ? FrameState.Normal : FrameState.Locked, Margin = new Thickness(4, 0), Padding = new Thickness(11, 7), Content = g };
+                var frame = new BzFrame { Level = 1, State = p.CanUpgrade ? FrameState.Normal : FrameState.Locked, Margin = new Thickness(4, 0), Content = g };
                 if (actions is not null && p.CanUpgrade)
                 {
                     frame.Cursor = new global::Avalonia.Input.Cursor(global::Avalonia.Input.StandardCursorType.Hand);
@@ -138,7 +138,7 @@ public sealed class BzLevelUpScreen : UserControl
                 var runes = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
                 for (var i = 0; i < p.Sockets; i++) runes.Children.Add(TownParts.Rune(false, "Lapis"));
                 g.Children.Add(CardUi.Place(runes, 1));
-                upgrade.Children.Add(new BzFrame { Level = 1, State = FrameState.Locked, Margin = new Thickness(4, 0), Padding = new Thickness(11, 7), Content = g });
+                upgrade.Children.Add(new BzFrame { Level = 1, State = FrameState.Locked, Margin = new Thickness(4, 0), Content = g });
             }
         }
 
@@ -178,7 +178,7 @@ public sealed class BzLevelUpScreen : UserControl
         if (hero.Path.FirstOrDefault(s => s.State == "later") is { } next)
             changes.Children.Add(new BzFrame
             {
-                Level = 1, Margin = new Thickness(4, 0), Padding = new Thickness(11, 8),
+                Level = 1, Margin = new Thickness(4, 0), 
                 Content = new StackPanel { Spacing = 2, Children = { CardUi.Caps($"Next: level {next.Level}"), CardUi.Text(next.Text + ".", 14, 19, wrap: true) } },
             });
 
@@ -231,7 +231,7 @@ public sealed class BzLevelUpScreen : UserControl
             MinWidth = 80,
             Children =
             {
-                CardUi.Text($"{m.Left} / {m.Free}", 26, 30, CardUi.Hex(XpKit.GiltInk), FontWeight.Bold).With(t => t.HorizontalAlignment = HorizontalAlignment.Center),
+                CardUi.Text($"{m.Left} / {m.Free}", 23, 27, CardUi.Hex(XpKit.GiltInk), FontWeight.Bold).With(t => t.HorizontalAlignment = HorizontalAlignment.Center),
                 CardUi.Caps("left").With(t => t.HorizontalAlignment = HorizontalAlignment.Center),
             },
         };

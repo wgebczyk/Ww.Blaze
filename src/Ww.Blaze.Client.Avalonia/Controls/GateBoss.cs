@@ -38,8 +38,8 @@ public sealed class BzGateBoss : UserControl
         {
             var frame = new BzFrame
             {
-                Level = 1, Padding = new Thickness(12, 8),
-                Content = new StackPanel { Children = { CardUi.Text(f.Label, 13, 17, CardUi.Res("InkSoft")), CardUi.Text(f.Value, 19, 24, CardUi.Res("Ink"), FontWeight.Bold) } },
+                Level = 1, 
+                Content = new StackPanel { Children = { CardUi.Text(f.Label, 13, 17, CardUi.Res("InkSoft")), CardUi.Text(f.Value, 21, 27, CardUi.Res("Ink"), FontWeight.Bold) } },
             };
             Hover.SetTip(frame, f.TipId);
             facts.Children.Add(CardUi.Place(frame, facts.Children.Count));
@@ -72,11 +72,11 @@ public sealed class BzGateBoss : UserControl
             {
                 head,
                 Divider(),
-                CardUi.Text(m.Warning, 19, 28, CardUi.Res("Ink"), wrap: true),
+                CardUi.Text(m.Warning, 21, 31, CardUi.Res("Ink"), wrap: true),
                 facts, summary, buttons,
             },
         };
-        Content = new BzFrame { Level = 3, State = FrameState.Danger, Padding = new Thickness(40, 34, 40, 30), Content = body, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        Content = new BzFrame { Level = 3, State = FrameState.Danger, Content = body, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     }
 
     public GateBossModel Model { get; }

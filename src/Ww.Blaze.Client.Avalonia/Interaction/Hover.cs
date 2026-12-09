@@ -9,6 +9,8 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Ww.Blaze.Client.Avalonia.Text;
 
+using Ww.Blaze.Client.Avalonia.Controls;
+
 namespace Ww.Blaze.Client.Avalonia.Interaction;
 
 /// <summary>
@@ -211,8 +213,8 @@ public static class Hover
 /// </summary>
 public sealed class TipBox : Border
 {
-    private static readonly IBrush Ink = new SolidColorBrush(Color.Parse("#2b2118"));
-    private static readonly IBrush InkSoft = new SolidColorBrush(Color.Parse("#5a4a38"));
+    private static readonly IBrush Ink = new SolidColorBrush(Palette.Ink);
+    private static readonly IBrush InkSoft = new SolidColorBrush(Palette.InkSoft);
     private readonly TextBlock _title = new() { TextWrapping = TextWrapping.Wrap, FontSize = 15, LineHeight = 20, Foreground = Ink };
     private readonly TextBlock _tip = new() { TextWrapping = TextWrapping.Wrap, FontSize = 15, LineHeight = 20, Foreground = Ink };
     private readonly Border _waitTrack = new() { Height = 1, Margin = new Thickness(0, 8, 0, 0), ClipToBounds = true };
@@ -229,10 +231,10 @@ public sealed class TipBox : Border
         CornerRadius = new CornerRadius(2);
         BorderThickness = new Thickness(1);
         BorderBrush = InkSoft;
-        Background = new SolidColorBrush(Color.Parse("#e4d3ab"));
+        Background = new SolidColorBrush(Palette.PaperDeep);
         BoxShadow = BoxShadows.Parse("0 12 32 0 #80000000");
-        _waitTrack.Background = new SolidColorBrush(Color.FromArgb(20, 43, 33, 24));
-        _waitFill.Background = new SolidColorBrush(Color.FromArgb(115, 168, 128, 31));
+        _waitTrack.Background = new SolidColorBrush(Palette.Alpha(Palette.Ink, 20));
+        _waitFill.Background = new SolidColorBrush(Palette.Alpha(Palette.Gilt, 115));
         _waitTrack.Child = _waitFill;
         Child = new StackPanel { Children = { _title, _tip, _detail, _waitTrack } };
     }

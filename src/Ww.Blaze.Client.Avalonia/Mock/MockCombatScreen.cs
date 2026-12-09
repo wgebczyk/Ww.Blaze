@@ -1,5 +1,7 @@
 using Ww.Blaze.Client.Avalonia.Models;
 
+using Ww.Blaze.Client.Avalonia.Controls;
+
 namespace Ww.Blaze.Client.Avalonia.Mock;
 
 public enum TurnBarCase { Start, Moved, Attacked, SurgeUsed, Stunned, Dazed, Down }
@@ -30,13 +32,13 @@ public static class MockCombatScreen
         var na = ActionChipState.Unavailable;
         return (TurnBarModel)(c switch
         {
-            TurnBarCase.Moved => new("I", "#6fb0d6", used, ready, na, ready, powers, true, 14),
-            TurnBarCase.Attacked => new("I", "#6fb0d6", used, used, na, ready, powers, true, 14),
-            TurnBarCase.SurgeUsed => new("I", "#6fb0d6", ready, ready, na, ready, powers, false, 14),
-            TurnBarCase.Stunned => new("I", "#6fb0d6", used, used, na, used, powers, true, 14, "Stunned", "Isolde loses this turn: no move, attack, minor action or reaction."),
-            TurnBarCase.Dazed => new("I", "#6fb0d6", ready, ready, na, ready, powers, true, 14),
-            TurnBarCase.Down => new("I", "#6fb0d6", used, used, na, used, powers, true, 14, "Down", "Isolde is at 0 HP. She stays down for this fight and needs a surge afterwards."),
-            _ => new("I", "#6fb0d6", ready, ready, na, ready, powers, true, 14),
+            TurnBarCase.Moved => new("I", Palette.Hex.BrightLapis, used, ready, na, ready, powers, true, 14),
+            TurnBarCase.Attacked => new("I", Palette.Hex.BrightLapis, used, used, na, ready, powers, true, 14),
+            TurnBarCase.SurgeUsed => new("I", Palette.Hex.BrightLapis, ready, ready, na, ready, powers, false, 14),
+            TurnBarCase.Stunned => new("I", Palette.Hex.BrightLapis, used, used, na, used, powers, true, 14, "Stunned", "Isolde loses this turn: no move, attack, minor action or reaction."),
+            TurnBarCase.Dazed => new("I", Palette.Hex.BrightLapis, ready, ready, na, ready, powers, true, 14),
+            TurnBarCase.Down => new("I", Palette.Hex.BrightLapis, used, used, na, used, powers, true, 14, "Down", "Isolde is at 0 HP. She stays down for this fight and needs a surge afterwards."),
+            _ => new("I", Palette.Hex.BrightLapis, ready, ready, na, ready, powers, true, 14),
         }) with { Hero = new HeroBarModel("Isolde", "Wizard · level 10", 41, 55, 0, 7) };
     }
 
@@ -71,10 +73,10 @@ public static class MockCombatScreen
     public static InitiativeModel Initiative { get; } = new(2,
     [
         new InitiativeTokenModel("", "", false, InitiativeState.Done, "Cinder Brute"),
-        new InitiativeTokenModel("O", "#e8833a", true, InitiativeState.Done, "Orm"),
-        new InitiativeTokenModel("I", "#6fb0d6", true, InitiativeState.Acting, "Isolde"),
+        new InitiativeTokenModel("O", Palette.Hex.StatusOrange, true, InitiativeState.Done, "Orm"),
+        new InitiativeTokenModel("I", Palette.Hex.BrightLapis, true, InitiativeState.Acting, "Isolde"),
         new InitiativeTokenModel("", "", false, InitiativeState.Waiting, "Ash Acolyte"),
-        new InitiativeTokenModel("B", "#e2b857", true, InitiativeState.Waiting, "Brann"),
-        new InitiativeTokenModel("K", "#7fc9a0", true, InitiativeState.Waiting, "Kess"),
+        new InitiativeTokenModel("B", Palette.Hex.GiltBright, true, InitiativeState.Waiting, "Brann"),
+        new InitiativeTokenModel("K", Palette.Hex.BrightVerdigris, true, InitiativeState.Waiting, "Kess"),
     ]);
 }

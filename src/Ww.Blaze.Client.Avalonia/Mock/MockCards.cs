@@ -1,5 +1,7 @@
 using Ww.Blaze.Client.Avalonia.Models;
 
+using Ww.Blaze.Client.Avalonia.Controls;
+
 namespace Ww.Blaze.Client.Avalonia.Mock;
 
 /// <summary>Mock cards for M1 (decision D1): the canvas's sample creatures and powers. Names, numbers and texts are made up and never
@@ -52,35 +54,35 @@ public static class MockCards
 
     public static IReadOnlyList<CardStripModel> Strips { get; } =
     [
-        new("Cinder Acolyte", "Lvl 10 Caster", 38, 0.9, "#e0604f", "#242019"),
-        new("Cinder Tyrant", "Lvl 13 Level boss", 118, 0.74, "#e2b857", "#2e2614"),
+        new("Cinder Acolyte", "Lvl 10 Caster", 38, 0.9, Palette.Hex.StatusRed, Palette.Hex.CreatureDark),
+        new("Cinder Tyrant", "Lvl 13 Level boss", 118, 0.74, Palette.Hex.GiltBright, Palette.Hex.BossDark),
     ];
 
     public static readonly string[] PowerKeys = ["withering", "riposte", "battlecry", "keenaim", "provoke"];
 
     public static PowerCardModel Power(string key, CardView view = CardView.Expanded, bool pinned = false, double wait = 0.6) => key switch
     {
-        "riposte" => new("Riposte", "Duelist passive, level 1", "#e2b857", "M12 3 L19 6 V12 C19 17 16 20 12 21 C8 20 5 17 5 12 V6 Z M12 8 V16",
+        "riposte" => new("Riposte", "Duelist passive, level 1", Palette.Hex.GiltBright, "M12 3 L19 6 V12 C19 17 16 20 12 21 C8 20 5 17 5 12 V6 Z M12 8 V16",
             [P("Passive"), P("Reaction"), P("Once per round")], [new("Trigger", "A miss"), new("Damage", "10"), new("Range", "Melee")],
             "When a melee attack misses you, the attacker takes 10 damage. 5 below level 9.", [], "No sockets on passives",
             "A flat package of the main rules, so it needs no attack roll. The hook is a missed attack, which the simulator does not model yet.",
             "Gained at level 1.", view, pinned, wait),
-        "battlecry" => new("Battle Cry", "Marshal attack, level 1", "#e2b857", "M6 21 V4 M6 5 H18 L15 9 L18 13 H6",
+        "battlecry" => new("Battle Cry", "Marshal attack, level 1", Palette.Hex.GiltBright, "M6 21 V4 M6 5 H18 L15 9 L18 13 H6",
             [Enc("Encounter"), P("Close burst 2"), P("vs Will"), P("Tier 1")], [new("Attack", "+14"), new("Damage", "12"), new("Allies", "+2 atk")],
             "Allies in the burst get +2 attack until the end of their next turn.", [new(false, "Empty", "Tier 1 power, 1 socket")], "1 socket, tier 1",
             "Close: -3 damage. Encounter: +2. The ally buff is a design price of -2, probably too low for a burst that reaches the whole party.",
             "Gained at level 1. Damage shown at level 10.", view, pinned, wait),
-        "keenaim" => new("Keen Aim", "Elf race aura, ally", "#7fc9a0", "M12 10 a2 2 0 1 0 0.01 0 M12 4 a8 8 0 1 0 0.01 0 M12 1 a11 11 0 1 0 0.01 0",
+        "keenaim" => new("Keen Aim", "Elf race aura, ally", Palette.Hex.BrightVerdigris, "M12 10 a2 2 0 1 0 0.01 0 M12 4 a8 8 0 1 0 0.01 0 M12 1 a11 11 0 1 0 0.01 0",
             [new("Ally aura", TagKind.AllyAura), P("Radius 5"), P("Passive")], [new("Bonus", "+3"), new("Radius", "5"), new("Applies", "Ranged, Area")],
             "You and allies within 5 squares get +3 on Ranged and Area attacks.", [new(false, "Empty", "Heal, Size, resist forced movement")], "1 socket, proposed",
             "A socketed aura lowers its number a little (+3 to +2). The same aura from two heroes does not stack. Radius grows at levels 4, 10 and 20.",
             "Chosen at creation, against Moonlit Veil.", view, pinned, wait),
-        "provoke" => new("Provoke", "Human race aura, enemy", "#e0604f", "M12 10 a2 2 0 1 0 0.01 0 M12 4 a8 8 0 1 0 0.01 0 M12 1 a11 11 0 1 0 0.01 0",
+        "provoke" => new("Provoke", "Human race aura, enemy", Palette.Hex.StatusRed, "M12 10 a2 2 0 1 0 0.01 0 M12 4 a8 8 0 1 0 0.01 0 M12 1 a11 11 0 1 0 0.01 0",
             [new("Enemy aura", TagKind.EnemyAura), P("Radius 5"), P("Passive")], [new("Penalty", "-2"), new("Radius", "5"), new("Applies", "Attacks")],
             "Enemies within 5 squares have -2 on attacks against anyone but you.", [new(false, "Empty", "Slowed, Immobilized, Ongoing, Push, Pull")], "1 socket, proposed",
             "A soft mark, not a taunt. Close to the Duelist mark, so the two overlap and need a rule for stacking.",
             "Chosen at creation, against Rally.", view, pinned, wait),
-        _ => new("Withering Wave", "Wizard attack, level 10", "#6fb0d6", "M3 10 C6 5 9 5 12 10 C15 15 18 15 21 10 M3 17 C6 12 9 12 12 17 C15 22 18 22 21 17",
+        _ => new("Withering Wave", "Wizard attack, level 10", Palette.Hex.BrightLapis, "M3 10 C6 5 9 5 12 10 C15 15 18 15 21 10 M3 17 C6 12 9 12 12 17 C15 22 18 22 21 17",
             [Enc("Encounter"), P("Close blast 4"), P("vs Fortitude"), P("Tier 2")], [new("Attack", "+12"), new("Damage", "12"), new("Area", "Blast 4")],
             "Weakened, save ends. Attack is -2 because the status is paid for in accuracy.",
             [new(true, "Ongoing II", "Damage. Hit -6, bonus +2"), new(false, "Empty", "Movement runes fit, Status is taken")], "2 sockets, tier 2",

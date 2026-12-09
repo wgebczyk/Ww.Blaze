@@ -117,7 +117,7 @@ public class BzButton : Button
         if (!IsEnabled)
         {
             if (Kind == ButtonKind.Ghost) return;
-            ctx.DrawRectangle(null, new Pen(new SolidColorBrush(Color.Parse("#9a8b72")), 1.5, new DashStyle([3, 2], 0)), Inset(box, 0.75));
+            ctx.DrawRectangle(null, new Pen(new SolidColorBrush(Palette.DashedEdge), 1.5, new DashStyle([3, 2], 0)), Inset(box, 0.75));
             return;
         }
         if (Spent)
@@ -130,18 +130,18 @@ public class BzButton : Button
         switch (Kind)
         {
             case ButtonKind.Primary:
-                var ink = hover ? new SolidColorBrush(Color.Parse("#3e3024")) : this.Brush("Ink");
+                var ink = hover ? new SolidColorBrush(Palette.InkHover) : this.Brush("Ink");
                 ctx.DrawRectangle(ink, null, box);
-                ctx.DrawRectangle(null, new Pen(hover ? this.Brush("Gilt") : new SolidColorBrush(Color.Parse("#6b5a45")), 1), Inset(box, 2.5));
+                ctx.DrawRectangle(null, new Pen(hover ? this.Brush("Gilt") : new SolidColorBrush(Palette.ButtonInner), 1), Inset(box, 2.5));
                 break;
             case ButtonKind.Danger:
-                ctx.DrawRectangle(hover ? new SolidColorBrush(Color.Parse("#b33427")) : this.Brush("Rubric"), null, box);
+                ctx.DrawRectangle(hover ? new SolidColorBrush(Palette.RubricHover) : this.Brush("Rubric"), null, box);
                 break;
             case ButtonKind.Ghost:
                 break;
             default:
                 if (hover)
-                    ctx.DrawRectangle(OnTable ? new SolidColorBrush(Color.Parse(OnDark ? "#efe3c6" : "#2b2118"), OnDark ? 0.12 : 0.08) : new SolidColorBrush(Color.Parse("#2b2118"), 0.08), null, box);
+                    ctx.DrawRectangle(OnTable ? new SolidColorBrush(Color.Parse(OnDark ? Palette.Hex.Paper : Palette.Hex.Ink), OnDark ? 0.12 : 0.08) : new SolidColorBrush(Palette.Ink, 0.08), null, box);
                 ctx.DrawRectangle(null, new Pen(OnDark ? this.Brush("TopBarMuted") : this.Brush("Ink"), 1.5), Inset(box, 0.75));
                 break;
         }
@@ -174,7 +174,7 @@ public class BzBar : Control
     {
         var w = Bounds.Width; var h = Bounds.Height;
         var ink = this.Brush("Ink");
-        ctx.DrawRectangle(new SolidColorBrush(Color.FromArgb(89, 255, 250, 235)), null, new Rect(0, 0, w, h));
+        ctx.DrawRectangle(new SolidColorBrush(Palette.Alpha(Palette.Highlight, 89)), null, new Rect(0, 0, w, h));
         var fw = (w - 2) * Fraction;
         if (fw > 0)
         {
@@ -359,7 +359,7 @@ public class BzPortrait : Control
         {
             StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
             EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
-            GradientStops = { new GradientStop(Color.FromArgb(51, 255, 255, 255), 0), new GradientStop(Color.FromArgb(77, 0, 0, 0), 1) },
+            GradientStops = { new GradientStop(Palette.Alpha(Palette.White, 51), 0), new GradientStop(Palette.Alpha(Palette.Shadow, 77), 1) },
         }, null, pic);
         ctx.DrawRectangle(null, new Pen(this.Brush("Ink"), 1), new Rect(3.5, 3.5, 51, 51));
         var dark = new SolidColorBrush(this.ColorOf("Ink"), 0.55);
@@ -421,7 +421,7 @@ public class BzStepper : UserControl
     public const double WasWidth = 52, ValueWidth = 30, FiveWidth = 40, DeltaWidth = 30;
 
     private readonly TextBlock _was = new() { Width = WasWidth, FontSize = 13, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _value = new() { Width = ValueWidth, FontSize = 18, TextAlignment = TextAlignment.Center, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _value = new() { Width = ValueWidth, FontSize = 16, TextAlignment = TextAlignment.Center, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _delta = new() { Width = DeltaWidth, FontSize = 15, FontWeight = FontWeight.Bold, TextAlignment = TextAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
 
     static BzStepper()

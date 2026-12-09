@@ -18,7 +18,7 @@ internal static class Patterns
             Children =
             {
                 new BzMedallion { Diameter = medal },
-                CardUi.Text(n.ToString(), 20, 24, null, FontWeight.Bold, title: true).WithCentered(),
+                CardUi.Text(n.ToString(), 21, 25, null, FontWeight.Bold, title: true).WithCentered(),
             },
         };
         return new StackPanel
@@ -44,7 +44,7 @@ internal static class Patterns
         var frame = new BzFrame
         {
             Level = 1, State = disabled ? FrameState.Locked : selected ? FrameState.Current : FrameState.Normal,
-            Padding = new Thickness(11, 7), Margin = new Thickness(4, 0), Content = col, Cursor = new global::Avalonia.Input.Cursor(global::Avalonia.Input.StandardCursorType.Hand),
+            Margin = new Thickness(4, 0), Content = col, Cursor = new global::Avalonia.Input.Cursor(global::Avalonia.Input.StandardCursorType.Hand),
         };
         if (onClick is not null && !disabled) frame.PointerPressed += (_, _) => onClick();
         return frame;
@@ -60,7 +60,7 @@ internal static class Patterns
             var on = i++ == selected;
             var t = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, VerticalAlignment = VerticalAlignment.Center };
             t.Children.Add(CardUi.Text(name, 15, 20, CardUi.Res(on ? "Ink" : "InkSoft"), FontWeight.Bold, title: true));
-            if (count is not null) t.Children.Add(CardUi.Text(count, 12, 16, CardUi.Res("InkSoft")));
+            if (count is not null) t.Children.Add(CardUi.Text(count, 13, 17, CardUi.Res("InkSoft")));
             var tab = new Border { Height = 36, Padding = new Thickness(14, 0), BorderBrush = on ? CardUi.Res("Rubric") : Brushes.Transparent, BorderThickness = new Thickness(0, 0, 0, 2), Child = t, Background = Brushes.Transparent };
             if (onPick is not null) { int index = i - 1; tab.Cursor = new global::Avalonia.Input.Cursor(global::Avalonia.Input.StandardCursorType.Hand); tab.PointerPressed += (_, _) => onPick(index); }
             row.Children.Add(tab);
@@ -103,7 +103,7 @@ internal static class Patterns
     };
 
     public static Control Panel(Control content, double width, FrameState state = FrameState.Normal) =>
-        new BzFrame { Level = 2, State = state, Width = width, Padding = new Thickness(13, 13), Content = content, VerticalAlignment = VerticalAlignment.Stretch };
+        new BzFrame { Level = 2, State = state, Width = width, Content = content, VerticalAlignment = VerticalAlignment.Stretch };
 
     public static Control Detail(string text) => CardUi.Text(text, 14, 19, CardUi.Res("InkSoft"), wrap: true);
 }
@@ -203,12 +203,12 @@ public sealed class BzNewHero : UserControl
             Children =
             {
                 CardUi.Caps("Name"),
-                new Border { BorderBrush = CardUi.Res("Ink"), BorderThickness = new Thickness(0, 0, 0, 1.5), Child = CardUi.Text("Isolde", 20, 26, null, FontWeight.Bold, title: true) },
+                new Border { BorderBrush = CardUi.Res("Ink"), BorderThickness = new Thickness(0, 0, 0, 1.5), Child = CardUi.Text("Isolde", 21, 27, null, FontWeight.Bold, title: true) },
             },
         };
         var bar = new BzFrame
         {
-            Level = 1, Margin = new Thickness(4, 0), Padding = new Thickness(18, 10),
+            Level = 1, Margin = new Thickness(4, 0), Padding = Space.Roomy,
             Content = new Grid
             {
                 ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 24,
@@ -234,7 +234,7 @@ public sealed class BzPrologue : UserControl
             var medal = new Grid
             {
                 Width = 44, Height = 44, HorizontalAlignment = HorizontalAlignment.Center,
-                Children = { new BzMedallion { Diameter = 44 }, CardUi.Text(n.ToString(), 20, 24, null, FontWeight.Bold, title: true).WithCentered() },
+                Children = { new BzMedallion { Diameter = 44 }, CardUi.Text(n.ToString(), 21, 25, null, FontWeight.Bold, title: true).WithCentered() },
             };
             return new StackPanel
             {
@@ -256,7 +256,7 @@ public sealed class BzPrologue : UserControl
         }
         var road = new BzFrame
         {
-            Level = 2, Padding = new Thickness(15, 11),
+            Level = 2, 
             Content = new StackPanel
             {
                 Spacing = 10,
@@ -270,7 +270,7 @@ public sealed class BzPrologue : UserControl
 
         var story = new BzFrame
         {
-            Level = 2, Padding = new Thickness(25, 22),
+            Level = 2, Padding = Space.Wide,
             Content = new StackPanel
             {
                 Spacing = 12,
@@ -287,18 +287,18 @@ public sealed class BzPrologue : UserControl
 
         Control Note(string head, string line, string detail) => new BzFrame
         {
-            Level = 1, Margin = new Thickness(4, 0), Padding = new Thickness(13, 9),
+            Level = 1, Margin = new Thickness(4, 0), 
             Content = new StackPanel { Spacing = 2, Children = { CardUi.Text(head, 17, 21, null, FontWeight.Bold, title: true), CardUi.Text(line, 15, 20, wrap: true), CardUi.Text(detail, 13, 17, CardUi.Res("InkSoft"), wrap: true) } },
         };
         var hero = new BzFrame
         {
-            Level = 1, Margin = new Thickness(4, 0), Padding = new Thickness(11, 9),
+            Level = 1, Margin = new Thickness(4, 0), 
             Content = new Grid
             {
                 ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 12,
                 Children =
                 {
-                    Parts.Portrait(52, "#a8801f"),
+                    Parts.Portrait(52, Palette.Hex.Gilt),
                     CardUi.Place(new StackPanel
                     {
                         VerticalAlignment = VerticalAlignment.Center,

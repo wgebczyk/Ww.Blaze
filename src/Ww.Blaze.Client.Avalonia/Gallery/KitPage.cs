@@ -129,7 +129,7 @@ public sealed class KitPage : UserControl
         Background = Res("Table");
         Content = new BzFrame
         {
-            Level = 2, Margin = new Thickness(40, 36), Padding = new Thickness(28, 24), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
+            Level = 2, Margin = new Thickness(40, 36), Padding = Space.Wide, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
             Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 50, Children = { left, right, chrome } },
         };
     }

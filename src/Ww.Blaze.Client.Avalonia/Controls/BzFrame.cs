@@ -37,7 +37,7 @@ public class BzFrame : ContentControl
     {
         MarginProperty.OverrideMetadata<BzFrame>(new StyledPropertyMetadata<Thickness>(default, coerce: (_, m) => WithOutset(m)));
         AffectsRender<BzFrame>(LevelProperty, StateProperty);
-        LevelProperty.Changed.AddClassHandler<BzFrame>((f, _) => f.UpdateInner());
+        LevelProperty.Changed.AddClassHandler<BzFrame>((f, _) => { f.DefaultPadding(); f.UpdateInner(); });
         PaddingProperty.Changed.AddClassHandler<BzFrame>((f, _) => f.UpdateInner());
     }
 
@@ -45,6 +45,7 @@ public class BzFrame : ContentControl
     {
         Margin = default; // runs the coercion, so the reserved room is there when no margin is set
         ClipToBounds = false; // the Current glow and the level 3 ornament draw outside the bounds
+        DefaultPadding();
         UpdateInner();
     }
 
@@ -56,6 +57,9 @@ public class BzFrame : ContentControl
 
     /// <summary>Distance from the outer edge to the inside of the innermost line (1, 5 or 9 px).</summary>
     public static double InsetOf(int level) => level switch { 1 => 1, 2 => 5, _ => 9 };
+
+    /// <summary>The level's padding token (<see cref="Space.ForLevel"/>), at style priority so a frame's own Padding wins.</summary>
+    private void DefaultPadding() => SetValue(PaddingProperty, Space.ForLevel(Level), global::Avalonia.Data.BindingPriority.Style);
 
     private void UpdateInner()
     {
@@ -72,7 +76,7 @@ public class BzFrame : ContentControl
         var rule = this.Brush("Rule");
         return State switch
         {
-            FrameState.Current => level == 1 ? (this.Brush("Gilt"), this.Brush("Gilt")) : (new SolidColorBrush(Color.Parse("#7a5410")), new SolidColorBrush(Color.Parse("#a8801f"))),   // kit .f2.is-current: dark gilt outside, gilt inside
+            FrameState.Current => level == 1 ? (this.Brush("Gilt"), this.Brush("Gilt")) : (new SolidColorBrush(Palette.GiltDeep), new SolidColorBrush(Palette.Gilt)),   // kit .f2.is-current: dark gilt outside, gilt inside
             FrameState.Danger => (this.Brush("Rubric"), level == 1 ? this.Brush("Rubric") : new SolidColorBrush(this.ColorOf("Rubric"), 0.6)),
             FrameState.Locked => (this.Brush("InkFaint"), this.Brush("InkFaint")),
             _ => (level == 1 ? rule : this.Brush("Ink"), rule),
@@ -104,24 +108,24 @@ public class BzFrame : ContentControl
         BoxShadows shadow = default;
         if (State == FrameState.Current)
         {
-            if (level == 1) shadow = new BoxShadows(new BoxShadow { Blur = 8, Color = Color.FromArgb(0x8c, 0xc9, 0x96, 0x28) });
+            if (level == 1) shadow = new BoxShadows(new BoxShadow { Blur = 8, Color = Palette.Alpha(Palette.GiltGlow, 0x8c) });
             else if (level == 2)   // kit: 0 0 0 2px #c9962a, 0 0 22px 4px rgba(226,170,40,.85), 0 4px 14px rgba(70,45,20,.3)
-                shadow = new BoxShadows(new BoxShadow { Blur = 22, Spread = 4, Color = Color.FromArgb(0xd9, 226, 170, 40) },
-                    [new BoxShadow { Spread = 2, Color = Color.FromRgb(0xc9, 0x96, 0x2a) }, new BoxShadow { OffsetY = 4, Blur = 14, Color = Color.FromArgb(0x4d, 70, 45, 20) }]);
+                shadow = new BoxShadows(new BoxShadow { Blur = 22, Spread = 4, Color = Palette.Alpha(Palette.GlowBright, 0xd9) },
+                    [new BoxShadow { Spread = 2, Color = Palette.FrameGilt }, new BoxShadow { OffsetY = 4, Blur = 14, Color = Palette.Alpha(Palette.FrameShade, 0x4d) }]);
             else   // level 3: 0 0 14px rgba(201,150,40,.5), 0 18px 40px rgba(0,0,0,.5)
-                shadow = new BoxShadows(new BoxShadow { Blur = 14, Color = Color.FromArgb(0x80, 201, 150, 40) }, [new BoxShadow { OffsetY = 18, Blur = 40, Color = Color.FromArgb(0x80, 0, 0, 0) }]);
+                shadow = new BoxShadows(new BoxShadow { Blur = 14, Color = Palette.Alpha(Palette.GiltGlow, 0x80) }, [new BoxShadow { OffsetY = 18, Blur = 40, Color = Palette.Alpha(Palette.Shadow, 0x80) }]);
         }
         else if (level == 3)
-            shadow = new BoxShadows(new BoxShadow { OffsetY = 18, Blur = 40, Color = Color.FromArgb(0x80, 0, 0, 0) });
+            shadow = new BoxShadows(new BoxShadow { OffsetY = 18, Blur = 40, Color = Palette.Alpha(Palette.Shadow, 0x80) });
         else if (level == 2)
-            shadow = new BoxShadows(new BoxShadow { OffsetY = 4, Blur = 14, Color = Color.FromArgb(0x47, 70, 45, 20) });   // the kit's .f2 drop shadow: warm, soft
+            shadow = new BoxShadows(new BoxShadow { OffsetY = 4, Blur = 14, Color = Palette.Alpha(Palette.FrameShade, 0x47) });   // the kit's .f2 drop shadow: warm, soft
         ctx.DrawRectangle(Brushes.Transparent, null, box, 0, 0, shadow);
         // Paper sits inside the innermost gap only: a level 2 frame's gap between its two rules is the table showing through
         // (kit CSS: .f2 has no background, .in has), a level 3's inner gap is paper (.mid). Level 1 is paper throughout.
         var paperInset = level switch { 1 => 0.0, 2 => 4.0, _ => 4.0 };
         var paperRect = new Rect(box.X + paperInset, box.Y + paperInset, box.Width - 2 * paperInset, box.Height - 2 * paperInset);
         ctx.DrawRectangle(fill, null, paperRect);
-        if (level >= 2 && !locked) DrawVignette(ctx, paperRect, State == FrameState.Current ? Color.FromArgb(0x52, 214, 160, 40) : Color.FromArgb(0x38, 120, 82, 30), State == FrameState.Current ? 46 : 34);
+        if (level >= 2 && !locked) DrawVignette(ctx, paperRect, State == FrameState.Current ? Palette.Alpha(Palette.GlowGold, 0x52) : Palette.Alpha(Palette.FrameWarm, 0x38), State == FrameState.Current ? 46 : 34);
 
         var lines = LinesOf(level);
         for (var i = 0; i < lines.Length; i++)

@@ -21,7 +21,7 @@ internal static class Parts
             Children =
             {
                 new Rectangle { Stroke = brush, StrokeThickness = 1.5, StrokeDashArray = [3, 2] },
-                new TextBlock { Text = text.ToUpperInvariant(), FontFamily = TitleFont, FontWeight = FontWeight.Bold, FontSize = 12, LineHeight = 16, LetterSpacing = 1, Foreground = brush, Margin = new Thickness(8, 1) },
+                new TextBlock { Text = text.ToUpperInvariant(), FontFamily = TitleFont, FontWeight = FontWeight.Bold, FontSize = 13, LineHeight = 17, LetterSpacing = 1, Foreground = brush, Margin = new Thickness(8, 1) },
             },
         };
     }
@@ -60,7 +60,7 @@ internal static class Parts
     /// <summary>Kit art placeholder: an ink-ruled box with faint hatching and a caption.</summary>
     public static Control ArtPlaceholder(double w, double h, string tint) => new BzFrame
     {
-        Level = 1, Width = w, Height = h,
+        Level = 1, Width = w, Height = h, Padding = default,   // a portrait fills its frame
         Content = new Grid
         {
             Background = new SolidColorBrush(Color.Parse(tint), 0.12),
@@ -78,12 +78,12 @@ internal static class Parts
             g.Children.Add(CardUi.Place(new StackPanel
             {
                 HorizontalAlignment = HorizontalAlignment.Center,
-                Children = { CardUi.Caps(items[i].Label, 10).WithCentered(), CardUi.Text(items[i].Value, 19, 24, null, FontWeight.Bold).WithCentered() },
+                Children = { CardUi.Caps(items[i].Label, 11).WithCentered(), CardUi.Text(items[i].Value, 21, 27, null, FontWeight.Bold).WithCentered() },
             }, i));
         return new Border { BorderBrush = CardUi.Res("Rule"), BorderThickness = new Thickness(0, 1), Padding = new Thickness(0, 10), Child = g };
     }
 
-    public static Control Title(string text, double size = 36) =>
+    public static Control Title(string text, double size = 42) =>
         CardUi.Text(text, size, size + 6, null, FontWeight.Bold, title: true, wrap: true);
 
     public static Control Body(string text, double size = 17) =>
@@ -98,7 +98,7 @@ public sealed class BzHeroJoins : UserControl
     public BzHeroJoins()
     {
         var party = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        foreach (var (l, c, on) in new[] { ("B", "#a8801f", false), ("I", "#2f4a7a", false), ("K", "#3f6b4e", true) })
+        foreach (var (l, c, on) in new[] { ("B", Palette.Hex.Gilt, false), ("I", Palette.Hex.Lapis, false), ("K", Palette.Hex.Verdigris, true) })
             party.Children.Add(on
                 ? new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(7), Background = CardUi.Hex(c), BorderBrush = CardUi.Res("Ink"), BorderThickness = new Thickness(1.2), Child = CardUi.Text(l, 15, 18, CardUi.Res("PaperHighlight"), FontWeight.Bold, title: true).WithCentered() }
                 : CardUi.HeroLetter(l, c, 30));
@@ -106,18 +106,18 @@ public sealed class BzHeroJoins : UserControl
 
         var card = new BzFrame
         {
-            Level = 1, Padding = new Thickness(11, 9),
+            Level = 1, 
             Content = new Grid
             {
                 ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 14,
                 Children =
                 {
-                    Parts.Portrait(58, "#3f6b4e"),
+                    Parts.Portrait(58, Palette.Hex.Verdigris),
                     CardUi.Place(new StackPanel
                     {
                         Children =
                         {
-                            CardUi.Text("Kess", 20, 24, null, FontWeight.Bold, title: true),
+                            CardUi.Text("Kess", 21, 25, null, FontWeight.Bold, title: true),
                             CardUi.Text("Gnome Scout, level 3", 14, 18, CardUi.Res("InkSoft"), style: FontStyle.Italic),
                             CardUi.Text("25 HP · 2 attacks · 1 passive · Aura Befuddling Haze", 13, 17, CardUi.Res("InkSoft")),
                         },
@@ -132,7 +132,7 @@ public sealed class BzHeroJoins : UserControl
             Children =
             {
                 CardUi.Caps("Level 3 begins", 11, "Rubric"),
-                Parts.Title("Kess joins the party", 40),
+                Parts.Title("Kess joins the party"),
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { CardUi.Caps("Story"), Parts.Stamp("Placeholder") } },
                 Parts.Body("[Short scene: how Kess meets the party and why she comes along. Not written yet.]"),
                 Parts.Rule(),
@@ -143,12 +143,12 @@ public sealed class BzHeroJoins : UserControl
             },
         };
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 34 };
-        row.Children.Add(Parts.ArtPlaceholder(400, 480, "#3f6b4e"));
+        row.Children.Add(Parts.ArtPlaceholder(400, 480, Palette.Hex.Verdigris));
         row.Children.Add(CardUi.Place(text, 1));
         Content = new BzFrame
         {
             Level = 3, State = FrameState.Current, Width = 1100, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-            Padding = new Thickness(45, 43), Content = row,
+            Padding = Space.Story, Content = row,
         };
     }
 }
@@ -160,13 +160,13 @@ public sealed class BzEpilogue : UserControl
     {
         Control Choice(string name, string text) => new BzFrame
         {
-            Level = 1, Padding = new Thickness(14, 12),
+            Level = 1, Padding = Space.Roomy,
             Content = new StackPanel
             {
                 Spacing = 4,
                 Children =
                 {
-                    new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { CardUi.Text(name, 18, 22, null, FontWeight.Bold, title: true), CardUi.Place(Parts.Stamp("Undecided", true), 1) } },
+                    new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { CardUi.Text(name, 16, 20, null, FontWeight.Bold, title: true), CardUi.Place(Parts.Stamp("Undecided", true), 1) } },
                     CardUi.Text(text, 13, 17, CardUi.Res("InkSoft"), wrap: true),
                 },
             },
@@ -176,7 +176,7 @@ public sealed class BzEpilogue : UserControl
         choices.Children.Add(CardUi.Place(Choice("A new run", "Start again with a new party. Whether anything carries over is not decided."), 1));
 
         var party = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*,*"), ColumnSpacing = 12 };
-        var heroes = new[] { ("Brann", "Human Duelist", "#a8801f"), ("Isolde", "Elf Wizard", "#2f4a7a"), ("Kess", "Gnome Scout", "#3f6b4e"), ("Orm", "Dwarf Marshal", "#8a4a12") };
+        var heroes = new[] { ("Brann", "Human Duelist", Palette.Hex.Gilt), ("Isolde", "Elf Wizard", Palette.Hex.Lapis), ("Kess", "Gnome Scout", Palette.Hex.Verdigris), ("Orm", "Dwarf Marshal", Palette.Hex.Umber) };
         for (var i = 0; i < 4; i++)
             party.Children.Add(CardUi.Place(new StackPanel
             {
@@ -194,7 +194,7 @@ public sealed class BzEpilogue : UserControl
             Children =
             {
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, HorizontalAlignment = HorizontalAlignment.Center, Children = { CardUi.Caps("Epilogue", 11, "Rubric"), Parts.Stamp("Placeholder") } },   // one tag (V20)
-                Parts.Title("The Ember Throne falls", 46).WithCentered(),
+                Parts.Title("The Ember Throne falls").WithCentered(),
                 Parts.Body("[Closing scene. What the party does after the last boss. Text and art to be written.]", 18).WithCentered().Max(680),
                 new BzDivider { StyleKind = DividerStyle.Ornate, Width = 360, HorizontalAlignment = HorizontalAlignment.Center },
                 choices,
@@ -207,7 +207,7 @@ public sealed class BzEpilogue : UserControl
         Content = new BzFrame
         {
             Level = 3, State = FrameState.Current, Width = 1040, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-            Padding = new Thickness(35, 43, 35, 37), Content = body,
+            Padding = Space.Story, Content = body,
         };
     }
 }

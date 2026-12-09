@@ -63,8 +63,8 @@ public sealed class LevelView
 /// <summary>The floor layer of the level map: corridors, then the rooms and halls as small floor plans, "?" tiles for what is not known yet, a gilt dashed frame round a room the party may walk into.</summary>
 public sealed class BzLevelMap : Control
 {
-    private static readonly Color Ink = Color.Parse("#2b2118"), Floor = Color.Parse("#f1e6cb"), Rubble = Color.Parse("#e9d9b0"), Wall = Color.Parse("#cdbb93"), Ledge = Color.Parse("#9c8358"),
-        Gilt = Color.Parse("#a8801f"), Faint = Color.Parse("#8a7b63"), Vellum = Color.Parse("#e4d3ab");
+    private static readonly Color Ink = Palette.Ink, Floor = Palette.FloorPaper, Rubble = Palette.Rubble, Wall = Palette.WallTop, Ledge = Palette.Ledge,
+        Gilt = Palette.Gilt, Faint = Palette.InkFaint, Vellum = Palette.PaperDeep;
 
     private readonly LevelView _view;
     private readonly Dictionary<string, Plan> _plans = [];
@@ -157,7 +157,7 @@ public sealed class BzLevelMap : Control
     {
         if (_view.State is not { } s) return;
         _view.Size = Bounds.Size;
-        ctx.DrawRectangle(new SolidColorBrush(Color.Parse("#e8dbbb")), null, new Rect(Bounds.Size));
+        ctx.DrawRectangle(new SolidColorBrush(Palette.Room), null, new Rect(Bounds.Size));
         using var _ = ctx.PushTransform(_view.ToScreen);
         var visible = new Rect(_view.ToMap(default), _view.ToMap(new Point(Bounds.Width, Bounds.Height))).Inflate(LevelView.RoomBox);
 
@@ -222,7 +222,7 @@ public sealed class BzLevelMap : Control
         var box = new Rect(c.X - size / 2, c.Y - size / 2, size, size);
         ctx.DrawRectangle(new SolidColorBrush(Vellum), new Pen(new SolidColorBrush(Faint), 1.5, new DashStyle([6 / 1.5, 4 / 1.5], 0)), box);
         ctx.DrawRectangle(FogHatch, null, box);
-        var q = Text("?", 38, Color.Parse("#5a4a38"), true, title: false);
+        var q = Text("?", 38, Palette.InkSoft, true, title: false);
         ctx.DrawText(q, new Point(c.X - q.Width / 2, c.Y - q.Height / 2));
     }
 
@@ -261,8 +261,8 @@ public sealed class BzLevelMap : Control
         foreach (var (c, r, _) in plan.Stones)
         {
             var cx = x0 + (c + 0.5) * t; var cy = y0 + (r + 0.5) * t;
-            ctx.DrawEllipse(new SolidColorBrush(Color.Parse("#c9b285")), new Pen(new SolidColorBrush(Ink), 0.8), new Point(cx - 2, cy - 1), 2.2, 2.2);
-            ctx.DrawEllipse(new SolidColorBrush(Color.Parse("#c9b285")), new Pen(new SolidColorBrush(Ink), 0.8), new Point(cx + 2.5, cy + 2), 1.4, 1.4);
+            ctx.DrawEllipse(new SolidColorBrush(Palette.Pebble), new Pen(new SolidColorBrush(Ink), 0.8), new Point(cx - 2, cy - 1), 2.2, 2.2);
+            ctx.DrawEllipse(new SolidColorBrush(Palette.Pebble), new Pen(new SolidColorBrush(Ink), 0.8), new Point(cx + 2.5, cy + 2), 1.4, 1.4);
         }
         // doors: gilt dashes across the opening, on the wall's outer edge
         var dash = new Pen(new SolidColorBrush(Gilt), 2.4, new DashStyle([4 / 2.4, 2 / 2.4], 0));
@@ -295,8 +295,8 @@ public sealed class BzLevelMap : Control
     private static void DrawMedallion(DrawingContext ctx, MapRoom room, Point c)
     {
         bool boss = room.Kind == RoomKind.Boss;
-        var ink = new SolidColorBrush(boss ? Color.Parse("#9e2a1f") : Ink);
-        ctx.DrawEllipse(new SolidColorBrush(Color.Parse("#efe3c6")), new Pen(ink, 1.6), c, 27, 27);
+        var ink = new SolidColorBrush(boss ? Palette.Rubric : Ink);
+        ctx.DrawEllipse(new SolidColorBrush(Palette.Paper), new Pen(ink, 1.6), c, 27, 27);
         ctx.DrawEllipse(null, new Pen(new SolidColorBrush(Ink, 0.4), 0.8), c, 22.5, 22.5);
         double size = 30;
         using (ctx.PushOpacity(room.Cleared && !room.HasParty ? 0.6 : 1))
@@ -306,7 +306,7 @@ public sealed class BzLevelMap : Control
 
     private static void DrawCheck(DrawingContext ctx, Point c)
     {
-        ctx.DrawEllipse(new SolidColorBrush(Color.Parse("#3f6b4e")), new Pen(new SolidColorBrush(Color.Parse("#efe3c6")), 1.5), c, 9, 9);
+        ctx.DrawEllipse(new SolidColorBrush(Palette.Verdigris), new Pen(new SolidColorBrush(Palette.Paper), 1.5), c, 9, 9);
         var g = new StreamGeometry();
         using (var gc = g.Open())
         {
@@ -315,7 +315,7 @@ public sealed class BzLevelMap : Control
             gc.LineTo(new Point(c.X + 3.7, c.Y - 3));
             gc.EndFigure(false);
         }
-        ctx.DrawGeometry(null, new Pen(new SolidColorBrush(Color.Parse("#efe3c6")), 2, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), g);
+        ctx.DrawGeometry(null, new Pen(new SolidColorBrush(Palette.Paper), 2, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), g);
     }
 
     internal static FormattedText Text(string text, double size, Color colour, bool bold, bool title = false, bool italic = false)
@@ -354,16 +354,16 @@ public sealed class BzLevelLabels : Control
             var anchor = _view.ToScreen.Transform(new Point(LevelView.CentreOf(room).X, LevelView.BoxRect(room).Bottom + 12));
             string what = room.HasParty ? $"you are here · {WhatOf(room.Kind)}" : room.Cleared ? $"{WhatOf(room.Kind)} · cleared" : WhatOf(room.Kind);
             double z = Math.Clamp(_view.Zoom, 0.7, 1.3);
-            var name = BzLevelMap.Text(NameOf(room.Kind), 15 * z, Color.Parse("#2b2118"), true, title: true);
-            var sub = BzLevelMap.Text(what, 12 * z, Color.Parse("#5a4a38"), false, italic: true);
+            var name = BzLevelMap.Text(NameOf(room.Kind), 15 * z, Palette.Ink, true, title: true);
+            var sub = BzLevelMap.Text(what, 12 * z, Palette.InkSoft, false, italic: true);
             double w = name.Width + 8 * z + sub.Width + 20 * z, h = Math.Max(name.Height, sub.Height) + 2 * z;
             var chip = new Rect(anchor.X - w / 2, anchor.Y - h / 2, w, h);
             if (room.HasParty)
             {
-                ctx.DrawRectangle(null, new Pen(new SolidColorBrush(Color.Parse("#c99628"), 0.5), 5), chip);
-                ctx.DrawRectangle(new SolidColorBrush(Color.Parse("#efe3c6")), new Pen(new SolidColorBrush(Color.Parse("#a8801f")), 1.5), chip);
+                ctx.DrawRectangle(null, new Pen(new SolidColorBrush(Palette.GiltGlow, 0.5), 5), chip);
+                ctx.DrawRectangle(new SolidColorBrush(Palette.Paper), new Pen(new SolidColorBrush(Palette.Gilt), 1.5), chip);
             }
-            else ctx.DrawRectangle(new SolidColorBrush(Color.Parse("#efe3c6"), 0.92), new Pen(new SolidColorBrush(Color.Parse("#2b2118"), 0.45), 1), chip);
+            else ctx.DrawRectangle(new SolidColorBrush(Palette.Paper, 0.92), new Pen(new SolidColorBrush(Palette.Ink, 0.45), 1), chip);
             ctx.DrawText(name, new Point(chip.X + 10 * z, chip.Y + (h - name.Height) / 2));
             ctx.DrawText(sub, new Point(chip.X + 10 * z + name.Width + 8 * z, chip.Y + (h - sub.Height) / 2 + 1));
         }

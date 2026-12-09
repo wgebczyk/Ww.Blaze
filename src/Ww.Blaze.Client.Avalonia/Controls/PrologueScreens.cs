@@ -35,7 +35,7 @@ public sealed class BzPrologueScreen : UserControl
             var medal = new Grid
             {
                 Width = 44, Height = 44, HorizontalAlignment = HorizontalAlignment.Center, Opacity = s.Now ? 1 : s.Done ? 0.85 : 0.7,
-                Children = { new BzMedallion { Diameter = 44, IconBrush = CardUi.Res(s.Now ? "GiltInk" : "Ink") }, CardUi.Text(s.Group ? (s.Done ? "✓" : "") : s.Level.ToString(), 20, 24, CardUi.Res(s.Now ? "GiltInk" : "Ink"), FontWeight.Bold, title: true).WithCentered() }   // a quest has no number: the order is the player's,
+                Children = { new BzMedallion { Diameter = 44, IconBrush = CardUi.Res(s.Now ? "GiltInk" : "Ink") }, CardUi.Text(s.Group ? (s.Done ? "✓" : "") : s.Level.ToString(), 21, 25, CardUi.Res(s.Now ? "GiltInk" : "Ink"), FontWeight.Bold, title: true).WithCentered() }   // a quest has no number: the order is the player's,
             };
             return new StackPanel
             {
@@ -51,11 +51,11 @@ public sealed class BzPrologueScreen : UserControl
             // the quests stand side by side in one box, joined to the road once: they can be done in any order
             var group = new StackPanel { Orientation = Orientation.Horizontal };
             while (i < m.Stops.Count && m.Stops[i].Group) group.Children.Add(Stop(m.Stops[i++]));
-            track.Children.Add(new BzFrame { Level = 1, Padding = new Thickness(8, 6), Content = new StackPanel { Spacing = 4, Children = { CardUi.Caps("Quests, in any order").WithCentered(), group } } });
+            track.Children.Add(new BzFrame { Level = 1, Padding = Space.Tight, Content = new StackPanel { Spacing = 4, Children = { CardUi.Caps("Quests, in any order").WithCentered(), group } } });
         }
         var road = new BzFrame
         {
-            Level = 2, Padding = new Thickness(15, 11),
+            Level = 2, 
             Content = new StackPanel
             {
                 Spacing = 10,
@@ -69,7 +69,7 @@ public sealed class BzPrologueScreen : UserControl
 
         var story = new BzFrame
         {
-            Level = 2, Padding = new Thickness(25, 22), VerticalAlignment = VerticalAlignment.Top,   // sized to its text, not to the column (L6)
+            Level = 2, Padding = Space.Wide, VerticalAlignment = VerticalAlignment.Top,   // sized to its text, not to the column (L6)
             Content = new StackPanel
             {
                 Spacing = 12,
@@ -87,14 +87,14 @@ public sealed class BzPrologueScreen : UserControl
         // a note is its title and one line; the detail is the tip (V3)
         Control Note(string head, string line, string detail) => new BzFrame
         {
-            Level = 1, Margin = new Thickness(4, 0), Padding = new Thickness(13, 9),
+            Level = 1, Margin = new Thickness(4, 0), 
             Content = new StackPanel { Spacing = 2, Children = { CardUi.Text(head, 17, 21, null, FontWeight.Bold, title: true), CardUi.Text(line, 15, 20, wrap: true) } },
         }.With(f => { if (detail.Length > 0) ToolTip.SetTip(f, CardUi.Text(detail, 14, 19, wrap: true).With(t => t.MaxWidth = 340)); });
         var party = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         for (var i = 0; i < m.Party.Count; i++) party.Children.Add(CardUi.HeroLetter(Live.HeroView.Letter(m.Party[i]), Live.HeroView.Tint(i), 30));
         var heroes = new BzFrame
         {
-            Level = 1, Margin = new Thickness(4, 0), Padding = new Thickness(13, 9),
+            Level = 1, Margin = new Thickness(4, 0), 
             Content = new StackPanel
             {
                 Spacing = 6,
@@ -154,7 +154,7 @@ public sealed class BzHeroJoinsScreen : UserControl
 
         var card = new BzFrame
         {
-            Level = 1, Padding = new Thickness(11, 9),
+            Level = 1, 
             Content = new Grid
             {
                 ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 14,
@@ -165,7 +165,7 @@ public sealed class BzHeroJoinsScreen : UserControl
                     {
                         Children =
                         {
-                            CardUi.Text(first, 20, 24, null, FontWeight.Bold, title: true),
+                            CardUi.Text(first, 21, 25, null, FontWeight.Bold, title: true),
                             CardUi.Text($"{s.RaceName} {s.ClassName} · level {s.HeroLevel}", 14, 18, CardUi.Res("InkSoft"), style: FontStyle.Italic),
                             CardUi.Text($"{s.Hero.Hp} HP · {s.Powers.Count} attacks · Aura {s.AuraName}", 13, 17, CardUi.Res("InkSoft")),
                             CardUi.Text($"Armor Class {s.Hero.ArmorClass} · Fortitude {s.Hero.Fortitude} · Reflex {s.Hero.Reflex} · Will {s.Hero.Will}", 13, 17, CardUi.Res("InkSoft")),
@@ -202,7 +202,7 @@ public sealed class BzHeroJoinsScreen : UserControl
         };
         if (levelled)
         {
-            var reason = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right, Children = { CardUi.Text($"Joins at level {s.HeroLevel}", 24, 28, CardUi.Hex(XpKit.GiltInk), FontWeight.Bold, title: true) } };
+            var reason = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right, Children = { CardUi.Text($"Joins at level {s.HeroLevel}", 23, 27, CardUi.Hex(XpKit.GiltInk), FontWeight.Bold, title: true) } };
             if (s.Milestone is { } milestone) reason.Children.Add(CardUi.Text($"Milestone: {milestone}", 13, 17, CardUi.Res("InkSoft"), style: FontStyle.Italic).With(t => t.HorizontalAlignment = HorizontalAlignment.Right));
             text.Children.Add(reason);
             text.Children.Add(XpKit.Bar(new XpBarModel(s.HeroLevel, 0, s.ToNext, "", FromLevel: 1), XpBarSize.M, 520).With(c => c.HorizontalAlignment = HorizontalAlignment.Left));
@@ -221,7 +221,7 @@ public sealed class BzHeroJoinsScreen : UserControl
         Content = new BzFrame
         {
             Level = 3, State = FrameState.Current, Width = 1100, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-            Padding = new Thickness(45, 43), Content = row,
+            Padding = Space.Story, Content = row,
         };
     }
 
