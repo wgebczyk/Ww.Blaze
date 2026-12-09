@@ -92,24 +92,7 @@ public sealed class BzRespec : UserControl
 
     public BzRespec(PartyHallModel m, IPartyHallActions? actions)
     {
-        Control Tabs()
-        {
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
-            for (var i = 0; i < m.Tabs.Count; i++)
-            {
-                var on = i == m.Selected;
-                var hero = i;
-                var tab = new Border
-                {
-                    Height = 36, Padding = new Thickness(14, 0), BorderBrush = on ? CardUi.Res("Rubric") : Brushes.Transparent, BorderThickness = new Thickness(0, 0, 0, 2), Background = Brushes.Transparent,
-                    Child = CardUi.Text(m.Tabs[i], 15, 20, CardUi.Res(on ? "Ink" : "InkSoft"), FontWeight.Bold, title: true).With(t => t.VerticalAlignment = VerticalAlignment.Center),
-                };
-                if (actions is not null) { tab.Cursor = new Cursor(StandardCursorType.Hand); tab.PointerPressed += (_, _) => actions.HeroPicked(hero); }
-                row.Children.Add(tab);
-                HeroTabs.Add(tab);
-            }
-            return new Border { BorderBrush = CardUi.Res("Rule"), BorderThickness = new Thickness(0, 0, 0, 1), Child = row };
-        }
+        Control Tabs() => Patterns.Tabs(m.Tabs.Select(t => (t, (string?)null)), m.Selected, actions is null ? null : actions.HeroPicked, HeroTabs);
 
         var left = new StackPanel { Spacing = 8 };
         left.Children.Add(new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { TownParts.Title(m.Title, m.Voice), CardUi.Place(Tabs(), 1) } });
@@ -195,7 +178,7 @@ public sealed class BzRespec : UserControl
     }
 
     public BzTownNav? Nav { get; }
-    public List<Border> HeroTabs { get; } = [];
+    public List<Control> HeroTabs { get; } = [];
     public List<BzStepper> Steppers { get; } = [];
     public BzButton Cancel { get; }
     public BzButton Confirm { get; }

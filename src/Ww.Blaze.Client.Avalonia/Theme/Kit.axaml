@@ -40,4 +40,58 @@
   <Style Selector="TextBlock.chip.encounter"><Setter Property="Foreground" Value="{DynamicResource BzUmberBrush}" /></Style>
   <Style Selector="TextBlock.chip.ally"><Setter Property="Foreground" Value="{DynamicResource BzVerdigrisBrush}" /></Style>
   <Style Selector="TextBlock.chip.enemy"><Setter Property="Foreground" Value="{DynamicResource BzRubricBrush}" /></Style>
+
+  <!-- Scroll bars (kit .scroll, C4): a thin ink thumb on no track, no arrow buttons. The page buttons stay, clear, so a click
+       beside the thumb still pages. -->
+  <Style Selector="ScrollBar:vertical">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Cursor" Value="Arrow" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}">
+          <Track Name="PART_Track" Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}" Value="{TemplateBinding Value, Mode=TwoWay}"
+                 ViewportSize="{TemplateBinding ViewportSize}" Orientation="{TemplateBinding Orientation}" IsDirectionReversed="True">
+            <Track.DecreaseButton><RepeatButton Name="PART_PageUpButton" Classes="bz-page" Focusable="False" /></Track.DecreaseButton>
+            <Track.IncreaseButton><RepeatButton Name="PART_PageDownButton" Classes="bz-page" Focusable="False" /></Track.IncreaseButton>
+            <Thumb Name="thumb" Classes="bz-thumb" />
+          </Track>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ScrollBar:horizontal">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Cursor" Value="Arrow" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}">
+          <Track Name="PART_Track" Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}" Value="{TemplateBinding Value, Mode=TwoWay}"
+                 ViewportSize="{TemplateBinding ViewportSize}" Orientation="{TemplateBinding Orientation}" IsDirectionReversed="False">
+            <Track.DecreaseButton><RepeatButton Name="PART_PageUpButton" Classes="bz-page" Focusable="False" /></Track.DecreaseButton>
+            <Track.IncreaseButton><RepeatButton Name="PART_PageDownButton" Classes="bz-page" Focusable="False" /></Track.IncreaseButton>
+            <Thumb Name="thumb" Classes="bz-thumb" />
+          </Track>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ScrollBar:vertical"><Setter Property="Width" Value="8" /></Style>
+  <Style Selector="ScrollBar:horizontal"><Setter Property="Height" Value="8" /></Style>
+  <Style Selector="ScrollBar /template/ RepeatButton.bz-page">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Template"><ControlTemplate><Border Background="Transparent" /></ControlTemplate></Setter>
+  </Style>
+  <Style Selector="ScrollBar /template/ Thumb.bz-thumb">
+    <Setter Property="Background" Value="#662b2118" />
+    <Setter Property="Template">
+      <ControlTemplate><Border Background="{TemplateBinding Background}" CornerRadius="3" Margin="1,0" /></ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ScrollBar:horizontal /template/ Thumb.bz-thumb">
+    <Setter Property="Template">
+      <ControlTemplate><Border Background="{TemplateBinding Background}" CornerRadius="3" Margin="0,1" /></ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ScrollBar /template/ Thumb.bz-thumb:pointerover"><Setter Property="Background" Value="#992b2118" /></Style>
+  <Style Selector="ScrollBar /template/ Thumb.bz-thumb:pressed"><Setter Property="Background" Value="#b32b2118" /></Style>
 </Styles>

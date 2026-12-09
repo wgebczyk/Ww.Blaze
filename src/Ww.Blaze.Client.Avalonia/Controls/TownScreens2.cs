@@ -288,43 +288,14 @@ public sealed class BzForge : UserControl
             return Clickable(frame, () => actions!.ItemPicked(def));
         }
 
-        Control Tabs()
-        {
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
-            var names = new[] { "Shape runes", "Defense runes" };
-            for (var i = 0; i < names.Length; i++)
-            {
-                var on = i == m.Tab;
-                int tab = i;
-                var t = new Border
-                {
-                    Height = 36, Padding = new Thickness(14, 0), BorderBrush = on ? CardUi.Res("Rubric") : Brushes.Transparent, BorderThickness = new Thickness(0, 0, 0, 2), Background = Brushes.Transparent,
-                    Child = CardUi.Text(names[i], 15, 20, CardUi.Res(on ? "Ink" : "InkSoft"), FontWeight.Bold, title: true).With(x => x.VerticalAlignment = VerticalAlignment.Center),
-                };
-                Clickable(t, () => actions!.TabPicked(tab));
-                row.Children.Add(t);
-            }
-            return new Border { BorderBrush = CardUi.Res("Rule"), BorderThickness = new Thickness(0, 0, 0, 1), Child = row };
-        }
+        // kit .tabs for the rune kind (one panel, two views), kit .seg for the tier (one of three values): the same controls as new hero and level up
+        Control Tabs() => Patterns.Tabs([("Shape runes", null), ("Defense runes", null)], m.Tab, actions is null ? null : i => actions.TabPicked(i));
 
-        Control Tiers()
+        Control Tiers() => new StackPanel
         {
-            var row = new StackPanel { Orientation = Orientation.Horizontal };
-            var names = new[] { "Tier I", "Tier II", "Tier III" };
-            for (var i = 0; i < names.Length; i++)
-            {
-                var on = i + 1 == m.Tier;
-                int tier = i + 1;
-                var seg = new Border
-                {
-                    Height = 30, Padding = new Thickness(12, 0), Background = on ? CardUi.Res("Ink") : Brushes.Transparent, BorderBrush = CardUi.Res("Ink"), BorderThickness = new Thickness(1, 1, i == names.Length - 1 ? 1 : 0, 1),
-                    Child = CardUi.Text(names[i], 14, 18, on ? CardUi.Res("Paper") : CardUi.Res("Ink"), FontWeight.Bold).With(x => x.VerticalAlignment = VerticalAlignment.Center),
-                };
-                Clickable(seg, () => actions!.TierPicked(tier));
-                row.Children.Add(seg);
-            }
-            return new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { CardUi.Caps("Tier").With(x => x.VerticalAlignment = VerticalAlignment.Center), row } };
-        }
+            Orientation = Orientation.Horizontal, Spacing = 12,
+            Children = { CardUi.Caps("Tier").With(x => x.VerticalAlignment = VerticalAlignment.Center), Patterns.Seg(["Tier I", "Tier II", "Tier III"], m.Tier - 1, actions is null ? null : i => actions.TierPicked(i + 1)) },
+        };
 
         var list = new StackPanel { Spacing = 10 };
         list.Children.Add(CardUi.Text("Forge a rune", 23, 27, null, FontWeight.Bold, title: true));

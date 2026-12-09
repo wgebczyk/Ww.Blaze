@@ -36,7 +36,7 @@ and content, never from the boards. Take only layout, wording patterns, glyphs a
 | [x] | M7.2 | Words: Floor/level, dismiss labels, dev leaks, glossary into UiStrings | §2.3, C1, §4, K1 (part) | done 2026-12-08 (check in the running app pending) |
 | [x] | M7.3 | Shell: right-panel head in dungeon and combat, Menu fixed, rail footer | S1–S8 | done 2026-12-08 (check in the running app pending) |
 | [x] | M7.4 | Kit states: wound pip, Disabled vs Spent, one stepper, deltas, counts | N1, N2, N4–N8, C2 | done 2026-12-08 (check in the running app pending) |
-| [ ] | M7.5 | Kit chrome: themed ScrollBar, one tab style, initiative legend, zoom place | C3–C7 | todo |
+| [x] | M7.5 | Kit chrome: themed ScrollBar, one tab style, initiative legend, zoom place | C3–C7 | done 2026-12-09 (check in the running app pending) |
 | [ ] | M7.6 | Power icons: encounter glyphs, at-will notch, Movement badge colour | canvas 4 | todo |
 | [ ] | M7.7 | XP display: rate chip rules, kill row, town loot after fee | canvas 5, V15, V18 | todo |
 | [ ] | M7.8 | Text cuts, screen by screen (rules to tips, duplicates gone) | V1–V20 | todo |
@@ -204,6 +204,27 @@ is reachable from every screen.
 - Fix the Kit gallery heading (C7).
 
 **Done when:** gallery and render tests match.
+
+*Built 2026-12-09 against canvas version 1796765541-8c2b:*
+- **Scroll bar (C4).** `Theme/Kit.axaml` restyles every `ScrollBar` as the kit's `.scroll`: an 8 px bar with a rounded ink thumb
+  (40% ink, darker on hover and drag), no track and no arrow buttons. The page areas beside the thumb stay clickable. Vertical
+  and horizontal bars have their own templates. The forge list, the hero sheet columns and the combat log pick it up without
+  any change of their own.
+- **One tab style and one toggle (C3).** The kit defines two controls, and both are now shared. `Patterns.Tabs` is the kit's
+  `.tabs`, which switches the view of one panel: hero tabs (level up, respec) and rune kinds (forge). `Patterns.Seg` is the
+  kit's `.seg`, which picks one of two or three values: the forge tier, the race point and the class points. The forge's own tab
+  and tier copies are gone, and so is the respec's tab copy (`HeroTabs` is filled by `Patterns.Tabs`). Both controls show the
+  hand cursor when they can be clicked.
+  - **Reading of the plan.** The plan grouped tiers with tabs. The kit says a tab switches a panel's view and a toggle picks a
+    value, and the forge tier is a value, so it uses the toggle. What C3 found, two boxed segments of different sizes, is fixed
+    either way.
+- **Initiative legend (C6).** The Hero mark is the filled hero tile with the paper inner rule, the acting token's look, so it no
+  longer reads as an empty checkbox. A rule and a 16 px gap keep the legend clear of the last name.
+- **Zoom place (C5).** `BzMapButton.ZoomStack` is the board P2Level stack: zoom in, zoom out and centre (in gilt ink) as 40 px
+  ghost buttons, with rules between them, in a Level 1 paper frame. Both the dungeon map and combat place it in the bottom right
+  corner of the map. In combat it sits just above the turn bar; before, it was at the top right.
+- **Kit page (C7).** The heading reads "Buttons: Default, Disabled, Spent". A third column shows the tabs, the toggle, the
+  scroll bar and the zoom stack.
 
 **M7.6 Power icons** *(parallel)*, in `Controls/PowerIconData.cs` and `PowerIcons.cs` (`BzPowerTile`):
 - Encounter powers get their own glyphs from the canvas power icons page, instead of reusing at-will glyphs.

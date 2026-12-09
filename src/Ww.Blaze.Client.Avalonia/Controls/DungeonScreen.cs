@@ -56,7 +56,7 @@ public sealed class BzDungeonScreen : UserControl
             Float(new TextBlock { Text = m.Notice, Width = 600, FontSize = 15, Foreground = ShellRes.Brush("Rubric"), TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center },
                 HorizontalAlignment.Center, VerticalAlignment.Top, new Thickness(0, 88, BzDock.Width, 0));
         if (rail is not null) Float(new BzPartyPanel(rail), HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(PartyLeft, 150, 0, 0));
-        Float(ZoomButtons(), HorizontalAlignment.Right, VerticalAlignment.Bottom, new Thickness(0, 0, BzDock.Width + 18, 30));
+        Float(BzMapButton.ZoomStack(() => ZoomBy(ZoomStep), () => ZoomBy(1 / ZoomStep), Recenter, "Centre on the party (C)"), HorizontalAlignment.Right, VerticalAlignment.Bottom, new Thickness(0, 0, BzDock.Width + 18, 30));
         Float(Dock(m, actions, menu), HorizontalAlignment.Right, VerticalAlignment.Stretch, default);
 
         if (m.Gate is { } gate)
@@ -169,17 +169,6 @@ public sealed class BzDungeonScreen : UserControl
     }
 
     public void ZoomBy(double factor) => ZoomAt(new Point(_view.Size.Width / 2, _view.Size.Height / 2), factor);
-
-    private StackPanel ZoomButtons() => new()
-    {
-        Orientation = Orientation.Vertical, Spacing = 6,
-        Children =
-        {
-            new BzMapButton("M12 5 V19 M5 12 H19", "Zoom in", () => ZoomBy(ZoomStep)),
-            new BzMapButton("M5 12 H19", "Zoom out", () => ZoomBy(1 / ZoomStep)),
-            new BzMapButton("M12 3 V8 M12 16 V21 M3 12 H8 M16 12 H21 M12 9.5 A2.5 2.5 0 1 0 12.01 9.5", "Centre on the party (C)", Recenter),
-        },
-    };
 
     // -- the level strip ----------------------------------------------------------------------------------------------------------
 

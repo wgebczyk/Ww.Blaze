@@ -8,7 +8,8 @@ using Ww.Blaze.Client.Avalonia.Models;
 namespace Ww.Blaze.Client.Avalonia.Gallery;
 
 /// <summary>Gallery for M1.5, states per M7.4: buttons with the two off states (Disabled, Spent), chips, bars with "a / b" counts, rune
-/// pips and the cracked-heart Wound pips, dividers, medallions, portrait, the one stepper and before/after rows. Sample text is made up, as on the board.</summary>
+/// pips and the cracked-heart Wound pips, dividers, medallions, portrait, the one stepper and before/after rows; per M7.5 the tabs, the toggle,
+/// the scroll bar and the map's zoom stack. Sample text is made up, as on the board.</summary>
 public sealed class KitPage : UserControl
 {
     private static IBrush Res(string name) => (IBrush)Application.Current!.FindResource($"Bz{name}Brush")!;
@@ -102,7 +103,7 @@ public sealed class KitPage : UserControl
         var changes = HeroParts.Changes([new("Will", "23", "24", 1), new("Fortitude", "22", "21", -1), new("Armor Class", "16", "16", 0)]);
 
         var left = new StackPanel { Spacing = 22 };
-        left.Children.Add(Section(640, "Buttons: cut corners",
+        left.Children.Add(Section(640, "Buttons: Default, Disabled, Spent",
             Buttons(),
             Row(12, Button("Cure", ButtonKind.Secondary, ButtonSize.Small), Button("Cancel", ButtonKind.Ghost, ButtonSize.Small), Button("Confirm respec", ButtonKind.Primary, ButtonSize.Small))));
         left.Children.Add(Section(560, "Chips", chips));
@@ -114,11 +115,22 @@ public sealed class KitPage : UserControl
         right.Children.Add(Section(260, "Dividers", dividers));
         right.Children.Add(Section(330, "Medallions and portrait", medallions));
 
+        // M7.5 chrome: one tab style, one segmented toggle, the themed scroll bar and the map's zoom stack
+        var scrolled = new StackPanel { Spacing = 4 };
+        foreach (var r in new[] { "Heal I", "Heal II", "Slowed I", "Slowed II", "Marked I", "Marked II", "Pushed I", "Pushed II" }) scrolled.Children.Add(CardUi.Text(r, 15, 20));
+        var chrome = new StackPanel { Spacing = 22 };
+        chrome.Children.Add(Section(300, "Tabs: one panel, several views", Patterns.Tabs([("Isolde", "8"), ("Brann", "9"), ("Kess", "9")], 0)));
+        chrome.Children.Add(Section(300, "Toggle: one of two or three", Patterns.Seg(["Tier I", "Tier II", "Tier III"], 1)));
+        chrome.Children.Add(Section(300, "Scroll bar",
+            new Border { BorderBrush = Res("Rule"), BorderThickness = new Thickness(1), Height = 110, Width = 200, HorizontalAlignment = HorizontalAlignment.Left,
+                Child = new ScrollViewer { Content = scrolled, Padding = new Thickness(8, 4), VerticalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Visible } }));
+        chrome.Children.Add(Section(300, "Map zoom: bottom right", BzMapButton.ZoomStack(() => { }, () => { }, () => { }, "Centre on the party (C)").With(x => x.HorizontalAlignment = HorizontalAlignment.Left)));
+
         Background = Res("Table");
         Content = new BzFrame
         {
             Level = 2, Margin = new Thickness(40, 36), Padding = new Thickness(28, 24), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
-            Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 70, Children = { left, right } },
+            Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 50, Children = { left, right, chrome } },
         };
     }
 

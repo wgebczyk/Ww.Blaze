@@ -429,17 +429,19 @@ public sealed class BzRoomShade : Control
     }
 }
 
-/// <summary>A small 34 px square icon-only button over the map (zoom in, zoom out, centre): paper with a 1.5 px ink outline, tinted on hover.</summary>
+/// <summary>An icon-only 40 px button of the map's zoom stack (zoom in, zoom out, centre): a ghost button, tinted on hover.</summary>
 public sealed class BzMapButton : Control
 {
-    private const double Size = 34;
+    private const double Size = 40;
     private readonly Geometry _icon;
     private readonly Action _click;
+    private readonly string _colour;
 
-    public BzMapButton(string iconPath, string tip, Action click)
+    public BzMapButton(string iconPath, string tip, Action click, string colour = "Ink")
     {
         _icon = Geometry.Parse(iconPath);
         _click = click;
+        _colour = colour;
         Cursor = new Cursor(StandardCursorType.Hand);
         ToolTip.SetTip(this, tip);
     }
@@ -463,11 +465,27 @@ public sealed class BzMapButton : Control
 
     public override void Render(DrawingContext ctx)
     {
-        var box = new Rect(0.75, 0.75, Size - 1.5, Size - 1.5);
-        ctx.DrawRectangle(new SolidColorBrush(Color.Parse(IsPointerOver ? "#e3d3ae" : "#efe3c6"), 0.92), new Pen(this.Brush("Ink"), 1.5), box, 3, 3);
+        ctx.FillRectangle(IsPointerOver ? new SolidColorBrush(this.ColorOf("Ink"), 0.08) : Brushes.Transparent, new Rect(0, 0, Size, Size));
         const double icon = 18;
         using (ctx.PushTransform(Matrix.CreateScale(icon / 24, icon / 24) * Matrix.CreateTranslation((Size - icon) / 2, (Size - icon) / 2)))
-            ctx.DrawGeometry(null, new Pen(this.Brush("Ink"), 1.8 * 24 / icon, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), _icon);
+            ctx.DrawGeometry(null, new Pen(this.Brush(_colour), 2 * 24 / icon, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), _icon);
+    }
+
+    /// <summary>The zoom stack of a map (board P2Level): zoom in, zoom out and centre, one above the other in a Level 1 paper frame with rules
+    /// between. The dungeon map and the combat map both put it in the bottom right corner of the map.</summary>
+    public static Control ZoomStack(Action zoomIn, Action zoomOut, Action centre, string centreTip)
+    {
+        var col = new StackPanel { Orientation = Orientation.Vertical };
+        col.Children.Add(new BzMapButton("M12 5 V19 M5 12 H19", "Zoom in", zoomIn));
+        col.Children.Add(new Border { Height = 1, Background = ShellRes.Brush("Rule") });
+        col.Children.Add(new BzMapButton("M5 12 H19", "Zoom out", zoomOut));
+        col.Children.Add(new Border { Height = 1, Background = ShellRes.Brush("Rule") });
+        col.Children.Add(new BzMapButton("M12 4 a8 8 0 1 0 0.01 0 M12 8 a4 4 0 1 0 0.01 0 M12 1 V5 M12 19 V23 M1 12 H5 M19 12 H23", centreTip, centre, "GiltInk"));
+        return new Border
+        {
+            Background = ShellRes.Brush("PanelGradient"), BorderBrush = ShellRes.Brush("Rule"), BorderThickness = new Thickness(1), Padding = new Thickness(2), Child = col,
+            BoxShadow = BoxShadows.Parse("0 4 14 0 #4d462d14"),
+        };
     }
 }
 
@@ -535,7 +553,7 @@ public sealed class BzCombatScreen : UserControl
                 HorizontalAlignment.Center, VerticalAlignment.Top, new Thickness(0, 88, DockWidth, 0));
         if (rail is not null) Float(new BzPartyPanel(rail), HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(PartyLeft, 150, 0, 0));
         Float(TurnBar, HorizontalAlignment.Center, VerticalAlignment.Bottom, new Thickness(0, 0, DockWidth, 0));
-        Float(MapButtons(), HorizontalAlignment.Right, VerticalAlignment.Top, new Thickness(0, StripBottom + 8, DockWidth + 14, 0));
+        Float(BzMapButton.ZoomStack(() => ZoomBy(ZoomStep), () => ZoomBy(1 / ZoomStep), Recenter, "Centre the map (C)"), HorizontalAlignment.Right, VerticalAlignment.Bottom, new Thickness(0, 0, DockWidth + 18, BarHeight + 12));
         if (m.Targets is not null) { _targets = new BzTargetsPanel(m.Targets, actions); PlaceTargets(_targets); }
         Float(Dock(m, menu), HorizontalAlignment.Right, VerticalAlignment.Stretch, default);
 
@@ -613,21 +631,6 @@ public sealed class BzCombatScreen : UserControl
     {
         if (_targets is null || _targetsWrap is null || m is null) return;
         _targetsWrap.Child = _targets = new BzTargetsPanel(m, Actions);
-    }
-
-    /// <summary>Small zoom in, zoom out and centre buttons over the bottom left corner of the map.</summary>
-    private StackPanel MapButtons()
-    {
-        return new StackPanel
-        {
-            Orientation = Orientation.Vertical, Spacing = 6,
-            Children =
-            {
-                new BzMapButton("M12 5 V19 M5 12 H19", "Zoom in", () => ZoomBy(ZoomStep)),
-                new BzMapButton("M5 12 H19", "Zoom out", () => ZoomBy(1 / ZoomStep)),
-                new BzMapButton("M12 3 V8 M12 16 V21 M3 12 H8 M16 12 H21 M12 9.5 A2.5 2.5 0 1 0 12.01 9.5", "Centre the map (C)", Recenter),
-            },
-        };
     }
 
     /// <summary>Zoom range on top of the fitted size, and the tile size it may produce (px): small enough to still read, large enough to still fit a good part of the room.</summary>

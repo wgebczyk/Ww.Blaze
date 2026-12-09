@@ -50,8 +50,8 @@ internal static class Patterns
         return frame;
     }
 
-    /// <summary>Kit .tabs: switch the view of one panel. The selected tab has a rubric underline.</summary>
-    public static Control Tabs(IEnumerable<(string Name, string? Count)> tabs, int selected, Action<int>? onPick = null)
+    /// <summary>Kit .tabs: switch the view of one panel. The selected tab has a rubric underline. <paramref name="items"/>, when given, gets each tab.</summary>
+    public static Control Tabs(IEnumerable<(string Name, string? Count)> tabs, int selected, Action<int>? onPick = null, ICollection<Control>? items = null)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
         var i = 0;
@@ -62,8 +62,9 @@ internal static class Patterns
             t.Children.Add(CardUi.Text(name, 15, 20, CardUi.Res(on ? "Ink" : "InkSoft"), FontWeight.Bold, title: true));
             if (count is not null) t.Children.Add(CardUi.Text(count, 12, 16, CardUi.Res("InkSoft")));
             var tab = new Border { Height = 36, Padding = new Thickness(14, 0), BorderBrush = on ? CardUi.Res("Rubric") : Brushes.Transparent, BorderThickness = new Thickness(0, 0, 0, 2), Child = t, Background = Brushes.Transparent };
-            if (onPick is not null) { int index = i - 1; tab.PointerPressed += (_, _) => onPick(index); }
+            if (onPick is not null) { int index = i - 1; tab.Cursor = new global::Avalonia.Input.Cursor(global::Avalonia.Input.StandardCursorType.Hand); tab.PointerPressed += (_, _) => onPick(index); }
             row.Children.Add(tab);
+            items?.Add(tab);
         }
         return new Border { BorderBrush = CardUi.Res("Rule"), BorderThickness = new Thickness(0, 0, 0, 1), Child = row };
     }
@@ -82,7 +83,7 @@ internal static class Patterns
                 BorderBrush = CardUi.Res("Rule"), BorderThickness = new Thickness(i == 0 ? 0 : 1, 0, 0, 0),
                 Child = CardUi.Text(v, 14, 18, on ? CardUi.Res("Paper") : CardUi.Res("Ink"), FontWeight.Bold, title: true).WithCentered(),
             };
-            if (onPick is not null) { int index = i; seg.PointerPressed += (_, _) => onPick(index); }
+            if (onPick is not null) { int index = i; seg.Cursor = new global::Avalonia.Input.Cursor(global::Avalonia.Input.StandardCursorType.Hand); seg.PointerPressed += (_, _) => onPick(index); }
             row.Children.Add(seg);
             i++;
         }

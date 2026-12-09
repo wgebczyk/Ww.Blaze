@@ -105,7 +105,8 @@ public sealed class BzInitiativeBar : UserControl
         private sealed class Dot(bool hero) : Control
         {
             protected override Size MeasureOverride(Size available) => new(16, 16);
-            public override void Render(DrawingContext ctx) => InitiativeBadge.Draw(ctx, hero, default, 16, this.ColorOf("Paper"), this.ColorOf("Ink"), this.ColorOf("Rubric"), this.ColorOf("Gilt"));
+            // the hero mark is a filled tile with the paper inner rule (the acting token's look), so it cannot read as an empty checkbox (C6)
+            public override void Render(DrawingContext ctx) => InitiativeBadge.Draw(ctx, hero, default, 16, this.ColorOf("Paper"), this.ColorOf("Ink"), this.ColorOf("Rubric"), this.ColorOf("Gilt"), acting: hero);
         }
 
         public LegendItem(bool hero)
@@ -133,7 +134,12 @@ public sealed class BzInitiativeBar : UserControl
             row.Children.Add(new BzInitiativeToken(m.Tokens[i]) { VerticalAlignment = VerticalAlignment.Center });
         }
 
-        var legend = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, VerticalAlignment = VerticalAlignment.Center, Children = { new LegendItem(true), new LegendItem(false) } };
+        // a rule and a gap keep the legend clear of the last name in the order
+        var legend = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 16, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0),
+            Children = { new Border { Width = 1, Height = 30, Background = ShellRes.Brush("Rule") }, new LegendItem(true), new LegendItem(false) },
+        };
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), MinHeight = 52 };
         grid.Children.Add(row);
         Grid.SetColumn(legend, 1);
