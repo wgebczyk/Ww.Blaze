@@ -90,17 +90,12 @@ internal static class Patterns
         return new Border { BorderBrush = CardUi.Res("Ink"), BorderThickness = new Thickness(1.5), HorizontalAlignment = HorizontalAlignment.Left, Child = row };
     }
 
-    /// <summary>An attribute row: a Level 1 frame with a name, a minus button, the value and a plus button.</summary>
     /// <summary>A new hero's attribute: the name and a stepper without "was" columns, on one ruled row (a frame per row did not leave the name room, UI review L1).</summary>
-    public static Control AttributeRow(string name, int value) => new Border
+    public static Control AttributeRow(string name, int value) => HeroParts.Ruled(new Grid
     {
-        Padding = new Thickness(0, 4), BorderBrush = CardUi.Res("RuleSoft"), BorderThickness = new Thickness(0, 0, 0, 1),
-        Child = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8,
-            Children = { CardUi.Text(name, 16, 22, null, FontWeight.Bold, title: true).With(t => t.VerticalAlignment = VerticalAlignment.Center), CardUi.Place(new BzStepper { Value = value, Minimum = 2, Maximum = 20, ShowsChange = false }, 1) },
-        },
-    };
+        ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8,
+        Children = { CardUi.Text(name, 16, 22, null, FontWeight.Bold, title: true).With(t => t.VerticalAlignment = VerticalAlignment.Center), CardUi.Place(new BzStepper { Value = value, Minimum = 2, Maximum = 20, ShowsChange = false }, 1) },
+    });
 
     public static Control Panel(Control content, double width, FrameState state = FrameState.Normal) =>
         new BzFrame { Level = 2, State = state, Width = width, Content = content, VerticalAlignment = VerticalAlignment.Stretch };
@@ -123,9 +118,9 @@ public sealed class BzNewHero : UserControl
             Children =
             {
                 Patterns.StepHeader(1, "Race", "Speed and one aura"),
-                Group("Might + Agility · front line", Patterns.Choice("Human", "Speed 6"), Patterns.Choice("Sylvaren", "Speed 6")),
-                Group("Agility + Mind · range and trickery", Patterns.Choice("Elf", "Speed 7", selected: true), Patterns.Choice("Gnome", "Speed 5")),
-                Group("Mind + Might · durability", Patterns.Choice("Dwarf", "Speed 5"), Patterns.Choice("Drakin", "Speed 6")),
+                Group("Might + Agility · front line", Patterns.Choice("Human", sub: "Speed 6"), Patterns.Choice("Sylvaren", sub: "Speed 6")),
+                Group("Agility + Mind · range and trickery", Patterns.Choice("Elf", sub: "Speed 7", selected: true), Patterns.Choice("Gnome", sub: "Speed 5")),
+                Group("Mind + Might · durability", Patterns.Choice("Dwarf", sub: "Speed 5"), Patterns.Choice("Drakin", sub: "Speed 6")),
                 Patterns.Detail("A race gives 1 attribute point (either attribute of its pair), speed and an aura. Any race can take any class."),
             },
         };
@@ -316,7 +311,7 @@ public sealed class BzPrologue : UserControl
                 Note("Surges heal fully", "At level 1, one surge is enough.", "Until level 4 a surge restores a hero completely. From level 4 a surge heals 25% of max HP, as in the rest of the game."),
                 Note("Defeat is a free retry", "No loot lost, nothing to pay.", "If the party falls, the level starts again. HP is restored between levels. This only holds until the party reaches town."),
                 hero,
-                new BzButton { Content = "Begin level 1", Kind = ButtonKind.Primary, OnTable = true, HorizontalAlignment = HorizontalAlignment.Right },
+                new BzButton { Content = "Begin level 1", Kind = ButtonKind.Primary, OnTable = true, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, BzFrame.Outset.Right, 0) },
             },
         };
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 16 };

@@ -39,11 +39,13 @@ internal static class TownParts
     /// <summary>A row of the stash: rune, name and detail, a ghost button.</summary>
     public static Control StashRow(string name, string detail, string? button, string? note = null)
     {
-        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 12 };
+        // the rune's text has the row's width; its button or note sits on a second line (P59, as the hero sheet's stash since M7.9)
+        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), RowDefinitions = new RowDefinitions("Auto,Auto"), ColumnSpacing = 12, RowSpacing = 6 };
         g.Children.Add(Rune(true));
         g.Children.Add(CardUi.Place(new StackPanel { Children = { CardUi.Text(name, 16, 20, null, FontWeight.Bold, title: true), CardUi.Text(detail, 13, 17, CardUi.Res("InkSoft"), wrap: true) } }, 1));
-        if (button is not null) g.Children.Add(CardUi.Place(new BzButton { Content = button, Kind = button == "Socket" ? ButtonKind.Secondary : ButtonKind.Ghost, Size = ButtonSize.Small }, 2));
-        if (note is not null) g.Children.Add(CardUi.Place(CardUi.Text(note, 13, 16, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true).With(t => { t.MaxWidth = 140; t.VerticalAlignment = VerticalAlignment.Center; }), 2));
+        Control? tool = button is not null ? new BzButton { Content = button, Kind = button == "Socket" ? ButtonKind.Secondary : ButtonKind.Ghost, Size = ButtonSize.Small, HorizontalAlignment = HorizontalAlignment.Left }
+            : note is not null ? CardUi.Text(note, 13, 16, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true) : null;
+        if (tool is not null) { Grid.SetRow(tool, 1); g.Children.Add(CardUi.Place(tool, 1)); }
         return new BzFrame { Level = 1, Margin = new Thickness(4, 0), Content = g };
     }
 }
@@ -287,13 +289,14 @@ public sealed class BzForge : UserControl
         stash.Children.Add(TownParts.Title("Stash", m.StashVoice));
         foreach (var r in m.Stash)
         {
-            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 12 };
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), RowDefinitions = new RowDefinitions("Auto,Auto"), ColumnSpacing = 12, RowSpacing = 4 };   // Break on its own line (P59)
             row.Children.Add(TownParts.Rune(true));
             row.Children.Add(CardUi.Place(new StackPanel { Children = { CardUi.Text(r.Name, 16, 20, null, FontWeight.Bold, title: true), CardUi.Text(r.Detail, 13, 17, CardUi.Res("InkSoft"), wrap: true) } }, 1));
-            var b = new BzButton { Content = "Break", Kind = ButtonKind.Ghost, Size = ButtonSize.Small };
+            var b = new BzButton { Content = "Break", Kind = ButtonKind.Ghost, Size = ButtonSize.Small, HorizontalAlignment = HorizontalAlignment.Left };
             if (actions is not null) { int serial = r.Serial; b.Click += (_, _) => actions.BreakClicked(serial); }
             BreakButtons.Add(b);
-            row.Children.Add(CardUi.Place(b, 2));
+            Grid.SetRow(b, 1);
+            row.Children.Add(CardUi.Place(b, 1));
             stash.Children.Add(new BzFrame { Level = 1, Margin = new Thickness(4, 0), Content = row });
         }
         if (m.Stash.Count == 0) stash.Children.Add(CardUi.Text("The stash is empty. Runes you forge, or take out of a socket, wait here.", 14, 19, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true));
@@ -302,10 +305,14 @@ public sealed class BzForge : UserControl
 
         Control Item(ForgeItemModel it)
         {
-            var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 10 };
-            g.Children.Add(TownParts.Rune(false));
-            g.Children.Add(CardUi.Place(new StackPanel { Children = { CardUi.Text(it.Name, 16, 20, null, FontWeight.Bold, title: true), CardUi.Text(it.Sub, 13, 17, CardUi.Res("InkSoft"), wrap: true) } }, 1));   // wraps rather than cuts (L1)
-            g.Children.Add(CardUi.Place(TownParts.Cost(it.Cost), 2));
+            // the price sits beside the name, so the detail has the tile's whole width below them (P59)
+            var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), RowDefinitions = new RowDefinitions("Auto,Auto"), ColumnSpacing = 10 };
+            g.Children.Add(TownParts.Rune(false).With(r => r.VerticalAlignment = VerticalAlignment.Center));
+            g.Children.Add(CardUi.Place(CardUi.Text(it.Name, 16, 20, null, FontWeight.Bold, title: true), 1));
+            g.Children.Add(CardUi.Place(TownParts.Cost(it.Cost).With(c => c.VerticalAlignment = VerticalAlignment.Center), 2));
+            var sub = CardUi.Text(it.Sub, 13, 17, CardUi.Res("InkSoft"), wrap: true);   // wraps rather than cuts (L1)
+            Grid.SetRow(sub, 1); Grid.SetColumnSpan(sub, 2);
+            g.Children.Add(CardUi.Place(sub, 1));
             var frame = new BzFrame { Level = 1, State = it.Selected ? FrameState.Current : FrameState.Normal, Margin = new Thickness(4, 0), Content = g };
             string def = it.Def;
             Items.Add(frame);

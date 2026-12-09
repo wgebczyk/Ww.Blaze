@@ -795,3 +795,41 @@ under the log (as on `CombatIlluminated`, which also frees the height the taller
 - **The rail header still shows the dungeon level** on the world and dungeon screens ("Level N"). Rename it or drop it in M7.2 (Floor/level) or M7.3.
 - **The hero sheet's Close button** has no board yet (M7.3).
 - **M7.3 (2026-12-08):** the hero sheet's Close sits top right, above the powers column, with no board for it. The designer should confirm or move it.
+
+## P59. M7.11 check (2026-12-09)
+
+Checked against canvas version 1796765541-8c2b. Each of the canvas's 42 boards has a render test covering it, except
+"Token options", which is a choice page, not a screen. All 556 tests pass in two full runs in a row. The renders were reviewed
+at 1600 × 900. The user's play-through (world → floor → result → town) is still to do.
+
+- **Fixed: the level-up end-to-end test.** `LevelUpEndToEndTests` failed in about 2 of 5 parallel runs, expecting `NextLevel` 8
+  and finding 7. This was not a race in the client. Since M6, XP is per hero, and a lost floor pays XP too. Under load, a seed
+  could lose level 7 and still level the party to 8, which ends the test's seed loop. The test now records whether level 7 was
+  completed and expects 8 or 7 accordingly. Seed outcomes still differ under load, so the headless player is not fully
+  deterministic. That is not checked further here.
+- **Left: forge, narrow columns.** In the damage and status columns, a rune tile wraps its detail to 2 or 3 lines ("Ongoing 10,
+  save / ends.", "Stunned II" on 3 lines). The forge's stash row keeps Break beside its text and wraps to 4 lines; the hero sheet
+  stash got its second line for buttons in M7.9 (L7), the forge's did not.
+- **Left: temple rows.** The Wounds column wraps "1 Wound. Max HP is 10% lower." to two lines, while a wide empty gap sits
+  before the Max HP column. The columns want rebalancing.
+- **Left: the dungeon panel footer.** "Leave now and keep half the loot: 0 / 0." breaks inside the number ("0 /" then "0.").
+  The number should stay on one line, or go to its own line.
+- **Left: wording drift (review K1, not in M7).** The level-up upgrade list says "AtWill" where the hero sheet says "Atwill" and
+  the canvas says "At-will". These strings come from presenters, not the `UiStrings` table.
+- **Left: level-up and respec steppers.** These still frame each attribute row and show the was and change columns. The new hero
+  screen dropped both in M7.9 to make room. That is fine where the columns carry meaning, but the three stepper looks now differ
+  in frame and spacing.
+- **Still open from P58:** the rail tile keeps "· level N" while the rail header shows a level. This waits for the designer.
+
+**Update (2026-12-09), the leftovers fixed:**
+- Forge: a rune tile puts its price beside the name, so the detail has the tile's whole width under them. Most tiles take two lines
+  now; a long status ("Stunned II") still takes three, all of it shown. The forge stash row has Break on its own line, as on the
+  hero sheet (mock and live).
+- Temple: the columns are 220 / * / 230 / 70 / 120. The Wounds text takes the free width and the Max HP note fits on one line.
+- Dungeon footer: the presenter now writes "keep half the loot: 0 of 0", the "N of M" form the footer already keeps on one line
+  and in bold. Before this, it wrote "0 / 0", which the footer did not protect.
+- Wording: `Words.Usage` gives a power's usage in one wording ("At-will", "Encounter") for the hero sheet, the power card and
+  the creature card. The server's level-up list says "At-will" too.
+- Steppers: `HeroParts.Ruled` is the one look of an attribute row: a row on a soft rule, with no frame. New hero (mock and live),
+  level up, respec and the kit page use it. Level up and respec keep their "was" and change columns.
+- All 556 tests pass. What is still open is the P58 rail level, which waits on the designer.

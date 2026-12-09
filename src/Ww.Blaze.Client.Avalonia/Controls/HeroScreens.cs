@@ -50,8 +50,11 @@ internal static class HeroParts
         if (badge is not null) { badge.VerticalAlignment = VerticalAlignment.Center; title = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { title, badge } }; }
         g.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { title, CardUi.Text(a.Voice, 13, 17, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true) } });
         g.Children.Add(CardUi.Place(step, 1));
-        return new BzFrame { Level = 1, Margin = new Thickness(4, 0), Padding = Space.Tight, Content = g };
+        return Ruled(g);
     }
+
+    /// <summary>The one look of an attribute row on every screen (new hero, level up, respec): a row on a soft rule, no frame (P59).</summary>
+    public static Control Ruled(Control content) => new Border { Padding = new Thickness(0, 6), BorderBrush = CardUi.Res("RuleSoft"), BorderThickness = new Thickness(0, 0, 0, 1), Child = content };
 
     public static Control Note(string bold, string text, bool? good)
     {

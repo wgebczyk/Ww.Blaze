@@ -24,14 +24,16 @@ public sealed class LevelUpEndToEndTests
             await using var c = new GameClient(http, new MemoryTokenStore(null));
             await c.ConnectAsync(ct);
 
-            // completing level 7 brings the party to level 8, the first upgrade level; try seeds until the party wins one
+            // level 7's XP brings the party to level 8, the first upgrade level; try seeds until the level-up screen shows.
+            // XP is per hero (M6): a lost floor pays XP too, so the party can level up without clearing level 7
+            bool completed = false;
             for (int seed = 1; seed <= 12 && c.Screen != ClientScreen.LevelUp; seed++)
             {
                 await c.RequestAsync(q => new StartSandboxCampaign(q, "default", 6, 300), ct);
                 await c.FlushAsync(ct);
                 await Assert.That((await c.CommandAsync(q => new EnterLevelCmd(q, 7), ct)).Ok).IsTrue();
                 await c.FlushAsync(ct);
-                await new HeadlessLevelPlayer(c, new Random(seed)).PlayLevelAsync(7, "default", 10, seed, ct: ct);
+                completed = (await new HeadlessLevelPlayer(c, new Random(seed)).PlayLevelAsync(7, "default", 10, seed, ct: ct)).End == "Completed";
                 await c.FlushAsync(ct);
             }
             await Assert.That(c.Screen).IsEqualTo(ClientScreen.LevelUp);
@@ -73,11 +75,11 @@ public sealed class LevelUpEndToEndTests
             await Assert.That(c.World!.Loot).IsEqualTo(loot);
             await Assert.That((await c.CommandAsync(q => new RespecCmd(q, 0, now[0], now[1], now[2]), ct)).Ok).IsFalse();   // moving back is a paid respec: not here
 
-            // leaving goes to the world map, the next level is level 8, and a stranger cannot leave twice
+            // leaving goes to the world map, the next level is level 8 after a cleared level 7 (still 7 after a lost one), and a stranger cannot leave twice
             await Assert.That((await c.CommandAsync(q => new LeaveLevelUpCmd(q), ct)).Ok).IsTrue();
             await c.FlushAsync(ct);
             await Assert.That(c.Screen).IsEqualTo(ClientScreen.World);
-            await Assert.That(c.World!.NextLevel).IsEqualTo(8);
+            await Assert.That(c.World!.NextLevel).IsEqualTo(completed ? 8 : 7);
             await Assert.That((await c.CommandAsync(q => new LeaveLevelUpCmd(q), ct)).Refusal).IsEqualTo("WrongMode");
         }
         finally { await app.StopAsync(); await app.DisposeAsync(); }

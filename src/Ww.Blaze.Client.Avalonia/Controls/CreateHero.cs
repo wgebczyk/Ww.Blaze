@@ -60,7 +60,7 @@ public sealed class BzCreateHero : UserControl
             foreach (var r in pair)
             {
                 var id = r.Id;
-                g.Children.Add(CardUi.Place(Patterns.Choice(r.Name, $"Speed {r.Speed}", selected: r.Id == st.Race, onClick: actions is null ? null : () => actions.RacePicked(id)), g.Children.Count));
+                g.Children.Add(CardUi.Place(Patterns.Choice(r.Name, sub: $"Speed {r.Speed}", selected: r.Id == st.Race, onClick: actions is null ? null : () => actions.RacePicked(id)), g.Children.Count));
             }
             raceCol.Children.Add(new StackPanel { Spacing = 4, Children = { CardUi.Caps(PairCaption(pair.Key.First, pair.Key.Second)), g } });
         }
@@ -113,11 +113,7 @@ public sealed class BzCreateHero : UserControl
                 },
             });
             foreach (var (name, value) in new[] { ("Might", m.Numbers?.Might), ("Agility", m.Numbers?.Agility), ("Mind", m.Numbers?.Mind) })
-                attrCol.Children.Add(new BzFrame
-                {
-                    Level = 1, Padding = Space.Tight, Margin = new Thickness(4, 0),
-                    Content = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { CardUi.Text(name, 16, 22, null, FontWeight.Bold, title: true), CardUi.Place(CardUi.Text(value?.ToString() ?? "", 16, 20, null, FontWeight.Bold), 1) } },
-                });
+                attrCol.Children.Add(HeroParts.Ruled(new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { CardUi.Text(name, 16, 22, null, FontWeight.Bold, title: true), CardUi.Place(CardUi.Text(value?.ToString() ?? "", 16, 20, null, FontWeight.Bold), 1) } }));
             if (m.Numbers is { } n)
                 attrCol.Children.Add(new StackPanel
                 {

@@ -304,7 +304,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
         }
 
         GateBossModel? gate = _gate is { } w && s.Phase == WirePhases.Map ? BuildGate(s, w) : null;
-        string leave = _leaveArmed ? $"Click again to leave and keep {Math.Round(s.LootAtStake)} of {Math.Round(s.Loot)} loot." : $"Leave now and keep half the loot: {Math.Round(s.LootAtStake)} / {Math.Round(s.Loot)}.";
+        string leave = _leaveArmed ? $"Click again to leave and keep {Math.Round(s.LootAtStake)} of {Math.Round(s.Loot)} loot." : $"Leave now and keep half the loot: {Math.Round(s.LootAtStake)} of {Math.Round(s.Loot)}.";
         return new DungeonScreenModel(panel, surges, door, title, text, MockLegend, leave, picker, _leaveArmed, Notice, gate,
             FloorName(s), PanelSubtitle(s), (int)Math.Round(s.Loot), (int)Math.Round(s.Essence), Xp: XpKit.Warning(Snapshot?.Xp), ShowHint: !_moved);
     }

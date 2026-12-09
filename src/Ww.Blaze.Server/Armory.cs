@@ -287,7 +287,7 @@ public static class Armory
             {
                 var info = ctx.Power(sp.Id)!;
                 bool full = R.Sockets.Capacity(l, info) >= R.HeroContext.MaxSockets;
-                return new P.LevelUpPowerDto(sp.Id, sp.Name, $"{sp.Usage}, {sp.Kind}. {Title(EffectOf(defs[i], sp.Id))}", sp.Sockets, open && !full, !open ? null : full ? "Already has 6 sockets." : null);
+                return new P.LevelUpPowerDto(sp.Id, sp.Name, $"{(sp.Usage.ToString() == "AtWill" ? "At-will" : sp.Usage.ToString())}, {sp.Kind}. {Title(EffectOf(defs[i], sp.Id))}", sp.Sockets, open && !full, !open ? null : full ? "Already has 6 sockets." : null);
             }).ToArray();
 
             var now = path.Where(s => s.State == "now").Select(s => s.Text).ToList();

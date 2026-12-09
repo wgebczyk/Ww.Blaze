@@ -41,8 +41,8 @@ and content, never from the boards. Take only layout, wording patterns, glyphs a
 | [x] | M7.7 | XP display: rate chip rules, kill row, town loot after fee | canvas 5, V15, V18 | done 2026-12-09 (check in the running app pending) |
 | [x] | M7.8 | Text cuts, screen by screen (rules to tips, duplicates gone) | V1–V20 | done 2026-12-09 (check in the running app pending) |
 | [x] | M7.9 | Layout defects: truncation, overflow, overlaps, frame sizes | L1–L7, N3 | done 2026-12-09 (check in the running app pending) |
-| [ ] | M7.10 | Tokens: type scale, colours out of controls, padding | K2–K4 | todo |
-| [ ] | M7.11 | Check against the canvas, render tests, user play-through | all | todo |
+| [x] | M7.10 | Tokens: type scale, colours out of controls, padding | K2–K4 | done 2026-12-09 (check in the running app pending) |
+| [ ] | M7.11 | Check against the canvas, render tests, user play-through | all | checks done 2026-12-09; the user's play-through and acceptance pending |
 
 Order: M7.1 and M7.2 come first because they remove the copies that the later steps would otherwise fix five times. M7.3 then
 changes the frame every screen sits in. M7.4–M7.7 are kit work: each fixes a control once and the screens follow. M7.8 and M7.9
@@ -411,9 +411,50 @@ canvas board, with placeholder numbers excepted.
 Pixel diffs in the render tests are expected. Review them, don't just accept them. **Done when:** a grep for `Color.Parse("#`
 outside `Pigments.cs` and `Theme/` finds nothing, and the font sizes in use are only token sizes.
 
+*Built 2026-12-09 against canvas version 1796765541-8c2b:*
+- **K3, colours.**
+  - `Pigments.cs` has a new `Palette`: about 80 named colours, as `Color` and, for models and tables that carry a colour as
+    text, as `Palette.Hex` strings. `Palette.Alpha(colour, a)` gives a wash or a glow with its own alpha.
+  - Every hex literal and every literal `Color.FromRgb` / `FromArgb` in the client moved there: about 280 hex strings in 30 files and
+    51 translucent colours. A colour keeps its value, so the board and map renders do not change.
+  - A grep for `Color.Parse("#` or `"#` outside `Pigments.cs` and `Theme/` finds nothing. The theme resources stay the source for the kit's
+    brushes; `Palette` holds the drawing colours of the boards and the colours a presenter passes as text.
+- **K2, type scale.**
+  - `Controls/Tokens.cs` has `TypeScale`: the kit's 11, 13, 14, 15, 16, 21, 23 and 30, plus 17 for buttons and story text.
+  - Off-scale sizes moved to the nearest step, and their line heights moved with them: 10 to 11, 12 and 12.5 to 13, 18 to 16,
+    19, 20 and 22 to 21 or 23, 24 and 26 to 23, 28 to 30. That is about 70 sites.
+  - **Deviation:** the kit has no size above 30, but story screens, dialogs over the board and the gate boss need one headline.
+    `TypeScale.Headline` is 42, and 34, 36, 40 and 46 moved to it.
+  - Glyphs sized to their shape are left alone: letter tiles (half the tile), the XP coin's label, the "?" of an unknown room, map labels
+    that scale with the zoom, and the 84 px "Blaze" logotype.
+- **K4, padding.**
+  - `Tokens.cs` has `Space`: Tight 8×4, Row 12×8, Roomy 18×12, Panel 18×16, Wide 24×22, Dialog 36×30 and Story 44×40 (horizontal ×
+    vertical).
+  - `BzFrame` sets its level's token at style priority: level 1 Row, level 2 Panel, level 3 Dialog. A frame's own Padding still wins.
+  - The 43 different frame paddings moved to a token. Most of them simply drop their Padding and take the default. The exceptions:
+    - The turn bar keeps no vertical padding, so it uses `Space.Wide.Left` across and 0 down.
+    - A portrait frame keeps 0.
+  - The combat key's hand-tuned 13×5 became the level 1 default.
+- **Fallout.**
+  - With the level 2 default, the new hero's race chips could not fit a name and its speed on one line ("SylvarenSpeed 6").
+    The speed is now the chip's second line, in the mock and the live screen.
+  - The mock prologue's "Begin level 1" now ends on the frame line, as the live one did after M7.9.
+- **Tests.** No test changed. The `LevelUpEndToEndTests` level-up test failed again in one parallel run, with `NextLevel` 7 for 8 right
+  after `LeaveLevelUpCmd` and a flush. That makes 2 of 5 runs, so it is a real race in the client snapshot. Client.Core holds no
+  Avalonia code, so M7.10 is not the cause. It is listed for M7.11.
+
 **M7.11 Check.**
 - Go through every board of the Iso Parchment canvas against the running app and the render tests
   (`Ww.Blaze.Client.Avalonia.Tests`). List what is left in problems.md.
 - The user plays world → floor → result → town once.
 
 **Done when:** the user accepts M7.
+
+*Checked 2026-12-09 against canvas version 1796765541-8c2b:*
+- Every board has a render test, and all 556 tests pass in two full runs.
+- The level-up end-to-end flake is fixed. The test assumed only a cleared floor levels the party up; a lost one does too
+  since M6.
+- What is left is listed in problems.md P59: narrow forge tiles, temple columns, the dungeon footer's broken number, the "AtWill"
+  wording and the three stepper looks.
+- The P59 leftovers were fixed the same day, at the user's request (see the P59 update).
+- Open: the user plays world → floor → result → town and accepts M7, or names fixes.

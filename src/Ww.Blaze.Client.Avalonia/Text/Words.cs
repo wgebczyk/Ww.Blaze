@@ -62,6 +62,8 @@ public static class Words
     public static string NotPossible => W("word.not-possible");
     public static string AtWill => W("word.at-will");
     public static string Encounter => W("word.encounter");
+    /// <summary>A power's usage as the server names it ("AtWill", "atwill", "Encounter", ...) in the one wording every screen shows (P59).</summary>
+    public static string Usage(string usage) => usage.Replace("-", "").ToLowerInvariant() switch { "atwill" => AtWill, "encounter" => Encounter, "" => "", var u => char.ToUpperInvariant(u[0]) + u[1..] };
     public static string ArmorClass => W("word.armor-class");
     public static string Minimum => W("word.minimum");
 

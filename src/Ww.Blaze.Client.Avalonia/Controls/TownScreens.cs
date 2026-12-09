@@ -210,7 +210,7 @@ public sealed class BzTemple : UserControl
 
     public BzTemple(TempleModel m, ITownActions? actions)
     {
-        const string Columns = "220,*,150,80,120";
+        const string Columns = "220,*,230,70,120";   // Max HP is wide enough for its note; the Wounds text takes the rest (P59)
         Control Header()
         {
             var g = new Grid { ColumnDefinitions = new ColumnDefinitions(Columns), ColumnSpacing = 12, Margin = new Thickness(14, 0, 14, 4) };
@@ -227,8 +227,8 @@ public sealed class BzTemple : UserControl
                 Children = { CardUi.HeroLetter(r.Letter, r.Tint, 40), new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { CardUi.Text(r.Name, 16, 19, null, FontWeight.Bold, title: true), CardUi.Text(r.Class, 13, 16, CardUi.Res("InkSoft"), style: FontStyle.Italic) } } },
             };
             var pips = new BzWoundPip { Total = 3, Filled = r.Wounds, VerticalAlignment = VerticalAlignment.Center };
-            var w = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center, Children = { pips, CardUi.Text(r.WoundText, 14, 19, null, wrap: true).With(t => t.MaxWidth = 170) } };
-            var h = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { CardUi.Text(r.Hp, 15, 19, null, FontWeight.Bold), CardUi.Text(r.HpNote, 13, 16, CardUi.Res("InkSoft")) } };
+            var w = new DockPanel { VerticalAlignment = VerticalAlignment.Center, Children = { pips.With(x => { x.Margin = new Thickness(0, 0, 10, 0); DockPanel.SetDock(x, Dock.Left); }), CardUi.Text(r.WoundText, 14, 19, null, wrap: true) } };
+            var h = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { CardUi.Text(r.Hp, 15, 19, null, FontWeight.Bold), CardUi.Text(r.HpNote, 13, 16, CardUi.Res("InkSoft"), wrap: true) } };
             var p = CardUi.Text(r.Price, 16, 20, null, FontWeight.Bold).With(t => t.VerticalAlignment = VerticalAlignment.Center);
             Control action;
             if (r.Wounds > 0)

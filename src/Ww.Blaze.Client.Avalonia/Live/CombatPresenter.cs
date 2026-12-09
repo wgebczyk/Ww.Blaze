@@ -483,7 +483,7 @@ public sealed class CombatPresenter : ICombatActions
         _ => $"Close {a.Range}",
     };
 
-    private static string Usage(UnitAttackDto a) => a.Usage == "AtWill" ? "At-will" : "Encounter";
+    private static string Usage(UnitAttackDto a) => Text.Words.Usage(a.Usage);
 
     /// <summary>A creature's or a hero's card: the numbers the server sent for the unit (HP now, defenses, speed, passives, its attacks), the chance its basic attack has against each hero on base defenses.</summary>
     public CreatureCardModel? CreatureCard(int unitId, CardView view, double wait)
@@ -527,8 +527,8 @@ public sealed class CombatPresenter : ICombatActions
         var hero = st.Unit(actor);
         var a = hero.Attacks.FirstOrDefault(x => x.Id == p.AttackId);
         string name = Humanize(p.Name);
-        string subtitle = $"{HeroView.Kind(null, hero.ClassId)} {(p.Usage == "AtWill" ? "at-will" : "encounter")} power, level {hero.Level}";
-        var chips = new List<CardTag> { new(a is null ? p.Usage : Usage(a), p.Usage == "AtWill" ? TagKind.Plain : TagKind.Encounter) };
+        string subtitle = $"{HeroView.Kind(null, hero.ClassId)} {Text.Words.Usage(p.Usage).ToLowerInvariant()} power, level {hero.Level}";
+        var chips = new List<CardTag> { new(a is null ? Text.Words.Usage(p.Usage) : Usage(a), p.Usage == "AtWill" ? TagKind.Plain : TagKind.Encounter) };
         var stats = new List<CardStat>();
         string effect = p.Usable ? "" : $"Cannot be used now: {Words(p.WhyNot)}. ";
         if (a is not null)
