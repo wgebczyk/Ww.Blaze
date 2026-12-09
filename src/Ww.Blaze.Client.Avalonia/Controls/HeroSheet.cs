@@ -136,9 +136,9 @@ public sealed class BzHeroSheet : UserControl
             return tile;
         }
 
-        var wears = new StackPanel { Spacing = 6, Children = { TownParts.Heading("Equipment", m.EquipmentNote) } };
+        // the armor rules are the heading's tip, not a paragraph under the pieces (V15)
+        var wears = new StackPanel { Spacing = 6, Children = { TownParts.Heading("Equipment", m.EquipmentNote).With(h => ToolTip.SetTip(h, m.EquipmentText)) } };
         foreach (var it in m.Items) wears.Children.Add(Tile(it.Name, it.Note, it.Rune, it.Empty, it.Selected, it.SocketId, it.Problem));
-        wears.Children.Add(Patterns.Detail(m.EquipmentText));
         OpenForge = new BzButton { Content = "Open forge", Kind = ButtonKind.Ghost, Size = ButtonSize.Small, IsEnabled = actions is not null && m.CanChange };
         if (actions is not null) OpenForge.Click += (_, _) => actions.OpenForgeClicked();
         wears.Children.Add(TownParts.Heading("Stash", m.StashNote));
@@ -176,7 +176,8 @@ public sealed class BzHeroSheet : UserControl
             return row;
         }
 
-        var powers = new StackPanel { Spacing = 6, Children = { TownParts.Heading("Powers", m.PowersNote) } };
+        // the socket legend is the heading's tip (V15)
+        var powers = new StackPanel { Spacing = 6, Children = { TownParts.Heading("Powers").With(h => ToolTip.SetTip(h, m.PowersNote)) } };
         foreach (var p in m.Powers) powers.Children.Add(PowerRow(p));
         powers.Children.Add(Patterns.Detail(m.PowersText));
         if (m.Detail is { } d)
@@ -186,7 +187,8 @@ public sealed class BzHeroSheet : UserControl
                 Spacing = 8,
                 Children =
                 {
-                    new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { CardUi.Text(d.Name, 23, 27, null, FontWeight.Bold, title: true), CardUi.Chip(d.Usage, d.Usage == "Encounter" ? TagKind.Encounter : TagKind.Plain) } },
+                    new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Background = Brushes.Transparent, Children = { CardUi.Text(d.Name, 23, 27, null, FontWeight.Bold, title: true), CardUi.Chip(d.Usage, d.Usage == "Encounter" ? TagKind.Encounter : TagKind.Plain) } }
+                        .With(h => ToolTip.SetTip(h, d.Note)),   // the rune rules are the title's tip
                     Patterns.Detail(d.Text),
                     new Grid
                     {
@@ -223,7 +225,6 @@ public sealed class BzHeroSheet : UserControl
                 }
                 else det.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { TownParts.Rune(false), CardUi.Text("Empty. Pick a rune in the stash.", 13, 17, CardUi.Res("InkSoft")) } });
             }
-            det.Children.Add(Patterns.Detail(d.Note));
             powers.Children.Add(new BzFrame { Level = 1, Margin = new Thickness(4, 0), Padding = new Thickness(13, 10), Content = det });
         }
         if (m.Notice is not null) powers.Children.Add(CardUi.Text(m.Notice, 14, 19, CardUi.Res("Rubric"), wrap: true));

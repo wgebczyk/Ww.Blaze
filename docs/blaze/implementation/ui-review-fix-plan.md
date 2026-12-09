@@ -39,7 +39,7 @@ and content, never from the boards. Take only layout, wording patterns, glyphs a
 | [x] | M7.5 | Kit chrome: themed ScrollBar, one tab style, initiative legend, zoom place | C3–C7 | done 2026-12-09 (check in the running app pending) |
 | [x] | M7.6 | Power icons: encounter glyphs, at-will notch, Movement badge colour | canvas 4 | done 2026-12-09 (check in the running app pending) |
 | [x] | M7.7 | XP display: rate chip rules, kill row, town loot after fee | canvas 5, V15, V18 | done 2026-12-09 (check in the running app pending) |
-| [ ] | M7.8 | Text cuts, screen by screen (rules to tips, duplicates gone) | V1–V20 | todo |
+| [x] | M7.8 | Text cuts, screen by screen (rules to tips, duplicates gone) | V1–V20 | done 2026-12-09 (check in the running app pending) |
 | [ ] | M7.9 | Layout defects: truncation, overflow, overlaps, frame sizes | L1–L7, N3 | todo |
 | [ ] | M7.10 | Tokens: type scale, colours out of controls, padding | K2–K4 | todo |
 | [ ] | M7.11 | Check against the canvas, render tests, user play-through | all | todo |
@@ -298,6 +298,62 @@ they explain, or go:
 
 Work one screen per commit. Every new tooltip string goes to `UiStrings`. **Done when:** each screen's text matches its
 canvas board, with placeholder numbers excepted.
+
+*Built 2026-12-09 against canvas version 1796765541-8c2b:*
+- **Where the tips live.** The fixed rule texts are in the new `Text/ScreenTips.cs`, registered into `UiStrings` with ids of the
+  form `<screen>.<label>.tip`. A tip that carries numbers, such as the visit fee or the Wound percent, is built by its presenter
+  and travels in the model.
+- **Main menu (V1, V2).**
+  - The help under Continue and New game, and the saving paragraph, are now tips. The status reads "Connected" and "Your world
+    is saved.", and the saving detail is its tip.
+  - The server's summary line no longer repeats the floor that the title names. It reads "The final boss is next.", "This floor
+    is in progress." or nothing. `MenuSocketTests` checks this.
+- **Prologue (V3, V4).**
+  - Each note card shows a title and one line. The detail is the card's tip.
+  - The quest stops lost their "Unlocks the …" line.
+- **Town quest (V5).** The brief lost its "Unlocks the …" subtitle. The Unlocks fact row stays.
+- **World (V6).**
+  - The six-line rules paragraph is gone. Its parts are now tips on "Boss door opens after" and "Loot if the floor fails".
+  - The fee note is one line, "Town visit: N loot, paid on arrival.". The full rule, with the cure price, is the tip on Go to town.
+- **Dungeon (V7, V8).**
+  - What Leave keeps is said only in the footer. The stairs read "The stairs up.", and their legend row reads "where the party
+    starts".
+  - The room legend folds under its heading. The heading's ▾ / ▸ toggles it, and the choice holds for the session
+    (`BzDungeonScreen.LegendOpen`).
+  - The strip's "Click a tile … W A S D" hint hides after the first move (`DungeonScreenModel.ShowHint`).
+- **Combat (V9–V11).**
+  - The log has no "hover a row · hold for steps" header hint and no "Newest at the bottom" footer. One tip on the "Combat log"
+    title says both.
+  - The target box's note is one count line, such as "1 target, 1 hidden.". Each target's chance stays on its map label and chip.
+  - The turn bar reads "Reaction · Waiting for a choice." Who may react is said in the dialog only.
+- **Temple (V12).**
+  - The header reads "N loot per Wound." The Wound rules are its tip.
+  - The fee box is the one line "Visit fee paid · N loot", with its reason as the tip.
+  - The cure-all dialog lost its line with a fixed "10%" figure. It shows the hero list, the cure line and the total.
+- **Respec (V13).**
+  - The "free points a / b" counter carries the rules as its tip. A line shows only while points are unplaced or over.
+  - The cost reads "Whole party: N loot." The 1.5× rule is the tip on the cost row.
+  - The undo note is short, for example "Free undo. The last 3 points move free until the next room.", with the rest as its tip.
+- **Forge (V14).**
+  - The stash note reads "Break returns half the forge price.", since each row already says what it breaks for. "Frozen when
+    forged" is said once, under the selected rune.
+  - The price formula is the tip on the Price row. "After forging" shows only when the party can pay.
+- **Hero sheet (V15).**
+  - The armor rules paragraph is the Equipment heading's tip. "diamonds are sockets" is the Powers heading's tip.
+  - The power detail no longer repeats "Does: …", which the row above already says. The rune rules are the tip on its title.
+- **Level up (V16).**
+  - An upgrade step on the path is a gilt diamond plus "Upgrade", and its tip gives what it brings. "Powers are fixed by your
+    class…" is the path title's tip.
+  - There is one counter: the heading has no "a / b placed", and "N points still to place" is gone (an excess still shows).
+  - The note reads "Free to move until the next room."
+  - The next-step box reads "Next: level N".
+- **Result (V17).**
+  - The Wounds panel lists only heroes with a new Wound, or "No new Wounds.". The drop-to-0 rule is the heading's tip.
+  - "What is next" says what the primary button does. In the campaign that is "Level up first, then back to the map." or "Back
+    to the map."; in the sandbox, the next floor, the last floor, or "Play the floor again.". The replay rule moved to the note.
+- **Creature card (V19).** An empty Traits section and "Effects: none" are hidden.
+- **Epilogue (V20).** One tag, "Placeholder".
+- **Commits.** All screens landed in one working tree, so they go in as one commit rather than one per screen.
 
 **M7.9 Layout defects.**
 - L1, truncation: rune tiles, power rows and the combat log get wrapping, or ellipsis with a tooltip.

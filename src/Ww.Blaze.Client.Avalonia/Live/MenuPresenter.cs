@@ -117,7 +117,7 @@ public sealed class MenuPresenter : IMainMenuActions
         bool has = s is { HasWorld: true };
         bool connected = _client.Connected;
         string connection, note;
-        if (connected) (connection, note) = ("Connected", "Your world is saved on the server. Progress is saved when a room is cleared, a floor ends, and when you enter town or level up. If the game closes mid-fight you resume from the last save.");
+        if (connected) (connection, note) = ("Connected", "Your world is saved.");
         else if (_lostBecause is { } why && why.Contains("took over", StringComparison.OrdinalIgnoreCase))
             (connection, note) = ("Open on another device", "Your world was opened on another device and this one was closed. Continue takes it back.");
         else (connection, note) = ("Not connected", "The connection to the server was lost. Continue tries again.");

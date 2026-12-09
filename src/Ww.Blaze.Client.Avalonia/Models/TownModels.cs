@@ -7,8 +7,9 @@ public sealed record TempleHeroModel(int Id, string Letter, string Tint, string 
 public sealed record TempleDialogModel(IReadOnlyList<(string Name, string Wounds)> Lines, string CureLabel, string CureValue, string ButtonText);
 
 /// <summary>The temple: heading text, hero rows, the fee note, and Cure all (disabled with its reason when the party cannot pay).</summary>
+/// <summary>The temple. <paramref name="Voice"/> is the header line (the price), <paramref name="VoiceTip"/> the Wound rules behind it; <paramref name="FeeText"/> is the tip of the fee row (UI review V12).</summary>
 public sealed record TempleModel(string Voice, IReadOnlyList<TempleHeroModel> Heroes, string FeeValue, string FeeText, string CureAllValue, string CureAllNote, bool CanCureAll, string? CureAllWhyNot,
-    TempleDialogModel? Dialog);
+    TempleDialogModel? Dialog, string? VoiceTip = null);
 
 /// <summary>The town square: what the party has and what it owes, shown beside the town navigation.</summary>
 public sealed record TownHubModel(string Voice, IReadOnlyList<(string Label, string Value)> Facts, string Text, IReadOnlyList<QuestRowModel>? Quests = null, QuestBriefModel? Brief = null);
@@ -23,7 +24,7 @@ public sealed record QuestBriefModel(string Name, string Place, string Story, IR
 public static class MockTemple
 {
     public static TempleModel Model(bool withDialog) => new(
-        "Curing costs 18 loot per Wound. A Wound is 10% of base HP; a hero holds up to 3 and can gain one per fight.",
+        "18 loot per Wound.",
         [
             new(0, "B", "#a8801f", "Brann", "Duelist 10", 1, "1 Wound. Max HP is 10% lower.", "68 to 75", "Max HP 68. Cured, it is 75.", "18", true, null),
             new(1, "I", "#2f4a7a", "Isolde", "Wizard 10", 0, "No Wounds.", "55", "Max HP 55. Nothing to cure.", "—", false, null),
@@ -32,5 +33,6 @@ public static class MockTemple
         ],
         "54 loot", "You paid 54 loot to enter town. The fee is the same however many Wounds you cure. It is why a trip home is a real choice.",
         "54 loot", "3 Wounds. Leaves 1,132 loot.", true, null,
-        withDialog ? new TempleDialogModel([("Brann", "1 Wound"), ("Kess", "2 Wounds")], "3 Wounds at 18", "54", "Cure all, 54 loot") : null);
+        withDialog ? new TempleDialogModel([("Brann", "1 Wound"), ("Kess", "2 Wounds")], "3 Wounds at 18", "54", "Cure all, 54 loot") : null,
+        "A Wound is 10% of base HP. A hero holds up to 3 and can gain one per fight.");
 }

@@ -109,7 +109,8 @@ public sealed class WorldPresenter : IWorldActions, IPrologueActions
         string[] quests = ["Reopen the temple", "Relight the forge", "Reclaim the party hall"];
         var stops = new List<PrologueStop> { new(1, Words.Floor(1), "Alone", level == 1, level > 1) };
         string[] places = ["temple", "forge", "party hall"];
-        for (int p = 0; p < 3; p++) stops.Add(new PrologueStop(p + 2, quests[p], $"Unlocks the {places[p]}", false, (w.Unlocked & (1 << p)) != 0, Group: true));
+        for (int p = 0; p < 3; p++) stops.Add(new PrologueStop(p + 2, quests[p], "", false,   // the quest name says what it opens (V4)
+             (w.Unlocked & (1 << p)) != 0, Group: true));
         stops.Add(new PrologueStop(5, Words.Floor(5), "The road out", level == 5, false));
         bool wounds = (w.Unlocked & 1) != 0;
         string rooms = (level <= 3 ? "Rooms hold single weak creatures. " : "Rooms hold full monsters, as in the rest of the game. ") + $"{w.Rooms} rooms, then a boss" + (level <= 2 ? " with one action only." : level <= 3 ? " with two actions." : " alone.");
@@ -164,12 +165,14 @@ public sealed class WorldPresenter : IWorldActions, IPrologueActions
 
         string progress = replay ? $"{(w.Finished ? "Every dungeon is cleared. " : "")}{Words.Floor(floor, floors)} again pays a quarter of the loot and essence, and less XP."
             : $"{Words.Floor(floor, floors)} is next" + (w.NextIsFinalBoss ? ", and it ends in the final boss." : ".");
-        string town = $"A visit costs {Math.Round(w.VisitFee)} loot" + (wounds > 0 ? $", plus {Math.Round(w.CureCost / wounds)} for each Wound cured. " : ". ")
-                      + "The fee is paid when you arrive. Wounds you do not cure keep your maximum HP lower.";
+        // one line under the buttons; the rest is the tip on Go to town (V6)
+        string town = $"Town visit: {Math.Round(w.VisitFee)} loot, paid on arrival.";
+        string townTip = $"A visit costs {Math.Round(w.VisitFee)} loot" + (wounds > 0 ? $", plus {Math.Round(w.CureCost / wounds)} for each Wound cured. " : ". ")
+                         + "The fee is paid when you arrive and not again until the next visit. Wounds you do not cure keep your maximum HP lower.";
         var panel = new WorldPanelModel($"Dungeon {index + 1} of {w.Dungeons.Count}" + (d0.HeroFrom > 0 ? $" · {Words.ForHeroes(d0.HeroFrom, d0.HeroTo)}" : ""), d0.Name, d0.LastLevel - d0.FirstLevel + 1, d0.Cleared, progress,
             w.Rooms.ToString(), $"{w.BossDoorNeeded} rooms", w.PoolOnEntry.ToString(), warning, replay ? Words.ReplayFloor(floor) : Words.EnterFloor(floor), true, true, town,
             w.ReplayFrom > 0 ? Words.Floor(floor, floors) : null, level > w.ReplayFrom, level < Top(w),
-            entry is null ? null : xp is null ? "full" : $"{w.Heroes.Count - xp.Cuts.Count} full, {xp.Cuts.Count} reduced", xp);
+            entry is null ? null : xp is null ? "full" : $"{w.Heroes.Count - xp.Cuts.Count} full, {xp.Cuts.Count} reduced", xp, townTip);
         return new WorldScreenModel(nodes, panel);
     }
 }

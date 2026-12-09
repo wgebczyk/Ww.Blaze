@@ -96,8 +96,8 @@ public sealed class BzRespec : UserControl
 
         var left = new StackPanel { Spacing = 8 };
         left.Children.Add(new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { TownParts.Title(m.Title, m.Voice), CardUi.Place(Tabs(), 1) } });
-        left.Children.Add(TownParts.Heading("Attributes", m.PointsNote));
-        left.Children.Add(Patterns.Detail(m.Intro));
+        left.Children.Add(TownParts.Heading("Attributes", m.PointsNote).With(h => { if (m.PointsTip is { } tip) ToolTip.SetTip(h, tip); }));
+        if (m.Intro.Length > 0) left.Children.Add(Patterns.Detail(m.Intro));   // only while points are off; the rules are the counter's tip (V13)
         for (var i = 0; i < m.Attributes.Count; i++)
         {
             var attribute = i;
@@ -129,9 +129,9 @@ public sealed class BzRespec : UserControl
             {
                 TownParts.Heading("After the change"), changes, HeroParts.Note(m.Gear.Bold, m.Gear.Text, m.Gear.Good),
                 TownParts.Heading("Cost"),
-                Parts.Kv(m.CostLabel, m.CostValue, total: true),
+                Parts.Kv(m.CostLabel, m.CostValue, total: true).With(k => { if (m.CostTip is { } tip) ToolTip.SetTip(k, tip); }),
                 Patterns.Detail(m.CostDetail),
-                HeroParts.Note(m.Undo.Bold, m.Undo.Text, m.Undo.Good),
+                HeroParts.Note(m.Undo.Bold, m.Undo.Text, m.Undo.Good).With(n => { if (m.UndoTip is { } tip) ToolTip.SetTip(n, tip); }),
             },
         };
         var rightButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0), Children = { Cancel, Confirm } };

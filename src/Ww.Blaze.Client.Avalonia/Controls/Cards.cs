@@ -168,7 +168,7 @@ public sealed class BzCreatureCard : UserControl
                 if (tr.Value.Length > 0) text.Inlines.Add(new Run(tr.Value) { FontWeight = FontWeight.Bold, FontStyle = FontStyle.Normal, Foreground = CardUi.Res("Ink") });
                 traits.Children.Add(new Border { BorderBrush = CardUi.Res("InkSoft"), BorderThickness = new Thickness(0, 0, 0, 1), Child = text });
             }
-            body.Children.Add(new StackPanel { Spacing = 4, Children = { CardUi.KitHeading("Traits"), traits } });
+            if (m.Traits.Count > 0) body.Children.Add(new StackPanel { Spacing = 4, Children = { CardUi.KitHeading("Traits"), traits } });   // empty sections hide (V19)
 
             var attacks = new StackPanel { Spacing = 8 };
             attacks.Children.Add(CardUi.KitHeading("Attacks"));
@@ -184,7 +184,7 @@ public sealed class BzCreatureCard : UserControl
             }
 
             if (m.Threat.Count > 0) body.Children.Add(Threat(m));
-            body.Children.Add(CardUi.Text("Effects: " + m.Effects, 14, 18, CardUi.Res("InkSoft"), style: FontStyle.Italic));
+            if (m.Effects is not ("" or "none")) body.Children.Add(CardUi.Text("Effects: " + m.Effects, 14, 18, CardUi.Res("InkSoft"), style: FontStyle.Italic));
         }
 
         Content = new BzFrame

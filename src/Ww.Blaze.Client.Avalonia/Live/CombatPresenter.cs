@@ -346,7 +346,7 @@ public sealed class CombatPresenter : ICombatActions
         string? lostTitle = null, lostText = null;
         if (st is null) { lostTitle = "Connecting"; lostText = "Waiting for the server."; }
         else if (st.IsOver) { lostTitle = "Fight over"; lostText = st.Outcome == "HeroesWin" ? "The party won." : "The party fell."; }
-        else if (st.Pending is { } p) { lostTitle = "Reaction"; lostText = $"{NameOf(st, p.Reactor)} may react."; }
+        else if (st.Pending is { } p) { lostTitle = "Reaction"; lostText = "Waiting for a choice."; }   // who may react is said in the dialog (V11)
         else if (hero is null || _legal is null) { lostTitle = "Enemy turn"; lostText = "Waiting for the monsters."; }
 
         var chipReady = ActionChipState.Ready; var used = ActionChipState.Used;
@@ -449,7 +449,9 @@ public sealed class CombatPresenter : ICombatActions
         var rows = aimed.Affected.Select(a => new TargetRowModel(NameOf(st, a.Unit),
             a.LineOfSight ? $"{(int)Math.Round(a.HitChance * 100)}% to hit, {(a.DamageMin == a.DamageMax ? a.DamageMin.ToString() : a.DamageMin + "-" + a.DamageMax)} damage" : "no line of sight", a.LineOfSight,
             a.LineOfSight ? $"{(int)Math.Round(a.HitChance * 100)}%" : "—")).ToArray();
-        string note = rows.Length == 1 ? $"{rows[0].Name}: {rows[0].Text}" : rows.Length == 0 ? "Nobody in the area." : "Hover a creature for its hit chance and damage.";
+        // the map labels say each target's chance; the box says one line: how many (V10)
+        int seen = rows.Count(r => r.HasLineOfSight), hidden = rows.Length - seen;
+        string note = rows.Length == 0 ? "Nobody in the area." : $"{seen} target{(seen == 1 ? "" : "s")}" + (hidden > 0 ? $", {hidden} hidden." : ".");
         return new TargetsModel(power.Shape == "single" ? "Target" : "Targets in the area", rows, aimed.Valid && aimed.Affected.Any(a => a.LineOfSight), Verb(), note);
     }
 

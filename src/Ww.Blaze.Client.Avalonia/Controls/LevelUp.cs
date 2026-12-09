@@ -76,7 +76,15 @@ public sealed class BzLevelUpScreen : UserControl
                 Width = 44, Height = 44, HorizontalAlignment = HorizontalAlignment.Center,   // opaque: the line behind the path must not show through
                 Children = { new BzMedallion { Diameter = 44, IconBrush = CardUi.Res(now ? "GiltInk" : "Ink") }, CardUi.Text(st.Level.ToString(), 20, 24, CardUi.Res(now ? "GiltInk" : st.State == "later" ? "InkSoft" : "Ink"), FontWeight.Bold, title: true).WithCentered() },
             };
-            track.Children.Add(CardUi.Place(new StackPanel { Spacing = 4, Margin = new Thickness(4, 0), Children = { medal, CardUi.Text(st.Text, 12, 15, null, now ? FontWeight.Bold : FontWeight.Normal, wrap: true).WithCentered() } }, i));
+            // an upgrade step is its glyph and one word; what it gives is the tip (V16)
+            Control label = st.Text.StartsWith("Upgrade", StringComparison.Ordinal)
+                ? new StackPanel
+                {
+                    Orientation = Orientation.Horizontal, Spacing = 5, HorizontalAlignment = HorizontalAlignment.Center, Background = Brushes.Transparent,
+                    Children = { TownParts.Rune(true, "Gilt"), CardUi.Text("Upgrade", 12, 15, null, now ? FontWeight.Bold : FontWeight.Normal) },
+                }.With(u => ToolTip.SetTip(u, st.Text + "."))
+                : CardUi.Text(st.Text, 12, 15, null, now ? FontWeight.Bold : FontWeight.Normal, wrap: true).WithCentered();
+            track.Children.Add(CardUi.Place(new StackPanel { Spacing = 4, Margin = new Thickness(4, 0), Children = { medal, label } }, i));
         }
         var path = new BzFrame
         {
@@ -86,8 +94,7 @@ public sealed class BzLevelUpScreen : UserControl
                 Spacing = 10,
                 Children =
                 {
-                    new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 16, Children = { CardUi.Text($"{hero.ClassName} path", 21, 24, null, FontWeight.Bold, title: true),
-                        CardUi.Place(CardUi.Text("Powers are fixed by your class, so you can see the whole path.", 15, 20, CardUi.Res("InkSoft"), style: FontStyle.Italic).With(t => t.VerticalAlignment = VerticalAlignment.Bottom), 1) } },
+                    CardUi.Text($"{hero.ClassName} path", 21, 24, null, FontWeight.Bold, title: true).With(t => ToolTip.SetTip(t, UiStrings.Get("levelup.path.tip"))),
                     track,
                 },
             },
@@ -115,7 +122,7 @@ public sealed class BzLevelUpScreen : UserControl
                 }
                 upgrade.Children.Add(frame);
             }
-            upgrade.Children.Add(Patterns.Detail("Gilt diamond: the socket you gain. More sockets only matter if you have runes and essence for them."));
+            upgrade.Children.Add(Patterns.Detail("Gilt diamond: the socket you gain.").With(t => ToolTip.SetTip(t, UiStrings.Get("levelup.socket.tip"))));
         }
         else
         {
@@ -136,7 +143,8 @@ public sealed class BzLevelUpScreen : UserControl
         }
 
         // the attribute points
-        var points = new StackPanel { Spacing = 5, Children = { TownParts.Heading("Attribute points", m.Attributes.Count == 0 ? "loading" : m.Free > 0 ? $"{m.Free - m.Left} / {m.Free} placed" : "all placed") } };
+        // one counter: the box says what is left, so the heading has no count of its own (V16)
+        var points = new StackPanel { Spacing = 5, Children = { TownParts.Heading("Attribute points", m.Attributes.Count == 0 ? "loading" : m.Free > 0 ? null : "all placed") } };
         if (m.Free > 0) points.Children.Add(Counter(m, hero));
         Rows = [];
         var added = m.Added ?? [];
@@ -154,7 +162,7 @@ public sealed class BzLevelUpScreen : UserControl
         Reset = new BzButton { Content = "Reset", Kind = ButtonKind.Ghost, Size = ButtonSize.Small, IsEnabled = m.CanReset && !m.Busy };
         if (actions is not null) { Suggest.Click += (_, _) => actions.SuggestClicked(); Reset.Click += (_, _) => actions.ResetClicked(); }
         points.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { Suggest, Reset } });
-        points.Children.Add(Patterns.Detail(m.PointsNote));
+        if (m.PointsNote.Length > 0) points.Children.Add(Patterns.Detail(m.PointsNote));
 
         // what changes
         var changes = new StackPanel { Spacing = 6, Children = { TownParts.Heading("What changes") } };
@@ -171,7 +179,7 @@ public sealed class BzLevelUpScreen : UserControl
             changes.Children.Add(new BzFrame
             {
                 Level = 1, Margin = new Thickness(4, 0), Padding = new Thickness(11, 8),
-                Content = new StackPanel { Spacing = 2, Children = { CardUi.Caps($"Coming at level {next.Level}"), CardUi.Text(next.Text + ".", 14, 19, wrap: true) } },
+                Content = new StackPanel { Spacing = 2, Children = { CardUi.Caps($"Next: level {next.Level}"), CardUi.Text(next.Text + ".", 14, 19, wrap: true) } },
             });
 
         var cols = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*"), ColumnSpacing = 14, Height = 472 };

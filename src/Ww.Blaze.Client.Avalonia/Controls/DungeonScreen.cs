@@ -202,9 +202,9 @@ public sealed class BzDungeonScreen : UserControl
                 Children =
                 {
                     new TextBlock { Text = m.LevelLabel ?? m.Map.Title, FontFamily = title, FontWeight = FontWeight.Bold, FontSize = 22, LineHeight = 28, VerticalAlignment = VerticalAlignment.Center },
-                    Rule(), door, Rule(), hint,
+                    Rule(), door,
                 },
-            },
+            }.With(p => { if (m.ShowHint) { p.Children.Add(Rule()); p.Children.Add(hint); } }),   // the hint shows until the first move (V8)
         };
     }
 
@@ -311,11 +311,25 @@ public sealed class BzDungeonScreen : UserControl
         return BzDock.Create(menu, m.Map.Title, m.Subtitle, m.Map.Seed.Length > 0 ? $"Seed {m.Map.Seed}" : null, body, BzDock.Footer(footerRow, new Thickness(18, 10, 18, 14)), m.Xp is { } warn ? XpKit.WarningIcon(warn) : null);
     }
 
+    /// <summary>Whether the room legend is unfolded (UI review V8): open until the player folds it, then folded for the rest of the session.</summary>
+    public static bool LegendOpen { get; set; } = true;
+
     private static Control Legend(DungeonScreenModel m)
     {
         var title = (FontFamily)Application.Current!.FindResource("BzTitleFont")!;
-        var list = new StackPanel { Children = { PanelText.Caps("Room types") } };
-        list.Children[0].Margin = new Thickness(0, 0, 0, 4);
+        // the legend folds away under its heading (V8); the choice holds for the session
+        var head = new Button
+        {
+            Classes = { "bare" }, Padding = new Thickness(0), Background = Brushes.Transparent, BorderThickness = new Thickness(0), Margin = new Thickness(0, 0, 0, 4), Cursor = new global::Avalonia.Input.Cursor(global::Avalonia.Input.StandardCursorType.Hand),
+            Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { PanelText.Caps("Room types"), PanelText.Caps(LegendOpen ? "▾" : "▸") } },
+        };
+        var list = new StackPanel { Children = { head } };
+        head.Click += (_, _) =>
+        {
+            LegendOpen = !LegendOpen;
+            ((TextBlock)((StackPanel)head.Content!).Children[1]).Text = LegendOpen ? "▾" : "▸";
+            for (var i = 1; i < list.Children.Count; i++) list.Children[i].IsVisible = LegendOpen;
+        };
         RoomKind[] kinds = [RoomKind.Start, RoomKind.Easy, RoomKind.Normal, RoomKind.Hard, RoomKind.Boss];
         for (var i = 0; i < m.Legend.Count; i++)
         {
@@ -340,7 +354,7 @@ public sealed class BzDungeonScreen : UserControl
             g.Children.Add(medal);
             Grid.SetColumn(text, 1);
             g.Children.Add(text);
-            list.Children.Add(new Border { Padding = new Thickness(0, 4), BorderBrush = ShellRes.Brush("RuleSoft"), BorderThickness = new Thickness(0, 0, 0, 1), Child = g });
+            list.Children.Add(new Border { Padding = new Thickness(0, 4), BorderBrush = ShellRes.Brush("RuleSoft"), BorderThickness = new Thickness(0, 0, 0, 1), Child = g, IsVisible = LegendOpen });
         }
         return list;
     }

@@ -10,7 +10,7 @@ public static class UiStrings
     private static readonly Dictionary<string, string> Table = new();
     private static readonly HashSet<string> MissingIds = new();
 
-    static UiStrings() => MockStrings.Register();
+    static UiStrings() { MockStrings.Register(); ScreenTips.Register(); }
 
     public static IReadOnlyCollection<string> Missing => MissingIds;
 

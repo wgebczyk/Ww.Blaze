@@ -21,7 +21,7 @@ public static class MockForge
     public static ForgeModel Model() => new(
         "4 runes, not in a power",
         [new(1, "Push II", "Movement, push 2 squares"), new(2, "Heal I", "Healing, heals 5"), new(3, "Guard", "Defense, +1 Armor Class"), new(4, "Slowed", "Status, halves speed")],
-        "Breaking a rune returns half of what it cost to forge (6 essence each here). A rune is frozen when forged: it never grows stronger.", 0, 2,
+        "Break returns half the forge price.", 0, 2,
         [
             new("Damage", [new("ongoing", "Ongoing II", "Ongoing 10, save ends", "36", true)]),
             new("Status", [new("slowed", "Slowed", "Speed halved", "12", false), new("immobilized", "Immobilized", "Cannot move", "12", false), new("dazed", "Dazed", "Move or attack, not both", "24", false),

@@ -223,24 +223,28 @@ public sealed class PartyHallPresenter : IPartyHallActions
             attributes.Add(new RespecAttributeModel(Attributes[i], p.Roles[i], d[i], p.Floor, d[i] + Math.Max(0, unplaced), now[i]));
         }
 
-        string intro = unplaced == 0
-            ? $"All {p.Pool} points are placed. Move them as you like: none may go below the {Words.Minimum} of {p.Floor} at level {p.Level}. Race and class points are part of the pool."
+        // the counter says where the points stand; the rules are its tip, and a line shows only while points are off (V13)
+        string intro = unplaced == 0 ? ""
             : unplaced > 0 ? $"{unplaced} point{(unplaced == 1 ? "" : "s")} still to place. Lower another attribute to free more, or place them here."
             : $"{-unplaced} point{(unplaced == -1 ? "" : "s")} too many.";
+        string pointsTip = $"Move points as you like: none may go below the {Words.Minimum} of {p.Floor} at level {p.Level}. Race and class points are part of the pool.";
 
         double price = p.Price;
         string confirm = p.Free ? $"Respec {name}, free" : $"Respec {name}, {Money(price)} loot";
         string? whyNot = !p.Valid ? p.WhyNot : !changed ? "Nothing has moved." : !p.CanPay ? $"It costs {Money(price)} and the party has {Money(p.Loot)}." : null;
 
         string cost = !changed ? "—" : p.Free ? "free" : Money(price);
-        string costDetail = $"Whole party: {Money(t.RespecPrice * t.Heroes.Count)} loot. Respec costs 1.5 times the creature cost for each hero (level {t.PartyLevel}); a party of four costs 6 times.";
+        string costDetail = $"Whole party: {Money(t.RespecPrice * t.Heroes.Count)} loot.";
         if (p.Moved > 0 && p.Free) costDetail = $"The {p.Moved} moved point{(p.Moved == 1 ? "" : "s")} are covered by the free undo. " + costDetail;
+        string costTip = $"Respec costs 1.5 times the creature cost for each hero (level {t.PartyLevel}); a party of four costs 6 times.";
 
+        const string never = "Class, race, powers and passives never change.";
         RespecNoteModel undo = p.FreeUndo > 0
-            ? new("Free undo for the last level-up.", $"The {p.FreeUndo} points of your last level-up can be moved again free until you enter the next room. After that any change costs loot. Class, race, powers and passives never change.", true)
+            ? new("Free undo.", $"The last {p.FreeUndo} points move free until the next room.", true)
             : _spent.Contains(_hero)
-                ? new("Free undo used.", "The points of the last level-up have been moved. Any change now costs loot. Class, race, powers and passives never change.", null)
-                : new("No free undo.", "A level-up gives 3 points that can be moved free until you enter the next room. That time has passed, so any change costs loot. Class, race, powers and passives never change.", null);
+                ? new("Free undo used.", "Any change now costs loot.", null)
+                : new("No free undo.", "Any change costs loot.", null);
+        string undoTip = p.FreeUndo > 0 ? "After that any change costs loot. " + never : "A level-up gives 3 points that can be moved free until you enter the next room. " + never;
 
         RespecDialogModel? dialog = null;
         if (_dialog && p.Valid && changed)
@@ -256,6 +260,6 @@ public sealed class PartyHallPresenter : IPartyHallActions
         return new PartyHallModel([.. t.Heroes.Select(h => ShortName(h.Name))], _hero, "Respec", "Move attribute points and the upgrade pick. Only in town.",
             $"free points {Math.Max(0, unplaced)} / {p.Pool}", intro, attributes, [.. p.Changes.Select(Number)], GearNote(p),
             p.NewProblems.Count == 0 && p.Problems.Count > 0 ? "Not worn now: " + string.Join(" ", p.Problems.Select(x => $"{ItemName(x.Item)}: {x.Detail}")) : null,
-            $"Respec {name}", cost, costDetail, undo, confirm, whyNot is null, whyNot, upgrade, Notice, dialog);
+            $"Respec {name}", cost, costDetail, undo, confirm, whyNot is null, whyNot, upgrade, Notice, dialog, pointsTip, costTip, undoTip);
     }
 }

@@ -75,8 +75,9 @@ internal sealed class ScreenRenderer(Outbox output, SessionState s, FightControl
         // a dungeon level is a floor, counted inside its dungeon (decision D24)
         static int FloorOf(int level) => level - ContentIds.DungeonOfLevel(level).FirstLevel + 1;
         string title = $"{name}, floor {FloorOf(shown)} of {dungeon.LastLevel - dungeon.FirstLevel + 1}";
-        string line = s.Dungeon is not null ? $"Floor {FloorOf(s.Dungeon.Config.Level)} is in progress."
-            : c.Finished ? "Every dungeon is cleared." : $"Floor {FloorOf(c.NextLevel)} is next" + (ContentIds.HasFinalBoss(c.NextLevel) ? ", and it ends in the final boss." : ".");
+        // the title already names the floor (V2): the line only adds what the title cannot say, or nothing
+        string line = s.Dungeon is not null ? "This floor is in progress."
+            : c.Finished ? "Every dungeon is cleared." : ContentIds.HasFinalBoss(c.NextLevel) ? "The final boss is next." : "";
         return new WorldSummaryReply(output.Next(), replyTo, true, title, line, c.TotalWounds, (double)c.Loot, (double)c.Essence);
     }
 }

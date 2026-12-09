@@ -193,7 +193,7 @@ public sealed class BzEpilogue : UserControl
             Spacing = 12,
             Children =
             {
-                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, HorizontalAlignment = HorizontalAlignment.Center, Children = { CardUi.Caps("Epilogue", 11, "Rubric"), Parts.Stamp("Not written"), Parts.Stamp("Placeholder") } },
+                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, HorizontalAlignment = HorizontalAlignment.Center, Children = { CardUi.Caps("Epilogue", 11, "Rubric"), Parts.Stamp("Placeholder") } },   // one tag (V20)
                 Parts.Title("The Ember Throne falls", 46).WithCentered(),
                 Parts.Body("[Closing scene. What the party does after the last boss. Text and art to be written.]", 18).WithCentered().Max(680),
                 new BzDivider { StyleKind = DividerStyle.Ornate, Width = 360, HorizontalAlignment = HorizontalAlignment.Center },

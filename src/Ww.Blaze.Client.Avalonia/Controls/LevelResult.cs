@@ -41,9 +41,10 @@ public sealed class BzLevelResult : UserControl
         }
         rewards.Children.Add(rows);
 
-        var wounds = new StackPanel { Spacing = 8, Children = { CardUi.Text("Wounds", 22, 26, CardUi.Res("Ink"), FontWeight.Bold, title: true) } };
-        foreach (var h in m.Heroes) wounds.Children.Add(HeroRow(h));
-        wounds.Children.Add(CardUi.Text("A hero who drops to 0 HP gains one Wound per fight, up to 3.", 14, 19, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true));
+        // only the heroes with a new Wound are listed; the rule is the heading's tip (V17)
+        var wounds = new StackPanel { Spacing = 8, Children = { CardUi.Text("Wounds", 22, 26, CardUi.Res("Ink"), FontWeight.Bold, title: true).With(t => ToolTip.SetTip(t, UiStrings.Get("result.wounds.tip"))) } };
+        foreach (var h in m.Heroes.Where(h => h.NewWounds > 0)) wounds.Children.Add(HeroRow(h));
+        if (!m.Heroes.Any(h => h.NewWounds > 0)) wounds.Children.Add(CardUi.Text("No new Wounds.", 16, 22, CardUi.Res("InkSoft"), style: FontStyle.Italic));
 
         var columns = new StackPanel
         {

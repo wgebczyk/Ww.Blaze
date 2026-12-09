@@ -145,7 +145,7 @@ public sealed class LevelUpPresenter : ILevelUpActions
         if (Snapshot is not { } s || _hero >= s.Heroes.Count) return null;
         var attrs = new List<RespecAttributeModel>();
         var changes = new List<RespecNumberModel>();
-        string note = "You can move these points again, free, until you enter the next room. After that a respec in town costs loot.";
+        string note = "Free to move until the next room.";   // after that a respec costs loot: said in the party hall (V16)
         bool can = true;
         string? why = null;
         int free = 0, left = 0;
@@ -166,7 +166,7 @@ public sealed class LevelUpPresenter : ILevelUpActions
                 attrs.Add(new RespecAttributeModel(Attributes[i], p.Roles[i], d[i], p.Floor, d[i] + Math.Max(0, unplaced), now[i]));
             }
             changes.AddRange(p.Changes.Where(c => c.Now != c.Was).Select(Number));
-            if (unplaced != 0) note = unplaced > 0 ? $"{unplaced} point{(unplaced == 1 ? "" : "s")} still to place." : $"{-unplaced} point{(unplaced == -1 ? "" : "s")} too many.";
+            if (unplaced < 0) note = $"{-unplaced} point{(unplaced == -1 ? "" : "s")} too many.";   // points still to place are the counter's (V16)
             if (p.Moved > 0 && !p.Free) { can = false; why = "Only the new points move here. Anything more is a respec in the party hall."; }
             else if (!p.Valid) { can = false; why = p.WhyNot; }
         }

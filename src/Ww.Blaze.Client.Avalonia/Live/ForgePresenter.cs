@@ -172,9 +172,8 @@ public sealed class ForgePresenter : IForgeActions
         _def = item.Def;
 
         var stash = f.Stash.Select(r => new ForgeStashRowModel(r.Serial, $"{r.Name} {Roman(r.Tier)}", $"{Cap(r.Category)}, {Lower(r.Text)} Breaks for {r.Refund}.")).ToList();
-        string stashNote = f.Stash.Count == 0
-            ? "Breaking a rune returns half of what it cost to forge. A rune is frozen when forged: it never grows stronger."
-            : $"Breaking a rune returns half of what it cost to forge ({string.Join(", ", f.Stash.Select(r => r.Refund).Distinct().Order())} essence here). A rune is frozen when forged: it never grows stronger.";
+        // each row says what it breaks for; "frozen when forged" is said once, under the selected rune (V14)
+        string stashNote = "Break returns half the forge price.";
 
         var order = _tab == 1 ? DefenseOrder : ShapeOrder;
         var groups = OnTab().GroupBy(i => i.Category).OrderBy(g => Array.IndexOf(order, g.Key))

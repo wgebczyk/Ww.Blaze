@@ -82,4 +82,5 @@ public sealed record DungeonScreenModel(
     string? Subtitle = null,
     int Loot = 0,
     int Essence = 0,
-    XpWarningModel? Xp = null);
+    XpWarningModel? Xp = null,
+    bool ShowHint = true);

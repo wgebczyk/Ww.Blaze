@@ -326,7 +326,7 @@ public class LiveWorldTests
         await g.SettleAsync();
         hall = g.View.TownView.PartyHall!;
         await Assert.That(hall.Confirm.IsEnabled).IsFalse();                          // a point is still to place
-        await Assert.That(g.View.Hall.BuildModel()!.Intro).Contains("1 point still to place");
+        await Assert.That(g.View.Hall.BuildModel()!.Intro).Contains("1 point still to place");   // the line shows only while points are off (V13)
         hall.Steppers[strong].Step(1);
         await g.SettleAsync();
         hall = g.View.TownView.PartyHall!;

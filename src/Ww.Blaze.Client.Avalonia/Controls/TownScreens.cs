@@ -172,7 +172,7 @@ public sealed class BzTown : UserControl
                     Spacing = 14,
                     Children =
                     {
-                        Parts.Title(brief.Name, 30), CardUi.Text($"Unlocks the {brief.Place}.", 15, 20, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true),
+                        Parts.Title(brief.Name, 30),   // "Unlocks" is a row of the facts below (V5)
                         CardUi.Text(brief.Story, 15, 21, wrap: true), briefFacts,
                         new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { Begin, notNow } },
                     },
@@ -257,10 +257,10 @@ public sealed class BzTemple : UserControl
                 Children =
                 {
                     new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { CardUi.Text("Visit fee paid", 17, 21, null, FontWeight.Bold, title: true), CardUi.Place(CardUi.Text(m.FeeValue, 17, 21, null, FontWeight.Bold), 1) } },
-                    CardUi.Text(m.FeeText, 13, 17, CardUi.Res("InkSoft"), wrap: true),
                 },
             },
         };
+        ToolTip.SetTip(fee, m.FeeText);   // the fee is one line; why it matters is the tip (V12)
         CureAll = new BzButton { Content = "Cure all Wounds", Kind = ButtonKind.Primary, VerticalAlignment = VerticalAlignment.Center, IsEnabled = m.CanCureAll };
         if (actions is not null) CureAll.Click += (_, _) => actions.CureAllClicked();
         var note = CardUi.Text(m.CureAllWhyNot ?? m.CureAllNote, 13, 17, CardUi.Res("InkSoft"), wrap: true);
@@ -297,7 +297,7 @@ public sealed class BzTemple : UserControl
                     Spacing = 12,
                     Children =
                     {
-                        new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 24, Children = { CardUi.Text("Temple", 23, 27, null, FontWeight.Bold, title: true), CardUi.Place(CardUi.Text(m.Voice, 15, 20, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true).With(t => { t.HorizontalAlignment = HorizontalAlignment.Right; t.TextAlignment = TextAlignment.Right; t.VerticalAlignment = VerticalAlignment.Bottom; }), 1) } },
+                        new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 24, Children = { CardUi.Text("Temple", 23, 27, null, FontWeight.Bold, title: true), CardUi.Place(CardUi.Text(m.Voice, 15, 20, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true).With(t => { t.HorizontalAlignment = HorizontalAlignment.Right; t.TextAlignment = TextAlignment.Right; t.VerticalAlignment = VerticalAlignment.Bottom; if (m.VoiceTip is { } tip) ToolTip.SetTip(t, tip); }), 1) } },
                         Header(), rows,
                     },
                 }, foot),
@@ -328,7 +328,6 @@ public sealed class BzTemple : UserControl
             {
                 CardUi.Caps("Temple", 11, "Rubric"),
                 Parts.Title("Cure all Wounds?", 30),
-                CardUi.Text("Each Wound takes 10% of a hero's base hit points until it is cured.", 15, 20, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true),
                 lines,
                 new StackPanel { Children = { Parts.Kv(d.CureLabel, d.CureValue), Parts.Kv("Total", d.CureValue, total: true) } },
                 new StackPanel

@@ -112,14 +112,12 @@ public sealed class BzTargetsPanel : UserControl
 public sealed class BzCombatLog : UserControl
 {
     /// <param name="framed">false in the docked log of the Room layout: the dock is the panel, so no frame of its own.</param>
-    public BzCombatLog(CombatLogModel m, double width = 470, bool framed = true, string hint = "hover a row")
+    public BzCombatLog(CombatLogModel m, double width = 470, bool framed = true)
     {
         Width = width;
         var title = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 0, 0, 6) };
         title.Children.Add(new TextBlock { Text = "Combat log", Classes = { "frame-title" } });
-        var hintText = new TextBlock { Text = hint, Classes = { "voice" }, FontSize = 13, VerticalAlignment = VerticalAlignment.Bottom };
-        Grid.SetColumn(hintText, 1);
-        title.Children.Add(hintText);
+        ToolTip.SetTip(title.Children[0], UiStrings.Get("combat.log.tip"));   // how to read the log is one tip on its header, not two hint lines (V9)
 
         var divider = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,*"), ColumnSpacing = 10, Margin = new Thickness(0, 0, 0, 6) };
         divider.Children.Add(new Border { Height = 1, Background = ShellRes.Brush("Rule"), VerticalAlignment = VerticalAlignment.Center });
@@ -604,9 +602,8 @@ public sealed class BzCombatScreen : UserControl
     /// <summary>The right dock (board P2Room): the shared dock with the room name and where it is, the combat log as its body and a hint line under it.</summary>
     private static Control Dock(CombatScreenModel m, Action? menu)
     {
-        var log = new BzCombatLog(m.Log, BzDock.Width - 36, framed: false, hint: "hover a row · hold for steps") { Margin = new Thickness(18, 12, 18, 0) };
-        var footer = BzDock.Footer(new TextBlock { Text = "Newest at the bottom · scroll up for earlier rounds", Classes = { "tip-detail" }, FontSize = 13, LineHeight = 16 }, new Thickness(18, 8, 18, 12));
-        return BzDock.Create(menu, m.RoomLabel, m.RoomSubtitle, null, log, footer, m.Xp is { } warn ? XpKit.WarningIcon(warn) : null,
+        var log = new BzCombatLog(m.Log, BzDock.Width - 36, framed: false) { Margin = new Thickness(18, 12, 18, 12) };
+        return BzDock.Create(menu, m.RoomLabel, m.RoomSubtitle, null, log, null, m.Xp is { } warn ? XpKit.WarningIcon(warn) : null,
             m.Loot is { } loot ? (loot, m.Essence ?? 0) : null);
     }
 

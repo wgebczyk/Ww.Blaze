@@ -40,8 +40,8 @@ public sealed class BzPrologueScreen : UserControl
             return new StackPanel
             {
                 Width = s.Group ? 150 : 170, Spacing = 4, Opacity = s.Now ? 1 : 0.7,
-                Children = { medal, CardUi.Text(s.Name, 13, 15, null, s.Now ? FontWeight.Bold : FontWeight.Normal).WithCentered(), CardUi.Text(s.Voice, 13, 16, CardUi.Res("InkSoft"), style: FontStyle.Italic).WithCentered() },
-            };
+                Children = { medal, CardUi.Text(s.Name, 13, 15, null, s.Now ? FontWeight.Bold : FontWeight.Normal).WithCentered() },
+            }.With(p => { if (s.Voice.Length > 0) p.Children.Add(CardUi.Text(s.Voice, 13, 16, CardUi.Res("InkSoft"), style: FontStyle.Italic).WithCentered()); });
         }
         var track = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
         for (var i = 0; i < m.Stops.Count;)
@@ -84,11 +84,12 @@ public sealed class BzPrologueScreen : UserControl
             },
         };
 
+        // a note is its title and one line; the detail is the tip (V3)
         Control Note(string head, string line, string detail) => new BzFrame
         {
             Level = 1, Margin = new Thickness(4, 0), Padding = new Thickness(13, 9),
-            Content = new StackPanel { Spacing = 2, Children = { CardUi.Text(head, 17, 21, null, FontWeight.Bold, title: true), CardUi.Text(line, 15, 20, wrap: true), CardUi.Text(detail, 13, 17, CardUi.Res("InkSoft"), wrap: true) } },
-        };
+            Content = new StackPanel { Spacing = 2, Children = { CardUi.Text(head, 17, 21, null, FontWeight.Bold, title: true), CardUi.Text(line, 15, 20, wrap: true) } },
+        }.With(f => { if (detail.Length > 0) ToolTip.SetTip(f, CardUi.Text(detail, 14, 19, wrap: true).With(t => t.MaxWidth = 340)); });
         var party = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         for (var i = 0; i < m.Party.Count; i++) party.Children.Add(CardUi.HeroLetter(Live.HeroView.Letter(m.Party[i]), Live.HeroView.Tint(i), 30));
         var heroes = new BzFrame

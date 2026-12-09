@@ -48,7 +48,7 @@ public static class MockHeroSheet
         [new(R("Push II", "Movement, hit 0, 2 squares", "Movement"), true, null), new(R("Heal I", "Healing, hit −2, bonus +1", "Healing"), true, null),
          new(R("Dazed", "Status, hit −2"), false, "Weakened already fills Status"), new(R("Pull I", "Movement, hit −1", "Movement"), false, "Push already fills Movement")],
         "Runes are changed in town only. Breaking one returns 50% of its essence.", null,
-        "diamonds are sockets",
+        "A diamond is a socket; a filled one holds a rune.",
         [new("force-dart", "Force Dart", "Basic, at-will, ranged 10", 0, 0, false), new("thunderclap", "Thunderclap", "At-will, Close blast 3, vs Fortitude", 1, 0, false),
          new("binding-mist", "Binding Mist", "Encounter, Area burst 1, vs Reflex", 1, 0, false), new("gravity-well", "Gravity Well", "Encounter, Area burst 2, vs Fortitude", 2, 1, false),
          new("withering-wave", "Withering Wave", "Encounter, Close blast 4, vs Fortitude", 2, 1, true)],

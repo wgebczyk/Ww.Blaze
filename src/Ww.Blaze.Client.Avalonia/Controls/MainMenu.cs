@@ -4,6 +4,8 @@ using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
 using Avalonia.Media;
 
+using Ww.Blaze.Client.Avalonia.Text;
+
 namespace Ww.Blaze.Client.Avalonia.Controls;
 
 /// <summary>What the main menu shows (plan M5.1). <paramref name="HasWorld"/> false hides Continue and the world card text; New game is then the primary.
@@ -32,10 +34,10 @@ public sealed class BzMainMenu : UserControl
 {
     public BzMainMenu(bool hasWorld = true) : this(Mock(hasWorld), null) { }
 
-    private const string Saved = "Your world is saved on the server. Progress is saved when a room is cleared, a floor ends, and when you enter town or level up. If the game closes mid-fight you resume from the last save.";
+    private const string Saved = "Your world is saved.";
 
     private static MainMenuModel Mock(bool hasWorld) => hasWorld
-        ? new MainMenuModel(true, "Cinder Vault, level 5 of 5", "Party level 10. The final boss of the dungeon is next.", "3", "1,240", "86", "Connected", true, Saved)
+        ? new MainMenuModel(true, "Cinder Vault, floor 5 of 5", "The final boss is next.", "3", "1,240", "86", "Connected", true, Saved)
         : new MainMenuModel(false, "", "", "", "", "", "Connected", true, Saved);
 
     public BzMainMenu(MainMenuModel m, IMainMenuActions? actions)
@@ -51,22 +53,12 @@ public sealed class BzMainMenu : UserControl
         if (m.HasWorld)
         {
             Continue = Button("Continue", ButtonKind.Primary, actions is null ? null : actions.ContinueClicked);
-            buttons.Children.Add(new StackPanel
-            {
-                Spacing = 4,
-                Children = { Continue, CardUi.Text("Opens your world where you left it. If it is open on another device, that one is closed and this one takes over.", 13, 17, CardUi.Res("InkSoft"), wrap: true) },
-            });
+            ToolTip.SetTip(Continue, UiStrings.Get("menu.continue.tip"));   // help as tips, not lines under the buttons (V1)
+            buttons.Children.Add(Continue);
         }
         NewGame = Button("New game", m.HasWorld ? ButtonKind.Secondary : ButtonKind.Primary, actions is null ? null : actions.NewGameClicked);
-        buttons.Children.Add(new StackPanel
-        {
-            Spacing = 4,
-            Children =
-            {
-                NewGame,
-                CardUi.Text(m.HasWorld ? "Start a new world. You keep one world; starting a new game replaces it, and you will be asked to confirm." : "Start a new world.", 13, 17, CardUi.Res("InkSoft"), wrap: true),
-            },
-        });
+        ToolTip.SetTip(NewGame, UiStrings.Get(m.HasWorld ? "menu.new.replace.tip" : "menu.new.tip"));
+        buttons.Children.Add(NewGame);
         Options = Button("Options", ButtonKind.Secondary, actions is null ? null : actions.OptionsClicked);   // only the map tilt so far; the full Options screen is M5.8
         Quit = Button("Quit", ButtonKind.Ghost, actions is null ? null : actions.QuitClicked);
         buttons.Children.Add(new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), ColumnSpacing = 12, Children = { Options, CardUi.Place(Quit, 1) } });
@@ -95,7 +87,7 @@ public sealed class BzMainMenu : UserControl
         if (m.HasWorld)
         {
             world.Children.Add(CardUi.Text(m.Title, 23, 27, null, FontWeight.Bold, title: true, wrap: true));
-            world.Children.Add(CardUi.Text(m.Line, 15, 20, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true));
+            if (m.Line.Length > 0) world.Children.Add(CardUi.Text(m.Line, 15, 20, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true));
             world.Children.Add(Parts.Journey(("Wounds", m.Wounds), ("Loot", m.Loot), ("Essence", m.Essence)));
         }
         else world.Children.Add(CardUi.Text("No world yet. Start a new game to begin.", 15, 20, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true));
@@ -112,6 +104,7 @@ public sealed class BzMainMenu : UserControl
                 CardUi.Text(m.ConnectionNote, 13, 17, CardUi.Res("InkSoft"), wrap: true),
             },
         });
+        if (m.Good) ToolTip.SetTip(world.Children[^1], UiStrings.Get("menu.saved.tip"));
 
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 56 };
         row.Children.Add(left);

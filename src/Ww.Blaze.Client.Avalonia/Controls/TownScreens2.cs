@@ -5,6 +5,8 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Ww.Blaze.Client.Avalonia.Models;
 
+using Ww.Blaze.Client.Avalonia.Text;
+
 namespace Ww.Blaze.Client.Avalonia.Controls;
 
 internal static class TownParts
@@ -22,7 +24,7 @@ internal static class TownParts
 
     public static Control Heading(string text, string? note = null)
     {
-        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Background = Brushes.Transparent };   // the whole row carries a tip where it has one
         g.Children.Add(CardUi.KitHeading(text));
         if (note is not null) g.Children.Add(CardUi.Place(CardUi.Text(note, 13, 17, CardUi.Res("InkSoft")).With(t => t.VerticalAlignment = VerticalAlignment.Bottom), 1));
         return g;
@@ -155,14 +157,23 @@ public sealed class BzWorldMap : UserControl
                 CardUi.Caps(p.Eyebrow),
                 Parts.Title(p.Title, 30),
                 new StackPanel { Spacing = 6, Children = { CardUi.Caps("Progress"), segs, CardUi.Text(p.ProgressText, 15, 20, wrap: true) } },
-                new StackPanel { Children = { Parts.Kv("Rooms on this floor", p.Rooms), Parts.Kv("Boss door opens after", p.BossDoor), Parts.Kv("Surge pool on entry", p.Pool), Parts.Kv("Loot if the floor fails", "half kept") } },
+                new StackPanel
+                {
+                    Children =
+                    {
+                        Parts.Kv("Rooms on this floor", p.Rooms),
+                        // the floor's rules are tips on the rows they explain, not a paragraph (V6)
+                        Parts.Kv("Boss door opens after", p.BossDoor).With(r => ToolTip.SetTip(r, UiStrings.Get("world.bossdoor.tip"))),
+                        Parts.Kv("Surge pool on entry", p.Pool),
+                        Parts.Kv("Loot if the floor fails", "half kept").With(r => ToolTip.SetTip(r, UiStrings.Get("world.lootfails.tip"))),
+                    },
+                },
             },
         };
-        if (p.Xp is null && p.Warning is null)   // the rules of a level give way to what is wrong with this one
-            stack.Children.Add(Patterns.Detail("Clear " + p.BossDoor + " to open the way to the boss. You may clear more rooms for loot, but every fight costs surges and risks Wounds. You keep half the loot of the rooms you cleared if the floor fails; the boss reward is paid only for a boss you defeat. Essence follows the same rule."));
         var buttons = new StackPanel { Spacing = 12, Margin = new Thickness(0, 12, 0, 0) };   // the warnings and buttons stay in reach; the facts above scroll when they do not fit
         Enter = new BzButton { Content = p.EnterLabel, Kind = ButtonKind.Primary, HorizontalAlignment = HorizontalAlignment.Stretch, IsEnabled = p.CanEnter };
         Town = new BzButton { Content = "Go to town", HorizontalAlignment = HorizontalAlignment.Left, IsEnabled = p.CanGoToTown };
+        if (p.TownTip is { } townTip) ToolTip.SetTip(Town, townTip);
         if (actions is not null)
         {
             Enter.Click += (_, _) => actions.EnterLevelClicked();
@@ -334,9 +345,10 @@ public sealed class BzForge : UserControl
                 CardUi.Text(m.SelectedText, 16, 22, wrap: true),
                 CardUi.Text(m.SelectedNote, 15, 20, CardUi.Res("InkSoft"), style: FontStyle.Italic, wrap: true),
                 Parts.Rule(),
-                new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { CardUi.Text("Price", 18, 22, null, FontWeight.Bold, title: true), CardUi.Place(CardUi.Text(m.PriceValue, 22, 26, null, FontWeight.Bold), 1) } },
-                Patterns.Detail(m.PriceText),
-                new StackPanel { Children = { Parts.Kv("You have", m.Have), Parts.Kv("After forging", m.After, total: true) } },
+                // the price and what you have; the formula is the price's tip, and "After forging" shows only when the party can pay (V14)
+                new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Background = Brushes.Transparent, Children = { CardUi.Text("Price", 18, 22, null, FontWeight.Bold, title: true), CardUi.Place(CardUi.Text(m.PriceValue, 22, 26, null, FontWeight.Bold), 1) } }
+                    .With(g => ToolTip.SetTip(g, m.PriceText)),
+                new StackPanel { Children = { Parts.Kv("You have", m.Have) } }.With(s => { if (m.After is not ("" or "—")) s.Children.Add(Parts.Kv("After forging", m.After, total: true)); }),
                 Patterns.Detail(m.FitNote),
                 Forge,
             },

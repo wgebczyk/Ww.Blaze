@@ -20,6 +20,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
     private readonly Random _seeds;
     private readonly UiCommand _ui;
     private bool _pickerOpen, _leaveArmed, _gateLeaveArmed;
+    private bool _moved;                   // the party has moved once on this screen: the strip's control hint hides
     private BossWarningReply? _gate;       // the gate warning is open (a final boss is next door and the player has not confirmed yet)
     private int _level = 5, _rooms = 10;
     private bool _final;
@@ -106,6 +107,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
             return;
         }
         _pickerOpen = false; _leaveArmed = false;
+        _moved = true;   // the control hint has done its job (V8)
         _ = Run(async () =>
         {
             var result = await Send(q => new MoveToRoomCmd(q, roomId));
@@ -284,7 +286,8 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
         var here = s.Map.Rooms.FirstOrDefault(r => r.HasParty) ?? s.Map.Rooms.FirstOrDefault(r => r.Id == s.Here);
         var hereKind = here?.Kind ?? "start";
         string title = UiStrings.Get($"room.{(hereKind == "corridor" ? "hall" : hereKind)}.name");
-        string text = hereKind == "start" ? "The stairs up. Leave from here or from any room, and keep half the loot." : here?.Cleared == true ? "This room is cleared." : "The party stands here.";
+        // what Leave keeps is said once, in the footer (V7)
+        string text = hereKind == "start" ? "The stairs up." : here?.Cleared == true ? "This room is cleared." : "The party stands here.";
 
         var surges = new SurgePoolModel(s.Pool, s.PoolMax, s.FreeSurges > 0 ? $"{s.FreeSurges} free surge from the last fight, used first." : "About 2 surges per fight.");
         var door = new BossDoorModel(s.RoomsCleared, s.BossDoorNeeded, s.BossDoorOpen ? "The boss door is open." : $"Clear {s.BossDoorNeeded} rooms to open the boss door.");
@@ -303,7 +306,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
         GateBossModel? gate = _gate is { } w && s.Phase == WirePhases.Map ? BuildGate(s, w) : null;
         string leave = _leaveArmed ? $"Click again to leave and keep {Math.Round(s.LootAtStake)} of {Math.Round(s.Loot)} loot." : $"Leave now and keep half the loot: {Math.Round(s.LootAtStake)} / {Math.Round(s.Loot)}.";
         return new DungeonScreenModel(panel, surges, door, title, text, MockLegend, leave, picker, _leaveArmed, Notice, gate,
-            FloorName(s), PanelSubtitle(s), (int)Math.Round(s.Loot), (int)Math.Round(s.Essence), Xp: XpKit.Warning(Snapshot?.Xp));
+            FloorName(s), PanelSubtitle(s), (int)Math.Round(s.Loot), (int)Math.Round(s.Essence), Xp: XpKit.Warning(Snapshot?.Xp), ShowHint: !_moved);
     }
 
     /// <summary>The gate warning: the boss's facts from the server's answer, and the party's HP (Wounds already taken off), Wounds and surges from the snapshot.</summary>
@@ -391,16 +394,15 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
             r.Gains?.FirstOrDefault(g => g.Hero == h.Id) is { } g ? ResultXp(g) : null, h.Wounds, r.WoundCap)).ToList();
         int up = heroes.Count(h => h.Xp is { } x && x.Level > x.FromLevel);
 
-        string text = tone switch
-        {
-            ResultTone.Cleared when r.Replay => "A floor played again: loot, essence and the clear bonus are a quarter.",
-            ResultTone.Cleared => s.Level < 5 ? "The party returns to town." : r.NextLevelExists ? "The party goes on to the next floor." : "That was the last floor.",   // the prologue's levels end in the town
-            _ => "The party goes home. The Wounds you gained stay until you cure them.",
-        };
+        // "What is next" says what the primary button does (V17); the rest is the note under it
+        bool next = tone == ResultTone.Cleared && r.NextLevelExists;
+        string text = Campaign
+            ? up > 0 ? "Level up first, then back to the map." : "Back to the map."
+            : next ? "The party goes on to the next floor." : tone == ResultTone.Cleared ? "That was the last floor." : "Play the floor again.";
         string? note = r.PartyWounds > 0
             ? $"Curing {r.PartyWounds} Wound{(r.PartyWounds == 1 ? "" : "s")} in town would cost {Math.Round(r.CureCost)}, plus the {Math.Round(r.VisitFee)} visit fee."
             : "The party has no Wounds to cure.";
-        bool next = tone == ResultTone.Cleared && r.NextLevelExists;
+        if (tone == ResultTone.Cleared && r.Replay) note = "A floor played again: loot, essence and the clear bonus are a quarter. " + note;
         if (Campaign) return new LevelResultScreenModel(tone, title, subtitle, rewards, heroes, text, note, null, up > 0 ? $"Level up {up} hero{(up == 1 ? "" : "es")}" : Words.BackToMap, $"{r.Dungeon} / {Words.FloorResult}", (int)Math.Round(r.KeptLoot));
         return new LevelResultScreenModel(tone, title, subtitle, rewards, heroes, text, note, next ? Words.PlayAgain : null, next ? Words.NextFloor : Words.PlayAgain, $"{r.Dungeon} / {Words.FloorResult}", (int)Math.Round(r.KeptLoot));
     }
@@ -416,7 +418,7 @@ public sealed class DungeonPresenter : IDungeonActions, ILevelResultActions
 
     private static readonly IReadOnlyList<LegendRow> MockLegend =
     [
-        new("Stairs up", "start; leave and keep half the loot"),
+        new("Stairs up", "where the party starts"),
         new("Guard post", "easy fight"),
         new("Barracks", "normal fight"),
         new("Elite lair", "hard fight"),

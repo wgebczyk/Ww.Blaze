@@ -38,7 +38,7 @@ public sealed class MenuSocketTests
         var summary = await Summary(c);
         await Assert.That(summary.HasWorld).IsTrue();
         await Assert.That(summary.Title).IsEqualTo("Mossgrave Barrows, floor 5 of 5");
-        await Assert.That(summary.Line).StartsWith("Floor 5 is next");
+        await Assert.That(summary.Line).IsEqualTo("The final boss is next.");   // the title names the floor; the line does not repeat it (V2)
         await Assert.That(summary.Wounds).IsEqualTo(1);
         await Assert.That(summary.Loot).IsEqualTo(500);
         await Assert.That(summary.Essence).IsEqualTo(40);

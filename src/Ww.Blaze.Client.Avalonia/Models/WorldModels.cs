@@ -10,7 +10,7 @@ public sealed record WorldPanelModel(
     string Eyebrow, string Title, int Levels, int Cleared, string ProgressText, string Rooms, string BossDoor, string Pool,
     string? Warning, string EnterLabel, bool CanEnter, bool CanGoToTown, string TownText,
     string? LevelChoice = null, bool CanEarlier = false, bool CanLater = false,
-    string? XpRate = null, XpWarningModel? Xp = null);
+    string? XpRate = null, XpWarningModel? Xp = null, string? TownTip = null);
 
 public sealed record WorldScreenModel(IReadOnlyList<WorldNodeModel> Nodes, WorldPanelModel Panel);
 
@@ -28,5 +28,5 @@ public static class MockWorld
         ],
         new("Dungeon 1 of 5 · levels 6 to 10", "Cinder Vault", 5, 4, "Level 5 is next, and it ends in the final boss.", "10", "6 rooms", "20",
             "3 Wounds in the party. Full HP for the final boss is worth a trip to the temple.", "Enter level 5", true, true,
-            "A visit costs 54 loot, plus 18 for each Wound cured. The fee is paid when you arrive. Wounds you do not cure keep your maximum HP lower."));
+            "Town visit: 54 loot, paid on arrival.", TownTip: "A visit costs 54 loot, plus 18 for each Wound cured. The fee is paid when you arrive. Wounds you do not cure keep your maximum HP lower."));
 }

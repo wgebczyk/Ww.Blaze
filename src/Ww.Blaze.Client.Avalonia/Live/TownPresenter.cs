@@ -208,9 +208,10 @@ public sealed class TownPresenter : ITownActions
         var dialog = _confirming && any
             ? new TempleDialogModel(t.Heroes.Where(h => h.Wounds > 0).Select(h => (ShortName(h.Name), Plural(h.Wounds, "Wound"))).ToList(), $"{Plural(t.PartyWounds, "Wound")} at {Money(t.CurePrice)}", Money(t.CureAllCost), $"Cure all, {Money(t.CureAllCost)} loot")
             : null;
-        return new TempleModel($"Curing costs {Money(t.CurePrice)} loot per Wound. A Wound is {t.WoundPercent}% of base HP; a hero holds up to {t.WoundCap} and can gain one per fight.", rows,
+        return new TempleModel($"{Money(t.CurePrice)} loot per Wound.", rows,
             $"{Money(t.FeePaid)} loot",
             $"You paid {Money(t.FeePaid)} loot to enter town. The fee is the same however many Wounds you cure. It is why a trip home is a real choice.",
-            $"{Money(t.CureAllCost)} loot", note2, canAll, why is not null && Notice is null ? why : null, dialog);
+            $"{Money(t.CureAllCost)} loot", note2, canAll, why is not null && Notice is null ? why : null, dialog,
+            $"A Wound is {t.WoundPercent}% of base HP. A hero holds up to {t.WoundCap} and can gain one per fight.");
     }
 }

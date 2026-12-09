@@ -1,5 +1,6 @@
 using Ww.Blaze.Client.Avalonia.Controls;
 using Ww.Blaze.Client.Avalonia.Models;
+using Ww.Blaze.Client.Avalonia.Text;
 using Ww.Blaze.Client.Core;
 using Ww.Blaze.Protocol;
 
@@ -208,7 +209,8 @@ public sealed class HeroSheetPresenter : IHeroSheetActions
         if (s.Powers.FirstOrDefault(p => p.Id == targetPower) is { } d)
         {
             var sockets = d.Runes.Select(r => new SheetSocketModel(Rune(r))).Concat(Enumerable.Range(0, Math.Max(0, d.Sockets - d.Runes.Count)).Select(_ => new SheetSocketModel(null))).ToList();
-            string gained = (d.Effect.Length > 0 ? $"Does: {d.Effect}. " : "") + $"{Title(d.Kind)}. Gained at level {d.GainedLevel}: tier {d.Tier}, so {Plural(d.Tier, "socket")}" + (d.Upgrades > 0 ? $", and {d.Upgrades} more from upgrades." : ".");
+            // the row above already says what the power does (V15)
+            string gained = $"{Title(d.Kind)}. Gained at level {d.GainedLevel}: tier {d.Tier}, so {Plural(d.Tier, "socket")}" + (d.Upgrades > 0 ? $", and {d.Upgrades} more from upgrades." : ".");
             string runes = d.Runes.Count == 0 ? "no runes" : string.Join(", ", d.Runes.Select(r => r.Name.ToLowerInvariant()));
             detail = new(d.Id, d.Name, Title(d.Usage), gained, $"{d.PlainHit} damage", $"{Signed(d.PlainBonus)} to hit", $"{d.Hit} damage, {runes}", $"{Signed(d.Bonus)} to hit", sockets,
                 "Runes change shape, not strength. Each pays for its effect in damage or accuracy. One rune per category.");
@@ -222,7 +224,7 @@ public sealed class HeroSheetPresenter : IHeroSheetActions
             $"{s.Might + s.Agility + s.Mind} / {s.Pool} points", [new("Might", s.Might.ToString()), new("Agility", s.Agility.ToString()), new("Mind", s.Mind.ToString())],
             $"The {cls} pair is {s.ArmorPair}. {family} armor needs both at {s.ArmorRequirement}.", numbers,
             $"{family.ToLowerInvariant()}, tier {armorTier}", items, equipText, Plural(s.Stash.Count, "rune"), stash, $"Runes are changed in town only. Essence {Math.Round(s.Essence)}. Breaking a rune returns 50% of its essence.", hint,
-            "diamonds are sockets", powers, passives + upgrades, detail, s.CanChangeRunes, Notice, XpBlock(s));
+            UiStrings.Get("sheet.powers.tip"), powers, passives + upgrades, detail, s.CanChangeRunes, Notice, XpBlock(s));
     }
 
     private SheetXpModel? XpBlock(HeroSheetDto s)
