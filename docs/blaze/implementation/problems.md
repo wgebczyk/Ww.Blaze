@@ -54,11 +54,11 @@ what to do. When a problem is solved, set its status to `solved` with the step a
 | ✅ | P47 | M4 review: what M4 delivered, findings, carried items | M4.8 | M4 accepted by the user 2026-11-27 |
 | ✅ | P48 | Essence income | after M4.8 | built 2026-11-25; what is left is balance (P57) |
 | ✅ | P49 | Runes and gear count in fights | after M4.8 | built 2026-11-25 |
-|  | P50 | M5.1 main menu | M5.1 | built 2026-11-27; user play pending |
-|  | P51 | M5.2 new hero | M5.2 | built 2026-11-27; user play pending |
-|  | P52 | M5.3 level up | M5.3 | built 2026-11-27; user play pending |
-|  | P53 | M5.4 prologue and a hero joins | M5.4 | built 2026-11-27; user play pending |
-|  | P54 | M5.5 epilogue (placeholder) | M5.5 | built 2026-11-27; user play pending (story text and D14 open) |
+| ✅ | P50 | M5.1 main menu | M5.1 | built 2026-11-27; accepted by the user 2026-12-09 |
+| ✅ | P51 | M5.2 new hero | M5.2 | built 2026-11-27; accepted by the user 2026-12-09 |
+| ✅ | P52 | M5.3 level up | M5.3 | built 2026-11-27; accepted by the user 2026-12-09 |
+| ✅ | P53 | M5.4 prologue and a hero joins | M5.4 | built 2026-11-27; accepted by the user 2026-12-09 |
+| ✅ | P54 | M5.5 epilogue (placeholder) | M5.5 | built 2026-11-27; accepted by the user 2026-12-09 (story text and D14 open) |
 | ✅ | P55 | M5.6 first pass from the Parchment kit | M5.6 | superseded by the Iso Parchment canvas and M7 (accepted 2026-12-09) |
 | ✅ | P56 | The other screens against the Parchment kit | M5.6 | superseded by the Iso Parchment canvas and M7 (accepted 2026-12-09) |
 |  | P57 | M5.7 names | M5.7 | partly done 2026-11-28: names done; art, tokens and the asset manifest to do |

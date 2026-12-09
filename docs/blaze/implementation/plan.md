@@ -359,11 +359,11 @@ detail panel with the one primary (Forge), price = weight × essence of a fair f
 
 | Step | Title | Status |
 |---|---|---|
-| M5.1 | Main menu, new game, continue, takeover | built 2026-11-27 (canvas 1795781729-923f; user play pending, see P50) |
-| M5.2 | New hero | built 2026-11-27 (canvas 1795781729-923f; user play pending, see P51) |
-| M5.3 | Level up | built 2026-11-27 (canvas 1795781729-923f; user play pending, see P52) |
-| M5.4 | Prologue and a hero joins | built 2026-11-27 (canvas 1795781729-923f; user play pending, see P53 and D18) |
-| M5.5 | Epilogue (placeholder) | built 2026-11-27 (canvas 1795781729-923f; user play pending, see P54 and D14) |
+| M5.1 | Main menu, new game, continue, takeover | built 2026-11-27 (canvas 1795781729-923f; accepted by the user 2026-12-09, see P50) |
+| M5.2 | New hero | built 2026-11-27 (canvas 1795781729-923f; accepted by the user 2026-12-09, see P51) |
+| M5.3 | Level up | built 2026-11-27 (canvas 1795781729-923f; accepted by the user 2026-12-09, see P52) |
+| M5.4 | Prologue and a hero joins | built 2026-11-27 (canvas 1795781729-923f; accepted by the user 2026-12-09, see P53 and D18) |
+| M5.5 | Epilogue (placeholder) | built 2026-11-27 (canvas 1795781729-923f; accepted by the user 2026-12-09, see P54 and D14) |
 | M5.6 | Convert grid, turn bar, map, cards to Illuminated | first pass 2026-11-27 from the Parchment kit canvas (see P55); user play pending |
 | M5.7 | Content pass: names and art | names done 2026-11-28 (P57); art, tokens and the asset manifest (R3 to R9) still todo, no art exists yet |
 | M5.8 | Options, journal, full log view | todo |
