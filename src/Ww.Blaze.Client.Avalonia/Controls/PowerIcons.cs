@@ -8,7 +8,7 @@ namespace Ww.Blaze.Client.Avalonia.Controls;
 public enum PowerIconState { Normal, Selected, Used }
 
 /// <summary>
-/// The power icons of the Try 4 design ("Icon grammar"): one ink line weight on a 24 grid, in three layers that each answer one question. The frame says how often (basic: thin, softer ink; at-will: ink with an inner rule; encounter: gilt double frame,
+/// The power icons of the Try 4 design ("Icon grammar"): one ink line weight on a 24 grid, in three layers that each answer one question. The frame says how often (basic: thin, softer ink; at-will: ink with an inner rule and a notched top left corner; encounter: gilt double frame,
 /// faded once used; passive: a round medallion). The glyph says what the power is. The badges (at most two, bottom right, in the colour of the rune category) say what it adds; a reaction has a return tab at the top right.
 /// All sizes are those of the board's 56 px tile and scale with the tile.
 /// </summary>
@@ -31,11 +31,7 @@ public static class PowerIcons
         return null;
     }
 
-    private static readonly Color Paper = Color.Parse("#efe3c6");
-    private static readonly Color Ink = Color.Parse("#2b2118");
-    private static readonly Color Soft = Color.Parse("#5a4a38");
-    private static readonly Color Gilt = Color.Parse("#a8801f");
-    private static readonly Color BadgeInk = Color.Parse("#f3e6c4");
+    private static readonly Color Paper = PowerBadges.Paper, Ink = PowerBadges.Ink, Soft = PowerBadges.Soft, Gilt = PowerBadges.Gilt, BadgeInk = PowerBadges.BadgeInk;
 
     /// <summary>Extra room the badges take outside the tile at the bottom and right, in tile units of 56 (the radius of the ring beyond the tile).</summary>
     public const double BadgeOverhang = 9;
@@ -51,7 +47,7 @@ public static class PowerIcons
     {
         double k = tile.Width / 56;
         bool round = e.Frame == PowerFrame.Passive;
-        var paper = Color.Parse(round ? "#e2d1aa" : "#efe3c6");
+        var paper = round ? PowerBadges.PassivePaper : Paper;
 
         // frame
         var border = e.Frame switch { PowerFrame.Basic => Soft, PowerFrame.AtWill => Ink, PowerFrame.Encounter => Gilt, _ => Soft };
@@ -71,9 +67,17 @@ public static class PowerIcons
             double rr = round ? ring.Width / 2 : Math.Max(0, 9 * k - inset);
             ctx.DrawRectangle(null, new Pen(new SolidColorBrush(ringColour), band * k), ring, rr, rr);
         }
+        if (e.Frame == PowerFrame.AtWill)
+        {
+            // the at-will notch: an ink right triangle, 10 px legs, in the top left corner 4 px inside the border, so at-will reads apart from basic at bar size
+            double nx = tile.X + (bw + 4) * k, ny = tile.Y + (bw + 4) * k, n = 10 * k;
+            var notch = new StreamGeometry();
+            using (var c = notch.Open()) { c.BeginFigure(new Point(nx, ny), true); c.LineTo(new Point(nx + n, ny)); c.LineTo(new Point(nx, ny + n)); c.EndFigure(true); }
+            ctx.DrawGeometry(new SolidColorBrush(state == PowerIconState.Selected ? Gilt : Ink), null, notch);
+        }
 
         // glyph
-        var colour = glyphColour ?? (state == PowerIconState.Selected ? Color.Parse("#7a5c12") : e.Frame == PowerFrame.Basic ? Soft : Ink);
+        var colour = glyphColour ?? (state == PowerIconState.Selected ? PowerBadges.GiltInk : e.Frame == PowerFrame.Basic ? Soft : Ink);
         double g = 28 * k;
         using (ctx.PushTransform(Matrix.CreateScale(g / 24, g / 24) * Matrix.CreateTranslation(tile.X + (tile.Width - g) / 2, tile.Y + (tile.Height - g) / 2)))
             ctx.DrawGeometry(null, new Pen(new SolidColorBrush(colour), 1.8, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), Glyph(e.Glyph));

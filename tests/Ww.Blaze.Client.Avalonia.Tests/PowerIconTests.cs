@@ -90,4 +90,26 @@ public class PowerIconTests
             await Assert.That(PowerIcons.Find("x.y", "duelist." + e.Name.ToLowerInvariant().Replace(' ', '-'))).IsEqualTo(e);
         }
     }
+
+    /// <summary>M7.6: inside each class (33 powers: Fighter, Rogue, Mage) no encounter power reuses another power's glyph. At-wills may share the basic glyph.</summary>
+    [Test]
+    public async Task Every_encounter_power_has_a_glyph_of_its_own()
+    {
+        for (var first = 0; first < 99; first += 33)
+        {
+            var cls = PowerIconData.All.Skip(first).Take(33).ToArray();
+            foreach (var e in cls.Where(e => e.Frame == PowerFrame.Encounter))
+                await Assert.That(cls.Count(o => o.Glyph == e.Glyph)).IsEqualTo(1).Because(e.Name);
+        }
+    }
+
+    /// <summary>M7.6: the Movement badge is light lapis, apart from the Status violet, and no badge still uses the old lapis.</summary>
+    [Test]
+    public async Task Movement_badges_are_light_lapis()
+    {
+        var colours = PowerIconData.All.SelectMany(e => e.Badges).Select(b => b.Colour).Distinct().ToArray();
+        await Assert.That(colours).Contains(PowerBadges.Movement);
+        await Assert.That(PowerBadges.Movement).IsEqualTo("#5a86bf");
+        await Assert.That(colours).DoesNotContain("#2f4a7a");
+    }
 }

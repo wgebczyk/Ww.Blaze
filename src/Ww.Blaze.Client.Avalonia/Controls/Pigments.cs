@@ -26,3 +26,21 @@ public static class Pigments
         return Color.FromRgb((byte)(c.R * 0.6), (byte)(c.G * 0.6), (byte)(c.B * 0.6));
     }
 }
+
+/// <summary>The badge colours of the power icons, one per rune category (board "Icon grammar"). Movement is light lapis so it does not read like Status
+/// at badge size (canvas review 4); the kit's Movement rune colour stays lapis.</summary>
+public static class PowerBadges
+{
+    public const string Status = "#5b3f7a";
+    public const string ClassRider = "#7a5c12";   // Mark, ally buff
+    public const string Movement = "#5a86bf";
+    public const string Healing = "#3f6b4e";
+    public const string Damage = "#9e2a1f";       // ongoing
+    public const string Multi = "#8a4a12";        // multi-attack
+    public const string Reaction = "#2b2118";     // the return tab of a reaction
+
+    /// <summary>The icon's own colours: tile paper, the passive medallion's deeper paper, ink, the basic frame's softer ink, the encounter gilt, the selected
+    /// glyph's gilt ink and the ink drawn on a badge.</summary>
+    public static readonly Color Paper = Color.Parse("#efe3c6"), PassivePaper = Color.Parse("#e2d1aa"), Ink = Color.Parse("#2b2118"), Soft = Color.Parse("#5a4a38"),
+        Gilt = Color.Parse("#a8801f"), GiltInk = Color.Parse("#7a5c12"), BadgeInk = Color.Parse("#f3e6c4");
+}

@@ -37,7 +37,7 @@ and content, never from the boards. Take only layout, wording patterns, glyphs a
 | [x] | M7.3 | Shell: right-panel head in dungeon and combat, Menu fixed, rail footer | S1–S8 | done 2026-12-08 (check in the running app pending) |
 | [x] | M7.4 | Kit states: wound pip, Disabled vs Spent, one stepper, deltas, counts | N1, N2, N4–N8, C2 | done 2026-12-08 (check in the running app pending) |
 | [x] | M7.5 | Kit chrome: themed ScrollBar, one tab style, initiative legend, zoom place | C3–C7 | done 2026-12-09 (check in the running app pending) |
-| [ ] | M7.6 | Power icons: encounter glyphs, at-will notch, Movement badge colour | canvas 4 | todo |
+| [x] | M7.6 | Power icons: encounter glyphs, at-will notch, Movement badge colour | canvas 4 | done 2026-12-09 (check in the running app pending) |
 | [ ] | M7.7 | XP display: rate chip rules, kill row, town loot after fee | canvas 5, V15, V18 | todo |
 | [ ] | M7.8 | Text cuts, screen by screen (rules to tips, duplicates gone) | V1–V20 | todo |
 | [ ] | M7.9 | Layout defects: truncation, overflow, overlaps, frame sizes | L1–L7, N3 | todo |
@@ -234,6 +234,25 @@ is reachable from every screen.
 - Move the colours into `Pigments.cs`. That is 64 hex literals, part of K3.
 
 **Done when:** the gallery power page matches the canvas page for every power in content.
+
+*Built 2026-12-09 against canvas version 1796765541-8c2b:*
+- **Data from the canvas.** `PowerIconData.cs` was generated again from the Fighter, Rogue and Mage boards: frame, glyph, badges and
+  reaction tab for all 99 powers. Against the old data, only these changed:
+  - Four encounter glyphs: Crippling Blow, Bloodthirst, Bleeding Strike and Vanishing Strike.
+  - The Movement badges on eight powers.
+  - No encounter power now shares a glyph with another power of its class. At-wills still share their class's basic glyph, as
+    designed.
+- **At-will notch.** At-will tiles draw an ink right triangle with 10 px legs in the top left corner, 4 px inside the border. It
+  turns gilt when the tile is selected. It is drawn from the frame kind, so no data carries it. On the canvas, exactly the nine
+  at-wills have it.
+- **Movement badge.** The colour is `#5a86bf`, light lapis. The kit's Movement rune colour is unchanged.
+- **Colours in `Pigments.cs`.** The new `PowerBadges` class names one colour per rune category: Status, ClassRider (Mark, ally
+  buff), Movement, Healing, Damage (ongoing), Multi (multi-attack) and Reaction (the tab). The data uses these names instead of
+  hex literals. `PowerIcons` takes its paper, ink, soft ink, gilt, gilt ink and badge ink colours from there too.
+- **Tests.** One test checks that no encounter glyph is reused within a class. Another checks that the Movement badge is light
+  lapis and that no badge still uses the old lapis.
+- **Left open.** The canvas review's question of whether a passive (Keen Aim) may sit in the bar is a rule question, not part of
+  this step. So is the use of the race-aura hexagons on combat boards.
 
 **M7.7 XP display** (`Controls/XpKit.cs`, `CombatLog`, `LevelResult.cs`, `PrologueScreens.cs`, `HeroSheet.cs`):
 - No rate chip at full rate or at the hero's max level.
