@@ -106,6 +106,7 @@ save bonus.
 |---|---|---|
 | Fort / Ref / Will | **12 + L** each | ±2 |
 | Armor Class | **13 + L** | ±2 |
+| Monster defense profile *(decided 2026-12-09)* | the baseline above, with one defense **+3** (strong) and one **−3** (weak); the others stay at baseline | by template: Brute AC / Reflex, Archer Reflex / AC, Spitter Fortitude / Will, Caster Will / Fortitude, Fort-caster Fortitude / Reflex, Will-caster Will / Reflex, Reflex-caster Reflex / Fortitude (strong / weak); bosses keep the baseline |
 | Hit points, L = 1 | 15 | ±10 |
 | Hit points, L = 2–16 | **15 + 5 × L** | ±10 |
 | Hit points, L ≥ 17 | **15 × L − 145** | ±30 |

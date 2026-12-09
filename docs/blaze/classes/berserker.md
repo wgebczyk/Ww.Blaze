@@ -33,8 +33,8 @@ Sockets equal the power's tier (levels 1–5 tier 1, 6–10 tier 2, 11–14 tier
 
 | Level | Power | Usage | Kind and target | Hit damage | Effect | Pricing | Sockets |
 |---|---|---|---|---|---|---|---|
-| 1 | **Reckless Swing** | at-will | Melee vs AC | **W + 2** (12) | you have −2 AC until the start of your next turn | +2 self drawback *(design price)* | 1 (tier 1) |
-| 1 | **Whirlwind** | encounter | Close burst 1 vs Fortitude | **W − 1** (9) | none | +2 encounter, −3 Close | 1 (tier 1) |
+| 1 | **Reckless Swing** | at-will | Melee vs Fortitude | **W + 2** (12) | you have −2 AC until the start of your next turn | +2 self drawback *(design price)* | 1 (tier 1) |
+| 1 | **Whirlwind** | encounter | Close burst 1 vs Reflex | **W − 1** (9) | none | +2 encounter, −3 Close | 1 (tier 1) |
 | 5 | **Bloodthirst** | encounter | Melee vs AC | **W** (10); attack +1 | you regain the heal amount (10) | +2 encounter, −2 heal | 1 (tier 1) |
 | 10 | **Hammering Blow** | encounter | Melee vs AC | **W** (15); attack −2 | weakened, save ends | +2 encounter, −2 weakened | 2 (tier 2) |
 | 20 | **Annihilating Blow** | encounter | Melee vs Fortitude | **W + 2** (32) | push 2 | +2 encounter, push costs 0 | 5 (tier 5) |

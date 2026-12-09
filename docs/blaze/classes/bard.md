@@ -30,7 +30,7 @@ Sockets equal the power's tier (levels 1–5 tier 1, 6–10 tier 2, 11–14 tier
 
 | Level | Power | Usage | Kind and target | Hit damage | Effect | Pricing | Sockets |
 |---|---|---|---|---|---|---|---|
-| 1 | **Inspiring Strike** | at-will | Melee vs AC | **W − 2** (8) | one adjacent ally gets +2 attack until the end of its next turn | −2 ally buff | 1 (tier 1) |
+| 1 | **Inspiring Strike** | at-will | Melee vs Reflex | **W − 2** (8) | one adjacent ally gets +2 attack until the end of its next turn | −2 ally buff | 1 (tier 1) |
 | 1 | **Dissonant Chord** | encounter | Close burst 2 vs Will | **W − 3** (7) | dazed, save ends | +2 encounter, −3 Close, −2 dazed | 1 (tier 1) |
 | 5 | **Mocking Verse** | encounter | Ranged vs Will, range 6 | **W − 2** (8); attack −2 | weakened, save ends | +2 encounter, −2 Ranged, −2 weakened | 1 (tier 1) |
 | 10 | **Crescendo** | encounter | Area burst 2 within range 8, vs Will | **W − 3** (12) | dazed, save ends | +2 encounter, −3 Area, −2 dazed | 2 (tier 2) |

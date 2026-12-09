@@ -57,7 +57,7 @@ public static class DungeonFactory
         for (int r = 0; r < cfg.Rooms; r++)
         {
             int d = rng.Next(6);
-            rooms.Add(FightRoom(cfg, partySize, d < 3 ? EasyFactor : d < 5 ? NormalFactor : HardFactor, rng));
+            rooms.Add(FightRoom(cfg, partySize, d < 3 ? EasyFactor : d < 5 ? NormalFactor : HardFactor, rng, r));
         }
         return new DungeonLevel(rooms, Boss(cfg, partySize));
     }
@@ -80,7 +80,7 @@ public static class DungeonFactory
         int count = Math.Max(1, (int)v + (rng.NextDouble() < v - (int)v ? 1 : 0));
         var enemies = new List<CreatureDefinition>();
         for (int i = 0; i < count; i++) enemies.Add(Scaled(Monster(cfg.Rules, cfg.Level, Templates(cfg.Mix)[rng.Next(Templates(cfg.Mix).Length)]), cfg.MonsterHpFactor, cfg.MonsterDamageFactor));
-        int extra = cfg.ExtraMinions is { } plan && room < plan.Length ? plan[room] : 0;
+        int extra = cfg.ExtraMinions is { } plan && room >= 0 && room < plan.Length ? plan[room] : 0;
         for (int i = 0; i < extra; i++) enemies.Add(ExtraMinion(cfg));
         return new Room(enemies);
     }
@@ -140,19 +140,19 @@ public static class DungeonFactory
 
     public static CreatureDefinition Monster(RulesConfig rules, int level, int template) => template switch
     {
-        4 => GenericCreature.AtLevel(level, rules).Named(MonsterName(level, 4, "Fort-spitter")).Basic()
+        4 => GenericCreature.AtLevel(level, rules).Named(MonsterName(level, 4, "Fort-spitter")).Profile(Defense.Fortitude, Defense.Will).Basic()
                 .Attack(AttackKind.Close, a => a.Blast(3).Versus(Defense.Fortitude).WithOngoing()).Build(),
-        5 => GenericCreature.AtLevel(level, rules).Named(MonsterName(level, 5, "Will-caster")).Basic(AttackKind.Ranged)
+        5 => GenericCreature.AtLevel(level, rules).Named(MonsterName(level, 5, "Will-caster")).Profile(Defense.Will, Defense.Reflex).Basic(AttackKind.Ranged)
                 .Attack(AttackKind.Area, a => a.Area(radius: 1, within: 10).Versus(Defense.Will)).Build(),
-        6 => GenericCreature.AtLevel(level, rules).Named(MonsterName(level, 6, "Fort-caster")).Basic(AttackKind.Ranged)
+        6 => GenericCreature.AtLevel(level, rules).Named(MonsterName(level, 6, "Fort-caster")).Profile(Defense.Fortitude, Defense.Reflex).Basic(AttackKind.Ranged)
                 .Attack(AttackKind.Area, a => a.Area(radius: 1, within: 10).Versus(Defense.Fortitude)).Build(),
-        7 => GenericCreature.AtLevel(level, rules).Named(MonsterName(level, 7, "Reflex-caster")).Basic(AttackKind.Ranged)
+        7 => GenericCreature.AtLevel(level, rules).Named(MonsterName(level, 7, "Reflex-caster")).Profile(Defense.Reflex, Defense.Fortitude).Basic(AttackKind.Ranged)
                 .Attack(AttackKind.Area, a => a.Area(radius: 1, within: 10).Versus(Defense.Reflex)).Build(),
-        0 => GenericCreature.AtLevel(level, rules).Named(MonsterName(level, 0, "Brute")).Basic().Build(),
-        1 => GenericCreature.AtLevel(level, rules).Named(MonsterName(level, 1, "Archer")).Basic(AttackKind.Ranged).Build(),
-        2 => GenericCreature.AtLevel(level, rules).Named(MonsterName(level, 2, "Spitter")).Basic()
+        0 => GenericCreature.AtLevel(level, rules).Named(MonsterName(level, 0, "Brute")).Profile(Defense.ArmorClass, Defense.Reflex).Basic().Build(),
+        1 => GenericCreature.AtLevel(level, rules).Named(MonsterName(level, 1, "Archer")).Profile(Defense.Reflex, Defense.ArmorClass).Basic(AttackKind.Ranged).Build(),
+        2 => GenericCreature.AtLevel(level, rules).Named(MonsterName(level, 2, "Spitter")).Profile(Defense.Fortitude, Defense.Will).Basic()
                 .Attack(AttackKind.Close, a => a.Blast(3).WithOngoing()).Build(),
-        _ => GenericCreature.AtLevel(level, rules).Named(MonsterName(level, 3, "Caster")).Basic(AttackKind.Ranged)
+        _ => GenericCreature.AtLevel(level, rules).Named(MonsterName(level, 3, "Caster")).Profile(Defense.Will, Defense.Fortitude).Basic(AttackKind.Ranged)
                 .Attack(AttackKind.Area, a => a.Area(radius: 1, within: 10)).Build()
     };
 

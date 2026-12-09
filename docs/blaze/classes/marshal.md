@@ -31,7 +31,7 @@ Sockets equal the power's tier (levels 1–5 tier 1, 6–10 tier 2, 11–14 tier
 
 | Level | Power | Usage | Kind and target | Hit damage | Effect | Pricing | Sockets |
 |---|---|---|---|---|---|---|---|
-| 1 | **Directing Strike** | at-will | Melee vs AC | **W − 2.5** (about 8) | one ally within 5 squares may shift 2 | −2.5 ally shift | 1 (tier 1) |
+| 1 | **Directing Strike** | at-will | Melee vs Reflex | **W − 2.5** (about 8) | one ally within 5 squares may shift 2 | −2.5 ally shift | 1 (tier 1) |
 | 1 | **Battle Cry** | encounter | Close burst 2 vs Will | **W − 3** (7) | allies in the burst get +2 attack until the end of their next turn | +2 encounter, −3 Close, −2 ally buff | 1 (tier 1) |
 | 5 | **Coordinated Strike** | encounter | Melee vs AC | **W − 2** (8); attack −1 | one ally within 5 squares makes a basic attack against the same target | +2 encounter, −4 ally attack | 1 (tier 1) |
 | 10 | **Focus Fire** | encounter | Melee vs AC | **W** (15) | allies deal +10 damage (+5 below level 9) to the target until the end of your next turn | +2 encounter, −2 ally buff | 2 (tier 2) |

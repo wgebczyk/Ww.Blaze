@@ -38,7 +38,7 @@ public static class HeroClasses
 
     public static HeroArchetype Duelist { get; } = new("duelist", A, M, I, ArmorFamily.Heavy, +10, AttackKind.Melee, Same(A), false,
     [
-        Melee("duelist.marking-strike", 1, a => a.AtWill().HitDamage(-1).Status(Status.Marked)),  // Marking Strike (marked)
+        Melee("duelist.marking-strike", 1, a => a.AtWill().Versus(Defense.Will).HitDamage(-1).Status(Status.Marked)),  // Marking Strike (marked)
         Melee("duelist.pommel-bash", 1, a => a.Versus(Defense.Fortitude).HitDamage(0).Status(Status.Dazed)),        // Pommel Bash (dazed)
         Melee("duelist.shield-bash", 5, a => a.Versus(Defense.Fortitude).HitDamage(+2)),       // Shield Bash (push)
         Melee("duelist.pinning-thrust", 10, a => a.HitDamage(0).Status(Status.Immobilized).Status(Status.Marked)),        // Pinning Thrust (immobilized, marked)
@@ -49,8 +49,8 @@ public static class HeroClasses
 
     public static HeroArchetype Berserker { get; } = new("berserker", M, A, I, ArmorFamily.Heavy, 0, AttackKind.Melee, Same(M), false,
     [
-        Melee("berserker.reckless-swing", 1, a => a.AtWill().HitDamage(+2)),                        // Reckless Swing (self -2 AC not modelled)
-        Close("berserker.whirlwind", 1, a => a.Burst(1).Versus(Defense.Fortitude).HitDamage(-1)), // Whirlwind
+        Melee("berserker.reckless-swing", 1, a => a.AtWill().Versus(Defense.Fortitude).HitDamage(+2)),                        // Reckless Swing (self -2 AC not modelled)
+        Close("berserker.whirlwind", 1, a => a.Burst(1).Versus(Defense.Reflex).HitDamage(-1)), // Whirlwind
         Melee("berserker.bloodthirst", 5, a => a.HitDamage(0).Bonus(+1).Ally(AllyEffectKind.Heal, 0, AllyScope.Self)),                        // Bloodthirst (heal not modelled)
         Melee("berserker.hammering-blow", 10, a => a.HitDamage(0).Bonus(-2).Status(Status.Weakened)),                       // Hammering Blow (weakened)
         Melee("berserker.annihilating-blow", 20, a => a.Versus(Defense.Fortitude).HitDamage(+2)),      // Annihilating Blow (push)
@@ -61,7 +61,7 @@ public static class HeroClasses
 
     public static HeroArchetype Marshal { get; } = new("marshal", M, A, I, ArmorFamily.Heavy, 0, AttackKind.Melee, Same(M), false,
     [
-        Melee("marshal.directing-strike", 1, a => a.AtWill().HitDamage(-2).Ally(AllyEffectKind.Shift, 2, AllyScope.OneAlly)),  // Directing Strike (ally shift)
+        Melee("marshal.directing-strike", 1, a => a.AtWill().Versus(Defense.Reflex).HitDamage(-2).Ally(AllyEffectKind.Shift, 2, AllyScope.OneAlly)),  // Directing Strike (ally shift)
         Close("marshal.battle-cry", 1, a => a.Burst(2).Versus(Defense.Will).HitDamage(-3).Ally(AllyEffectKind.AttackBonus, 2, AllyScope.Burst, 2)),   // Battle Cry (ally attack buff)
         Melee("marshal.coordinated-strike", 5, a => a.HitDamage(-2).Bonus(-1).Ally(AllyEffectKind.BasicAttack, 0, AllyScope.OneAlly)),                       // Coordinated Strike (ally attack)
         Melee("marshal.focus-fire", 10, a => a.HitDamage(0).Ally(AllyEffectKind.DamageOnTarget, 0, AllyScope.AllAllies, 0)),                                 // Focus Fire (ally damage buff)
@@ -74,8 +74,8 @@ public static class HeroClasses
 
     public static HeroArchetype Assassin { get; } = new("assassin", A, I, M, ArmorFamily.Light, 0, AttackKind.Melee, Same(A), false,
     [
-        Melee("assassin.hamstring-cut", 1, a => a.AtWill().HitDamage(-1).Status(Status.Slowed)),                        // Hamstring Cut (slowed)
-        Melee("assassin.bleeding-strike", 1, a => a.WithOngoing()),                                 // Bleeding Strike
+        Melee("assassin.hamstring-cut", 1, a => a.AtWill().Versus(Defense.Reflex).HitDamage(-1).Status(Status.Slowed)),                        // Hamstring Cut (slowed)
+        Melee("assassin.bleeding-strike", 1, a => a.Versus(Defense.Fortitude).WithOngoing()),                                 // Bleeding Strike
         Melee("assassin.vanishing-strike", 5, a => a.HitDamage(0).ShiftAfter(2)),                   // Vanishing Strike (shift 2 after)
         Melee("assassin.twin-fangs", 10, a => a.HitDamage(-2).Bonus(-1).Multi(2)),             // Twin Fangs
         Melee("assassin.silent-kill", 20, a => Stunning(a, a.Config.Stun, -1, +2)),                                // Silent Kill (stunned)
@@ -85,8 +85,8 @@ public static class HeroClasses
 
     public static HeroArchetype Scout { get; } = new("scout", A, I, M, ArmorFamily.Light, 0, AttackKind.Ranged, Same(A), false,
     [
-        Ranged("scout.snaring-shot", 1, a => a.AtWill().HitDamage(-3).Status(Status.Immobilized)),                       // Snaring Shot (immobilized)
-        Area("scout.scatter-shot", 1, a => a.Area(radius: 1, within: 6).HitDamage(-2).Status(Status.Slowed)),       // Scatter Shot (slowed)
+        Ranged("scout.snaring-shot", 1, a => a.AtWill().Versus(Defense.Reflex).HitDamage(-3).Status(Status.Immobilized)),                       // Snaring Shot (immobilized)
+        Area("scout.scatter-shot", 1, a => a.Area(radius: 1, within: 6).Versus(Defense.Fortitude).HitDamage(-2).Status(Status.Slowed)),       // Scatter Shot (slowed)
         Ranged("scout.skirmish-shot", 5, a => a.HitDamage(-2).ShiftBefore(2)),                // Skirmish Shot (shift 2 before)
         Ranged("scout.blinding-shot", 10, a => a.HitDamage(-3).Status(Status.Blinded)),                               // Blinding Shot (blinded)
         Area("scout.storm-of-arrows", 20, a => a.Area(radius: 2, within: 10).HitDamage(-2).Status(Status.Immobilized)),     // Storm of Arrows (immobilized)
@@ -96,7 +96,7 @@ public static class HeroClasses
 
     public static HeroArchetype Bard { get; } = new("bard", A, I, M, ArmorFamily.Light, 0, AttackKind.Melee, Attrs(A, I, I, I), false,
     [
-        Melee("bard.inspiring-strike", 1, a => a.AtWill().HitDamage(-2).Ally(AllyEffectKind.AttackBonus, 2, AllyScope.OneAlly, 1)),                        // Inspiring Strike (ally attack buff)
+        Melee("bard.inspiring-strike", 1, a => a.AtWill().Versus(Defense.Reflex).HitDamage(-2).Ally(AllyEffectKind.AttackBonus, 2, AllyScope.OneAlly, 1)),                        // Inspiring Strike (ally attack buff)
         Close("bard.dissonant-chord", 1, a => a.Burst(2).Versus(Defense.Will).HitDamage(-3).Status(Status.Dazed)),   // Dissonant Chord (dazed)
         Ranged("bard.mocking-verse", 5, a => a.Range(6).Versus(Defense.Will).HitDamage(-2).Bonus(-2).Status(Status.Weakened)), // Mocking Verse (weakened)
         Area("bard.crescendo", 10, a => a.Area(radius: 2, within: 8).Versus(Defense.Will).HitDamage(-3).Status(Status.Dazed)), // Crescendo (dazed)
@@ -129,7 +129,7 @@ public static class HeroClasses
             else if (a.Config.Ablate == "boltpay5") a.AtWill().Versus(Defense.Reflex).WithOngoing().Pay(5, -2);
             else a.AtWill().Versus(Defense.Reflex).WithOngoing();
         }), // Searing Bolt (at-will, plain, versus Reflex); the earlier Smoldering Bolt with ongoing is --ablate none
-        Ranged("sorcerer.smoldering-bolt", 1, a => { if (a.Config.Ablate == "surgeongoing") a.WithOngoing(); else if (a.Config.Ablate != "onlybolt") a.HitDamage(0); else a.HitDamage(-99); }),                                 // Smoldering Bolt (encounter, ongoing); the earlier plain Arcane Surge is --ablate none
+        Ranged("sorcerer.smoldering-bolt", 1, a => { if (a.Config.Ablate == "surgeongoing") a.WithOngoing(); else if (a.Config.Ablate != "onlybolt") a.Versus(Defense.Fortitude).HitDamage(0); else a.HitDamage(-99); }),                                 // Smoldering Bolt (encounter, ongoing); the earlier plain Arcane Surge is --ablate none
         Ranged("sorcerer.frost-lance", 5, a => { if (a.Config.Ablate != "onlybolt") a.Versus(Defense.Fortitude).HitDamage(-1).Status(Status.Slowed); else a.HitDamage(-99); }),      // Frost Lance (slowed)
         Ranged("sorcerer.immolate", 10, a => { if (a.Config.Ablate == "noongoing") a.Versus(Defense.Reflex); else if (a.Config.Ablate == "onlybolt") a.HitDamage(-99); else a.Versus(Defense.Reflex).WithOngoing(); }),        // Immolate
         Ranged("sorcerer.twin-bolts", 20, a => a.HitDamage(-4).Bonus(-1).Multi(2)),            // Twin Bolts
@@ -140,7 +140,7 @@ public static class HeroClasses
     public static HeroArchetype Cleric { get; } = new("cleric", I, M, A, ArmorFamily.Cloth, 0, AttackKind.Melee, Same(I), false,
     [
         Ranged("cleric.radiant-rebuke", 1, a => a.AtWill().Range(6).Versus(Defense.Will).HitDamage(-2)), // Radiant Rebuke
-        Ranged("cleric.healing-smite", 1, a => a.Range(6).Versus(Defense.Will).HitDamage(-2).Bonus(+1).Ally(AllyEffectKind.Heal, 0, AllyScope.OneAlly, scale: 2)), // Healing Smite (heals twice the heal amount)
+        Ranged("cleric.healing-smite", 1, a => a.Range(6).Versus(Defense.Fortitude).HitDamage(-2).Bonus(+1).Ally(AllyEffectKind.Heal, 0, AllyScope.OneAlly, scale: 2)), // Healing Smite (heals twice the heal amount)
         Close("cleric.radiant-burst", 5, a => a.Burst(2).Versus(Defense.Will).HitDamage(-1)),   // Radiant Burst
         Ranged("cleric.shielding-prayer", 10, a => a.Range(6).Versus(Defense.Will).HitDamage(-2).Ally(AllyEffectKind.Resist, 10, AllyScope.OneAlly)), // Shielding Prayer (ward)
         Close("cleric.mass-renewal", 20, a => a.Burst(a.Config.MassRenewalBurst).Versus(Defense.Will).HitDamage(-3).Bonus(+1).Ally(AllyEffectKind.Heal, 0, AllyScope.Burst, a.Config.MassRenewalBurst, scale: a.Config.MassRenewalScale)), // Mass Renewal (heals twice the heal amount)

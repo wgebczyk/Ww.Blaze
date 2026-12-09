@@ -29,8 +29,8 @@ Sockets equal the power's tier (levels 1–5 tier 1, 6–10 tier 2, 11–14 tier
 
 | Level | Power | Usage | Kind and target | Hit damage | Effect | Pricing | Sockets |
 |---|---|---|---|---|---|---|---|
-| 1 | **Hamstring Cut** | at-will | Melee vs AC | **W − 1** (9) | slowed, save ends | −1 slowed | 1 (tier 1) |
-| 1 | **Bleeding Strike** | encounter | Melee vs AC | **W − 3** (7) | ongoing 5, save ends; attack +2 | +2 encounter, −5 ongoing | 1 (tier 1) |
+| 1 | **Hamstring Cut** | at-will | Melee vs Reflex | **W − 1** (9) | slowed, save ends | −1 slowed | 1 (tier 1) |
+| 1 | **Bleeding Strike** | encounter | Melee vs Fortitude | **W − 3** (7) | ongoing 5, save ends; attack +2 | +2 encounter, −5 ongoing | 1 (tier 1) |
 | 5 | **Vanishing Strike** | encounter | Melee vs AC | **about W** (10) | shift 2 after the attack | +2 encounter, −2.5 shift | 1 (tier 1) |
 | 10 | **Twin Fangs** | encounter | Melee vs AC, two attacks | **W − 2 each** (13 + 13); attack −1 on each | multi-attack | +2 encounter, −4 multi | 2 (tier 2) |
 | 20 | **Silent Kill** | encounter | Melee vs AC | **W − 1** (29) | stunned, save ends | +2 encounter, −3 stunned *(design price)* | 5 (tier 5) |

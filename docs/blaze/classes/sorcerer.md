@@ -32,7 +32,7 @@ Sockets equal the power's tier (levels 1–5 tier 1, 6–10 tier 2, 11–14 tier
 | Level | Power | Usage | Kind and target | Hit damage | Effect | Pricing | Sockets |
 |---|---|---|---|---|---|---|---|
 | 1 | **Searing Bolt** | at-will | Ranged vs Reflex, range 10 | **W − 2** (8) | none, a plain blast | −2 Ranged | 1 (tier 1) |
-| 1 | **Smoldering Bolt** | encounter | Ranged vs AC, range 10 | **W − 5** (5, the floor, at level 1); attack +2 | ongoing 5, save ends | +2 encounter, −2 Ranged, −5 ongoing | 1 (tier 1) |
+| 1 | **Smoldering Bolt** | encounter | Ranged vs Fortitude, range 10 | **W − 5** (5, the floor, at level 1); attack +2 | ongoing 5, save ends | +2 encounter, −2 Ranged, −5 ongoing | 1 (tier 1) |
 | 5 | **Frost Lance** | encounter | Ranged vs Fortitude, range 10 | **W − 1** (9) | slowed, save ends | +2 encounter, −2 Ranged, −1 slowed | 1 (tier 1) |
 | 10 | **Immolate** | encounter | Ranged vs Reflex, range 10 | **W − 6** (9); attack +2 | ongoing 10, save ends | +2 encounter, −2 Ranged, −6 ongoing | 2 (tier 2) |
 | 20 | **Twin Bolts** | encounter | Ranged vs AC, two attacks, range 10 | **W − 4 each** (26 + 26); attack −1 on each | multi-attack | +2 encounter, −2 Ranged, −4 multi | 5 (tier 5) |

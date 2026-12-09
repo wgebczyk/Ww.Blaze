@@ -32,7 +32,7 @@ Sockets equal the power's tier (levels 1–5 tier 1, 6–10 tier 2, 11–14 tier
 
 | Level | Power | Usage | Kind and target | Hit damage | Effect | Pricing | Sockets |
 |---|---|---|---|---|---|---|---|
-| 1 | **Marking Strike** | at-will | Melee vs AC | **W − 1** (9) | target is marked | −1 mark | 1 (tier 1) |
+| 1 | **Marking Strike** | at-will | Melee vs Will | **W − 1** (9) | target is marked | −1 mark | 1 (tier 1) |
 | 1 | **Pommel Bash** | encounter | Melee vs Fortitude | **W** (10) | dazed, save ends | +2 encounter, −2 dazed | 1 (tier 1) |
 | 5 | **Shield Bash** | encounter | Melee vs Fortitude | **W + 2** (12) | push 1 | +2 encounter, push costs 0 | 1 (tier 1) |
 | 10 | **Pinning Thrust** | encounter | Melee vs AC | **W** (15) | immobilized, save ends, and marked | +2 encounter, −1 immobilized, −1 mark | 2 (tier 2) |

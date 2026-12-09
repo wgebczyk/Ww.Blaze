@@ -17,6 +17,7 @@ public sealed class GenericCreature
     private int? _speed;
     private int? _reach;
     private bool _canFly;
+    private (Defense Strong, Defense Weak, int Step)? _profile;
 
     private readonly RulesConfig _config;
 
@@ -32,6 +33,14 @@ public sealed class GenericCreature
     public GenericCreature Named(string name) { _name = name; return this; }
     public GenericCreature Speed(int speed, bool canFly = false) { _speed = speed; _canFly = canFly; return this; }
     public GenericCreature Reach(int reach) { _reach = reach; return this; }
+
+    /// <summary>A defense profile: one defense <paramref name="step"/> above the baseline and one below it, so that aiming at the weak one is worth a choice (the others stay at the baseline).</summary>
+    public GenericCreature Profile(Defense strong, Defense weak, int step = 3)
+    {
+        if (strong == weak) throw new ArgumentException("The strong and the weak defense differ.", nameof(weak));
+        _profile = (strong, weak, step);
+        return this;
+    }
 
     /// <summary>Basic attack: at-will, versus AC. Melee by default; Ranged takes a range (default 10).</summary>
     public GenericCreature Basic(AttackKind kind = AttackKind.Melee, Action<AttackSpec>? configure = null)
@@ -53,6 +62,12 @@ public sealed class GenericCreature
         return this;
     }
 
+    private Defenses Shaped(int ac, int save)
+    {
+        int Of(Defense d, int baseline) => baseline + (_profile is not { } p ? 0 : d == p.Strong ? p.Step : d == p.Weak ? -p.Step : 0);
+        return new Defenses(Of(Defense.ArmorClass, ac), Of(Defense.Fortitude, save), Of(Defense.Reflex, save), Of(Defense.Will, save));
+    }
+
     public CreatureDefinition Build()
     {
         var save = Baseline.Save(_level);
@@ -72,7 +87,7 @@ public sealed class GenericCreature
             Level: _level,
             Cost: Baseline.Cost(_level),
             HitPoints: Baseline.HitPoints(_level),
-            Defenses: new Defenses(Baseline.ArmorClass(_level), save, save, save),
+            Defenses: Shaped(Baseline.ArmorClass(_level), save),
             Movement: new Movement(_speed ?? Baseline.DefaultSpeed, _canFly),
             Attacks: attacks,
             Traits: _reach is null ? null : new Traits(_reach.Value));

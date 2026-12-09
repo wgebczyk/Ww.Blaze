@@ -37,7 +37,7 @@ Sockets equal the power's tier (levels 1–5 tier 1, 6–10 tier 2, 11–14 tier
 | Level | Power | Usage | Kind and target | Hit damage | Effect | Pricing | Sockets |
 |---|---|---|---|---|---|---|---|
 | 1 | **Radiant Rebuke** | at-will | Ranged vs Will, range 6 | **W − 2** (8) | none | −2 Ranged | 1 (tier 1) |
-| 1 | **Healing Smite** | encounter | Ranged vs Will, range 6 | **W − 2** (8); attack +1 | one ally within 5 squares regains **twice** the heal amount (10, 20, 40) | +2 encounter, −2 Ranged, −2 heal | 1 (tier 1) |
+| 1 | **Healing Smite** | encounter | Ranged vs Fortitude, range 6 | **W − 2** (8); attack +1 | one ally within 5 squares regains **twice** the heal amount (10, 20, 40) | +2 encounter, −2 Ranged, −2 heal | 1 (tier 1) |
 | 5 | **Radiant Burst** | encounter | Close burst 2 vs Will | **W − 1** (9) | none | +2 encounter, −3 Close | 1 (tier 1) |
 | 10 | **Shielding Prayer** | encounter | Ranged vs Will, range 6 | **W − 2** (13) | one ally within 5 squares gets resist 10 until the end of its next turn | +2 encounter, −2 Ranged, −2 ward | 2 (tier 2) |
 | 20 | **Mass Renewal** | encounter | Close burst 4 vs Will | **W − 3** (27); attack +1 | each ally in the burst regains **40 HP** (twice the heal amount) | +2 encounter, −3 Close, −2 heal | 5 (tier 5) |

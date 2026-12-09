@@ -30,8 +30,8 @@ Sockets equal the power's tier (levels 1–5 tier 1, 6–10 tier 2, 11–14 tier
 
 | Level | Power | Usage | Kind and target | Hit damage | Effect | Pricing | Sockets |
 |---|---|---|---|---|---|---|---|
-| 1 | **Snaring Shot** | at-will | Ranged vs AC, range 10 | **W − 3** (7) | immobilized, save ends | −2 Ranged, −1 immobilized | 1 (tier 1) |
-| 1 | **Scatter Shot** | encounter | Area burst 1 within range 6, vs Reflex | **W − 2** (8) | slowed, save ends | +2 encounter, −3 Area, −1 slowed | 1 (tier 1) |
+| 1 | **Snaring Shot** | at-will | Ranged vs Reflex, range 10 | **W − 3** (7) | immobilized, save ends | −2 Ranged, −1 immobilized | 1 (tier 1) |
+| 1 | **Scatter Shot** | encounter | Area burst 1 within range 6, vs Fortitude | **W − 2** (8) | slowed, save ends | +2 encounter, −3 Area, −1 slowed | 1 (tier 1) |
 | 5 | **Skirmish Shot** | encounter | Ranged vs AC, range 10 | **W − 2.5** (about 8) | shift 2 before the attack | +2 encounter, −2 Ranged, −2.5 shift | 1 (tier 1) |
 | 10 | **Blinding Shot** | encounter | Ranged vs AC, range 10 | **W − 3** (12) | blinded, save ends | +2 encounter, −2 Ranged, −3 blinded | 2 (tier 2) |
 | 20 | **Storm of Arrows** | encounter | Area burst 2 within range 10, vs Reflex | **W − 2** (28) | immobilized, save ends | +2 encounter, −3 Area, −1 immobilized | 5 (tier 5) |
