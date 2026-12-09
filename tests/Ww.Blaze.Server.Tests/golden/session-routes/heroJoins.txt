@@ -43,6 +43,6 @@ HeroPreviewQuery         -> HeroPreviewReply
 CreateHeroCmd            -> CommandResult HasParty (heroJoins)
 PickUpgradeCmd           -> CommandResult WrongMode (heroJoins)
 LeaveLevelUpCmd          -> CommandResult WrongMode (heroJoins)
-WelcomeHeroCmd           -> CommandResult ok, LevelUpSnapshot
+WelcomeHeroCmd           -> CommandResult ok, TownSnapshot
 LeaveEpilogueCmd         -> CommandResult WrongMode (heroJoins)
 BossWarningQuery         -> Refused NoBossWarning (heroJoins)

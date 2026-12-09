@@ -63,24 +63,37 @@ public static class DungeonFactory
     }
 
     /// <summary>The monsters of one fight room of the given kind (easy, normal or hard share of the 3 : 2 : 1 mix).</summary>
-    public static Room FightRoom(DungeonConfig cfg, int partySize, RoomKind kind, Rng rng) => FightRoom(cfg, partySize, kind switch
+    public static Room FightRoom(DungeonConfig cfg, int partySize, RoomKind kind, Rng rng, int room = -1) => FightRoom(cfg, partySize, kind switch
     {
         RoomKind.Easy => EasyFactor,
         RoomKind.Normal => NormalFactor,
         RoomKind.Hard => HardFactor,
         _ => throw new ArgumentException($"{kind} is not a fight room.", nameof(kind))
-    }, rng);
+    }, rng, room);
 
     /// <summary>The boss room of a level (used by the level generator).</summary>
     public static Room BossRoom(DungeonConfig cfg, int partySize) => Boss(cfg, partySize);
 
-    private static Room FightRoom(DungeonConfig cfg, int partySize, double factor, Rng rng)
+    private static Room FightRoom(DungeonConfig cfg, int partySize, double factor, Rng rng, int room = -1)
     {
         double v = factor * partySize * cfg.RoomScale;
         int count = Math.Max(1, (int)v + (rng.NextDouble() < v - (int)v ? 1 : 0));
         var enemies = new List<CreatureDefinition>();
         for (int i = 0; i < count; i++) enemies.Add(Scaled(Monster(cfg.Rules, cfg.Level, Templates(cfg.Mix)[rng.Next(Templates(cfg.Mix).Length)]), cfg.MonsterHpFactor, cfg.MonsterDamageFactor));
+        int extra = cfg.ExtraMinions is { } plan && room < plan.Length ? plan[room] : 0;
+        for (int i = 0; i < extra; i++) enemies.Add(ExtraMinion(cfg));
         return new Room(enemies);
+    }
+
+    /// <summary>A weak melee-only minion: a Brute with a small share of HP, lower damage and a worse attack modifier. It walks up to the party.</summary>
+    private static CreatureDefinition ExtraMinion(DungeonConfig cfg)
+    {
+        var m = Scaled(Monster(cfg.Rules, cfg.Level, 0), cfg.ExtraMinionHp, cfg.MonsterDamageFactor);
+        return m with
+        {
+            Name = m.Name.Replace("Brute", "Minion"),
+            Attacks = m.Attacks.Select(a => a with { AttackHit = a.AttackHit with { AttackModifier = a.AttackHit.AttackModifier + cfg.ExtraMinionAttack } }).ToList()
+        };
     }
 
     /// <summary>Monster templates by mix: "all" (default, brute, archer, Reflex spitter and caster), "ac" (attacks against AC only),

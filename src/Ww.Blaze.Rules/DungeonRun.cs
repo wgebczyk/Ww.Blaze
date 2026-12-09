@@ -33,7 +33,10 @@ public sealed record DungeonConfig(
     bool FinalBoss = false,           // the boss of a dungeon's last level: more HP, a second area attack, immune to Stunned and Dominated (boss-and-town.md 2.5)
     double FinalBossHpFactor = -1,  // -1: the rule (Baseline.FinalBossHpFactor)
     double FinalBossRewardFactor = 5.0, // hit damage of room monsters and the boss (prologue: weaker attackers while the party is short)   // the boss hits for the party's own damage tier (and ongoing value), not the tier of its higher level   // extra factor on the boss HP on top of BossHpFactor (prologue, per level)    // the boss's Close burst with ongoing damage is at-will, not once per fight              // monster mix: all, ac, save (see DungeonFactory.Templates)           // true: a hero downed at the cap is out for the level; false (default): further downs add nothing
-    double PayFactor = 1.0)            // the part of the loot and essence paid: less on a replay (M6.5)
+    double PayFactor = 1.0,            // the part of the loot and essence paid: less on a replay (M6.5)
+    int[]? ExtraMinions = null,        // extra melee-only minions per fight room, by room number (prologue level 1: 1, 3, 3)
+    double ExtraMinionHp = 0.2,        // their HP as a share of the typical monster's
+    int ExtraMinionAttack = -3)        // their attack modifier change (fewer hits)
 {
     /// <summary>The rules switches every fight of this run is played under (one object per session).</summary>
     public required RulesConfig Rules { get; init; }

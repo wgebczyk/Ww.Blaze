@@ -90,7 +90,7 @@ public class ProgressionTests
     public async Task Recruits_follow_the_campaign_milestones_and_stay_at_or_below_the_expected_level()
     {
         await Assert.That(Progression.RecruitLevel(0)).IsEqualTo(1);
-        await Assert.That(Progression.RecruitLevel(9)).IsEqualTo(4);
+        await Assert.That(Progression.RecruitLevel(9)).IsEqualTo(3);
         await Assert.That(Progression.RecruitLevel(10)).IsEqualTo(6);
         for (int cleared = 0; cleared < 30; cleared++)
         {

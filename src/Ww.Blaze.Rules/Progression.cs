@@ -38,7 +38,7 @@ public static class Progression
     private static readonly (int Dungeon, double Hero)[] Anchors = [(1, 1), (5, 5), (11, 10), (15, 13), (20, 17), (25, 21), (30, 25)];
 
     /// <summary>Highest dungeon level cleared to the level a recruit joins at. Level 1 before the first row.</summary>
-    private static readonly (int Cleared, int Hero)[] Milestones = [(1, 2), (2, 3), (3, 4), (10, 6), (15, 8), (20, 11), (25, 13), (30, 15)];
+    private static readonly (int Cleared, int Hero)[] Milestones = [(1, 1), (2, 2), (3, 3), (10, 6), (15, 8), (20, 11), (25, 13), (30, 15)];
 
     /// <summary>The hero level a dungeon level is made for. Goes on past the last row with its slope, for dungeons beyond level 30.</summary>
     public static double ExpectedLevel(int dungeonLevel)

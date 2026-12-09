@@ -170,7 +170,7 @@ public static class LevelGenerator
             if (i == bossIdx) continue;
             if (corridor[i]) { rooms[i] = new LevelRoom($"c{++corridorIdx}", cellList[i].Col, cellList[i].Row, RoomKind.Corridor, null); continue; }
             var kind = kinds[fightIdx];
-            rooms[i] = new LevelRoom($"r{fightIdx + 1}", cellList[i].Col, cellList[i].Row, kind, DungeonFactory.FightRoom(cfg, partySize, kind, rng));
+            rooms[i] = new LevelRoom($"r{fightIdx + 1}", cellList[i].Col, cellList[i].Row, kind, DungeonFactory.FightRoom(cfg, partySize, kind, rng, fightIdx));
             fightIdx++;
         }
         var links = new List<LevelLink>();

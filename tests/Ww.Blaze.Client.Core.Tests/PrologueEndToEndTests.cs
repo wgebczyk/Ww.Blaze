@@ -91,18 +91,21 @@ public sealed class PrologueEndToEndTests
                     joined.Add(hj.ClassId);
                     await Assert.That(hj.Powers).IsNotEmpty();
                     await Assert.That(hj.Hero.Hp > 0).IsTrue();
-                    await Assert.That(hj.HeroLevel).IsEqualTo(level + 1);   // the milestone level (M6.4)
+                    await Assert.That(hj.HeroLevel).IsEqualTo(level);   // the milestone level (M6.4): 1, 2, 3
                     await Assert.That((await c.CommandAsync(q => new WelcomeHeroCmd(q), ct)).Ok).IsTrue();
                     await c.FlushAsync(ct);
-                    // the joiner's points wait on the level-up screen; they can be left for later
-                    await Assert.That(c.Screen).IsEqualTo(ClientScreen.LevelUp);
-                    await Assert.That(c.LevelUp!.Focus).IsEqualTo(level);
-                    var joiner = c.LevelUp.Heroes[level];
-                    await Assert.That(joiner.Level).IsEqualTo(level + 1);
-                    var reply = (RespecPreviewReply)await c.RequestAsync(q => new RespecPreviewQuery(q, level, null, null, null), ct);
-                    await Assert.That(reply.Preview.Might + reply.Preview.Agility + reply.Preview.Mind < reply.Preview.Pool).IsTrue();
-                    await Assert.That((await c.CommandAsync(q => new LeaveLevelUpCmd(q), ct)).Ok).IsTrue();
-                    await c.FlushAsync(ct);
+                    // a level 1 joiner has nothing to spend: straight to the town. Later joiners' points wait on the level-up screen; they can be left for later
+                    if (level > 1)
+                    {
+                        await Assert.That(c.Screen).IsEqualTo(ClientScreen.LevelUp);
+                        await Assert.That(c.LevelUp!.Focus).IsEqualTo(level);
+                        var joiner = c.LevelUp.Heroes[level];
+                        await Assert.That(joiner.Level).IsEqualTo(level);
+                        var reply = (RespecPreviewReply)await c.RequestAsync(q => new RespecPreviewQuery(q, level, null, null, null), ct);
+                        await Assert.That(reply.Preview.Might + reply.Preview.Agility + reply.Preview.Mind < reply.Preview.Pool).IsTrue();
+                        await Assert.That((await c.CommandAsync(q => new LeaveLevelUpCmd(q), ct)).Ok).IsTrue();
+                        await c.FlushAsync(ct);
+                    }
                 }
                 await Assert.That(c.Screen).IsEqualTo(ClientScreen.Town);   // every prologue level ends in the town
                 if (level == 1)
