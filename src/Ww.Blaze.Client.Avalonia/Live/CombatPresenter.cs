@@ -168,6 +168,30 @@ public sealed class CombatPresenter : ICombatActions
         if (_t.DropStaleApproach()) TargetsChanged?.Invoke();
         // a creature or a square the power cannot be aimed at from here: ask where the hero could walk to use it
         if (State is { } st && _t.ApproachWanted(st) is { } sq) _ = AskApproachAsync(_t.PowerSlot!.AttackId, sq);
+        else if (_t.Mode == CombatMode.Idle && CanAct && State is { } idleSt)
+        {
+            if (idleSt.Units.FirstOrDefault(u => u.Alive && u.Pos == new Square(col, row)) is { } unit)
+            {
+                if (_t.HoveredUnit?.Id != unit.Id) _ = HoverUnitMoveAsync(unit);
+            }
+            else if (_t.HoveredUnit is not null)
+            {
+                _t.HoveredUnit = null;
+                GridChanged?.Invoke();
+            }
+        }
+    }
+
+    private async Task HoverUnitMoveAsync(UnitState unit)
+    {
+        try
+        {
+            if (await _client.RequestAsync(q => new InspectEnemyMoveQuery(q, unit.Id, RollIfNeeded: false)) is not EnemyMovePreviewReply reply) return;
+            if (_t.Hover != (unit.Pos.X, unit.Pos.Y) || _t.Mode != CombatMode.Idle) return;
+            _t.HoveredUnit = reply.Passed ? (unit.Id, unit.IsHero, reply.Tiles) : null;
+            GridChanged?.Invoke();
+        }
+        catch { }
     }
 
     private async Task AskApproachAsync(string attack, Square sq)
@@ -189,6 +213,18 @@ public sealed class CombatPresenter : ICombatActions
     public void TileClicked(int col, int row)
     {
         if (!CanAct || State is not { } st) return;
+        if (_t.Mode == CombatMode.Idle)
+        {
+            var sq = new Square(col, row);
+            if (st.Units.FirstOrDefault(u => u.Alive && u.Pos == sq) is { } unit && unit.Id != _t.InspectedUnit?.Id)
+                InspectUnit(unit);
+            else if (_t.InspectedUnit is not null)
+            {
+                _t.InspectedUnit = null;
+                GridChanged?.Invoke();
+            }
+            return;
+        }
         switch (_t.Click(st.Units, new Square(col, row), out var path))
         {
             case TileClick.Walk: _ = Command(q => new MoveCmd(q, path!)); break;
@@ -197,6 +233,22 @@ public sealed class CombatPresenter : ICombatActions
             case TileClick.StandChosen: TargetsChanged?.Invoke(); break;
         }
     }
+
+    private void InspectUnit(UnitState unit) => _ = Run(async () =>
+    {
+        var msg = await _client.RequestAsync(q => new InspectEnemyMoveQuery(q, unit.Id));
+        if (msg is Refused r) { Notice = $"Cannot inspect unit: {Words(r.Reason)}."; return; }
+        if (msg is not EnemyMovePreviewReply reply) return;
+        if (unit.IsHero) { _t.InspectedUnit = (unit.Id, true, reply.Tiles); return; }
+
+        if (!reply.AlreadyChecked)
+        {
+            string actorName = State is { Actor: { } a } st ? DisplayName(st.Unit(a).Name) : "Hero";
+            _log.AddPerception(actorName, DisplayName(unit.Name), reply.Passed, reply.Roll, reply.Bonus, reply.Dc);
+        }
+        _t.InspectedUnit = reply.Passed ? (unit.Id, false, reply.Tiles) : null;
+        Notice = reply.Passed ? null : "Cannot read enemy movement this turn.";
+    });
 
     /// <summary>Confirm on an out-of-reach target: walk to the chosen square, then use the power from there.</summary>
     private void ConfirmFar()

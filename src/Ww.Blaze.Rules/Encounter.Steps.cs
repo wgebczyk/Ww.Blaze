@@ -80,6 +80,50 @@ public sealed partial class Encounter
         public string? PendingShift;  // a walk that included the shift before this power: the power must be used next
         public int BotStage;
         public int DiagK;             // diagonal steps walked since the last one that paid the surcharge (every second diagonal pays)
+        public EnemyMoveInspection? Perception;
+    }
+
+    /// <summary>
+    /// Computes reachable movement squares for a living unit. For enemies, gates behind a once-per-turn Perception (Mind) check
+    /// when <paramref name="rollIfNeeded"/> is true (clicking) or returns cached pass/fail when false (hovering). Heroes always succeed.
+    /// </summary>
+    public EnemyMoveInspection? InspectEnemyMove(int unitId, bool rollIfNeeded = true)
+    {
+        var actor = CurrentActor;
+        if (actor is null) return null;
+        var target = _all.FirstOrDefault(u => u.Index == unitId && u.Alive);
+        if (target is null) return null;
+
+        if (target.IsHero)
+            return new EnemyMoveInspection(unitId, true, true, 0, 0, 0, ReachableTiles(target));
+
+        bool already = _turn.Perception is not null;
+        if (_turn.Perception is not { } p)
+        {
+            if (!rollIfNeeded) return new EnemyMoveInspection(unitId, false, false, 0, 0, 0, []);
+            int bonus = actor.Def.Defenses.Will - 10;   // Mind modifier
+            int dc = 10 + target.Def.Level / 2;
+            int roll = _rng.Next(1, 21);
+            bool passed = roll == 20 || (roll != 1 && roll + bonus >= dc);
+            _turn.Perception = p = new EnemyMoveInspection(unitId, passed, false, roll, bonus, dc, []);
+        }
+
+        if (!p.Passed) return p with { Unit = unitId, AlreadyChecked = already, Tiles = [] };
+        return p with { Unit = unitId, AlreadyChecked = already, Tiles = ReachableTiles(target) };
+    }
+
+    private List<Pos> ReachableTiles(Combatant target)
+    {
+        int budget = target.Speed;
+        bool held = IsHeld(target);
+        if (held && budget > 1) budget = 1;
+
+        var tiles = new List<Pos>();
+        var (cost, _) = _map.MoveField(target.Pos, budget, FoeBlocked(target), StopMask(target), flat: held, diag: Diag());
+        for (int i = 0; i < cost.Length; i++)
+            if (cost[i] != int.MaxValue)
+                tiles.Add(_map.At(i));
+        return tiles;
     }
 
     /// <summary>What is left of the current hero's turn (null when no hero is waiting).</summary>

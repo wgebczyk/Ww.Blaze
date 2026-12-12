@@ -537,4 +537,51 @@ public class PreviewTests
         await Assert.That(p.Options.All(o => o.Valid)).IsTrue();
         await Assert.That(e.PreviewApproach(basic.Id, new Pos(5, 2))!.InRange).IsTrue();
     }
+
+    [Test]
+    public async Task Inspecting_an_enemy_rolls_perception_once_per_turn_and_returns_reachable_tiles_on_success()
+    {
+        // High Mind hero (Will = 30 -> +20 bonus) guarantees passing DC 10 vs level 1 foe unless nat 1; pick seed that doesn't roll 1
+        var hero = new CreatureDefinition("hero", "Hero", 1, 10, 30, new Defenses(15, 10, 10, 30), new Movement(6),
+            [Atk("hit", AttackKind.Melee, 10, 12, basic: true)]);
+        var e = Fight(Reach, hero, new Pos(0, 0), (15, new Pos(4, 4)), (15, new Pos(6, 6)));
+
+        var first = e.InspectEnemyMove(1)!;
+        await Assert.That(first.AlreadyChecked).IsFalse();
+        await Assert.That(first.Bonus).IsEqualTo(20);
+        await Assert.That(first.Dc).IsEqualTo(10 + e.Combatants[1].Def.Level / 2);
+        await Assert.That(first.Passed).IsTrue();
+        await Assert.That(first.Tiles).Contains(new Pos(4, 4));
+        await Assert.That(first.Tiles).DoesNotContain(new Pos(1, 1));   // wall
+
+        // Second check in the same turn does not reroll
+        var second = e.InspectEnemyMove(2)!;
+        await Assert.That(second.AlreadyChecked).IsTrue();
+        await Assert.That(second.Roll).IsEqualTo(first.Roll);
+        await Assert.That(second.Passed).IsTrue();
+        await Assert.That(second.Tiles).Contains(new Pos(6, 6));
+    }
+
+    [Test]
+    public async Task Failed_perception_check_blocks_enemy_move_inspection_until_next_turn()
+    {
+        // Low Mind hero (Will = 10 -> +0 bonus) vs high level foe (level 40 -> DC 30): only nat 20 passes; seed 1 rolls < 20
+        var hero = new CreatureDefinition("hero", "Hero", 1, 10, 30, new Defenses(15, 10, 10, 10), new Movement(6),
+            [Atk("hit", AttackKind.Melee, 10, 12, basic: true)]);
+        var foe = new CreatureDefinition("foe", "Foe", 40, 15, 100, new Defenses(15, 10, 10, 10), new Movement(6),
+            [Atk("hit", AttackKind.Melee, 10, 12, basic: true)]);
+        var layout = new FightLayout(BattleMap.FromRows(Open8), [new Pos(0, 0)], [new Pos(5, 5)]);
+        var e = Encounter.Create(2, new FightSetup([hero], [foe], new RulesConfig(), Layout: layout));
+
+        var first = e.InspectEnemyMove(1)!;
+        await Assert.That(first.AlreadyChecked).IsFalse();
+        await Assert.That(first.Passed).IsFalse();
+        await Assert.That(first.Tiles).IsEmpty();
+
+        var again = e.InspectEnemyMove(1)!;
+        await Assert.That(again.AlreadyChecked).IsTrue();
+        await Assert.That(again.Roll).IsEqualTo(first.Roll);
+        await Assert.That(again.Passed).IsFalse();
+        await Assert.That(again.Tiles).IsEmpty();
+    }
 }

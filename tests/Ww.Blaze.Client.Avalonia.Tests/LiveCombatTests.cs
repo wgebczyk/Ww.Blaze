@@ -469,4 +469,24 @@ public class LiveCombatTests
         }
         await Assert.That(unusableSeen > 0).IsTrue().Because("No power was ever unusable in this fight, so the check proved nothing.");
     }
+
+    [Test, TestExecutor<AvaloniaTestExecutor>]
+    public async Task Clicking_an_enemy_runs_perception_check_and_updates_notice_and_contour()
+    {
+        await using var server = await Start();
+        await using var s = await Open(server, 5, "default", 1);
+        await s.P.WhenIdleAsync();
+        var foe = s.P.State!.Units.First(u => u.Alive && !u.IsHero);
+
+        s.P.TileClicked(foe.Pos.X, foe.Pos.Y);
+        await s.P.WhenIdleAsync();
+
+        var row = s.P.BuildScreen().Log.Rows.LastOrDefault(r => r.Text.Contains("Perception"));
+        await Assert.That(row).IsNotNull();
+        await Assert.That(row!.Result).Contains("vs");
+        if (row.Result.StartsWith("success"))
+            await Assert.That(s.P.BuildGrid().EnemyMoveContour).IsNotEmpty();
+        else
+            await Assert.That(s.P.BuildGrid().EnemyMoveContour).IsEmpty();
+    }
 }

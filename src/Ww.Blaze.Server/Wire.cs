@@ -244,6 +244,9 @@ public static class Wire
     public static P.MovePreviewReply MovePreview(R.MovePreview m, long seq, long replyTo) =>
         new(seq, replyTo, m.Actor, m.Budget, m.Tiles.Select(t => new P.MoveTileDto(Sq(t.Pos), t.Cost, t.From is { } f ? Sq(f) : null, t.CanStop)).ToArray());
 
+    public static P.EnemyMovePreviewReply EnemyMovePreview(R.EnemyMoveInspection m, long seq, long replyTo) =>
+        new(seq, replyTo, m.Unit, m.Passed, m.AlreadyChecked, m.Roll, m.Bonus, m.Dc, m.Tiles.Select(Sq).ToArray());
+
     public static P.PowerPreviewReply PowerPreview(R.PowerPreview p, long seq, long replyTo) =>
         new(seq, replyTo, p.AttackId, p.PowerId, p.Shape, p.Usable, p.WhyNot == R.Refusal.None ? null : p.WhyNot.ToString(), p.Range, p.Radius, p.Mastery,
             p.Options.Select(o => new P.PowerOptionDto(o.Target, o.Origin is { } og ? Sq(og) : null, o.Valid,
@@ -263,6 +266,7 @@ public static class Wire
     public static P.ServerMessage? Answer(R.Encounter e, P.ClientMessage query, long seq) => query switch
     {
         P.PreviewMoveQuery q => e.PreviewMove(q.ShiftForPower, q.Dash) is { } m ? MovePreview(m, seq, q.Seq) : new P.Refused(seq, q.Seq, P.Refusals.NotAHeroTurn),
+        P.InspectEnemyMoveQuery q => e.InspectEnemyMove(q.UnitId, q.RollIfNeeded) is { } m ? EnemyMovePreview(m, seq, q.Seq) : new P.Refused(seq, q.Seq, P.Refusals.NotAHeroTurn),
         P.PreviewPowerQuery q => e.PreviewPower(q.AttackId, q.Mastery) is { } p ? PowerPreview(p, seq, q.Seq) : new P.Refused(seq, q.Seq, "UnknownPower", q.AttackId),
         P.PreviewApproachQuery q => e.PreviewApproach(q.AttackId, new R.Pos(q.At.X, q.At.Y)) is { } a ? Approach(a, seq, q.Seq) : new P.Refused(seq, q.Seq, "NoApproach", q.AttackId),
         P.LegalActionsQuery q => e.GetLegalActions() is { } l ? Legal(l, seq, q.Seq) : new P.Refused(seq, q.Seq, P.Refusals.NotAHeroTurn),
