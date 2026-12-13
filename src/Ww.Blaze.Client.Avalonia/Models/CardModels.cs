@@ -35,7 +35,8 @@ public sealed record CreatureCardModel(
     double Wait = 0.6,
     string Effects = "none",
     IReadOnlyList<string>? ThreatLetters = null,
-    IReadOnlyList<Controls.StatusKind>? Statuses = null);
+    IReadOnlyList<Controls.StatusKind>? Statuses = null,
+    bool Known = false);
 
 public sealed record CardStat(string Label, string Value);
 

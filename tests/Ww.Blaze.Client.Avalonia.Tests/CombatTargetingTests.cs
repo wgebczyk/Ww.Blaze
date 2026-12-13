@@ -207,4 +207,12 @@ public class CombatTargetingTests
         t.Draw(g2, st, hero);
         await Assert.That(g2.EnemyMoveContour).IsEmpty();
     }
+
+    [Test]
+    public async Task Known_flag_propagates_from_unit_dto_to_unit_state()
+    {
+        var foeDto = new UnitDto(1, false, "foe", "Foe", 1, new Square(4, 4), 20, 20, true, false, 6, new DefensesDto(15, 12, 12, 12), [], [], [], [], false, false, Known: true);
+        var state = UnitState.From(foeDto);
+        await Assert.That(state.Known).IsTrue();
+    }
 }

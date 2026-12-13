@@ -115,7 +115,18 @@ public sealed class CombatPresenter : ICombatActions
         await DrainAsync();
         _legal = reply as LegalActionsReply;
         if (State is not { IsOver: false } st) { _t.Mode = CombatMode.Idle; _t.Aimed = null; return; }
-        if (st.TurnToken != _turnToken) { _turnToken = st.TurnToken; _t.Clear(); }
+        if (st.TurnToken != _turnToken)
+        {
+            _turnToken = st.TurnToken;
+            var prevInspected = _t.InspectedUnit;
+            _t.Clear();
+            if (prevInspected is { Id: var pid } && st.Units.FirstOrDefault(u => u.Id == pid && u.Alive) is { } unit
+                && await _client.RequestAsync(q => new InspectEnemyMoveQuery(q, unit.Id, RollIfNeeded: false)) is EnemyMovePreviewReply inspected
+                && inspected.Passed)
+            {
+                _t.InspectedUnit = (unit.Id, unit.IsHero, inspected.Tiles);
+            }
+        }
         if (_showAuras) _auras = (await _client.RequestAsync(q => new AuraZonesQuery(q)) as AuraZonesReply)?.Zones;
     }
 
@@ -566,7 +577,8 @@ public sealed class CombatPresenter : ICombatActions
         var effects = u.Statuses.Select(x => x.ToLowerInvariant()).Concat(u.Ongoing.Select(o => $"ongoing {o.Value}")).ToList();
         return new CreatureCardModel(tier, DisplayName(u.Name), subtitle, u.Hp, u.MaxHp, u.Defenses.ArmorClass, u.Defenses.Fortitude, u.Defenses.Reflex, u.Defenses.Will, u.Speed, traits, attacks, [], threat,
             view, false, wait, effects.Count == 0 ? "none" : string.Join(", ", effects), letters,
-            u.Statuses.Select(x => Enum.TryParse<StatusKind>(x, true, out var k) ? (StatusKind?)k : null).OfType<StatusKind>().Distinct().ToList());
+            u.Statuses.Select(x => Enum.TryParse<StatusKind>(x, true, out var k) ? (StatusKind?)k : null).OfType<StatusKind>().Distinct().ToList(),
+            Known: u.Known);
     }
 
     private static string Defence(string d) => d switch { "ArmorClass" => "AC", "Fortitude" => "Fortitude", "Reflex" => "Reflex", "Will" => "Will", var o => o };

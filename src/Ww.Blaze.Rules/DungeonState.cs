@@ -73,6 +73,7 @@ public sealed class DungeonState
     private readonly bool[] _out;
     private readonly HashSet<string> _cleared = [];
     private readonly HashSet<string> _visited = [];
+    private readonly Dictionary<string, int> _bestiaryKills;
     private readonly Rng _rng;
     private readonly RunResult _res;
     private SurgeBudget? _budget;
@@ -80,12 +81,13 @@ public sealed class DungeonState
     private string? _cameFrom;
     private long _fightSeed;
 
-    private DungeonState(IReadOnlyList<CreatureDefinition> party, DungeonConfig cfg, long seed, LevelMap map, Rng rng, int[]? startWounds, int[]? heroLevels)
+    private DungeonState(IReadOnlyList<CreatureDefinition> party, DungeonConfig cfg, long seed, LevelMap map, Rng rng, int[]? startWounds, int[]? heroLevels, IReadOnlyDictionary<string, int>? bestiaryKills = null)
     {
         Config = cfg;
         Seed = seed;
         Map = map;
         _rng = rng;
+        _bestiaryKills = bestiaryKills is null ? new() : new Dictionary<string, int>(bestiaryKills);
         _party = party.ToArray();
         int n = _party.Length;
         if (heroLevels is not null && heroLevels.Length != n) throw new ArgumentException("The hero levels do not match the party.", nameof(heroLevels));
@@ -107,11 +109,11 @@ public sealed class DungeonState
 
     /// <summary>A new run: the level is generated from the seed, and the same random stream plays the fights.</summary>
     /// <param name="heroLevels">The heroes' levels, which size their XP; they do not change during the run. Left out: every hero at the level the dungeon expects.</param>
-    public static DungeonState Start(IReadOnlyList<CreatureDefinition> party, DungeonConfig cfg, long seed, int[]? startWounds = null, int[]? heroLevels = null)
+    public static DungeonState Start(IReadOnlyList<CreatureDefinition> party, DungeonConfig cfg, long seed, int[]? startWounds = null, int[]? heroLevels = null, IReadOnlyDictionary<string, int>? bestiaryKills = null)
     {
         var rng = new Rng(seed);
         var map = LevelGenerator.Generate(cfg, party.Count, rng);
-        var state = new DungeonState(party, cfg, seed, map, rng, startWounds, heroLevels);
+        var state = new DungeonState(party, cfg, seed, map, rng, startWounds, heroLevels, bestiaryKills);
         state.Mark();
         return state;
     }
@@ -119,11 +121,11 @@ public sealed class DungeonState
     /// <summary>Picks a run up again from a checkpoint. The party and the configuration are rebuilt from the player's choices (derived stats are never saved); the level is
     /// generated again from the seed, and the random stream continues where the checkpoint left it, so the run goes on exactly as it would have.</summary>
     /// <param name="prepare">Sets the state's switches (<see cref="RecordFightEvents"/>, <see cref="HeroReactions"/>, <see cref="CheckpointFights"/>) before a saved fight is rebuilt with them.</param>
-    public static DungeonState Restore(IReadOnlyList<CreatureDefinition> party, DungeonConfig cfg, DungeonCheckpoint snap, int[]? heroLevels = null, Action<DungeonState>? prepare = null)
+    public static DungeonState Restore(IReadOnlyList<CreatureDefinition> party, DungeonConfig cfg, DungeonCheckpoint snap, int[]? heroLevels = null, Action<DungeonState>? prepare = null, IReadOnlyDictionary<string, int>? bestiaryKills = null)
     {
         if (snap.Hp.Length != party.Count) throw new ArgumentException("The saved party does not match the party.", nameof(snap));
         var map = LevelGenerator.Generate(cfg, party.Count, new Rng(snap.Seed));
-        var state = new DungeonState(party, cfg, snap.Seed, map, Rng.FromState(snap.Rng), snap.Wounds, heroLevels);
+        var state = new DungeonState(party, cfg, snap.Seed, map, Rng.FromState(snap.Rng), snap.Wounds, heroLevels, bestiaryKills);
         snap.Xp?.CopyTo(state._xp, 0);
         for (int i = 0; i < state._party.Length; i++)
         {
@@ -185,7 +187,7 @@ public sealed class DungeonState
         var room = Map.Room(Here);
         var entry = Map.DoorTowards(Here, _cameFrom ?? Map.Start.Id);
         var layout = room.Look is { } look && Config.Rules.Obstacles ? look.Resolve().Oriented(entry).Layout(heroes.Length, room.Content!.Enemies.Count) : null;
-        return new FightSetup(heroes, room.Content!.Enemies, Config.Rules, _hp.ToArray(), _budget, layout, entry);
+        return new FightSetup(heroes, room.Content!.Enemies, Config.Rules, _hp.ToArray(), _budget, layout, entry, _bestiaryKills);
     }
 
     /// <summary>Does every room the checkpoint names exist on the map that its seed generates now?</summary>
@@ -420,6 +422,9 @@ public sealed class DungeonState
     /// <summary>The hero's level in this run (it does not change during one).</summary>
     public int HeroLevel(int hero) => _heroLevels[hero];
 
+    /// <summary>Total monster kills per bestiary key (campaign history plus monsters slain so far in this run).</summary>
+    public IReadOnlyDictionary<string, int> BestiaryKills => _bestiaryKills;
+
     private void Settle()
     {
         var fight = Fight!;
@@ -454,8 +459,11 @@ public sealed class DungeonState
 
         // every fallen monster, in a lost fight too; the boss room lists its boss first
         for (int i = _party.Length; i < combatants.Count; i++)
+        {
+            if (!combatants[i].Alive) Bestiary.AddKill(_bestiaryKills, combatants[i].Def);
             foreach (var (hero, xp) in KillXp(fight, i)?.Shares ?? [])
                 _xp[hero] += xp;
+        }
 
         var room = Map.Room(_fightRoom!);
         LastFight = new FinishedFight(room.Id, _fightSeed, fight);

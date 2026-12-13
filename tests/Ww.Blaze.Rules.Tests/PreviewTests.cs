@@ -584,4 +584,79 @@ public class PreviewTests
         await Assert.That(again.Passed).IsFalse();
         await Assert.That(again.Tiles).IsEmpty();
     }
+
+    [Test]
+    public async Task Successful_perception_check_latches_across_turns_without_consuming_next_turn_check()
+    {
+        var hero = new CreatureDefinition("hero", "Hero", 1, 10, 30, new Defenses(15, 10, 10, 30), new Movement(6),
+            [Atk("hit", AttackKind.Melee, 10, 12, basic: true)]);
+        var foe1 = new CreatureDefinition("foe-a", "Foe A", 1, 10, 30, new Defenses(15, 10, 10, 10), new Movement(5),
+            [Atk("hit", AttackKind.Melee, 10, 12, basic: true)], ClassId: "brute", RaceId: "undercroft");
+        var foe2 = new CreatureDefinition("foe-b", "Foe B", 1, 10, 30, new Defenses(15, 10, 10, 10), new Movement(5),
+            [Atk("hit", AttackKind.Melee, 10, 12, basic: true)], ClassId: "archer", RaceId: "undercroft");
+        var layout = new FightLayout(BattleMap.FromRows(Open8), [new Pos(0, 0)], [new Pos(4, 4), new Pos(6, 6)]);
+        var e = Encounter.Create(1, new FightSetup([hero], [foe1, foe2], new RulesConfig(), Layout: layout));
+
+        var first = e.InspectEnemyMove(1)!;
+        await Assert.That(first.Passed).IsTrue();
+        await Assert.That(first.AlreadyChecked).IsFalse();
+
+        // Save/Restore preserves the latch
+        var restored = Encounter.Restore(1, new FightSetup([hero], [foe1, foe2], new RulesConfig(), Layout: layout), e.Save());
+        var afterRestore = restored.InspectEnemyMove(1, rollIfNeeded: false)!;
+        await Assert.That(afterRestore.Passed).IsTrue();
+        await Assert.That(afterRestore.Tiles).IsNotEmpty();
+
+        // Advance to next hero turn
+        e.Apply(new EndTurnCommand());
+        while (!e.IsOver && e.CurrentActor is null) e.Apply(new EndTurnCommand());
+        if (!e.IsOver)
+        {
+            // Foe 1 stays latched even on hover (rollIfNeeded: false)
+            var hoverLatched = e.InspectEnemyMove(1, rollIfNeeded: false)!;
+            await Assert.That(hoverLatched.Passed).IsTrue();
+            await Assert.That(hoverLatched.AlreadyChecked).IsTrue();
+            await Assert.That(hoverLatched.Tiles).IsNotEmpty();
+
+            // Inspecting Foe 2 on the new turn still gets its own fresh check
+            var secondFoe = e.InspectEnemyMove(2)!;
+            await Assert.That(secondFoe.AlreadyChecked).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task Bestiary_kills_of_same_race_class_level_grant_check_bonus_and_known_status_at_10()
+    {
+        var hero = new CreatureDefinition("hero", "Hero", 1, 10, 30, new Defenses(15, 10, 10, 12), new Movement(6),
+            [Atk("hit", AttackKind.Melee, 10, 12, basic: true)]);
+        var foe = new CreatureDefinition("foe", "Goblin Brute", 4, 10, 30, new Defenses(15, 10, 10, 10), new Movement(6),
+            [Atk("hit", AttackKind.Melee, 10, 12, basic: true)], ClassId: "brute", RaceId: "undercroft");
+        var diffLevel = foe with { Level = 5 };
+        var diffClass = foe with { ClassId = "archer" };
+        var diffRace = foe with { RaceId = "mossgrave" };
+
+        var kills = new Dictionary<string, int>
+        {
+            [EnemyTypeKey.From(foe).ToStorageKey()] = 5,          // +2 bonus
+            [EnemyTypeKey.From(diffLevel).ToStorageKey()] = 20,   // should not match
+            [EnemyTypeKey.From(diffClass).ToStorageKey()] = 20,   // should not match
+            [EnemyTypeKey.From(diffRace).ToStorageKey()] = 20,    // should not match
+        };
+        var layout = new FightLayout(BattleMap.FromRows(Open8), [new Pos(0, 0)], [new Pos(4, 4)]);
+        var e = Encounter.Create(1, new FightSetup([hero], [foe], new RulesConfig(), Layout: layout, BestiaryKills: kills));
+
+        await Assert.That(e.IsEnemyKnown(foe)).IsFalse();
+        var check = e.InspectEnemyMove(1)!;
+        // Mind mod = 12 - 10 = +2, bestiary bonus = 5 / 2 = +2 -> +4 total
+        await Assert.That(check.Bonus).IsEqualTo(4);
+
+        // At 10 kills, enemy is Known and always visible even without rolling
+        kills[EnemyTypeKey.From(foe).ToStorageKey()] = 10;
+        var eKnown = Encounter.Create(1, new FightSetup([hero], [foe], new RulesConfig(), Layout: layout, BestiaryKills: kills));
+        await Assert.That(eKnown.IsEnemyKnown(foe)).IsTrue();
+        var hover = eKnown.InspectEnemyMove(1, rollIfNeeded: false)!;
+        await Assert.That(hover.Passed).IsTrue();
+        await Assert.That(hover.AlreadyChecked).IsTrue();
+        await Assert.That(hover.Tiles).Contains(new Pos(4, 4));
+    }
 }

@@ -35,7 +35,8 @@ public enum TownFacility { None = 0, Temple = 1, Forge = 2, PartyHall = 4, All =
 /// <param name="Entries">How many times the party entered a level (a dungeon level or a quest): a level played again gets a new map and new rolls.</param>
 public sealed record CampaignState(GameMode Mode, int HighestCleared, decimal Loot, decimal Essence, ValueArray<int> Wounds, int Level = 0, bool VisitFeePaid = false,
     ValueArray<Loadout>? Loadouts = null, Stash? Stash = null, ValueArray<int>? FreeUndo = null, int RoomsCleared = 0, int WoundsTaken = 0,
-    TownFacility Unlocked = TownFacility.All, TownFacility Quest = TownFacility.None, ValueArray<HeroProgress>? Heroes = null, ValueArray<int>? LevelsGained = null, long Seed = 0, int Entries = 0)
+    TownFacility Unlocked = TownFacility.All, TownFacility Quest = TownFacility.None, ValueArray<HeroProgress>? Heroes = null, ValueArray<int>? LevelsGained = null, long Seed = 0, int Entries = 0,
+    ValueMap<string, int>? BestiaryKills = null)
 {
     public const int LastLevel = 30;
     public const int MaxWounds = 3;
