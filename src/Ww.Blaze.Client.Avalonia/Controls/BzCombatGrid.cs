@@ -1,7 +1,9 @@
+using System.Diagnostics;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Ww.Blaze.Client.Avalonia.Models;
 
 namespace Ww.Blaze.Client.Avalonia.Controls;
@@ -23,6 +25,7 @@ public class BzCombatGrid : Control
     {
         AffectsRender<BzCombatGrid>(StateProperty, TileSizeProperty, TiltProperty);
         AffectsMeasure<BzCombatGrid>(StateProperty, TileSizeProperty, TiltProperty);
+        StateProperty.Changed.AddClassHandler<BzCombatGrid>((g, _) => g.UpdateHoverFade());
     }
 
     public CombatGridState? State { get => GetValue(StateProperty); set => SetValue(StateProperty, value); }
@@ -72,6 +75,98 @@ public class BzCombatGrid : Control
 
     private (int, int)? _hovered;
 
+    private const double HoverFadeSeconds = 0.5;
+    private readonly Dictionary<(int Col, int Row), double> _hoverFade = [];
+    private DispatcherTimer? _hoverTimer;
+    private readonly Stopwatch _hoverClock = new();
+    private TimeSpan _hoverLastTick;
+
+    /// <summary>Current hover fade intensity in [0, 1] for a grid square.</summary>
+    public double HoverFade(int col, int row) => _hoverFade.TryGetValue((col, row), out var v) ? v : 0.0;
+
+    private static bool IsHoverableSquare(CombatGridState s, int c, int r) =>
+        s.IsPlayable(c, r) && s.Terrain[c, r] is Terrain.Floor or Terrain.Rubble;
+
+    private bool IsHoveredSquare(CombatGridState s, int c, int r) =>
+        _hovered == (c, r) && IsHoverableSquare(s, c, r);
+
+    private void UpdateHoverFade()
+    {
+        if (State is { } s && _hovered is var (hc, hr) && IsHoveredSquare(s, hc, hr))
+            _hoverFade.TryAdd((hc, hr), 0.0);
+
+        bool needsAnimation = false;
+        foreach (var (cell, val) in _hoverFade)
+        {
+            double target = State is { } st && IsHoveredSquare(st, cell.Col, cell.Row) ? 1.0 : 0.0;
+            if (Math.Abs(val - target) > 1e-6) { needsAnimation = true; break; }
+        }
+
+        if (!needsAnimation) return;
+        _hoverTimer ??= CreateHoverTimer();
+        if (!_hoverTimer.IsEnabled)
+        {
+            _hoverClock.Restart();
+            _hoverLastTick = TimeSpan.Zero;
+            _hoverTimer.Start();
+        }
+    }
+
+    private DispatcherTimer CreateHoverTimer()
+    {
+        var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
+        t.Tick += (_, _) =>
+        {
+            var now = _hoverClock.Elapsed;
+            var dt = Math.Clamp((now - _hoverLastTick).TotalSeconds, 0, 0.1);
+            _hoverLastTick = now;
+            AdvanceHoverFade(dt);
+        };
+        return t;
+    }
+
+    /// <summary>Advances the move-grid hover fade animation by <paramref name="seconds"/>. Returns true while any cell is still fading.</summary>
+    public bool AdvanceHoverFade(double seconds)
+    {
+        if (seconds <= 0 || _hoverFade.Count == 0) return false;
+        double step = seconds / HoverFadeSeconds;
+        bool changed = false;
+        bool anyMoving = false;
+        List<(int Col, int Row)>? remove = null;
+
+        foreach (var cell in _hoverFade.Keys.ToArray())
+        {
+            double val = _hoverFade[cell];
+            double target = State is { } s && IsHoveredSquare(s, cell.Col, cell.Row) ? 1.0 : 0.0;
+            double next = val < target ? Math.Min(1.0, val + step) : Math.Max(0.0, val - step);
+            if (Math.Abs(next - val) > 1e-9) changed = true;
+            if (next <= 0.0 && target == 0.0) (remove ??= []).Add(cell);
+            else
+            {
+                _hoverFade[cell] = next;
+                if (Math.Abs(next - target) > 1e-6) anyMoving = true;
+            }
+        }
+
+        if (remove is not null)
+            foreach (var cell in remove) _hoverFade.Remove(cell);
+
+        if (changed) InvalidateVisual();
+        if (!anyMoving)
+        {
+            _hoverTimer?.Stop();
+            _hoverClock.Stop();
+        }
+        return anyMoving;
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        _hoverTimer?.Stop();
+        _hoverClock.Stop();
+    }
+
     protected override void OnPointerPressed(global::Avalonia.Input.PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
@@ -84,6 +179,7 @@ public class BzCombatGrid : Control
         var sq = SquareAt(e.GetPosition(this));
         if (sq == _hovered) return;
         _hovered = sq;
+        UpdateHoverFade();
         SquareHovered?.Invoke(sq);
     }
 
@@ -92,6 +188,7 @@ public class BzCombatGrid : Control
         base.OnPointerExited(e);
         if (_hovered is null) return;
         _hovered = null;
+        UpdateHoverFade();
         SquareHovered?.Invoke(null);
     }
     public double TileSize { get => GetValue(TileSizeProperty); set => SetValue(TileSizeProperty, value); }
@@ -374,6 +471,14 @@ public class BzCombatGrid : Control
             TileLooks.Draw(ctx, s, _looks[c, r], t == Terrain.Rubble, c, r, new Point(c * T, r * T), T, box);
 
         DrawOverlay(ctx, ov, box, k);
+        if (s.IsPlayable(c, r) && HoverFade(c, r) is > 0 and var hover)
+        {
+            double h = Math.Clamp(hover, 0, 1);
+            var fillAlpha = (byte)Math.Round(36 * h);
+            if (fillAlpha > 0) ctx.DrawRectangle(new SolidColorBrush(Palette.Alpha(Palette.Ink, fillAlpha)), null, box);
+            var edgeAlpha = (byte)Math.Round(70 * h);
+            if (edgeAlpha > 0) ctx.DrawRectangle(null, new Pen(new SolidColorBrush(Palette.Alpha(Palette.Ink, edgeAlpha)), 1), new Rect(box.X + 0.5, box.Y + 0.5, box.Width - 1, box.Height - 1));
+        }
 
         if (s.Labels[c, r] is { } label)
         {
