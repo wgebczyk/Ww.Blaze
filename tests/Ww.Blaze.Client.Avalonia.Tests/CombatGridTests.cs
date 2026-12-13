@@ -144,7 +144,77 @@ public class CombatGridTests
         await Assert.That(frame).IsNotNull();
         var dir = Path.Combine(AppContext.BaseDirectory, "renders");
         Directory.CreateDirectory(dir);
-        frame!.Save(Path.Combine(dir, "grid-page.png"), PngBitmapEncoderOptions.Default);
+        window.CaptureRenderedFrame()!.Save(Path.Combine(dir, "grid-page.png"), PngBitmapEncoderOptions.Default);
+    }
+
+    [Test, TestExecutor<AvaloniaTestExecutor>]
+    public async Task Move_grid_square_fades_in_and_out_over_half_a_second_on_hover()
+    {
+        var state = MockCombatGrid.Create(GridMode.Move);
+        (int Col, int Row)? reach = null;
+        for (var r = 0; r < state.Rows && reach is null; r++)
+            for (var c = 0; c < state.Columns && reach is null; c++)
+                if (state.Overlays[c, r].HasFlag(CellOverlay.Reach) && state.Units.All(u => u.Col != c || u.Row != r))
+                    reach = (c, r);
+
+        await Assert.That(reach).IsNotNull();
+        var (rc, rr) = reach!.Value;
+
+        var grid = new BzCombatGrid { State = state, TileSize = 32, Tilt = 0 };
+        var window = new Window { Width = 18 * 32, Height = 18 * 32, Content = grid };
+        window.Show();
+
+        var center = grid.SquareRect(rc, rr).Center;
+        var before = Pixel(window.CaptureRenderedFrame()!, (int)center.X, (int)center.Y);
+
+        window.MouseMove(center);
+        await Assert.That(grid.HoverFade(rc, rr)).IsEqualTo(0.0);
+
+        grid.AdvanceHoverFade(0.25);
+        await Assert.That(grid.HoverFade(rc, rr)).IsEqualTo(0.5).Within(0.01);
+
+        grid.AdvanceHoverFade(0.25);
+        await Assert.That(grid.HoverFade(rc, rr)).IsEqualTo(1.0).Within(0.01);
+
+        var hovered = Pixel(window.CaptureRenderedFrame()!, (int)center.X, (int)center.Y);
+        await Assert.That(hovered).IsNotEqualTo(before);
+
+        // Moving to a wall square fades the previous move square out over 0.5s without highlighting the wall.
+        window.MouseMove(grid.SquareRect(0, 0).Center);
+        await Assert.That(grid.HoverFade(0, 0)).IsEqualTo(0.0);
+
+        grid.AdvanceHoverFade(0.25);
+        await Assert.That(grid.HoverFade(rc, rr)).IsEqualTo(0.5).Within(0.01);
+
+        grid.AdvanceHoverFade(0.25);
+        await Assert.That(grid.HoverFade(rc, rr)).IsEqualTo(0.0).Within(0.01);
+
+        var after = Pixel(window.CaptureRenderedFrame()!, (int)center.X, (int)center.Y);
+        await Assert.That(after).IsEqualTo(before);
+    }
+
+    [Test, TestExecutor<AvaloniaTestExecutor>]
+    public async Task Plain_floor_square_also_fades_in_and_out_on_hover()
+    {
+        var state = MockCombatGrid.Create(GridMode.Plain);
+        var grid = new BzCombatGrid { State = state, TileSize = 32, Tilt = 0 };
+        var window = new Window { Width = 18 * 32, Height = 18 * 32, Content = grid };
+        window.Show();
+
+        var center = grid.SquareRect(8, 8).Center;
+        var before = Pixel(window.CaptureRenderedFrame()!, (int)center.X, (int)center.Y);
+
+        window.MouseMove(center);
+        grid.AdvanceHoverFade(0.5);
+        await Assert.That(grid.HoverFade(8, 8)).IsEqualTo(1.0).Within(0.01);
+
+        var hovered = Pixel(window.CaptureRenderedFrame()!, (int)center.X, (int)center.Y);
+        await Assert.That(hovered).IsNotEqualTo(before);
+
+        window.MouseMove(grid.SquareRect(0, 0).Center);
+        grid.AdvanceHoverFade(0.5);
+        await Assert.That(grid.HoverFade(8, 8)).IsEqualTo(0.0).Within(0.01);
+        await Assert.That(Pixel(window.CaptureRenderedFrame()!, (int)center.X, (int)center.Y)).IsEqualTo(before);
     }
 }
 public class CombatGridTiltTests
