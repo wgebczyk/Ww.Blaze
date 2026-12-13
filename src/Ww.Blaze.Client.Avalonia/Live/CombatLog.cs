@@ -79,6 +79,18 @@ public sealed class CombatLog
         Add(new LogRowModel(text, result, tone, id, power));
     }
 
+    /// <summary>Records a once-per-turn Perception check (d20 + Mind vs DC) in the D&amp;D-style combat log.</summary>
+    public void AddPerception(string actorName, string enemyName, bool passed, int roll, int bonus, int dc)
+    {
+        int total = roll + bonus;
+        string sign = bonus >= 0 ? "+" : "-";
+        string outcome = passed ? "success" : "failed";
+        string breakdown = $"d20 ({roll}) {sign} {Math.Abs(bonus)} = {total} vs DC {dc}";
+        string tip = $"{actorName} · Perception check {outcome}\n{breakdown}";
+        string detail = $"Check   Perception ({breakdown})\nEffect   {(passed ? $"{enemyName} movement range revealed" : "Cannot read enemy movement this turn")}";
+        Row($"{actorName} · Perception", $"{outcome}, {total} vs {dc}", passed ? LogTone.Good : LogTone.Miss, tip, detail);
+    }
+
     private void Commit(LogAction a)
     {
         var tone = !a.Hit ? LogTone.Miss : a.Mine ? LogTone.Good : LogTone.Hurt;

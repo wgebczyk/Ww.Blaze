@@ -134,9 +134,15 @@ public sealed class BzCreatureCard : UserControl
         var expanded = m.View == CardView.Expanded;
         Width = expanded ? 380 : 300;
 
-        // Header: tier line, name, subtitle, pin.
+        // Header: tier line, name, subtitle, known badge, pin.
         var titles = new StackPanel { Spacing = 1 };
-        if (t.Caption != "") titles.Children.Add(CardUi.TierLine(t.Caption, t.Pips, t.CaptionColour));
+        if (t.Caption != "" || m.Known)
+        {
+            var topRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
+            if (t.Caption != "") topRow.Children.Add(CardUi.TierLine(t.Caption, t.Pips, t.CaptionColour));
+            if (m.Known) topRow.Children.Add(CardUi.Chip("Known", TagKind.AllyAura));
+            titles.Children.Add(topRow);
+        }
         titles.Children.Add(CardUi.Text(m.Name, 21, 24, null, FontWeight.Bold, title: true, wrap: true));
         titles.Children.Add(CardUi.Text(m.Subtitle, 14, 18, CardUi.Res("InkSoft"), style: FontStyle.Italic));
         var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };

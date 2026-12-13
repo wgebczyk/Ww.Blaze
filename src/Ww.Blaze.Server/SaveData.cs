@@ -77,19 +77,22 @@ internal sealed record PackedData(string Kind, int State, int[] I, double[] D, s
 }
 
 internal sealed record FightStateData(RngData Rng, int[] Order, int Idx, int Round, int ClockRound, int ClockSeq, R.Outcome? Outcome, int? Current, TurnData Turn,
-    int[] WindUsed, int SurgesLeft, int SurgesUsed, int Events, int PromptSeq, PromptData? Pending, PromptData? Trigger, UnitData[] Units, PackedData[] Frames, PackedData[] BotQueue)
+    int[] WindUsed, int SurgesLeft, int SurgesUsed, int Events, int PromptSeq, PromptData? Pending, PromptData? Trigger, UnitData[] Units, PackedData[] Frames, PackedData[] BotQueue,
+    int[]? RevealedEnemies = null)
 {
     public static FightStateData From(R.FightState s)
     {
         var t = s.Turn;
         return new(new RngData(s.Rng.S0, s.Rng.S1, s.Rng.S2, s.Rng.S3), s.Order, s.Idx, s.Round, s.ClockRound, s.ClockSeq, s.Outcome, s.Current,
             new TurnData(t.Walked, t.Moved, t.Attacked, t.StandardUsed, t.MinorUsed, t.Dashed, t.PendingShift, t.BotStage, t.DiagK), s.WindUsed, s.SurgesLeft, s.SurgesUsed,
-            s.Events, s.PromptSeq, PromptData.From(s.Pending), PromptData.From(s.Trigger), [.. s.Units.Select(UnitData.From)], [.. s.Frames.Select(PackedData.From)], [.. s.BotQueue.Select(PackedData.From)]);
+            s.Events, s.PromptSeq, PromptData.From(s.Pending), PromptData.From(s.Trigger), [.. s.Units.Select(UnitData.From)], [.. s.Frames.Select(PackedData.From)], [.. s.BotQueue.Select(PackedData.From)],
+            s.RevealedEnemies);
     }
 
     public R.FightState ToState() => new(new R.RngState(Rng.S0, Rng.S1, Rng.S2, Rng.S3), Order, Idx, Round, ClockRound, ClockSeq, Outcome, Current,
         new R.TurnRecord(Turn.Walked, Turn.Moved, Turn.Attacked, Turn.StandardUsed, Turn.MinorUsed, Turn.Dashed, Turn.PendingShift, Turn.BotStage, Turn.DiagK), WindUsed, SurgesLeft, SurgesUsed,
-        Events, PromptSeq, Pending?.ToState(), Trigger?.ToState(), [.. Units.Select(u => u.ToState())], [.. Frames.Select(f => f.ToState())], [.. BotQueue.Select(f => f.ToState())]);
+        Events, PromptSeq, Pending?.ToState(), Trigger?.ToState(), [.. Units.Select(u => u.ToState())], [.. Frames.Select(f => f.ToState())], [.. BotQueue.Select(f => f.ToState())],
+        RevealedEnemies);
 }
 
 internal sealed record HitMarkData(int Unit, int Seq);
@@ -154,13 +157,16 @@ internal sealed record LoadoutData(string ClassId, int Level, AttributesData Att
 
 internal sealed record CampaignData(R.GameMode Mode, int HighestCleared, decimal Loot, decimal Essence, int[] Wounds, int Level = 0, bool VisitFeePaid = false,
     LoadoutData[]? Loadouts = null, StashData? Stash = null, int[]? FreeUndo = null, int RoomsCleared = 0, int WoundsTaken = 0,
-    R.TownFacility Unlocked = R.TownFacility.All, R.TownFacility Quest = R.TownFacility.None, HeroData[]? Heroes = null, int[]? LevelsGained = null, long Seed = 0, int Entries = 0)
+    R.TownFacility Unlocked = R.TownFacility.All, R.TownFacility Quest = R.TownFacility.None, HeroData[]? Heroes = null, int[]? LevelsGained = null, long Seed = 0, int Entries = 0,
+    Dictionary<string, int>? BestiaryKills = null)
 {
     public static CampaignData From(R.CampaignState c) => new(c.Mode, c.HighestCleared, c.Loot, c.Essence, c.Wounds.ToArray(), c.Level, c.VisitFeePaid,
         c.Loadouts?.Select(LoadoutData.From).ToArray(), c.Stash is { } s ? new StashData([.. s.Runes.Select(RuneData.From)], s.NextSerial) : null,
-        c.FreeUndo?.ToArray(), c.RoomsCleared, c.WoundsTaken, c.Unlocked, c.Quest, c.Heroes?.Select(h => new HeroData(h.Level, h.Xp)).ToArray(), c.LevelsGained?.ToArray(), c.Seed, c.Entries);
+        c.FreeUndo?.ToArray(), c.RoomsCleared, c.WoundsTaken, c.Unlocked, c.Quest, c.Heroes?.Select(h => new HeroData(h.Level, h.Xp)).ToArray(), c.LevelsGained?.ToArray(), c.Seed, c.Entries,
+        c.BestiaryKills is null ? null : new Dictionary<string, int>(c.BestiaryKills));
 
     public R.CampaignState ToState() => new(Mode, HighestCleared, Loot, Essence, Wounds, Level, VisitFeePaid,
         Loadouts is null ? null : new R.ValueArray<R.Loadout>(Loadouts.Select(l => l.ToState())), Stash is { } s ? new R.Stash([.. s.Runes.Select(r => r.ToState())], s.NextSerial) : null,
-        FreeUndo, RoomsCleared, WoundsTaken, Unlocked, Quest, Heroes?.Select(h => new R.HeroProgress(h.Level, h.Xp)).ToArray(), LevelsGained, Seed, Entries);
+        FreeUndo, RoomsCleared, WoundsTaken, Unlocked, Quest, Heroes?.Select(h => new R.HeroProgress(h.Level, h.Xp)).ToArray(), LevelsGained, Seed, Entries,
+        BestiaryKills is null ? null : new R.ValueMap<string, int>(BestiaryKills));
 }

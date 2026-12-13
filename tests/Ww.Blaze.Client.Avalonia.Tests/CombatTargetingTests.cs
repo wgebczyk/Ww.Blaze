@@ -1,4 +1,5 @@
 using Ww.Blaze.Client.Avalonia.Live;
+using Ww.Blaze.Client.Avalonia.Models;
 using Ww.Blaze.Client.Core;
 using Ww.Blaze.Protocol;
 
@@ -173,5 +174,45 @@ public class CombatTargetingTests
         await Assert.That(second).IsEqualTo(2);
         await Assert.That(ui.Busy).IsFalse();
         await Assert.That(notice).IsEqualTo("Something went wrong: view");
+    }
+
+    [Test]
+    public async Task Inspected_enemy_draws_movement_contour_in_idle_mode_and_clears_on_mode_change()
+    {
+        var t = new CombatTargeting();
+        var map = new MapDto(8, Enumerable.Repeat("........", 8).ToArray(), 0, []);
+        var heroDto = new UnitDto(0, true, "hero", "Hero", 1, new Square(0, 0), 20, 20, true, false, 6, new DefensesDto(15, 12, 12, 12), [], [], [], [], false, false);
+        var foeDto = new UnitDto(1, false, "foe", "Foe", 1, new Square(4, 4), 20, 20, true, false, 6, new DefensesDto(15, 12, 12, 12), [], [], [], [], false, false);
+        var st = CombatState.From(new CombatSnapshot(0, 0, map, "west", 1, [heroDto, foeDto], [0, 1], 0, null, null, null, null, [], 0));
+        var hero = st.Unit(0);
+
+        t.InspectedUnit = (1, false, [new Square(4, 4), new Square(4, 5), new Square(5, 4)]);
+        var g = new CombatGridState(10, 10);
+        t.Draw(g, st, hero);
+        await Assert.That(g.EnemyMoveContour).Contains((5, 5));
+        await Assert.That(g.EnemyMoveContour).Contains((5, 6));
+        await Assert.That(g.EnemyMoveContour).Contains((6, 5));
+
+        t.HoveredUnit = (0, true, [new Square(0, 0), new Square(1, 0)]);
+        var gHover = new CombatGridState(10, 10);
+        t.Draw(gHover, st, hero);
+        await Assert.That(gHover.AllyMoveContour).Contains((1, 1));
+        await Assert.That(gHover.AllyMoveContour).Contains((2, 1));
+        await Assert.That(gHover.EnemyMoveContour).IsEmpty();
+
+        t.Cancel();
+        await Assert.That(t.InspectedUnit).IsNull();
+        await Assert.That(t.HoveredUnit).IsNull();
+        var g2 = new CombatGridState(10, 10);
+        t.Draw(g2, st, hero);
+        await Assert.That(g2.EnemyMoveContour).IsEmpty();
+    }
+
+    [Test]
+    public async Task Known_flag_propagates_from_unit_dto_to_unit_state()
+    {
+        var foeDto = new UnitDto(1, false, "foe", "Foe", 1, new Square(4, 4), 20, 20, true, false, 6, new DefensesDto(15, 12, 12, 12), [], [], [], [], false, false, Known: true);
+        var state = UnitState.From(foeDto);
+        await Assert.That(state.Known).IsTrue();
     }
 }

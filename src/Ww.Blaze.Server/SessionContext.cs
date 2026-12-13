@@ -119,6 +119,8 @@ internal sealed class SessionContext
     public async Task AfterDungeonFight()
     {
         if (State.Dungeon is not { } d) return;
+        if (State.Campaign is { } c)
+            State.Campaign = c with { BestiaryKills = new R.ValueMap<string, int>(d.BestiaryKills) };
         await Checkpoint();
         await Saves.LogFight(d);
     }

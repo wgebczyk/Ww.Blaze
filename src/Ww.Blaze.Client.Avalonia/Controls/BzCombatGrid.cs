@@ -194,6 +194,8 @@ public class BzCombatGrid : Control
 
         DrawDoors(ctx, s, T, k);
         // flat things on the floor first, then everything that stands north to south, then labels over the lot
+        DrawMoveContour(ctx, s.AllyMoveContour, Palette.Alpha(Palette.Lapis, 145), Math.Max(1.3, 1.6 * k), T);
+        DrawMoveContour(ctx, s.EnemyMoveContour, Palette.Rubric, Math.Max(2.0, 2.5 * k), T);
         if (s.Attack is { } a) DrawAttackFloor(ctx, a, T, k);
         if (s.Aim is { } aim) DrawAim(ctx, aim, T, k);
         if (s.Path is { } p) DrawPath(ctx, p, T, k);
@@ -437,6 +439,20 @@ public class BzCombatGrid : Control
         if (ov.HasFlag(CellOverlay.AllyAura)) { Fill(Palette.Alpha(Palette.Verdigris, 46)); Edge(Palette.Alpha(Palette.Verdigris, 130)); }
         if (ov.HasFlag(CellOverlay.NoLos)) Hatch(ctx, box, Palette.Alpha(Palette.Rubric, 153));
         if (ov.HasFlag(CellOverlay.EnemyAura)) { Hatch(ctx, box, Palette.Alpha(Palette.Rubric, 120)); Edge(Palette.Alpha(Palette.Rubric, 150)); }
+    }
+
+    private static void DrawMoveContour(DrawingContext ctx, HashSet<(int Col, int Row)> cells, Color color, double width, double T)
+    {
+        if (cells.Count == 0) return;
+        var pen = new Pen(new SolidColorBrush(color), width, lineCap: PenLineCap.Round);
+        foreach (var (c, r) in cells)
+        {
+            double x0 = c * T, y0 = r * T, x1 = (c + 1) * T, y1 = (r + 1) * T;
+            if (!cells.Contains((c, r - 1))) ctx.DrawLine(pen, new Point(x0, y0), new Point(x1, y0));
+            if (!cells.Contains((c, r + 1))) ctx.DrawLine(pen, new Point(x0, y1), new Point(x1, y1));
+            if (!cells.Contains((c - 1, r))) ctx.DrawLine(pen, new Point(x0, y0), new Point(x0, y1));
+            if (!cells.Contains((c + 1, r))) ctx.DrawLine(pen, new Point(x1, y0), new Point(x1, y1));
+        }
     }
 
     private static Geometry RoundedRectGeometry(Rect r, double radius) => new RectangleGeometry(r, radius, radius);

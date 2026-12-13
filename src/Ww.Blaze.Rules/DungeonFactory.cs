@@ -138,7 +138,16 @@ public static class DungeonFactory
         return $"Boss L{bossLevel}";
     }
 
-    public static CreatureDefinition Monster(RulesConfig rules, int level, int template) => template switch
+    private static string MonsterRace(int level)
+    {
+        try { return ContentIds.DungeonOfLevel(level).Id; }
+        catch (ArgumentOutOfRangeException) { return "generic"; }
+    }
+
+    private static string MonsterClass(int template) =>
+        template >= 0 && template < ContentIds.MonsterRoles.Count ? ContentIds.MonsterRoles[template] : "caster";
+
+    public static CreatureDefinition Monster(RulesConfig rules, int level, int template) => (template switch
     {
         4 => GenericCreature.AtLevel(level, rules).Named(MonsterName(level, 4, "Fort-spitter")).Profile(Defense.Fortitude, Defense.Will).Basic()
                 .Attack(AttackKind.Close, a => a.Blast(3).Versus(Defense.Fortitude).WithOngoing()).Build(),
@@ -154,7 +163,7 @@ public static class DungeonFactory
                 .Attack(AttackKind.Close, a => a.Blast(3).WithOngoing()).Build(),
         _ => GenericCreature.AtLevel(level, rules).Named(MonsterName(level, 3, "Caster")).Profile(Defense.Will, Defense.Fortitude).Basic(AttackKind.Ranged)
                 .Attack(AttackKind.Area, a => a.Area(radius: 1, within: 10)).Build()
-    };
+    }) with { ClassId = MonsterClass(template), RaceId = MonsterRace(level) };
 
     /// <summary>The boss keeps the attack bonus, defenses and HP of its level but hits for the damage tier (and the ongoing value) of the party level.</summary>
     public static CreatureDefinition PartyDamage(CreatureDefinition boss, int partyLevel)
@@ -179,7 +188,7 @@ public static class DungeonFactory
         int bossLevel = Math.Clamp(cfg.Level + (cfg.BossLevelOffset >= 0 ? cfg.BossLevelOffset : Baseline.BossLevelOffset(cfg.Level)), Baseline.MinLevel, Baseline.MaxCreatureLevel);
         var boss = GenericCreature.AtLevel(bossLevel, cfg.Rules).Named(BossName(cfg, bossLevel)).Basic()
             .Attack(AttackKind.Close, a => { if (cfg.BossBurstAtWill) a.Burst(2).AtWill().WithOngoing(); else a.Burst(2).WithOngoing(); }).Build();
-        boss = boss with { HitPoints = Math.Max(1, (int)Math.Round(boss.HitPoints * cfg.BossHpFactor * cfg.BossRoomHpFactor * (cfg.BossLevelOffset < 0 ? Baseline.BossHpStep(cfg.Level) : 1.0))), Cost = boss.Cost + 3, Actions = cfg.BossActions, SaveAtStart = cfg.BossSaveAtStart, ImmuneDominated = cfg.BossImmuneDominated };
+        boss = boss with { HitPoints = Math.Max(1, (int)Math.Round(boss.HitPoints * cfg.BossHpFactor * cfg.BossRoomHpFactor * (cfg.BossLevelOffset < 0 ? Baseline.BossHpStep(cfg.Level) : 1.0))), Cost = boss.Cost + 3, Actions = cfg.BossActions, SaveAtStart = cfg.BossSaveAtStart, ImmuneDominated = cfg.BossImmuneDominated, ClassId = cfg.FinalBoss ? "final-boss" : "boss", RaceId = MonsterRace(cfg.Level) };
 
         if (cfg.FinalBoss)
         {

@@ -54,10 +54,15 @@ public sealed class CombatTargeting
     /// <summary>The square the pointer rests on (map coordinates), or null.</summary>
     public (int X, int Y)? Hover { get; private set; }
 
+    /// <summary>The living unit whose movement contour is selected (click) or temporarily previewed (hover).</summary>
+    public (int Id, bool IsHero, IReadOnlyList<Square> Tiles)? InspectedUnit { get; set; }
+    public (int Id, bool IsHero, IReadOnlyList<Square> Tiles)? HoveredUnit { get; set; }
+
     /// <summary>Back to nothing chosen.</summary>
     public void Clear()
     {
         FarSel = null; FarStand = null; Approach = null; Aimed = null; Move = null; Dash = null; Power = null; PowerSlot = null;
+        InspectedUnit = null; HoveredUnit = null;
         Mode = CombatMode.Idle;
     }
 
@@ -65,6 +70,7 @@ public sealed class CombatTargeting
     public void StartMove(MovePreviewReply move, MovePreviewReply? dash)
     {
         Move = move; Dash = dash; Mode = CombatMode.Move; Aimed = null; Power = null; PowerSlot = null;
+        InspectedUnit = null; HoveredUnit = null;
     }
 
     /// <summary>A power was picked and the server sent what it can be aimed at. False when there is nothing to aim at from here (a power that cannot be walked up to).</summary>
@@ -74,6 +80,7 @@ public sealed class CombatTargeting
         // a single, area, burst or blast power with nothing in reach is still aimed: the pointer then shows where to walk to use it
         if (options.Count == 0 && preview.Shape is not ("single" or "area" or "burst" or "blast")) return false;
         Power = preview; PowerSlot = slot; Move = null; Approach = null; FarSel = null; FarStand = null;
+        InspectedUnit = null; HoveredUnit = null;
         Aimed = options.Count == 1 && options[0] is { Target: null, Origin: null } ? options[0] : null;      // a burst has nothing to aim: go straight to the panel
         Mode = options.Any(o => o.Origin is not null) ? CombatMode.PlaceArea : CombatMode.Target;
         return true;
@@ -189,7 +196,7 @@ public sealed class CombatTargeting
     {
         if (FarSel is not null) { FarSel = null; FarStand = null; return; }       // back to choosing, power still selected
         if (Aimed is not null && Power?.Options.Any(x => x.Target is not null || x.Origin is not null) == true) Aimed = null;     // back to choosing, power still selected
-        else { Mode = CombatMode.Idle; Aimed = null; Move = null; Power = null; PowerSlot = null; }
+        else { Mode = CombatMode.Idle; Aimed = null; Move = null; Power = null; PowerSlot = null; InspectedUnit = null; HoveredUnit = null; }
     }
 
     /// <summary>What Confirm on an out-of-reach target does: the power, where to stand, and the creature (single) or the square (area) to use it on.</summary>
@@ -214,6 +221,15 @@ public sealed class CombatTargeting
     public void Draw(CombatGridState g, CombatState st, UnitState? actor)
     {
         if (actor is null) return;
+        if (Mode == CombatMode.Idle && (HoveredUnit ?? InspectedUnit) is { Id: var uid, IsHero: var isHero, Tiles: { Count: > 0 } tiles } && st.Units.Any(u => u.Id == uid && u.Alive))
+        {
+            var contour = isHero ? g.AllyMoveContour : g.EnemyMoveContour;
+            foreach (var sq in tiles)
+            {
+                var (c, r) = Drawn(sq);
+                if (g.IsPlayable(c, r)) contour.Add((c, r));
+            }
+        }
         if (Mode == CombatMode.Move && Move is not null) MoveOverlays(g);
         if (Mode is CombatMode.Target or CombatMode.PlaceArea && Power is not null) AimOverlays(g, st, actor);
     }

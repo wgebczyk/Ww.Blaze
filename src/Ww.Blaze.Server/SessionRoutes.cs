@@ -134,6 +134,7 @@ internal static class SessionRoutes
         Cmd<ReactCmd>(InFight, (h, m) => h.Fight.OnCommand(m));
         Cmd<DeclineCmd>(InFight, (h, m) => h.Fight.OnCommand(m));
         Req<PreviewMoveQuery>(InFight, (h, m) => h.Fight.OnQuery(m));
+        Req<InspectEnemyMoveQuery>(InFight, (h, m) => h.Fight.OnQuery(m));
         Req<PreviewPowerQuery>(InFight, (h, m) => h.Fight.OnQuery(m));
         Req<PreviewApproachQuery>(InFight, (h, m) => h.Fight.OnQuery(m));
         Req<LegalActionsQuery>(InFight, (h, m) => h.Fight.OnQuery(m));

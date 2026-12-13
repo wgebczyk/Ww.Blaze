@@ -20,7 +20,7 @@ public class ProtocolTests
         new MoveCmd(3, [A, B], "assassin.skirmish"), new UsePowerCmd(4, "duelist.strike", 7, A, true), new UseSurgeCmd(5, 1), new EndTurnCmd(6),
         new ReactCmd(7, 2, "slip-away"), new DeclineCmd(8),
         new StartSandboxLevel(13, 10, "default", 77, 9, true), new StartSandboxCampaign(20, "default", 9, 120), new EnterLevelCmd(21, 10), new GoToTownCmd(22), new EnterQuestCmd(22, "temple"), new LeaveTownCmd(23), new OpenTownScreenCmd(24, "temple"), new CureCmd(25, 1), new SocketRuneCmd(27, 0, 3, "armor:body"), new UnsocketRuneCmd(28, 0, 3), new MoveRuneCmd(29, 0, 3, "weapon"), new BreakRuneCmd(30, 3), new HeroSheetQuery(34, 1, "power:duelist.x"), new RespecPreviewQuery(36, 0, 11, 12, 13), new RespecCmd(37, 0, 11, 12, 13), new ForgeQuery(38), new WorldSummaryQuery(40), new NewGameCmd(41), new HeroOptionsQuery(43), new PickUpgradeCmd(49, 1, "duelist.x"), new LeaveLevelUpCmd(50), new WelcomeHeroCmd(52), new LeaveEpilogueCmd(54), new HeroPreviewQuery(44, new HeroPickDto("wizard", "elf", "Ally", "Mind", "Mind", "Isolde")), new CreateHeroCmd(45, new HeroPickDto("wizard", "elf", "Ally", "Mind", "Mind", "Isolde")), new ForgeRuneCmd(39, "slowed", 2), new MoveToRoomCmd(14, "r3"), new EnterBossCmd(15, true), new BossWarningQuery(19), new SpendSurgesCmd(16, [0, 0, 2]), new LeaveLevelCmd(17), new ContinueCmd(18),
-        new PreviewMoveQuery(9, "p"), new PreviewPowerQuery(10, "duelist.strike", true), new LegalActionsQuery(11), new AuraZonesQuery(12), new PreviewApproachQuery(46, "duelist.strike", A),
+        new PreviewMoveQuery(9, "p"), new InspectEnemyMoveQuery(55, 1), new PreviewPowerQuery(10, "duelist.strike", true), new LegalActionsQuery(11), new AuraZonesQuery(12), new PreviewApproachQuery(46, "duelist.strike", A),
     ];
 
     private static readonly UnitDto Unit = new(0, true, "duelist", "Duelist", 5, A, 20, 40, true, true, 6, new DefensesDto(17, 15, 14, 13), ["riposte"],
@@ -31,6 +31,7 @@ public class ProtocolTests
     [
         new Welcome(1, 1, 1, "abc", "Combat"), new CommandResult(2, 3, false, "TooFar", "x"), new Refused(3, 4, "NotAHeroTurn"),
         new MovePreviewReply(4, 5, 0, 6, [new MoveTileDto(A, 2, B, true), new MoveTileDto(B, 0, null, false)]),
+        new EnemyMovePreviewReply(56, 55, 1, true, false, 15, 2, 12, [A, B]),
         new PowerPreviewReply(5, 6, "x", "c.x", "area", true, null, 10, 1, false,
             [new PowerOptionDto(null, A, true, [new AffectedDto(4, true, 0.55, 5, 9, 3, ["Slowed"])]), new PowerOptionDto(3, null, false, [])]),
         new ApproachPreviewReply(47, 46, "x", A, 6, false, 0, 6, [new MoveTileDto(B, 3, A, true)]),

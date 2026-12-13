@@ -34,10 +34,10 @@ public static class DungeonSaves
         return (heroes, new DungeonConfig(level.Level, level.Rooms, FinalBoss: level.FinalBoss, PayFactor: level.Replay ? Progression.RepeatBonus : 1) { Rules = rules });
     }
 
-    public static DungeonState Start(PartySpec party, LevelSpec level, long seed, int[]? startWounds = null, IReadOnlyList<Loadout>? loadouts = null, int[]? heroLevels = null)
+    public static DungeonState Start(PartySpec party, LevelSpec level, long seed, int[]? startWounds = null, IReadOnlyList<Loadout>? loadouts = null, int[]? heroLevels = null, IReadOnlyDictionary<string, int>? bestiaryKills = null)
     {
         var (heroes, cfg) = Build(party, level, loadouts);
-        return DungeonState.Start(heroes, cfg, seed, startWounds, heroLevels);
+        return DungeonState.Start(heroes, cfg, seed, startWounds, heroLevels, bestiaryKills);
     }
 
     /// <summary>The save for the run's last checkpoint.</summary>
@@ -74,9 +74,10 @@ public static class DungeonSaves
             log?.LogWarning("Player {Player}: the level was saved with content {Saved}, this is {Current}", playerId, save.ContentVersion, CatalogBuilder.Build().Version);
             if (snapshot.Fight is { State: not null } fight) snapshot = snapshot with { Fight = fight with { State = null } };   // the fight's creatures may differ now: it starts again from its seed
         }
-        if (DungeonState.Fits(heroes.Length, cfg, snapshot)) return (DungeonState.Restore(heroes, cfg, snapshot, levels, prepare), save.Party, save.Level);
+        var bestiaryKills = save.Campaign?.BestiaryKills;
+        if (DungeonState.Fits(heroes.Length, cfg, snapshot)) return (DungeonState.Restore(heroes, cfg, snapshot, levels, prepare, bestiaryKills), save.Party, save.Level);
         log?.LogWarning("Player {Player}: the saved rooms are not on the level's map any more; the level starts over", playerId);
-        return (DungeonState.Start(heroes, cfg, snapshot.Seed, snapshot.StartWounds ?? snapshot.Wounds, levels), save.Party, save.Level);
+        return (DungeonState.Start(heroes, cfg, snapshot.Seed, snapshot.StartWounds ?? snapshot.Wounds, levels, bestiaryKills), save.Party, save.Level);
     }
 
     /// <summary>The combat log of the fight that ended last: its events in wire form (the explain data included), the seed and the room, so the fight can be replayed or inspected.

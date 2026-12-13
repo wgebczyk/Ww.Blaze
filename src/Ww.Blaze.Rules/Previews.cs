@@ -47,3 +47,6 @@ public sealed record LegalActions(int Actor, int SpeedLeft, bool CanMove, IReadO
 
 /// <summary>The squares an aura reaches, from one bearer (<paramref name="Radius"/> squares, walls do not stop it), and who on the aura's side stands in it.</summary>
 public sealed record AuraZone(int Unit, string Aura, AuraSide Side, int Radius, IReadOnlyList<Pos> Tiles, IReadOnlyList<int> Covered);
+
+/// <summary>Result of a once-per-turn Perception check (Mind vs DC) to see a selected enemy's movement range.</summary>
+public sealed record EnemyMoveInspection(int Unit, bool Passed, bool AlreadyChecked, int Roll, int Bonus, int Dc, IReadOnlyList<Pos> Tiles);

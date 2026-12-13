@@ -73,6 +73,10 @@ public sealed class CombatGridState
     public int[,] StepNumbers { get; }
 
     public HashSet<(int Col, int Row)> EntryDoors { get; } = [];
+    /// <summary>Drawn squares (Col, Row) of a selected/hovered enemy's reachable movement range; drawn as a colored outer contour.</summary>
+    public HashSet<(int Col, int Row)> EnemyMoveContour { get; } = [];
+    /// <summary>Drawn squares (Col, Row) of a selected/hovered party member's reachable movement range; drawn as a gentle outer contour.</summary>
+    public HashSet<(int Col, int Row)> AllyMoveContour { get; } = [];
     public List<GridUnit> Units { get; } = [];
     public GridPath? Path { get; set; }
     public AttackPreview? Attack { get; set; }

@@ -8,7 +8,8 @@ namespace Ww.Blaze.Rules;
 /// <param name="Entry">The door the party enters by (decision D17); the heroes start next to it, the enemies in the far half. West by default, which is what the simulator measured.</param>
 /// <param name="Layout">A fixed field and fixed squares (tests, the combat rooms of M2.6); null = a random layout and random squares from the seed.</param>
 public sealed record FightSetup(IReadOnlyList<CreatureDefinition> Heroes, IReadOnlyList<CreatureDefinition> Enemies, RulesConfig Rules,
-    IReadOnlyList<int>? HeroHp = null, SurgeBudget? Surges = null, FightLayout? Layout = null, DoorSide Entry = DoorSide.West);
+    IReadOnlyList<int>? HeroHp = null, SurgeBudget? Surges = null, FightLayout? Layout = null, DoorSide Entry = DoorSide.West,
+    IReadOnlyDictionary<string, int>? BestiaryKills = null);
 
 /// <summary>A field with the starting squares of every hero and enemy (in the order of the setup's lists).</summary>
 public sealed record FightLayout(BattleMap Map, IReadOnlyList<Pos> HeroSquares, IReadOnlyList<Pos> EnemySquares);
@@ -27,6 +28,8 @@ public sealed partial class Encounter
     private Combatant? _current;
     private TurnState _turn = new();
     private readonly HashSet<Combatant> _windUsed = new();
+    private readonly HashSet<int> _revealedEnemies = new();
+    private IReadOnlyDictionary<string, int>? _bestiaryKills;
 
     private bool _recording;
     private readonly List<GameEvent> _events = new();
@@ -35,7 +38,7 @@ public sealed partial class Encounter
 
     /// <summary>A fight from a seed and a setup. The seed decides the map, the placement, the initiative and every roll.</summary>
     public static Encounter Create(long seed, FightSetup setup) =>
-        new(setup.Heroes, setup.Enemies, new Rng(seed), setup.Rules, setup.HeroHp, setup.Layout, setup.Entry) { Surges = setup.Surges };
+        new(setup.Heroes, setup.Enemies, new Rng(seed), setup.Rules, setup.HeroHp, setup.Layout, setup.Entry) { Surges = setup.Surges, _bestiaryKills = setup.BestiaryKills };
 
     /// <summary>Record structured events (see <see cref="GameEvent"/>); set before the first command. Off by default: the simulator plays millions of fights.</summary>
     public bool RecordEvents
@@ -80,6 +83,61 @@ public sealed partial class Encounter
         public string? PendingShift;  // a walk that included the shift before this power: the power must be used next
         public int BotStage;
         public int DiagK;             // diagonal steps walked since the last one that paid the surcharge (every second diagonal pays)
+        public EnemyMoveInspection? Perception;
+    }
+
+    /// <summary>Total kills of this enemy type (campaign history plus enemies already slain in this fight).</summary>
+    public int EnemyKills(CreatureDefinition def)
+    {
+        var key = EnemyTypeKey.From(def);
+        return Bestiary.KillsOf(_bestiaryKills, def) + _all.Count(c => !c.IsHero && !c.Alive && EnemyTypeKey.From(c.Def) == key);
+    }
+
+    /// <summary>True when enough kills of this enemy type have been recorded that its movement range is always visible.</summary>
+    public bool IsEnemyKnown(CreatureDefinition def) => Bestiary.IsKnown(EnemyKills(def));
+
+    /// <summary>
+    /// Computes reachable movement squares for a living unit. For enemies, known types and previously passed checks stay visible;
+    /// otherwise gates behind a once-per-turn Perception (Mind + bestiary kill bonus) check when <paramref name="rollIfNeeded"/> is true. Heroes always succeed.
+    /// </summary>
+    public EnemyMoveInspection? InspectEnemyMove(int unitId, bool rollIfNeeded = true)
+    {
+        var actor = CurrentActor;
+        if (actor is null) return null;
+        var target = _all.FirstOrDefault(u => u.Index == unitId && u.Alive);
+        if (target is null) return null;
+
+        if (target.IsHero || IsEnemyKnown(target.Def) || _revealedEnemies.Contains(unitId))
+            return new EnemyMoveInspection(unitId, true, true, 0, 0, 0, ReachableTiles(target));
+
+        bool already = _turn.Perception is not null;
+        if (_turn.Perception is not { } p)
+        {
+            if (!rollIfNeeded) return new EnemyMoveInspection(unitId, false, false, 0, 0, 0, []);
+            int bonus = (actor.Def.Defenses.Will - 10) + Bestiary.CheckBonus(EnemyKills(target.Def));   // Mind modifier + bestiary bonus
+            int dc = 10 + target.Def.Level / 2;
+            int roll = _rng.Next(1, 21);
+            bool passed = roll == 20 || (roll != 1 && roll + bonus >= dc);
+            _turn.Perception = p = new EnemyMoveInspection(unitId, passed, false, roll, bonus, dc, []);
+        }
+
+        if (!p.Passed) return p with { Unit = unitId, AlreadyChecked = already, Tiles = [] };
+        _revealedEnemies.Add(unitId);
+        return p with { Unit = unitId, AlreadyChecked = already, Tiles = ReachableTiles(target) };
+    }
+
+    private List<Pos> ReachableTiles(Combatant target)
+    {
+        int budget = target.Speed;
+        bool held = IsHeld(target);
+        if (held && budget > 1) budget = 1;
+
+        var tiles = new List<Pos>();
+        var (cost, _) = _map.MoveField(target.Pos, budget, FoeBlocked(target), StopMask(target), flat: held, diag: Diag());
+        for (int i = 0; i < cost.Length; i++)
+            if (cost[i] != int.MaxValue)
+                tiles.Add(_map.At(i));
+        return tiles;
     }
 
     /// <summary>What is left of the current hero's turn (null when no hero is waiting).</summary>
