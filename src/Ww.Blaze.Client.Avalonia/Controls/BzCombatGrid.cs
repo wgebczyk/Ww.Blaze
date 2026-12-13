@@ -214,6 +214,10 @@ public class BzCombatGrid : Control
     private static readonly Color Paper = Palette.Paper;
 
     private static readonly Geometry Skull = Geometry.Parse("M12 4 C8 4 5 7 5 10.5 C5 13 6.5 14 7.5 14.8 V18 H16.5 V14.8 C17.5 14 19 13 19 10.5 C19 7 16 4 12 4 Z M9.5 10.5 a1.4 1.4 0 1 0 0.01 0 M14.5 10.5 a1.4 1.4 0 1 0 0.01 0 M10.5 18 V16 M13.5 18 V16");
+    private static readonly Geometry ShieldIcon = Geometry.Parse("M12 3 L19 6 V12 C19 16.5 15.8 19.5 12 21 C8.2 19.5 5 16.5 5 12 V6 Z");
+    private static readonly Geometry WandIcon = Geometry.Parse("M4 20 L14 10 M17 3 L18 6 L21 7 L18 8 L17 11 L16 8 L13 7 L16 6 Z");
+    private static readonly Geometry SwordIcon = Geometry.Parse("M19 5 L8 16 M16 5 H19 V8 M6 14 L10 18 M5 19 L7 17");
+    private static readonly Geometry BowIcon = Geometry.Parse("M7 5 C14 7 14 17 7 19 M7 5 L7 19 M4 12 H19 M16 9 L19 12 L16 15");
 
     private static readonly (string Points, string Fill)[] RubblePolys =
     [
@@ -766,10 +770,26 @@ public class BzCombatGrid : Control
                     ctx.DrawEllipse(new SolidColorBrush(side), ink, centre, 12 * k, 12 * k);
             using var top = ctx.PushTransform(Lift(h));
             ctx.DrawEllipse(new SolidColorBrush(Red), ink, centre, 12 * k, 12 * k);
-            var ik = 0.667 * k;
+            var ik = (u.AttackIcons is not null ? 0.45 : 0.667) * k;
+            var iconPen = new Pen(new SolidColorBrush(Palette.BadgeInk), 2.2, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
             using (ctx.PushTransform(Upright(centre)))
-            using (ctx.PushTransform(Matrix.CreateScale(ik, ik) * Matrix.CreateTranslation(centre.X - 8 * k, centre.Y - 8 * k)))
-                ctx.DrawGeometry(null, new Pen(new SolidColorBrush(Palette.BadgeInk), 2.2, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), Skull);
+            {
+                using (ctx.PushTransform(Matrix.CreateScale(ik, ik) * Matrix.CreateTranslation(centre.X - 12 * ik, centre.Y - 12 * ik)))
+                    ctx.DrawGeometry(null, iconPen, Skull);
+                if (u.AttackIcons is { } ai)
+                {
+                    var ak = 0.27 * k; // ~6.5 * k icon around the skull
+                    void Corner(Geometry g, double dx, double dy)
+                    {
+                        using (ctx.PushTransform(Matrix.CreateScale(ak, ak) * Matrix.CreateTranslation(centre.X + dx - 12 * ak, centre.Y + dy - 12 * ak)))
+                            ctx.DrawGeometry(null, iconPen, g);
+                    }
+                    if (ai.Support) Corner(ShieldIcon, 5.8 * k, -5.2 * k);
+                    if (ai.Magic)   Corner(WandIcon,  -5.8 * k, -5.2 * k);
+                    if (ai.Melee)   Corner(SwordIcon, -5.8 * k,  5.2 * k);
+                    if (ai.Ranged)  Corner(BowIcon,    5.8 * k,  5.2 * k);
+                }
+            }
         }
         using (ctx.PushTransform(Upright(bar.TopLeft)))
         {

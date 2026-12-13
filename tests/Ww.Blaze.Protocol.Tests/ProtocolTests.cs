@@ -58,7 +58,7 @@ public class ProtocolTests
             "start", 14, 20, 1, 12.5, 6.25, 3, 6, false, [new HeroStateDto(0, "duelist", "Duelist", 30, 36, 1, false)],
             new LevelResultDto("Left", 12.5, 6.25, 3, 1, 2, 9)),
         new FightStartedEvent(9, [new UnitStartDto(0, true, "duelist", "Duelist", A, 40, 40)], [0], 16), new RoundStartedEvent(10, 1), new TurnStartedEvent(11, 0, 1),
-        new TurnSkippedEvent(12, 0, "stunned"), new TurnEndedEvent(13, 0), new UnitMovedEvent(14, 0, [A, B], 2, "walk"),
+        new TurnSkippedEvent(12, 0, "stunned"), new TurnEndedEvent(13, 0), new PerceptionCheckedEvent(99, 0, 1, "attacks", true, 15, 2, 12), new UnitMovedEvent(14, 0, [A, B], 2, "walk"),
         new PowerUsedEvent(15, 0, "x", "c.x", [3], A, false, "standard"),
         new AttackRolledEvent(16, 0, 3, "x", 14, 9, Parts, "ArmorClass", 20, Parts, false, false, "deflected"),
         new DamageDealtEvent(17, null, 3, "ongoing:Fire", Parts, 1, 6, 12), new HealedEvent(18, 0, 5, "surge", 30), new SurgeUsedEvent(19, 0, 0, 10, 2, "standard"),

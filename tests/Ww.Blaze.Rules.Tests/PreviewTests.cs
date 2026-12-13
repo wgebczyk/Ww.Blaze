@@ -539,33 +539,46 @@ public class PreviewTests
     }
 
     [Test]
-    public async Task Inspecting_an_enemy_rolls_perception_once_per_turn_and_returns_reachable_tiles_on_success()
+    public async Task Turn_start_rolls_perception_for_all_allies_against_all_enemies_and_latches()
     {
-        // High Mind hero (Will = 30 -> +20 bonus) guarantees passing DC 10 vs level 1 foe unless nat 1; pick seed that doesn't roll 1
-        var hero = new CreatureDefinition("hero", "Hero", 1, 10, 30, new Defenses(15, 10, 10, 30), new Movement(6),
+        // Hero 1 has low Mind (+0), Hero 2 has high Mind (+20): all allies roll on turn start, so Hero 2 reveals both enemies!
+        var lowMind = new CreatureDefinition("hero-a", "Low", 1, 10, 30, new Defenses(15, 10, 10, 10), new Movement(6),
             [Atk("hit", AttackKind.Melee, 10, 12, basic: true)]);
-        var e = Fight(Reach, hero, new Pos(0, 0), (15, new Pos(4, 4)), (15, new Pos(6, 6)));
+        var highMind = new CreatureDefinition("hero-b", "High", 1, 10, 30, new Defenses(15, 10, 10, 30), new Movement(6),
+            [Atk("hit", AttackKind.Melee, 10, 12, basic: true)]);
+        var foe1 = new CreatureDefinition("foe-a", "Foe A", 4, 10, 30, new Defenses(15, 10, 10, 10), new Movement(5),
+            [Atk("hit", AttackKind.Melee, 10, 12, basic: true)], ClassId: "brute", RaceId: "undercroft");
+        var foe2 = new CreatureDefinition("foe-b", "Foe B", 4, 10, 30, new Defenses(15, 10, 10, 10), new Movement(4),
+            [Atk("hit", AttackKind.Melee, 10, 12, basic: true)], ClassId: "archer", RaceId: "undercroft");
+        var layout = new FightLayout(BattleMap.FromRows(Open8), [new Pos(0, 0), new Pos(0, 1)], [new Pos(4, 4), new Pos(5, 5)]);
+        var setup = new FightSetup([lowMind, highMind], [foe1, foe2], new RulesConfig(), Layout: layout);
+        var e = Encounter.Create(1, setup);
+        e.RecordEvents = true;
 
-        var first = e.InspectEnemyMove(1)!;
-        await Assert.That(first.AlreadyChecked).IsFalse();
-        await Assert.That(first.Bonus).IsEqualTo(20);
-        await Assert.That(first.Dc).IsEqualTo(10 + e.Combatants[1].Def.Level / 2);
-        await Assert.That(first.Passed).IsTrue();
-        await Assert.That(first.Tiles).Contains(new Pos(4, 4));
-        await Assert.That(first.Tiles).DoesNotContain(new Pos(1, 1));   // wall
+        // Trigger turn start
+        await Assert.That(e.CurrentActor).IsNotNull();
+        await Assert.That(e.Events.OfType<PerceptionChecked>().Count()).IsGreaterThanOrEqualTo(4);
 
-        // Second check in the same turn does not reroll
-        var second = e.InspectEnemyMove(2)!;
-        await Assert.That(second.AlreadyChecked).IsTrue();
-        await Assert.That(second.Roll).IsEqualTo(first.Roll);
-        await Assert.That(second.Passed).IsTrue();
-        await Assert.That(second.Tiles).Contains(new Pos(6, 6));
+        // Both foes' movement and attacks are revealed on turn start without clicking
+        var m1 = e.InspectEnemyMove(2)!;
+        var m2 = e.InspectEnemyMove(3)!;
+        await Assert.That(m1.Passed).IsTrue();
+        await Assert.That(m1.Tiles).IsNotEmpty();
+        await Assert.That(m2.Passed).IsTrue();
+        await Assert.That(m2.Tiles).IsNotEmpty();
+        await Assert.That(e.IsEnemyAttacksRevealed(2)).IsTrue();
+        await Assert.That(e.IsEnemyAttacksRevealed(3)).IsTrue();
+
+        // Save/Restore preserves both latches
+        var restored = Encounter.Restore(1, setup, e.Save());
+        await Assert.That(restored.InspectEnemyMove(2)!.Passed).IsTrue();
+        await Assert.That(restored.IsEnemyAttacksRevealed(2)).IsTrue();
     }
 
     [Test]
-    public async Task Failed_perception_check_blocks_enemy_move_inspection_until_next_turn()
+    public async Task Failed_turn_start_perception_keeps_enemy_hidden_until_a_later_turn_succeeds()
     {
-        // Low Mind hero (Will = 10 -> +0 bonus) vs high level foe (level 40 -> DC 30): only nat 20 passes; seed 1 rolls < 20
+        // Low Mind hero (Will = 10 -> +0 bonus) vs high level foe (level 40 -> DC 30): only nat 20 passes
         var hero = new CreatureDefinition("hero", "Hero", 1, 10, 30, new Defenses(15, 10, 10, 10), new Movement(6),
             [Atk("hit", AttackKind.Melee, 10, 12, basic: true)]);
         var foe = new CreatureDefinition("foe", "Foe", 40, 15, 100, new Defenses(15, 10, 10, 10), new Movement(6),
@@ -573,55 +586,11 @@ public class PreviewTests
         var layout = new FightLayout(BattleMap.FromRows(Open8), [new Pos(0, 0)], [new Pos(5, 5)]);
         var e = Encounter.Create(2, new FightSetup([hero], [foe], new RulesConfig(), Layout: layout));
 
-        var first = e.InspectEnemyMove(1)!;
-        await Assert.That(first.AlreadyChecked).IsFalse();
-        await Assert.That(first.Passed).IsFalse();
-        await Assert.That(first.Tiles).IsEmpty();
-
-        var again = e.InspectEnemyMove(1)!;
-        await Assert.That(again.AlreadyChecked).IsTrue();
-        await Assert.That(again.Roll).IsEqualTo(first.Roll);
-        await Assert.That(again.Passed).IsFalse();
-        await Assert.That(again.Tiles).IsEmpty();
-    }
-
-    [Test]
-    public async Task Successful_perception_check_latches_across_turns_without_consuming_next_turn_check()
-    {
-        var hero = new CreatureDefinition("hero", "Hero", 1, 10, 30, new Defenses(15, 10, 10, 30), new Movement(6),
-            [Atk("hit", AttackKind.Melee, 10, 12, basic: true)]);
-        var foe1 = new CreatureDefinition("foe-a", "Foe A", 1, 10, 30, new Defenses(15, 10, 10, 10), new Movement(5),
-            [Atk("hit", AttackKind.Melee, 10, 12, basic: true)], ClassId: "brute", RaceId: "undercroft");
-        var foe2 = new CreatureDefinition("foe-b", "Foe B", 1, 10, 30, new Defenses(15, 10, 10, 10), new Movement(5),
-            [Atk("hit", AttackKind.Melee, 10, 12, basic: true)], ClassId: "archer", RaceId: "undercroft");
-        var layout = new FightLayout(BattleMap.FromRows(Open8), [new Pos(0, 0)], [new Pos(4, 4), new Pos(6, 6)]);
-        var e = Encounter.Create(1, new FightSetup([hero], [foe1, foe2], new RulesConfig(), Layout: layout));
-
-        var first = e.InspectEnemyMove(1)!;
-        await Assert.That(first.Passed).IsTrue();
-        await Assert.That(first.AlreadyChecked).IsFalse();
-
-        // Save/Restore preserves the latch
-        var restored = Encounter.Restore(1, new FightSetup([hero], [foe1, foe2], new RulesConfig(), Layout: layout), e.Save());
-        var afterRestore = restored.InspectEnemyMove(1, rollIfNeeded: false)!;
-        await Assert.That(afterRestore.Passed).IsTrue();
-        await Assert.That(afterRestore.Tiles).IsNotEmpty();
-
-        // Advance to next hero turn
-        e.Apply(new EndTurnCommand());
-        while (!e.IsOver && e.CurrentActor is null) e.Apply(new EndTurnCommand());
-        if (!e.IsOver)
-        {
-            // Foe 1 stays latched even on hover (rollIfNeeded: false)
-            var hoverLatched = e.InspectEnemyMove(1, rollIfNeeded: false)!;
-            await Assert.That(hoverLatched.Passed).IsTrue();
-            await Assert.That(hoverLatched.AlreadyChecked).IsTrue();
-            await Assert.That(hoverLatched.Tiles).IsNotEmpty();
-
-            // Inspecting Foe 2 on the new turn still gets its own fresh check
-            var secondFoe = e.InspectEnemyMove(2)!;
-            await Assert.That(secondFoe.AlreadyChecked).IsFalse();
-        }
+        await Assert.That(e.CurrentActor).IsNotNull();
+        var move = e.InspectEnemyMove(1)!;
+        await Assert.That(move.Passed).IsFalse();
+        await Assert.That(move.Tiles).IsEmpty();
+        await Assert.That(e.IsEnemyAttacksRevealed(1)).IsFalse();
     }
 
     [Test]
@@ -646,17 +615,38 @@ public class PreviewTests
         var e = Encounter.Create(1, new FightSetup([hero], [foe], new RulesConfig(), Layout: layout, BestiaryKills: kills));
 
         await Assert.That(e.IsEnemyKnown(foe)).IsFalse();
-        var check = e.InspectEnemyMove(1)!;
-        // Mind mod = 12 - 10 = +2, bestiary bonus = 5 / 2 = +2 -> +4 total
-        await Assert.That(check.Bonus).IsEqualTo(4);
+        await Assert.That(Bestiary.CheckBonus(e.EnemyKills(foe))).IsEqualTo(2);
 
-        // At 10 kills, enemy is Known and always visible even without rolling
+        // At 10 kills, enemy is Known and always visible
         kills[EnemyTypeKey.From(foe).ToStorageKey()] = 10;
         var eKnown = Encounter.Create(1, new FightSetup([hero], [foe], new RulesConfig(), Layout: layout, BestiaryKills: kills));
         await Assert.That(eKnown.IsEnemyKnown(foe)).IsTrue();
-        var hover = eKnown.InspectEnemyMove(1, rollIfNeeded: false)!;
+        var hover = eKnown.InspectEnemyMove(1)!;
         await Assert.That(hover.Passed).IsTrue();
-        await Assert.That(hover.AlreadyChecked).IsTrue();
         await Assert.That(hover.Tiles).Contains(new Pos(4, 4));
     }
+
+    [Test]
+    public async Task Attack_icons_classify_support_magic_melee_and_ranged_correctly()
+    {
+        var supportAtk = new AttackDefinition("sup", "Rally", AttackKind.Close, AttackUsage.Encounter,
+            new AttackHit(5, Defense.ArmorClass), [new AttackResult(ResultKind.Damage, 4)],
+            Range: 3, CloseAttackKind: CloseShape.Burst,
+            AllyEffects: [new AllyEffect(AllyEffectKind.Heal, 5, AllyScope.OneAlly, 3)]);
+        var magicRanged = new AttackDefinition("mag", "Bolt", AttackKind.Ranged, AttackUsage.AtWill,
+            new AttackHit(6, Defense.Will), [new AttackResult(ResultKind.Damage, 5)], Range: 8);
+        var physMelee = Atk("mel", AttackKind.Melee, 10, 12, basic: true);
+        var physRanged = new AttackDefinition("rng", "Bow", AttackKind.Ranged, AttackUsage.AtWill,
+            new AttackHit(6, Defense.ArmorClass), [new AttackResult(ResultKind.Damage, 5)], Range: 10);
+
+        var icons = Encounter.AttackIconsOf(new CreatureDefinition("m", "Boss", 1, 10, 30, new Defenses(15, 10, 10, 10), new Movement(6),
+            [supportAtk, magicRanged, physMelee, physRanged]));
+        await Assert.That(icons).IsEqualTo(new EnemyAttackIcons(Support: true, Magic: true, Melee: true, Ranged: true));
+
+        // Magic-only ranged attack (Defense != ArmorClass) must NOT trigger the physical Ranged bow icon
+        var mageIcons = Encounter.AttackIconsOf(new CreatureDefinition("mage", "Mage", 1, 10, 20, new Defenses(13, 10, 10, 12), new Movement(6),
+            [magicRanged]));
+        await Assert.That(mageIcons).IsEqualTo(new EnemyAttackIcons(Support: false, Magic: true, Melee: false, Ranged: false));
+    }
+
 }

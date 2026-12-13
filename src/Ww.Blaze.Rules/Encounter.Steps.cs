@@ -29,7 +29,9 @@ public sealed partial class Encounter
     private TurnState _turn = new();
     private readonly HashSet<Combatant> _windUsed = new();
     private readonly HashSet<int> _revealedEnemies = new();
+    private readonly HashSet<int> _revealedEnemyAttacks = new();
     private IReadOnlyDictionary<string, int>? _bestiaryKills;
+    private Rng _perceptionRng = new(0x50455243L);
 
     private bool _recording;
     private readonly List<GameEvent> _events = new();
@@ -38,7 +40,7 @@ public sealed partial class Encounter
 
     /// <summary>A fight from a seed and a setup. The seed decides the map, the placement, the initiative and every roll.</summary>
     public static Encounter Create(long seed, FightSetup setup) =>
-        new(setup.Heroes, setup.Enemies, new Rng(seed), setup.Rules, setup.HeroHp, setup.Layout, setup.Entry) { Surges = setup.Surges, _bestiaryKills = setup.BestiaryKills };
+        new(setup.Heroes, setup.Enemies, new Rng(seed), setup.Rules, setup.HeroHp, setup.Layout, setup.Entry) { Surges = setup.Surges, _bestiaryKills = setup.BestiaryKills, _perceptionRng = new Rng(seed ^ 0x50455243L) };
 
     /// <summary>Record structured events (see <see cref="GameEvent"/>); set before the first command. Off by default: the simulator plays millions of fights.</summary>
     public bool RecordEvents
@@ -83,7 +85,6 @@ public sealed partial class Encounter
         public string? PendingShift;  // a walk that included the shift before this power: the power must be used next
         public int BotStage;
         public int DiagK;             // diagonal steps walked since the last one that paid the surcharge (every second diagonal pays)
-        public EnemyMoveInspection? Perception;
     }
 
     /// <summary>Total kills of this enemy type (campaign history plus enemies already slain in this fight).</summary>
@@ -96,34 +97,55 @@ public sealed partial class Encounter
     /// <summary>True when enough kills of this enemy type have been recorded that its movement range is always visible.</summary>
     public bool IsEnemyKnown(CreatureDefinition def) => Bestiary.IsKnown(EnemyKills(def));
 
-    /// <summary>
-    /// Computes reachable movement squares for a living unit. For enemies, known types and previously passed checks stay visible;
-    /// otherwise gates behind a once-per-turn Perception (Mind + bestiary kill bonus) check when <paramref name="rollIfNeeded"/> is true. Heroes always succeed.
-    /// </summary>
-    public EnemyMoveInspection? InspectEnemyMove(int unitId, bool rollIfNeeded = true)
+    /// <summary>True when an enemy's attack-type icons have been revealed by a Perception check in this fight.</summary>
+    public bool IsEnemyAttacksRevealed(int unitId) => _revealedEnemyAttacks.Contains(unitId);
+
+    /// <summary>Classifies a creature's attacks into the four token icon categories: Support (AllyEffects), Magic (Defense != ArmorClass), Melee (physical Melee), and Ranged (physical Ranged).</summary>
+    public static EnemyAttackIcons AttackIconsOf(CreatureDefinition def) => new(
+        Support: def.Attacks.Any(a => a.AllyEffects is { Count: > 0 }),
+        Magic: def.Attacks.Any(a => a.AttackHit.Defense != Defense.ArmorClass),
+        Melee: def.Attacks.Any(a => a.Kind == AttackKind.Melee && a.AttackHit.Defense == Defense.ArmorClass),
+        Ranged: def.Attacks.Any(a => a.Kind == AttackKind.Ranged && a.AttackHit.Defense == Defense.ArmorClass));
+
+    /// <summary>Rolls independent Perception checks (Mind + bestiary bonus vs DC) for all living allies against all unrevealed living enemies at hero turn start.</summary>
+    internal void RollStartOfTurnPerception()
     {
-        var actor = CurrentActor;
-        if (actor is null) return null;
+        var allies = _all.Where(h => h.IsHero && h.Alive).ToArray();
+        if (allies.Length == 0) return;
+        foreach (var foe in _all)
+        {
+            if (foe.IsHero || !foe.Alive || IsEnemyKnown(foe.Def)) continue;
+            int dc = 10 + foe.Def.Level / 2;
+            int bestiary = Bestiary.CheckBonus(EnemyKills(foe.Def));
+            if (!_revealedEnemies.Contains(foe.Index) && AnyAllyPasses(allies, foe.Index, "movement", bestiary, dc))
+                _revealedEnemies.Add(foe.Index);
+            if (!_revealedEnemyAttacks.Contains(foe.Index) && AnyAllyPasses(allies, foe.Index, "attacks", bestiary, dc))
+                _revealedEnemyAttacks.Add(foe.Index);
+        }
+    }
+
+    private bool AnyAllyPasses(Combatant[] allies, int foeIndex, string kind, int bestiaryBonus, int dc)
+    {
+        foreach (var ally in allies)
+        {
+            int bonus = (ally.Def.Defenses.Will - 10) + bestiaryBonus;
+            int roll = _perceptionRng.Next(1, 21);
+            bool passed = roll == 20 || (roll != 1 && roll + bonus >= dc);
+            Emit(new PerceptionChecked(ally.Index, foeIndex, kind, passed, roll, bonus, dc));
+            if (passed) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Returns reachable movement squares for a living unit if revealed (heroes, Known types, or passed turn-start Perception).</summary>
+    public EnemyMoveInspection? InspectEnemyMove(int unitId)
+    {
+        if (CurrentActor is null) return null;
         var target = _all.FirstOrDefault(u => u.Index == unitId && u.Alive);
         if (target is null) return null;
 
-        if (target.IsHero || IsEnemyKnown(target.Def) || _revealedEnemies.Contains(unitId))
-            return new EnemyMoveInspection(unitId, true, true, 0, 0, 0, ReachableTiles(target));
-
-        bool already = _turn.Perception is not null;
-        if (_turn.Perception is not { } p)
-        {
-            if (!rollIfNeeded) return new EnemyMoveInspection(unitId, false, false, 0, 0, 0, []);
-            int bonus = (actor.Def.Defenses.Will - 10) + Bestiary.CheckBonus(EnemyKills(target.Def));   // Mind modifier + bestiary bonus
-            int dc = 10 + target.Def.Level / 2;
-            int roll = _rng.Next(1, 21);
-            bool passed = roll == 20 || (roll != 1 && roll + bonus >= dc);
-            _turn.Perception = p = new EnemyMoveInspection(unitId, passed, false, roll, bonus, dc, []);
-        }
-
-        if (!p.Passed) return p with { Unit = unitId, AlreadyChecked = already, Tiles = [] };
-        _revealedEnemies.Add(unitId);
-        return p with { Unit = unitId, AlreadyChecked = already, Tiles = ReachableTiles(target) };
+        bool visible = target.IsHero || IsEnemyKnown(target.Def) || _revealedEnemies.Contains(unitId);
+        return new EnemyMoveInspection(unitId, visible, visible, 0, 0, 0, visible ? ReachableTiles(target) : []);
     }
 
     private List<Pos> ReachableTiles(Combatant target)

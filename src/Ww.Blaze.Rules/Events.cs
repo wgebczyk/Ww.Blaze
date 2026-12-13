@@ -24,6 +24,7 @@ public sealed record TurnStarted(int Unit, int Round) : GameEvent;
 /// <summary>The turn is lost: the creature is stunned or dominated (or already down after the start-of-turn damage).</summary>
 public sealed record TurnSkipped(int Unit, string Reason) : GameEvent;
 public sealed record TurnEnded(int Unit) : GameEvent;
+public sealed record PerceptionChecked(int Unit, int Target, string Kind, bool Passed, int Roll, int Bonus, int Dc) : GameEvent;
 
 /// <summary><paramref name="Kind"/>: walk (a move), shift (before or after an attack, or a reaction) or forced (push, pull, slide).</summary>
 public sealed record UnitMoved(int Unit, IReadOnlyList<Pos> Path, int Cost, string Kind) : GameEvent;

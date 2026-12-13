@@ -226,6 +226,7 @@ public sealed partial class Encounter
                             {
                                 e._current = c;
                                 e._turn = new TurnState();
+                                e.RollStartOfTurnPerception();
                                 return true;
                             }
                             e.Emit(new TurnSkipped(c.Index, c.Alive ? (c.HasStatus(Status.Stunned) ? "stunned" : "dominated") : "down"));

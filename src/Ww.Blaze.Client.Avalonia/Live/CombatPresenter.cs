@@ -121,7 +121,7 @@ public sealed class CombatPresenter : ICombatActions
             var prevInspected = _t.InspectedUnit;
             _t.Clear();
             if (prevInspected is { Id: var pid } && st.Units.FirstOrDefault(u => u.Id == pid && u.Alive) is { } unit
-                && await _client.RequestAsync(q => new InspectEnemyMoveQuery(q, unit.Id, RollIfNeeded: false)) is EnemyMovePreviewReply inspected
+                && await _client.RequestAsync(q => new InspectEnemyMoveQuery(q, unit.Id)) is EnemyMovePreviewReply inspected
                 && inspected.Passed)
             {
                 _t.InspectedUnit = (unit.Id, unit.IsHero, inspected.Tiles);
@@ -197,7 +197,7 @@ public sealed class CombatPresenter : ICombatActions
     {
         try
         {
-            if (await _client.RequestAsync(q => new InspectEnemyMoveQuery(q, unit.Id, RollIfNeeded: false)) is not EnemyMovePreviewReply reply) return;
+            if (await _client.RequestAsync(q => new InspectEnemyMoveQuery(q, unit.Id)) is not EnemyMovePreviewReply reply) return;
             if (_t.Hover != (unit.Pos.X, unit.Pos.Y) || _t.Mode != CombatMode.Idle) return;
             _t.HoveredUnit = reply.Passed ? (unit.Id, unit.IsHero, reply.Tiles) : null;
             GridChanged?.Invoke();
@@ -250,15 +250,8 @@ public sealed class CombatPresenter : ICombatActions
         var msg = await _client.RequestAsync(q => new InspectEnemyMoveQuery(q, unit.Id));
         if (msg is Refused r) { Notice = $"Cannot inspect unit: {Words(r.Reason)}."; return; }
         if (msg is not EnemyMovePreviewReply reply) return;
-        if (unit.IsHero) { _t.InspectedUnit = (unit.Id, true, reply.Tiles); return; }
-
-        if (!reply.AlreadyChecked)
-        {
-            string actorName = State is { Actor: { } a } st ? DisplayName(st.Unit(a).Name) : "Hero";
-            _log.AddPerception(actorName, DisplayName(unit.Name), reply.Passed, reply.Roll, reply.Bonus, reply.Dc);
-        }
-        _t.InspectedUnit = reply.Passed ? (unit.Id, false, reply.Tiles) : null;
-        Notice = reply.Passed ? null : "Cannot read enemy movement this turn.";
+        _t.InspectedUnit = reply.Passed ? (unit.Id, unit.IsHero, reply.Tiles) : null;
+        Notice = reply.Passed ? null : "Cannot read enemy movement yet.";
     });
 
     /// <summary>Confirm on an out-of-reach target: walk to the chosen square, then use the power from there.</summary>
@@ -657,7 +650,8 @@ public sealed class CombatPresenter : ICombatActions
         foreach (var u in st.Units.Where(u => u.Alive))
         {
             var (c, r) = Drawn(u.Pos);
-            g.Units.Add(new GridUnit(c, r, u.IsHero ? UnitSide.Hero : UnitSide.Monster, u.IsHero ? Letter(u) : "", u.IsHero ? Tint(st, u) : "", u.MaxHp <= 0 ? 0 : (double)u.Hp / u.MaxHp, u.Id == st.Actor, DisplayName(u.Name)));
+            var icons = u.AttackIcons is { } ai ? new TokenAttackIcons(ai.Support, ai.Magic, ai.Melee, ai.Ranged) : null;
+            g.Units.Add(new GridUnit(c, r, u.IsHero ? UnitSide.Hero : UnitSide.Monster, u.IsHero ? Letter(u) : "", u.IsHero ? Tint(st, u) : "", u.MaxHp <= 0 ? 0 : (double)u.Hp / u.MaxHp, u.Id == st.Actor, DisplayName(u.Name), icons));
         }
         return g;
     }

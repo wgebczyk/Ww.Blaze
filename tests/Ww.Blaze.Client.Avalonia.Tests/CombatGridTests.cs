@@ -349,4 +349,26 @@ public class CombatScreenWindowTests
         }
         finally { ViewSettings.UiScale = saved; }
     }
+
+    [Test, TestExecutor<AvaloniaTestExecutor>]
+    public async Task Monster_token_renders_with_attack_icons_without_error()
+    {
+        var state = new CombatGridState(8, 8);
+        state.Units.Add(new GridUnit(2, 2, UnitSide.Hero, "A", "lapis", 1.0, true, "Hero"));
+        state.Units.Add(new GridUnit(5, 5, UnitSide.Monster, "", "", 0.75, false, "Goblin",
+            new TokenAttackIcons(Support: true, Magic: true, Melee: true, Ranged: true)));
+
+        var grid = new BzCombatGrid { State = state, Width = 500, Height = 500 };
+        var window = new Window { Width = 520, Height = 520, Content = grid };
+        window.Show();
+        try
+        {
+            grid.Measure(new Size(500, 500));
+            grid.Arrange(new Rect(0, 0, 500, 500));
+            using var rtb = new global::Avalonia.Media.Imaging.RenderTargetBitmap(new PixelSize(500, 500));
+            rtb.Render(grid);
+            await Assert.That(grid.State!.Units.Count).IsEqualTo(2);
+        }
+        finally { window.Close(); }
+    }
 }
