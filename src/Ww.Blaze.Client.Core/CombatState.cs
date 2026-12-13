@@ -14,6 +14,7 @@ public sealed class UnitState
     public string ClassId { get; init; } = "";
     public string RaceId { get; init; } = "";
     public bool Known { get; init; }
+    public AttackIconsDto? AttackIcons { get; set; }
     public Square Pos { get; set; }
     public int Hp { get; set; }
     public int MaxHp { get; init; }
@@ -37,7 +38,7 @@ public sealed class UnitState
     {
         var s = new UnitState
         {
-            Id = u.Id, IsHero = u.IsHero, DefinitionId = u.DefinitionId, Name = u.Name, Level = u.Level, ClassId = u.ClassId, RaceId = u.RaceId, Known = u.Known, Pos = u.Pos, Hp = u.Hp, MaxHp = u.MaxHp, Alive = u.Alive,
+            Id = u.Id, IsHero = u.IsHero, DefinitionId = u.DefinitionId, Name = u.Name, Level = u.Level, ClassId = u.ClassId, RaceId = u.RaceId, Known = u.Known, AttackIcons = u.AttackIcons, Pos = u.Pos, Hp = u.Hp, MaxHp = u.MaxHp, Alive = u.Alive,
             Speed = u.Speed, Actions = u.Actions, Defenses = u.Defenses, Passives = u.Passives, ReactionSpent = u.ReactionSpent, Attacks = u.Attacks ?? []
         };
         s.Statuses.AddRange(u.Statuses.Select(x => x.Status));

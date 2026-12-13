@@ -173,8 +173,8 @@ public sealed record DeclineCmd(long Seq) : ClientMessage(Seq);
 
 /// <summary><paramref name="Dash"/>: where the hero could walk if it also spent the standard action on a second move (the squares past the plain reach are the dash).</summary>
 public sealed record PreviewMoveQuery(long Seq, string? ShiftForPower = null, bool Dash = false) : ClientMessage(Seq);
-/// <summary>Reveals a unit's movement range (for enemies, gated by a once-per-turn Perception check when <paramref name="RollIfNeeded"/> is true).</summary>
-public sealed record InspectEnemyMoveQuery(long Seq, int UnitId, bool RollIfNeeded = true) : ClientMessage(Seq);
+/// <summary>Returns a unit's movement range if revealed (heroes, Known types, or passed Perception).</summary>
+public sealed record InspectEnemyMoveQuery(long Seq, int UnitId) : ClientMessage(Seq);
 public sealed record PreviewPowerQuery(long Seq, string AttackId, bool Mastery = false) : ClientMessage(Seq);
 /// <summary>Where the hero can walk to use a power on the square <paramref name="At"/> (single and area powers). Answered with an <see cref="ApproachPreviewReply"/>.</summary>
 public sealed record PreviewApproachQuery(long Seq, string AttackId, Square At) : ClientMessage(Seq);
@@ -252,6 +252,7 @@ public sealed record BossWarningQuery(long Seq) : ClientMessage(Seq);
 [JsonDerivedType(typeof(TurnStartedEvent), "turnStarted")]
 [JsonDerivedType(typeof(TurnSkippedEvent), "turnSkipped")]
 [JsonDerivedType(typeof(TurnEndedEvent), "turnEnded")]
+[JsonDerivedType(typeof(PerceptionCheckedEvent), "perceptionChecked")]
 [JsonDerivedType(typeof(UnitMovedEvent), "unitMoved")]
 [JsonDerivedType(typeof(PowerUsedEvent), "powerUsed")]
 [JsonDerivedType(typeof(AttackRolledEvent), "attackRolled")]
@@ -377,6 +378,7 @@ public sealed record TurnStartedEvent(long Seq, int Unit, int Round) : EventMess
 /// <summary>The turn is lost: "stunned", "dominated" or "down".</summary>
 public sealed record TurnSkippedEvent(long Seq, int Unit, string Reason) : EventMessage(Seq);
 public sealed record TurnEndedEvent(long Seq, int Unit) : EventMessage(Seq);
+public sealed record PerceptionCheckedEvent(long Seq, int Unit, int Target, string Kind, bool Passed, int Roll, int Bonus, int Dc) : EventMessage(Seq);
 /// <summary><paramref name="Kind"/>: "walk", "shift" or "forced".</summary>
 public sealed record UnitMovedEvent(long Seq, int Unit, IReadOnlyList<Square> Path, int Cost, string Kind) : EventMessage(Seq);
 public sealed record PowerUsedEvent(long Seq, int Unit, string AttackId, string? PowerId, IReadOnlyList<int> Targets, Square? Origin, bool Mastery, string Action) : EventMessage(Seq);

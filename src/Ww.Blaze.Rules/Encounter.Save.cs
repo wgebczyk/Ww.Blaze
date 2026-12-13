@@ -12,7 +12,7 @@ namespace Ww.Blaze.Rules;
 /// <param name="BotQueue">Commands the hero bot has planned and not given yet.</param>
 public sealed record FightState(RngState Rng, int[] Order, int Idx, int Round, int ClockRound, int ClockSeq, Outcome? Outcome, int? Current, TurnRecord Turn,
     int[] WindUsed, int SurgesLeft, int SurgesUsed, int Events, int PromptSeq, ReactionPrompt? Pending, ReactionPrompt? Trigger,
-    UnitState[] Units, Packed[] Frames, Packed[] BotQueue, int[]? RevealedEnemies = null);
+    UnitState[] Units, Packed[] Frames, Packed[] BotQueue, int[]? RevealedEnemies = null, int[]? RevealedEnemyAttacks = null);
 
 /// <summary>What the hero whose turn it is has spent.</summary>
 public sealed record TurnRecord(int Walked, bool Moved, bool Attacked, bool StandardUsed, bool MinorUsed, bool Dashed, string? PendingShift, int BotStage, int DiagK);
@@ -32,7 +32,8 @@ public sealed partial class Encounter
             new TurnRecord(t.Walked, t.Moved, t.Attacked, t.StandardUsed, t.MinorUsed, t.Dashed, t.PendingShift, t.BotStage, t.DiagK),
             [.. _windUsed.Select(c => c.Index).Order()], Surges?.Left ?? 0, Surges?.Used ?? 0, _eventBase + _events.Count, _promptSeq, _pending, _trigger,
             [.. _all.Select(c => c.Save())], [.. _frames.Select(f => f.Pack())], [.. _botQueue.Select(PackCommand)],
-            _revealedEnemies.Count == 0 ? null : [.. _revealedEnemies.Order()]);
+            _revealedEnemies.Count == 0 ? null : [.. _revealedEnemies.Order()],
+            _revealedEnemyAttacks.Count == 0 ? null : [.. _revealedEnemyAttacks.Order()]);
     }
 
     /// <summary>
@@ -56,6 +57,7 @@ public sealed partial class Encounter
         e._turn = new TurnState { Walked = t.Walked, Moved = t.Moved, Attacked = t.Attacked, StandardUsed = t.StandardUsed, MinorUsed = t.MinorUsed, Dashed = t.Dashed, PendingShift = t.PendingShift, BotStage = t.BotStage, DiagK = t.DiagK };
         foreach (var i in state.WindUsed) e._windUsed.Add(e._all[i]);
         if (state.RevealedEnemies is { } rev) foreach (var id in rev) e._revealedEnemies.Add(id);
+        if (state.RevealedEnemyAttacks is { } revAtk) foreach (var id in revAtk) e._revealedEnemyAttacks.Add(id);
         if (e.Surges is { } budget) (budget.Left, budget.Used) = (state.SurgesLeft, state.SurgesUsed);
         (e._eventBase, e._promptSeq, e._pending, e._trigger) = (state.Events, state.PromptSeq, state.Pending, state.Trigger);
         foreach (var p in state.Frames) e._frames.Add(Frame.Unpack(p, e));

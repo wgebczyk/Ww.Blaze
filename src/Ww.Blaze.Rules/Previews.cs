@@ -50,3 +50,6 @@ public sealed record AuraZone(int Unit, string Aura, AuraSide Side, int Radius, 
 
 /// <summary>Result of a once-per-turn Perception check (Mind vs DC) to see a selected enemy's movement range.</summary>
 public sealed record EnemyMoveInspection(int Unit, bool Passed, bool AlreadyChecked, int Roll, int Bonus, int Dc, IReadOnlyList<Pos> Tiles);
+
+/// <summary>Attack-type icon flags derived from a creature's attacks.</summary>
+public readonly record struct EnemyAttackIcons(bool Support, bool Magic, bool Melee, bool Ranged);

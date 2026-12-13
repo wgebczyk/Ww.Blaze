@@ -80,15 +80,16 @@ public sealed class CombatLog
     }
 
     /// <summary>Records a once-per-turn Perception check (d20 + Mind vs DC) in the D&amp;D-style combat log.</summary>
-    public void AddPerception(string actorName, string enemyName, bool passed, int roll, int bonus, int dc)
+    public void AddPerception(string actorName, string enemyName, bool passed, int roll, int bonus, int dc, string? label = null, string? successEffect = null, string? failEffect = null)
     {
         int total = roll + bonus;
         string sign = bonus >= 0 ? "+" : "-";
         string outcome = passed ? "success" : "failed";
         string breakdown = $"d20 ({roll}) {sign} {Math.Abs(bonus)} = {total} vs DC {dc}";
-        string tip = $"{actorName} · Perception check {outcome}\n{breakdown}";
-        string detail = $"Check   Perception ({breakdown})\nEffect   {(passed ? $"{enemyName} movement range revealed" : "Cannot read enemy movement this turn")}";
-        Row($"{actorName} · Perception", $"{outcome}, {total} vs {dc}", passed ? LogTone.Good : LogTone.Miss, tip, detail);
+        string kind = label is null ? "Perception" : $"Perception ({label})";
+        string tip = $"{actorName} · {kind} check {outcome}\n{breakdown}";
+        string detail = $"Check   {kind} ({breakdown})\nEffect   {(passed ? (successEffect ?? $"{enemyName} movement range revealed") : (failEffect ?? "Cannot read enemy movement this turn"))}";
+        Row($"{actorName} · {kind} → {enemyName}", $"{outcome}, {total} vs {dc}", passed ? LogTone.Good : LogTone.Miss, tip, detail);
     }
 
     private void Commit(LogAction a)
@@ -217,6 +218,11 @@ public sealed class CombatLog
             case StatusAppliedEvent s: Row(NameOf(st, s.Unit), s.Status, LogTone.Note, $"{NameOf(st, s.Unit)} is {s.Status}."); break;
             case StatusEndedEvent s: Row(NameOf(st, s.Unit), s.Status + " ends", LogTone.Good, s.Roll is { } roll ? $"Saving throw {roll}: {s.Status} ends." : $"{s.Status} ran out.", power: "save"); break;
             case TurnSkippedEvent t: Row(NameOf(st, t.Unit), "loses the turn", LogTone.Note, $"{NameOf(st, t.Unit)} loses the turn ({t.Reason})."); break;
+            case PerceptionCheckedEvent p:
+                AddPerception(NameOf(st, p.Unit), NameOf(st, p.Target), p.Passed, p.Roll, p.Bonus, p.Dc, p.Kind,
+                    p.Kind == "attacks" ? $"{NameOf(st, p.Target)} attack types revealed" : $"{NameOf(st, p.Target)} movement range revealed",
+                    p.Kind == "attacks" ? "Cannot read enemy attack types yet" : "Cannot read enemy movement yet");
+                break;
             case ReactionAnsweredEvent r:
                 Row(NameOf(st, r.Reactor), r.Taken ? "reacts" : "passes", LogTone.Note, r.Taken ? $"{NameOf(st, r.Reactor)} uses {_reactionName(r.ReactionId)}." : $"{NameOf(st, r.Reactor)} does not react.", power: r.Taken ? _reactionName(r.ReactionId) : null);
                 break;

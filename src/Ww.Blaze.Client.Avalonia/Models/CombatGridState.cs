@@ -26,8 +26,11 @@ public enum CellOverlay
 
 public enum UnitSide { Hero, Monster }
 
+/// <summary>Attack-type icon flags shown around a monster token's skull once revealed.</summary>
+public sealed record TokenAttackIcons(bool Support, bool Magic, bool Melee, bool Ranged);
+
 /// <summary>A creature on the grid: a lettered token for a hero, a skull token for a monster.</summary>
-public sealed record GridUnit(int Col, int Row, UnitSide Side, string Letter, string Tint, double HpFraction, bool IsActive = false, string Name = "");
+public sealed record GridUnit(int Col, int Row, UnitSide Side, string Letter, string Tint, double HpFraction, bool IsActive = false, string Name = "", TokenAttackIcons? AttackIcons = null);
 
 /// <summary>A planned move: the squares walked (without the start), the destination chip and the start square.</summary>
 public sealed record GridPath(int StartCol, int StartRow, IReadOnlyList<(int Col, int Row)> Steps, string Chip);

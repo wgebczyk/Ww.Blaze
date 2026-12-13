@@ -55,6 +55,7 @@ public static class Wire
         R.TurnStarted x => new P.TurnStartedEvent(seq, x.Unit, x.Round),
         R.TurnSkipped x => new P.TurnSkippedEvent(seq, x.Unit, x.Reason),
         R.TurnEnded x => new P.TurnEndedEvent(seq, x.Unit),
+        R.PerceptionChecked x => new P.PerceptionCheckedEvent(seq, x.Unit, x.Target, x.Kind, x.Passed, x.Roll, x.Bonus, x.Dc),
         R.UnitMoved x => new P.UnitMovedEvent(seq, x.Unit, x.Path.Select(Sq).ToArray(), x.Cost, x.Kind),
         R.PowerUsed x => new P.PowerUsedEvent(seq, x.Unit, x.AttackId, x.PowerId, x.Targets, x.Origin is { } o ? Sq(o) : null, x.Mastery, x.Action),
         R.AttackRolled x => new P.AttackRolledEvent(seq, x.Unit, x.Target, x.AttackId, x.D20, x.AttackBonus, Parts(x.BonusParts), x.DefenseKind, x.Defense, Parts(x.DefenseParts), x.Hit, x.Crit, x.Note),
@@ -84,7 +85,7 @@ public static class Wire
         return new P.MapDto(map.Size, rows, map.LayoutId, map.Doors.Select(d => new P.DoorDto(EntryName(d.Side), d.Offset, R.Door.Width)).ToArray());
     }
 
-    public static P.UnitDto Unit(R.Combatant c, bool known = false) => new(c.Index, c.IsHero, c.Def.Id, c.Def.Name, c.Def.Level, Sq(c.Pos), c.Hp, c.MaxHp, c.Alive, c.Bloodied, c.Speed,
+    public static P.UnitDto Unit(R.Combatant c, bool known = false, P.AttackIconsDto? attackIcons = null) => new(c.Index, c.IsHero, c.Def.Id, c.Def.Name, c.Def.Level, Sq(c.Pos), c.Hp, c.MaxHp, c.Alive, c.Bloodied, c.Speed,
         new P.DefensesDto(c.Def.Defenses.ArmorClass, c.Def.Defenses.Fortitude, c.Def.Defenses.Reflex, c.Def.Defenses.Will),
         c.Def.Passives ?? [],
         c.StatusList().Select(s => new P.UnitStatusDto(s.Status.ToString(), s.Source, s.Brief)).ToArray(),
@@ -96,7 +97,7 @@ public static class Wire
             var info = CatalogBuilder.Attack(a);
             return new P.UnitAttackDto(a.Id, a.PowerId, a.Name, a.Kind.ToString(), a.Usage.ToString(), a.IsBasic, a.MinorAction, a.AttackHit.Defense.ToString(), a.AttackHit.AttackModifier,
                 a.Results.Where(r => r.Kind == Ww.Blaze.Content.ResultKind.Damage).Select(r => r.Value).FirstOrDefault(), a.Range, a.AreaRadius, info.Description);
-        }).ToArray(), c.Def.ClassId ?? "", c.Def.RaceId ?? "", known);
+        }).ToArray(), c.Def.ClassId ?? "", c.Def.RaceId ?? "", known, attackIcons);
 
     // ------------------------------------------------------------------ the dungeon
 
@@ -236,13 +237,20 @@ public static class Wire
     public static P.CombatSnapshot Snapshot(R.Encounter e, long seq, long replyTo = 0)
     {
         var turn = e.TurnInfo;
-        return new P.CombatSnapshot(seq, replyTo, Map(e.Map), EntryName(e.Entry), e.Round, e.Combatants.Select(c => Unit(c, !c.IsHero && e.IsEnemyKnown(c.Def))).ToArray(), e.InitiativeOrder,
+        return new P.CombatSnapshot(seq, replyTo, Map(e.Map), EntryName(e.Entry), e.Round, e.Combatants.Select(c =>
+        {
+            bool known = !c.IsHero && e.IsEnemyKnown(c.Def);
+            var icons = !c.IsHero && (known || e.IsEnemyAttacksRevealed(c.Index)) ? AttackIcons(R.Encounter.AttackIconsOf(c.Def)) : null;
+            return Unit(c, known, icons);
+        }).ToArray(), e.InitiativeOrder,
             e.CurrentActor?.Index, turn is null ? null : new P.TurnDto(turn.Actor, turn.SpeedLeft, turn.StandardUsed, turn.MinorUsed, turn.Moved, turn.SurgeAvailable),
             e.PendingReaction is { } p ? Prompt(p) : null, e.Surges?.Left, e.FightOutcome?.ToString(), e.GetAuraZones().Select(Zone).ToArray(), e.TurnOwner);
     }
 
     public static P.MovePreviewReply MovePreview(R.MovePreview m, long seq, long replyTo) =>
         new(seq, replyTo, m.Actor, m.Budget, m.Tiles.Select(t => new P.MoveTileDto(Sq(t.Pos), t.Cost, t.From is { } f ? Sq(f) : null, t.CanStop)).ToArray());
+
+    public static P.AttackIconsDto AttackIcons(R.EnemyAttackIcons i) => new(i.Support, i.Magic, i.Melee, i.Ranged);
 
     public static P.EnemyMovePreviewReply EnemyMovePreview(R.EnemyMoveInspection m, long seq, long replyTo) =>
         new(seq, replyTo, m.Unit, m.Passed, m.AlreadyChecked, m.Roll, m.Bonus, m.Dc, m.Tiles.Select(Sq).ToArray());
@@ -266,7 +274,7 @@ public static class Wire
     public static P.ServerMessage? Answer(R.Encounter e, P.ClientMessage query, long seq) => query switch
     {
         P.PreviewMoveQuery q => e.PreviewMove(q.ShiftForPower, q.Dash) is { } m ? MovePreview(m, seq, q.Seq) : new P.Refused(seq, q.Seq, P.Refusals.NotAHeroTurn),
-        P.InspectEnemyMoveQuery q => e.InspectEnemyMove(q.UnitId, q.RollIfNeeded) is { } m ? EnemyMovePreview(m, seq, q.Seq) : new P.Refused(seq, q.Seq, P.Refusals.NotAHeroTurn),
+        P.InspectEnemyMoveQuery q => e.InspectEnemyMove(q.UnitId) is { } m ? EnemyMovePreview(m, seq, q.Seq) : new P.Refused(seq, q.Seq, P.Refusals.NotAHeroTurn),
         P.PreviewPowerQuery q => e.PreviewPower(q.AttackId, q.Mastery) is { } p ? PowerPreview(p, seq, q.Seq) : new P.Refused(seq, q.Seq, "UnknownPower", q.AttackId),
         P.PreviewApproachQuery q => e.PreviewApproach(q.AttackId, new R.Pos(q.At.X, q.At.Y)) is { } a ? Approach(a, seq, q.Seq) : new P.Refused(seq, q.Seq, "NoApproach", q.AttackId),
         P.LegalActionsQuery q => e.GetLegalActions() is { } l ? Legal(l, seq, q.Seq) : new P.Refused(seq, q.Seq, P.Refusals.NotAHeroTurn),
